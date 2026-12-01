@@ -276,7 +276,7 @@ jobs:
           set -euo pipefail
           except=()
           if [[ "$TARGET" == hummingbird ]]; then
-            pip install -q pyyaml zstandard
+            pip install -q -r requirements-publish.txt
             python3 scripts/check-hummingbird-installability.py --arch "$ARCH" \
               --print-rebuild-names > /tmp/rebuild-names-"${MATRIX_ID}".txt
             echo "served but uninstallable, to rebuild: $(wc -l < /tmp/rebuild-names-"${MATRIX_ID}".txt)"
@@ -298,7 +298,7 @@ jobs:
           ALLOW_EMPTY: ${{ matrix.architecture == 'aarch64' }}
         run: |
           set -euo pipefail
-          pip install -q pyyaml
+          pip install -q -r requirements-publish.txt
           pin=$(python3 -c 'import yaml; print(yaml.safe_load(open("manifests/package-factory.yaml"))["targets"]["hummingbird"]["gap_measurement"]["consumed_indexes"][0]["index"])')
           echo "utah pin: $pin arch: $UTAH_ARCH"
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
@@ -608,7 +608,7 @@ jobs:
       - name: Plan withdrawn-package excludes
         run: |
           set -euo pipefail
-          pip install -q pyyaml
+          pip install -q -r requirements-publish.txt
           python3 scripts/plan-withdrawn-excludes.py \
             --target "${MATRIX_TARGET}" --out /tmp/withdrawn-excludes.txt
         env:
@@ -639,7 +639,7 @@ jobs:
         if: ${{ matrix.target == 'hummingbird' }}
         run: |
           set -euo pipefail
-          pip install -q pyyaml zstandard
+          pip install -q -r requirements-publish.txt
           python3 scripts/check-hummingbird-installability.py \
             --arch "${MATRIX_ARCHITECTURE}" \
             --published-index "file://${PWD}/repo" \

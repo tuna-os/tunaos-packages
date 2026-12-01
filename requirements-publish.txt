@@ -1,0 +1,6 @@
+# Pinned installs for workflow jobs that hold the signing key, R2 keys or a
+# publishing credential. Renovate bumps these. Never `pip install` an unpinned
+# name in such a job (#1037).
+PyYAML==6.0.4
+zstandard==0.25.0
+requests==2.34.2
