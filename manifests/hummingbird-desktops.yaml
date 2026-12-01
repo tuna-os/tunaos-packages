@@ -109,9 +109,14 @@ desktops:
     install_packages: [cosmic-session, cosmic-comp, cosmic-panel, cosmic-app-library, cosmic-applets, cosmic-bg, cosmic-files, cosmic-idle, cosmic-launcher, cosmic-notifications, cosmic-osd, cosmic-randr, cosmic-screenshot, cosmic-settings, cosmic-settings-daemon, cosmic-term, cosmic-wallpapers, cosmic-workspaces, cosmic-greeter, cosmic-icon-theme, greetd, xdg-desktop-portal-cosmic]
   niri:
     release: latest
-    sources: [{fedora_distgit: niri}, {upstream_rpm: https://github.com/outfoxxed/quickshell}, {upstream_rpm: https://github.com/AvengeMedia/DankMaterialShell}, {fedora_distgit: greetd}]
+    # granite: the local SwayNotificationCenter spec (c11725be, #305) links
+    # libgranite.so.6 at runtime, but the gap engine walks Rawhide's own
+    # SwayNotificationCenter Requires, which do not name it, so the closure
+    # never reached granite.  public-hummingbird and utah-packages ship
+    # neither granite nor libgranite.so.6 (tunaos-packages#1112).
+    sources: [{fedora_distgit: niri}, {upstream_rpm: https://github.com/outfoxxed/quickshell}, {upstream_rpm: https://github.com/AvengeMedia/DankMaterialShell}, {fedora_distgit: greetd}, {fedora_distgit: granite}]
     required_packages: [niri, quickshell, dms, dms-cli, dms-greeter, greetd]
-    install_packages: [niri, quickshell, dms, dms-cli, dms-greeter, greetd, swaylock, SwayNotificationCenter, waybar, fuzzel, swayidle, swaybg, wl-clipboard, xdg-desktop-portal-gnome, xdg-desktop-portal-gtk, xdg-user-dirs, pipewire, wireplumber, NetworkManager-tui, brightnessctl, playerctl, blueman, pavucontrol, gnome-keyring, gnome-keyring-pam, nautilus]
+    install_packages: [niri, quickshell, dms, dms-cli, dms-greeter, greetd, swaylock, SwayNotificationCenter, waybar, fuzzel, swayidle, swaybg, wl-clipboard, xdg-desktop-portal-gnome, xdg-desktop-portal-gtk, xdg-user-dirs, pipewire, wireplumber, NetworkManager-tui, brightnessctl, playerctl, blueman, pavucontrol, gnome-keyring, gnome-keyring-pam, nautilus, granite]
   xfce:
     release: "4.21"
     sources: [{local: src/xfce-wayland}]

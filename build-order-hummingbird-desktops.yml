@@ -1000,6 +1000,8 @@ tiers:
         distgit: gnome-system-monitor
       - path: src/hummingbird/gpsd
         distgit: gpsd
+      - path: src/hummingbird/granite
+        distgit: granite
       - path: src/hummingbird/gspell
         distgit: gspell
       - path: src/hummingbird/gssdp
