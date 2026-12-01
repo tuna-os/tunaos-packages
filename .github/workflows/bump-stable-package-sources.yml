@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write # dispatch lint.yml on the bump branch
 
 jobs:
   niri:
@@ -20,7 +21,8 @@ jobs:
       - run: pip install pyyaml
       - run: python3 scripts/bump-github-release-recipe.py packages/niri/package.yaml --repo niri-wm/niri
       - run: python3 scripts/tideforge.py validate packages/niri/package.yaml
-      - uses: peter-evans/create-pull-request@v8.1.3
+      - id: cpr
+        uses: peter-evans/create-pull-request@v8.1.3
         with:
           branch: automation/bump-niri-stable
           delete-branch: true
@@ -30,3 +32,11 @@ jobs:
             Automated stable-source bump. CI must render, build, stage-install,
             and pass the Niri desktop smoke gate before this can merge.
           labels: dependencies, package-factory
+      # A PR opened with GITHUB_TOKEN starts no pull_request checks, so
+      # dispatch lint.yml; its required-checks run lands on the branch head.
+      - name: Run lint against the bump branch
+        if: steps.cpr.outputs.pull-request-operation == 'created' || steps.cpr.outputs.pull-request-operation == 'updated'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run lint.yml --ref automation/bump-niri-stable
