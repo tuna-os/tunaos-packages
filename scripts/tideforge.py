@@ -197,7 +197,11 @@ def target_dependencies(recipe: dict, target: str) -> list[str]:
 
 def target_runtime_dependencies(recipe: dict, target: str) -> list[str]:
     runtime = recipe.get("dependencies", {}).get("runtime", {})
-    return list(runtime.get("common", [])) + resolve_capabilities(list(runtime.get("capabilities", [])), target) + list(runtime.get("targets", {}).get(target, []))
+    return (
+        list(runtime.get("common", []))
+        + resolve_capabilities(list(runtime.get("capabilities", [])), target)
+        + list(runtime.get("targets", {}).get(target, []))
+    )
 
 
 def provides_entries(recipe: dict) -> list[str]:
@@ -234,11 +238,16 @@ def generated_file_content_argument(content: str) -> str:
 def install_commands(recipe: dict, destination_root: str, *, make_escape: bool = False) -> str:
     commands: list[str] = []
     for item in recipe.get("install", {}).get("files", []):
-        commands.append(f"install -Dm{item.get('mode', '0644')} {item['source']} {destination_root}/{item['destination']}")
+        commands.append(
+            f"install -Dm{item.get('mode', '0644')} {item['source']} "
+            f"{destination_root}/{item['destination']}"
+        )
     for item in recipe.get("install", {}).get("generated_files", []):
         destination = f"{destination_root}/{item['destination']}"
         commands.append(f"install -d {Path(destination).parent}")
-        commands.append(f"printf '%s\\n' {generated_file_content_argument(item['content'])} > {destination}")
+        commands.append(
+            f"printf '%s\\n' {generated_file_content_argument(item['content'])} > {destination}"
+        )
         commands.append(f"chmod {item.get('mode', '0644')} {destination}")
     rendered = "\n".join(commands)
     # debian/rules is a Makefile, so make expands $ before /bin/sh ever sees it:
@@ -247,7 +256,9 @@ def install_commands(recipe: dict, destination_root: str, *, make_escape: bool =
     return rendered.replace("$", "$$") if make_escape else rendered
 
 
-def install_directories(recipe: dict, destination_root: str, *, exclude_generated_debian: bool = False) -> str:
+def install_directories(
+    recipe: dict, destination_root: str, *, exclude_generated_debian: bool = False
+) -> str:
     commands: list[str] = []
     for item in recipe.get("install", {}).get("directories", []):
         commands.append(f"install -d {destination_root}/{item['destination']}")
@@ -257,7 +268,8 @@ def install_directories(recipe: dict, destination_root: str, *, exclude_generate
         if exclude_generated_debian and item["source"] == ".":
             commands.append(
                 f'for entry in ./* ./.??*; do [ "$$entry" = "./debian" ] && continue; '
-                f'[ -e "$$entry" ] || continue; cp -a "$$entry" {destination_root}/{item["destination"]}/; done'
+                '[ -e "$$entry" ] || continue; cp -a "$$entry" '
+                f'{destination_root}/{item["destination"]}/; done'
             )
         else:
             commands.append(f"cp -a {item['source']}/. {destination_root}/{item['destination']}/")
@@ -270,14 +282,18 @@ def build_option(recipe: dict, option: str, default: str) -> str:
 
 def cmake_options(recipe: dict) -> str:
     options = recipe.get("build", {}).get("cmake_options", [])
-    if not isinstance(options, list) or not all(isinstance(option, str) and option.startswith("-D") for option in options):
+    if not isinstance(options, list) or not all(
+        isinstance(option, str) and option.startswith("-D") for option in options
+    ):
         fail("build.cmake_options must be a list of CMake -D options")
     return " ".join(options)
 
 
 def meson_options(recipe: dict) -> str:
     options = recipe.get("build", {}).get("meson_options", [])
-    if not isinstance(options, list) or not all(isinstance(option, str) and option.startswith("-D") for option in options):
+    if not isinstance(options, list) or not all(
+        isinstance(option, str) and option.startswith("-D") for option in options
+    ):
         fail("build.meson_options must be a list of Meson -D options")
     return " ".join(options)
 
@@ -305,7 +321,9 @@ def autoreconf_enabled(recipe: dict) -> bool:
 
 def configure_options(recipe: dict) -> str:
     options = recipe.get("build", {}).get("configure_options", [])
-    if not isinstance(options, list) or not all(isinstance(option, str) and option.startswith("--") for option in options):
+    if not isinstance(options, list) or not all(
+        isinstance(option, str) and option.startswith("--") for option in options
+    ):
         fail("build.configure_options must be a list of configure -- options")
     return " ".join(options)
 
@@ -342,7 +360,10 @@ def cargo_build_flags(recipe: dict) -> str:
     """Return validated feature and offline flags for a Cargo source closure."""
     build = recipe.get("build", {})
     features = build.get("cargo_features", [])
-    if not isinstance(features, list) or not all(isinstance(feature, str) and re.fullmatch(r"[A-Za-z0-9_./-]+", feature) for feature in features):
+    if not isinstance(features, list) or not all(
+        isinstance(feature, str) and re.fullmatch(r"[A-Za-z0-9_./-]+", feature)
+        for feature in features
+    ):
         fail("build.cargo_features must be a list of Cargo feature names")
     no_default = build.get("cargo_no_default_features", False)
     offline = build.get("cargo_offline", False)
@@ -368,12 +389,16 @@ def cargo_config_commands(recipe: dict) -> str:
 def prepare_commands(recipe: dict) -> str:
     """Return source-root preparation commands declared by a trusted recipe."""
     commands = recipe.get("build", {}).get("prepare", [])
-    if not isinstance(commands, list) or not all(isinstance(command, str) and command.strip() for command in commands):
+    if not isinstance(commands, list) or not all(
+        isinstance(command, str) and command.strip() for command in commands
+    ):
         fail("build.prepare must be a list of non-empty commands")
     return "\n".join(commands)
 
 
-def custom_commands(recipe: dict, key: str, destination_root: str = "", target: str | None = None) -> str:
+def custom_commands(
+    recipe: dict, key: str, destination_root: str = "", target: str | None = None
+) -> str:
     """Render reviewed commands for source projects with nonstandard tooling.
 
     Tideforge still owns source provenance, dependencies, and native package
@@ -388,7 +413,11 @@ def custom_commands(recipe: dict, key: str, destination_root: str = "", target: 
     """
     block = recipe.get("build" if key == "build" else "install", {})
     commands = block.get("commands", [])
-    if not isinstance(commands, list) or not commands or not all(isinstance(command, str) and command.strip() for command in commands):
+    if (
+        not isinstance(commands, list)
+        or not commands
+        or not all(isinstance(command, str) and command.strip() for command in commands)
+    ):
         fail(f"{key}.commands must be a non-empty list of commands")
     extra = target_custom_commands(recipe, key).get(target, []) if target else []
     ordered = [*extra, *commands] if key == "build" else [*commands, *extra]
@@ -410,7 +439,11 @@ def target_custom_commands(recipe: dict, key: str) -> dict[str, list[str]]:
         if not isinstance(override, dict) or set(override) != {"commands"}:
             fail(f"{section}.targets.{name} must be a mapping with only `commands`")
         commands = override["commands"]
-        if not isinstance(commands, list) or not commands or not all(isinstance(command, str) and command.strip() for command in commands):
+        if (
+            not isinstance(commands, list)
+            or not commands
+            or not all(isinstance(command, str) and command.strip() for command in commands)
+        ):
             fail(f"{section}.targets.{name}.commands must be a non-empty list of commands")
         resolved[name] = commands
     return resolved
@@ -419,7 +452,9 @@ def target_custom_commands(recipe: dict, key: str) -> dict[str, list[str]]:
 def go_options(recipe: dict) -> tuple[str, str]:
     """Return validated Go build tag and linker-flag arguments."""
     tags = recipe.get("build", {}).get("go_tags", [])
-    if not isinstance(tags, list) or not all(isinstance(tag, str) and re.fullmatch(r"[A-Za-z0-9_.-]+", tag) for tag in tags):
+    if not isinstance(tags, list) or not all(
+        isinstance(tag, str) and re.fullmatch(r"[A-Za-z0-9_.-]+", tag) for tag in tags
+    ):
         fail("build.go_tags must be a list of Go build tags")
     ldflags = recipe.get("build", {}).get("go_ldflags", [])
     if not isinstance(ldflags, list) or not all(isinstance(flag, str) and flag for flag in ldflags):
@@ -440,7 +475,10 @@ def go_build_command(recipe: dict, binary: str, package: str, *, buildmode: str 
     """Render the portable Go build invocation for a recipe."""
     tags, ldflags = go_options(recipe)
     mode = f" -buildmode={buildmode}" if buildmode else ""
-    return f"go build{mode} -trimpath -mod={go_module_mode(recipe)}{tags}{ldflags} -o {binary} {package}"
+    return (
+        f"go build{mode} -trimpath -mod={go_module_mode(recipe)}{tags}{ldflags} -o {binary} "
+        f"{package}"
+    )
 
 
 def with_build_environment(recipe: dict, command: str) -> str:
@@ -512,7 +550,9 @@ def make_environment_exports(recipe: dict) -> str:
     environment = recipe.get("build", {}).get("environment", {})
     # Reuse the normal validator before retaining the raw values.
     build_environment(recipe)
-    return "\n".join(f"export {name} := {value.replace('$', '$$')}" for name, value in environment.items())
+    return "\n".join(
+        f"export {name} := {value.replace('$', '$$')}" for name, value in environment.items()
+    )
 
 
 def source_entries(recipe: dict, target: str | None = None) -> list[dict]:
@@ -532,7 +572,10 @@ def source_entries(recipe: dict, target: str | None = None) -> list[dict]:
     entries.extend(
         dict(item) if isinstance(item, dict) else item
         for item in extras
-        if target is None or not isinstance(item, dict) or "targets" not in item or target in item["targets"]
+        if target is None
+        or not isinstance(item, dict)
+        or "targets" not in item
+        or target in item["targets"]
     )
     return entries
 
@@ -578,7 +621,12 @@ def validate_source(source: dict, *, auxiliary: bool) -> None:
     source_filename(source, 0)
     if auxiliary:
         destination = source.get("destination")
-        if not isinstance(destination, str) or not destination or destination.startswith("/") or ".." in Path(destination).parts:
+        if (
+            not isinstance(destination, str)
+            or not destination
+            or destination.startswith("/")
+            or ".." in Path(destination).parts
+        ):
             fail("auxiliary sources require a relative destination")
         extract = source.get("extract", True)
         if not isinstance(extract, bool):
@@ -587,7 +635,11 @@ def validate_source(source: dict, *, auxiliary: bool) -> None:
         if not isinstance(strip_components, int) or strip_components < 0:
             fail("auxiliary source.strip_components must be a non-negative integer")
         targets = source.get("targets", ["any"])
-        if not isinstance(targets, list) or not targets or not all(isinstance(item, str) and item for item in targets):
+        if (
+            not isinstance(targets, list)
+            or not targets
+            or not all(isinstance(item, str) and item for item in targets)
+        ):
             fail("auxiliary source.targets must be a non-empty list of targets")
 
 
@@ -613,15 +665,21 @@ def validate_deb_packages(recipe: dict) -> None:
     for package in packages:
         depends = package.get("depends", [])
         if not isinstance(depends, list) or not all(isinstance(item, str) for item in depends):
-            fail(f"outputs.deb.packages[{package.get('name')}].depends must be a list of Debian relations")
+            fail(
+                f"outputs.deb.packages[{package.get('name')}].depends must be a list of Debian "
+                "relations"
+            )
         if len(packages) < 2:
             continue
-        if not any(str(path).lstrip("/").startswith("usr/include") for path in package.get("files", [])):
+        if not any(
+            str(path).lstrip("/").startswith("usr/include") for path in package.get("files", [])
+        ):
             continue
         declared = {relation.split("(")[0].strip() for relation in depends}
         if not declared & (names - {package.get("name")}):
             fail(
-                f"outputs.deb.packages[{package.get('name')}] ships headers but depends on no sibling "
+                f"outputs.deb.packages[{package.get('name')}] ships headers but depends on no "
+                "sibling "
                 "package: a -dev half must declare the runtime half, e.g. "
                 "depends: [\"<runtime-package> (= ${binary:Version})\"]"
             )
@@ -701,7 +759,9 @@ def portable_payload_contract(recipe: dict) -> dict | None:
     carrier cannot faithfully represent stays on the existing native path.
     """
     outputs = recipe.get("outputs", {})
-    if len(outputs.get("deb", {}).get("packages", [])) > 1 or outputs.get("rpm", {}).get("subpackages"):
+    if len(outputs.get("deb", {}).get("packages", [])) > 1 or outputs.get("rpm", {}).get(
+        "subpackages"
+    ):
         return None
     if recipe.get("build_system") == "data":
         return {"mode": "portable-payload", "architecture": "noarch"}
@@ -723,7 +783,13 @@ def native_deb_source(recipe: dict) -> dict | None:
     if "native_source" not in deb:
         return None
     native = deb["native_source"]
-    if not isinstance(native, dict) or set(native) != {"version", "suite", "dsc", "debian_tar", "patch"}:
+    if not isinstance(native, dict) or set(native) != {
+        "version",
+        "suite",
+        "dsc",
+        "debian_tar",
+        "patch",
+    }:
         fail("outputs.deb.native_source requires version, suite, dsc, debian_tar and patch")
     if recipe.get("targets") != ["ubuntu"] or native["suite"] != "resolute":
         fail("native Debian source packaging requires the Ubuntu Resolute target")
@@ -874,21 +940,40 @@ def native_arch_pkgbuild(recipe: dict) -> dict | None:
 def arch_metadata(recipe: dict) -> dict[str, list[str]]:
     """Native pacman replacement relations and exact config-file paths."""
     metadata = recipe.get("outputs", {}).get("arch", {})
-    if not isinstance(metadata, dict) or set(metadata) - {"conflicts", "replaces", "backup", "options", "install_script", "native_pkgbuild"}:
-        fail("outputs.arch supports conflicts, replaces, backup, options, install_script and native_pkgbuild")
+    if not isinstance(metadata, dict) or set(metadata) - {
+        "conflicts",
+        "replaces",
+        "backup",
+        "options",
+        "install_script",
+        "native_pkgbuild",
+    }:
+        fail(
+            "outputs.arch supports conflicts, replaces, backup, options, install_script and "
+            "native_pkgbuild"
+        )
     arch_install_script(recipe)
-    arrays = {key: value for key, value in metadata.items() if key not in {"install_script", "native_pkgbuild"}}
+    arrays = {
+        key: value
+        for key, value in metadata.items()
+        if key not in {"install_script", "native_pkgbuild"}
+    }
     for key, values in arrays.items():
-        if not isinstance(values, list) or not all(isinstance(value, str) and value for value in values):
+        if not isinstance(values, list) or not all(
+            isinstance(value, str) and value for value in values
+        ):
             fail(f"outputs.arch.{key} must be a list of non-empty strings")
         if len(values) != len(set(values)):
             fail(f"outputs.arch.{key} must not repeat entries")
         if key == "backup":
             for value in values:
-                if (value.startswith("/") or any(part in {"", ".", ".."} for part in value.split("/"))
-                        or any(character.isspace() or ord(character) < 32 for character in value)
-                        or any(character in value for character in "*?[]\\")
-                        or value not in recipe["files"]["common"]):
+                if (
+                    value.startswith("/")
+                    or any(part in {"", ".", ".."} for part in value.split("/"))
+                    or any(character.isspace() or ord(character) < 32 for character in value)
+                    or any(character in value for character in "*?[]\\")
+                    or value not in recipe["files"]["common"]
+                ):
                     fail("outputs.arch.backup must name exact relative files in files.common")
     return arrays
 
@@ -896,7 +981,17 @@ def arch_metadata(recipe: dict) -> dict[str, list[str]]:
 def validate(recipe: dict, target: str | None = None) -> None:
     if recipe.get("schema") != 1:
         fail("schema must be 1")
-    for field in ("name", "version", "summary", "description", "license", "source", "build_system", "files", "targets"):
+    for field in (
+        "name",
+        "version",
+        "summary",
+        "description",
+        "license",
+        "source",
+        "build_system",
+        "files",
+        "targets",
+    ):
         if not recipe.get(field):
             fail(f"{field} is required")
     if not re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", str(recipe["name"])):
@@ -949,11 +1044,16 @@ def validate(recipe: dict, target: str | None = None) -> None:
     for source in source_entries(recipe)[1:]:
         unknown_targets = sorted(set(source.get("targets", [])) - set(requested))
         if unknown_targets:
-            fail(f"auxiliary source {source_filename(source, 0)} names target(s) {unknown_targets} the recipe does not enable")
+            fail(
+                f"auxiliary source {source_filename(source, 0)} names target(s) {unknown_targets} "
+                "the recipe does not enable"
+            )
     for dependency_kind in ("build", "runtime"):
         dependency_data = recipe.get("dependencies", {}).get(dependency_kind, {})
         capabilities = dependency_data.get("capabilities", [])
-        if not isinstance(capabilities, list) or not all(isinstance(item, str) for item in capabilities):
+        if not isinstance(capabilities, list) or not all(
+            isinstance(item, str) for item in capabilities
+        ):
             fail(f"dependencies.{dependency_kind}.capabilities must be a list of capability names")
         for requested_target in requested:
             resolve_capabilities(capabilities, requested_target)
@@ -972,13 +1072,28 @@ def validate(recipe: dict, target: str | None = None) -> None:
     validate_deb_packages(recipe)
     native_deb_source(recipe)
     native_arch_pkgbuild(recipe)
-    for item in recipe.get("install", {}).get("files", []) + recipe.get("install", {}).get("directories", []):
-        if not isinstance(item, dict) or not isinstance(item.get("source"), str) or not isinstance(item.get("destination"), str):
+    for item in recipe.get("install", {}).get("files", []) + recipe.get("install", {}).get(
+        "directories", []
+    ):
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("source"), str)
+            or not isinstance(item.get("destination"), str)
+        ):
             fail("install.files entries need source and destination")
-        if item["source"].startswith("/") or item["destination"].startswith("/") or ".." in Path(item["source"]).parts or ".." in Path(item["destination"]).parts:
+        if (
+            item["source"].startswith("/")
+            or item["destination"].startswith("/")
+            or ".." in Path(item["source"]).parts
+            or ".." in Path(item["destination"]).parts
+        ):
             fail("install.files paths must stay relative")
     for item in recipe.get("install", {}).get("generated_files", []):
-        if not isinstance(item, dict) or not isinstance(item.get("destination"), str) or not isinstance(item.get("content"), str):
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("destination"), str)
+            or not isinstance(item.get("content"), str)
+        ):
             fail("install.generated_files entries need destination and content")
         if item["destination"].startswith("/") or ".." in Path(item["destination"]).parts:
             fail("install.generated_files destinations must stay relative")
@@ -1015,13 +1130,17 @@ def rpm_build_lines(build_system: str, recipe: dict | None = None) -> tuple[str,
     if build_system == "cargo":
         return "%cargo_build", "%cargo_install"
     if build_system == "go":
-        return go_build_command(recipe or {}, "%{name}", "."), "install -Dm0755 %{name} %{buildroot}%{_bindir}/%{name}"
+        return go_build_command(
+            recipe or {}, "%{name}", "."
+        ), "install -Dm0755 %{name} %{buildroot}%{_bindir}/%{name}"
     if build_system == "data":
         return ":", ":"
     if build_system == "python":
         return "%pyproject_wheel", "%pyproject_install"
     if build_system == "custom":
-        return custom_commands(recipe or {}, "build"), custom_commands(recipe or {}, "install", "%{buildroot}")
+        return custom_commands(recipe or {}, "build"), custom_commands(
+            recipe or {}, "install", "%{buildroot}"
+        )
     options = " ".join(filter(None, [cmake_generator(recipe or {}), cmake_options(recipe or {})]))
     return f"%cmake {options}\n%cmake_build".rstrip(), "%cmake_install"
 
@@ -1104,9 +1223,14 @@ def alma_compiler_recipe_guard(recipe: dict) -> None:
             fail("Alma encoded Rust flags require measured compiler adapter")
         if re.search(r"(?:-march=|-mcpu=|target-cpu=|target-feature=|GOAMD64=)", value):
             fail("Alma recipe CPU overrides must be expressed by compiler policy")
-    material = json.dumps({key: value for key, value in build.items() if key != "environment"}, sort_keys=True)
+    material = json.dumps(
+        {key: value for key, value in build.items() if key != "environment"}, sort_keys=True
+    )
     material = re.sub(r'-mtls-dialect=gnu2(?=\s|["\\]|$)', '', material)
-    if re.search(r"(?:-march=|-mcpu=|target-cpu=|target-feature=|GOAMD64=|(?:CFLAGS|CXXFLAGS|RUSTFLAGS|CPPFLAGS|FCFLAGS|FFLAGS|CC|CXX|FC|CMAKE_C_FLAGS|CMAKE_CXX_FLAGS)\s*=|\s-m(?!no-|tune=|64)[a-zA-Z])", material):
+    if re.search(
+        r"(?:-march=|-mcpu=|target-cpu=|target-feature=|GOAMD64=|(?:CFLAGS|CXXFLAGS|RUSTFLAGS|CPPFLAGS|FCFLAGS|FFLAGS|CC|CXX|FC|CMAKE_C_FLAGS|CMAKE_CXX_FLAGS)\s*=|\s-m(?!no-|tune=|64)[a-zA-Z])",
+        material,
+    ):
         fail("Alma build commands/options may not override CPU policy")
 
 
@@ -1126,34 +1250,71 @@ def render_rpm(recipe: dict, target: str) -> dict[str, str]:
         workdir = build_option(recipe, "working_directory", ".")
         binary = build_option(recipe, "binary", recipe["name"])
         package = build_option(recipe, "go_package", ".")
-        build = f"{prepare + chr(10) if prepare else ''}cd {workdir}\n{with_build_environment(recipe, go_build_command(recipe, binary, package))}"
+        build = (
+            f"{prepare + chr(10) if prepare else ''}cd {workdir}\n"
+            f"{with_build_environment(recipe, go_build_command(recipe, binary, package))}"
+        )
         install = f"install -Dm0755 {workdir}/{binary} %{{buildroot}}%{{_bindir}}/{binary}"
     elif recipe["build_system"] == "cargo":
         workdir, cargo_package, binary = cargo_options(recipe)
         selector = f" --package {cargo_package}" if cargo_package else ""
-        environment = " ".join(filter(None, [build_environment(recipe), "CARGO_PROFILE_RELEASE_DEBUG=1"]))
+        environment = " ".join(
+            filter(None, [build_environment(recipe), "CARGO_PROFILE_RELEASE_DEBUG=1"])
+        )
         prelude = "\n".join(filter(None, [prepare_commands(recipe), cargo_config_commands(recipe)]))
-        build = f"cd {workdir}\n{prelude + chr(10) if prelude else ''}{environment} cargo build --release{cargo_lock_flag(recipe)}{cargo_build_flags(recipe)}{selector}"
-        install = f"install -Dm0755 {workdir}/target/release/{binary} %{{buildroot}}%{{_bindir}}/{binary}"
+        build = (
+            f"cd {workdir}\n{prelude + chr(10) if prelude else ''}{environment} cargo build "
+            f"--release{cargo_lock_flag(recipe)}{cargo_build_flags(recipe)}{selector}"
+        )
+        install = (
+            f"install -Dm0755 {workdir}/target/release/{binary} %{{buildroot}}%{{_bindir}}/{binary}"
+        )
     elif recipe["build_system"] == "custom":
-        build = "\n".join(filter(None, [prepare_commands(recipe), build_environment_exports(recipe), cargo_config_commands(recipe), custom_commands(recipe, "build", target=target)]))
+        build = "\n".join(
+            filter(
+                None,
+                [
+                    prepare_commands(recipe),
+                    build_environment_exports(recipe),
+                    cargo_config_commands(recipe),
+                    custom_commands(recipe, "build", target=target),
+                ],
+            )
+        )
         install = custom_commands(recipe, "install", "%{buildroot}", target)
     if alma_environment is not None:
         policy = (ROOT / "scripts/alma-compiler-policy.sh").read_text().replace("%", "%%")
-        build = "\n".join(filter(None, ["%set_build_flags", alma_environment,
-            "export TUNAOS_COMPILER_EVIDENCE_DIR=\"${TUNAOS_COMPILER_EVIDENCE_DIR:-%{_builddir}/tunaos-compiler-evidence}\"",
-            policy, "tunaos_alma_compiler_policy %{_target_cpu}", build]))
+        build = "\n".join(
+            filter(
+                None,
+                [
+                    "%set_build_flags",
+                    alma_environment,
+                    "export "
+                    "TUNAOS_COMPILER_EVIDENCE_DIR=\"${TUNAOS_COMPILER_EVIDENCE_DIR:-%{_builddir}/tunaos-compiler-evidence}\"",
+                    policy,
+                    "tunaos_alma_compiler_policy %{_target_cpu}",
+                    build,
+                ],
+            )
+        )
     requires = "\n".join(f"BuildRequires: {dep}" for dep in target_dependencies(recipe, target))
-    runtime_requires = "\n".join(f"Requires:       {dep}" for dep in target_runtime_dependencies(recipe, target))
+    runtime_requires = "\n".join(
+        f"Requires:       {dep}" for dep in target_runtime_dependencies(recipe, target)
+    )
     provides = "\n".join(f"Provides:       {dep}" for dep in provides_entries(recipe))
     rpm_output = recipe.get("outputs", {}).get("rpm", {})
-    files = "\n".join(f"/{path.lstrip('/')}" for path in rpm_output.get("files", recipe["files"]["common"]))
+    files = "\n".join(
+        f"/{path.lstrip('/')}" for path in rpm_output.get("files", recipe["files"]["common"])
+    )
     subpackage_definitions = "\n".join(
         rpm_subpackage_block(subpackage)
         for subpackage in rpm_output.get("subpackages", [])
     )
     subpackage_files = "\n".join(
-        f"%files {subpackage['name']}\n" + "\n".join(f"/{path.lstrip('/')}" for path in subpackage["files"]) + "\n"
+        f"%files {subpackage['name']}\n"
+        + "\n".join(f"/{path.lstrip('/')}" for path in subpackage["files"])
+        + "\n"
         for subpackage in rpm_output.get("subpackages", [])
     )
     source_directory = recipe["source"].get("directory", "%{name}-%{version}")
@@ -1171,14 +1332,21 @@ def render_rpm(recipe: dict, target: str) -> dict[str, str]:
         unpack_auxiliary = "\n".join(
             (
                 f"mkdir -p {shlex.quote(source['destination'])}\n"
-                f"tar --extract --file %{{SOURCE{index}}} --strip-components={source.get('strip_components', 1)} --directory {shlex.quote(source['destination'])}"
+                f"tar --extract --file %{{SOURCE{index}}} "
+                f"--strip-components={source.get('strip_components', 1)} --directory "
+                f"{shlex.quote(source['destination'])}"
                 if source.get("extract", True)
                 else f"install -Dm0644 %{{SOURCE{index}}} {shlex.quote(source['destination'])}"
             )
             for index, source in enumerate(auxiliary_sources, start=1)
         )
         prep = f"{prep}\n{unpack_auxiliary}"
-    extra_install = "\n".join(filter(None, [install_commands(recipe, "%{buildroot}"), install_directories(recipe, "%{buildroot}")]))
+    extra_install = "\n".join(
+        filter(
+            None,
+            [install_commands(recipe, "%{buildroot}"), install_directories(recipe, "%{buildroot}")],
+        )
+    )
     # Tideforge's Go and data renderers do not produce RPM-compatible
     # debug-source payloads, and custom builds compile through opaque upstream
     # tooling (e.g. `just`/`cargo build --release`) that tideforge cannot force
@@ -1186,7 +1354,9 @@ def render_rpm(recipe: dict, target: str) -> dict[str, str]:
     # rpmbuild with "Empty %files file debugsourcefiles.list". Cargo builds
     # retain debuginfo so native RPM debug packages can be generated normally.
     rpm_preamble = ""
-    if recipe["build_system"] in {"go", "data", "custom", "python"} or not debug_package_enabled(recipe):
+    if recipe["build_system"] in {"go", "data", "custom", "python"} or not debug_package_enabled(
+        recipe
+    ):
         rpm_preamble = "%global debug_package %{nil}\n"
     # openSUSE derives the CMake generator FROM %__builder rather than from
     # anything the spec passes: its %cmake emits -G"Unix Makefiles" unless
@@ -1210,7 +1380,10 @@ def render_rpm(recipe: dict, target: str) -> dict[str, str]:
     if recipe["build_system"] == "cmake" and cmake_generator(recipe):
         rpm_preamble += "%global __builder %__ninja\n"
     ldconfig_scriptlets = rpm_ldconfig_scriptlets(recipe)
-    auxiliary_sources_str = "".join(f"Source{index}:        {rpm_source_field(source, index)}\n" for index, source in enumerate(auxiliary_sources, start=1))
+    auxiliary_sources_str = "".join(
+        f"Source{index}:        {rpm_source_field(source, index)}\n"
+        for index, source in enumerate(auxiliary_sources, start=1)
+    )
     spec = f"""{rpm_preamble}Name:           {recipe['name']}
 Version:        {recipe['version']}
 Release:        {recipe.get('release', 1)}%{{?dist}}
@@ -1279,7 +1452,17 @@ def render_deb(recipe: dict, target: str) -> dict[str, str]:
         if dependency.split("(")[0].strip() != "debhelper-compat"
     )
     deb_output = recipe.get("outputs", {}).get("deb", {})
-    binary_packages = deb_output.get("packages", [{"name": recipe["name"], "summary": recipe["summary"], "description": recipe["description"], "files": recipe["files"]["common"]}])
+    binary_packages = deb_output.get(
+        "packages",
+        [
+            {
+                "name": recipe["name"],
+                "summary": recipe["summary"],
+                "description": recipe["description"],
+                "files": recipe["files"]["common"],
+            }
+        ],
+    )
     # A custom recipe that splits into several binary packages stages into
     # debian/tmp, as dh_auto_install does for a multi-package native build,
     # and the .install lists below carve that tree up between the packages
@@ -1310,7 +1493,12 @@ Rules-Requires-Root: no
 
 {package_stanzas}
 """
-    buildsystem = {"meson": "meson", "autotools": "autoconf", "cmake": "cmake", "python": "pybuild"}.get(recipe["build_system"])
+    buildsystem = {
+        "meson": "meson",
+        "autotools": "autoconf",
+        "cmake": "cmake",
+        "python": "pybuild",
+    }.get(recipe["build_system"])
     # debhelper's `cmake` buildsystem runs `make` in dh_auto_build regardless of
     # the generator. Passing -G Ninja through dh_auto_configure therefore wrote
     # build.ninja and then ran make against it, for every deb cell of a recipe
@@ -1329,12 +1517,34 @@ Rules-Requires-Root: no
     if recipe["build_system"] == "cargo":
         workdir, cargo_package, binary = cargo_options(recipe)
         selector = f" --package {cargo_package}" if cargo_package else ""
-        environment = " ".join(filter(None, [build_environment(recipe), "CARGO_PROFILE_RELEASE_DEBUG=1"]))
+        environment = " ".join(
+            filter(None, [build_environment(recipe), "CARGO_PROFILE_RELEASE_DEBUG=1"])
+        )
         prelude = "\n".join(filter(None, [prepare_commands(recipe), cargo_config_commands(recipe)]))
         prelude = "\n".join(f"\t{command}" for command in prelude.splitlines())
         if prelude:
             prelude += "\n"
-        rules = f"#!/usr/bin/make -f\n\n%:\n\tdh $@\n\n# dh_clean deletes *.orig as patch cruft, which strips Cargo.toml.orig out\n# of every vendored crate and breaks cargo checksum verification. This\n# override MUST NOT be the last target in the file: render_deb appends the\n# recipe's install.files commands onto whatever target comes last, and when\n# #207 put this at the end, niri and kairpods installed their session files\n# at CLEAN time and shipped binary-only debs (run 30698387751).\noverride_dh_clean:\n\tdh_clean -Xvendor/\n\n# dh_auto_clean auto-detects UPSTREAM build systems: cosmic-comp ships a\n# Makefile whose clean target deletes .cargo/ and vendor/, so the first\n# staged deb build lost its offline-source config between assembly and\n# cargo (run 30714289211; reproduced in a container -- rules clean left\n# .cargo GONE). Every deb build starts from a freshly assembled tree;\n# upstream clean targets must never run.\noverride_dh_auto_clean:\n\t:\n\noverride_dh_auto_build:\n\tcd {workdir} && :\n{prelude}\tcd {workdir} && {environment} cargo build --release{cargo_lock_flag(recipe)}{cargo_build_flags(recipe)}{selector}\n\noverride_dh_auto_install:\n\tinstall -Dm0755 {workdir}/target/release/{binary} debian/{recipe['name']}/usr/bin/{binary}\n\noverride_dh_dwz:\n\t:\n"
+        rules = (
+            "#!/usr/bin/make -f\n\n%:\n\tdh $@\n\n"
+            "# dh_clean deletes *.orig as patch cruft, which strips Cargo.toml.orig out\n"
+            "# of every vendored crate and breaks cargo checksum verification. This\n"
+            "# override MUST NOT be the last target in the file: render_deb appends the\n"
+            "# recipe's install.files commands onto whatever target comes last, and when\n"
+            "# #207 put this at the end, niri and kairpods installed their session files\n"
+            "# at CLEAN time and shipped binary-only debs (run 30698387751).\noverride_dh_clean:\n"
+            "\tdh_clean -Xvendor/\n\n"
+            "# dh_auto_clean auto-detects UPSTREAM build systems: cosmic-comp ships a\n"
+            "# Makefile whose clean target deletes .cargo/ and vendor/, so the first\n"
+            "# staged deb build lost its offline-source config between assembly and\n"
+            "# cargo (run 30714289211; reproduced in a container -- rules clean left\n"
+            "# .cargo GONE). Every deb build starts from a freshly assembled tree;\n"
+            "# upstream clean targets must never run.\noverride_dh_auto_clean:\n\t:\n\n"
+            f"override_dh_auto_build:\n\tcd {workdir} && :\n"
+            f"{prelude}\tcd {workdir} && {environment} cargo build "
+            f"--release{cargo_lock_flag(recipe)}{cargo_build_flags(recipe)}{selector}\n\n"
+            f"override_dh_auto_install:\n\tinstall -Dm0755 {workdir}/target/release/{binary} "
+            f"debian/{recipe['name']}/usr/bin/{binary}\n\noverride_dh_dwz:\n\t:\n"
+        )
     elif recipe["build_system"] == "custom":
         # Each step runs as ONE shell script, not as make recipe lines. Make
         # gives every recipe line its own shell and expands `$` itself, so the
@@ -1342,7 +1552,17 @@ Rules-Requires-Root: no
         # split cargo_config's multi-line printf into unterminated quotes, and
         # turned `$PWD`/`${CFLAGS:-}` into make variables. The RPM %build and
         # the PKGBUILD build() already run each step as one shell.
-        build = "\n".join(filter(None, [prepare_commands(recipe), build_environment_exports(recipe), cargo_config_commands(recipe), custom_commands(recipe, "build", target=target)]))
+        build = "\n".join(
+            filter(
+                None,
+                [
+                    prepare_commands(recipe),
+                    build_environment_exports(recipe),
+                    cargo_config_commands(recipe),
+                    custom_commands(recipe, "build", target=target),
+                ],
+            )
+        )
         # The staged tree is handed to the script as an absolute path, as
         # %{buildroot} and $pkgdir are on the other formats: `meson install
         # -C build` resolves a relative DESTDIR from the build directory and
@@ -1350,13 +1570,33 @@ Rules-Requires-Root: no
         # nothing.
         script_root = f'"$PWD"/{install_root}' if staged_split else install_root
         install = custom_commands(recipe, "install", script_root, target)
-        step_scripts = {"debian/tideforge-build.sh": f"set -e\n{build}\n", "debian/tideforge-install.sh": f"set -e\n{install}\n"}
+        step_scripts = {
+            "debian/tideforge-build.sh": f"set -e\n{build}\n",
+            "debian/tideforge-install.sh": f"set -e\n{install}\n",
+        }
         # --buildsystem=none: the recipe's scripts own configure, build, test
         # and install. Plain "dh $@" auto-detects upstream's build system, so
         # for gtk4-layer-shell (a meson.build at the root) dh_auto_configure
         # configured a second tree with upstream's defaults, and dh_auto_test
         # then ran meson's placeholder test that fails whenever -Dtests=false.
-        rules = "#!/usr/bin/make -f\n\n%:\n\tdh $@ --buildsystem=none\n\n# dh_clean deletes *.orig as patch cruft, which strips Cargo.toml.orig out\n# of every vendored crate and breaks cargo checksum verification. This\n# override MUST NOT be the last target in the file: render_deb appends the\n# recipe's install.files commands onto whatever target comes last, and when\n# #207 put this at the end, niri and kairpods installed their session files\n# at CLEAN time and shipped binary-only debs (run 30698387751).\noverride_dh_clean:\n\tdh_clean -Xvendor/\n\n# dh_auto_clean auto-detects UPSTREAM build systems: cosmic-comp ships a\n# Makefile whose clean target deletes .cargo/ and vendor/, so the first\n# staged deb build lost its offline-source config between assembly and\n# cargo (run 30714289211; reproduced in a container -- rules clean left\n# .cargo GONE). Every deb build starts from a freshly assembled tree;\n# upstream clean targets must never run.\noverride_dh_auto_clean:\n\t:\n\noverride_dh_auto_build:\n\tsh debian/tideforge-build.sh\n\noverride_dh_auto_install:\n\tsh debian/tideforge-install.sh\n"
+        rules = (
+            "#!/usr/bin/make -f\n\n%:\n\tdh $@ --buildsystem=none\n\n"
+            "# dh_clean deletes *.orig as patch cruft, which strips Cargo.toml.orig out\n"
+            "# of every vendored crate and breaks cargo checksum verification. This\n"
+            "# override MUST NOT be the last target in the file: render_deb appends the\n"
+            "# recipe's install.files commands onto whatever target comes last, and when\n"
+            "# #207 put this at the end, niri and kairpods installed their session files\n"
+            "# at CLEAN time and shipped binary-only debs (run 30698387751).\noverride_dh_clean:\n"
+            "\tdh_clean -Xvendor/\n\n"
+            "# dh_auto_clean auto-detects UPSTREAM build systems: cosmic-comp ships a\n"
+            "# Makefile whose clean target deletes .cargo/ and vendor/, so the first\n"
+            "# staged deb build lost its offline-source config between assembly and\n"
+            "# cargo (run 30714289211; reproduced in a container -- rules clean left\n"
+            "# .cargo GONE). Every deb build starts from a freshly assembled tree;\n"
+            "# upstream clean targets must never run.\noverride_dh_auto_clean:\n\t:\n\n"
+            "override_dh_auto_build:\n\tsh debian/tideforge-build.sh\n\noverride_dh_auto_install:\n"
+            "\tsh debian/tideforge-install.sh\n"
+        )
     elif recipe["build_system"] == "go":
         workdir = build_option(recipe, "working_directory", ".")
         binary = build_option(recipe, "binary", recipe["name"])
@@ -1365,7 +1605,14 @@ Rules-Requires-Root: no
         prelude = "\n".join(f"\t{command}" for command in prepare.splitlines())
         if prelude:
             prelude += "\n"
-        rules = f"#!/usr/bin/make -f\n\n%:\n\tdh $@\n\noverride_dh_auto_build:\n{prelude}\tcd {workdir} && {with_build_environment(recipe, go_build_command(recipe, binary, package))}\n\noverride_dh_auto_install:\n\tinstall -Dm0755 {workdir}/{binary} debian/{recipe['name']}/usr/bin/{binary}\n\noverride_dh_dwz:\n\t:\n"
+        rules = (
+            "#!/usr/bin/make -f\n\n%:\n\tdh $@\n\noverride_dh_auto_build:\n"
+            f"{prelude}\tcd {workdir} && "
+            f"{with_build_environment(recipe, go_build_command(recipe, binary, package))}\n\n"
+            "override_dh_auto_install:\n"
+            f"\tinstall -Dm0755 {workdir}/{binary} debian/{recipe['name']}/usr/bin/{binary}\n\n"
+            "override_dh_dwz:\n\t:\n"
+        )
     elif recipe["build_system"] == "data":
         # --buildsystem=none is load-bearing. A data recipe ships files straight
         # out of the tarball, but plain "dh $@" still AUTO-DETECTS a build system
@@ -1375,16 +1622,35 @@ Rules-Requires-Root: no
         # override — failing with "meson --version returned exit code 25". The
         # RPM path never hit this because it does not go through debhelper, so
         # the same recipe built on el10 and failed on debian/ubuntu.
-        rules = "#!/usr/bin/make -f\n\n%:\n\tdh $@ --buildsystem=none\n\noverride_dh_auto_build:\n\t:\n\noverride_dh_auto_install:\n\t:\n"
+        rules = (
+            "#!/usr/bin/make -f\n\n%:\n\tdh $@ --buildsystem=none\n\noverride_dh_auto_build:\n\t:\n"
+            "\noverride_dh_auto_install:\n\t:\n"
+        )
     else:
-        cmake_configure_options = [cmake_options(recipe)] if buildsystem == "cmake+ninja" else [cmake_generator(recipe), cmake_options(recipe)]
-        options = " ".join(filter(None, cmake_configure_options)) if recipe["build_system"] == "cmake" else meson_options(recipe) if recipe["build_system"] == "meson" else ""
+        cmake_configure_options = (
+            [cmake_options(recipe)]
+            if buildsystem == "cmake+ninja"
+            else [cmake_generator(recipe), cmake_options(recipe)]
+        )
+        options = (
+            " ".join(filter(None, cmake_configure_options))
+            if recipe["build_system"] == "cmake"
+            else meson_options(recipe)
+            if recipe["build_system"] == "meson"
+            else ""
+        )
         if options:
             configure = f"\noverride_dh_auto_configure:\n\tdh_auto_configure -- {options}\n"
         elif recipe["build_system"] == "autotools" and autoreconf_enabled(recipe):
-            configure = f"\noverride_dh_auto_configure:\n\tautoreconf -fi\n\tdh_auto_configure -- {configure_options(recipe)}\n"
+            configure = (
+                "\noverride_dh_auto_configure:\n\tautoreconf -fi\n"
+                f"\tdh_auto_configure -- {configure_options(recipe)}\n"
+            )
         elif recipe["build_system"] == "autotools" and configure_options(recipe):
-            configure = f"\noverride_dh_auto_configure:\n\tdh_auto_configure -- {configure_options(recipe)}\n"
+            configure = (
+                "\noverride_dh_auto_configure:\n"
+                f"\tdh_auto_configure -- {configure_options(recipe)}\n"
+            )
         else:
             configure = ""
         # #469 wired build.environment into the RPM autotools path only, so
@@ -1396,8 +1662,18 @@ Rules-Requires-Root: no
         # the generated Makefiles) and dh_auto_build alike.
         exports = make_environment_exports(recipe)
         preamble = f"{exports}\n\n" if exports else ""
-        rules = f"#!/usr/bin/make -f\n\n{preamble}%:\n\tdh $@ --buildsystem={buildsystem}\n{configure}"
-    extra_install = "\n".join(filter(None, [install_commands(recipe, install_root, make_escape=True), install_directories(recipe, install_root, exclude_generated_debian=True)]))
+        rules = (
+            f"#!/usr/bin/make -f\n\n{preamble}%:\n\tdh $@ --buildsystem={buildsystem}\n{configure}"
+        )
+    extra_install = "\n".join(
+        filter(
+            None,
+            [
+                install_commands(recipe, install_root, make_escape=True),
+                install_directories(recipe, install_root, exclude_generated_debian=True),
+            ],
+        )
+    )
     if extra_install:
         rules = rules.rstrip() + "\n\t" + extra_install.replace("\n", "\n\t") + "\n"
     # For native build systems debhelper auto-runs the upstream test suite via
@@ -1417,8 +1693,15 @@ Rules-Requires-Root: no
     # them), and Debian's answer is to not ship .la at all. Only autotools
     # uses libtool; the other build systems never emit them.
     if recipe["build_system"] == "autotools":
-        rules = rules.rstrip() + "\n\nexecute_after_dh_auto_install:\n\tfind debian -name '*.la' -delete\n"
-    changelog = f"{recipe['name']} ({recipe['version']}-{recipe.get('release', 1)}) {target}; urgency=medium\n\n  * Generated from package.yaml.\n\n -- TunaOS Package Factory <packages@tunaos.org>  Thu, 01 Jan 1970 00:00:00 +0000\n"
+        rules = (
+            rules.rstrip()
+            + "\n\nexecute_after_dh_auto_install:\n\tfind debian -name '*.la' -delete\n"
+        )
+    changelog = (
+        f"{recipe['name']} ({recipe['version']}-{recipe.get('release', 1)}) {target}; "
+        "urgency=medium\n\n  * Generated from package.yaml.\n\n"
+        " -- TunaOS Package Factory <packages@tunaos.org>  Thu, 01 Jan 1970 00:00:00 +0000\n"
+    )
     # DEP-5 machine-readable copyright, derived from the recipe. dh_installdocs
     # installs it into every binary package, which is what clears lintian's
     # no-copyright-file error on the generated debs. The full license text
@@ -1466,7 +1749,9 @@ License: {recipe['license']}
     )
     if not direct_install:
         for package in binary_packages:
-            rendered[f"debian/{package['name']}.install"] = "\n".join(package.get("files", recipe["files"]["common"])) + "\n"
+            rendered[f"debian/{package['name']}.install"] = (
+                "\n".join(package.get("files", recipe["files"]["common"])) + "\n"
+            )
     return rendered
 
 
@@ -1475,10 +1760,15 @@ def render_pkgbuild(recipe: dict, target: str) -> dict[str, str]:
     native = native_arch_pkgbuild(recipe)
     if native is not None:
         inputs = [{"path": native["path"]}, *native["files"]]
-        return {Path(item["path"]).name: (ROOT / item["path"]).read_bytes().decode("utf-8") for item in inputs}
+        return {
+            Path(item["path"]).name: (ROOT / item["path"]).read_bytes().decode("utf-8")
+            for item in inputs
+        }
     source_directory = recipe["source"].get("directory", f"{recipe['name']}-{recipe['version']}")
     makedepends = " ".join(f"'{dependency}'" for dependency in target_dependencies(recipe, target))
-    depends = " ".join(f"'{dependency}'" for dependency in target_runtime_dependencies(recipe, target))
+    depends = " ".join(
+        f"'{dependency}'" for dependency in target_runtime_dependencies(recipe, target)
+    )
     provides = " ".join(f"'{dependency}'" for dependency in provides_entries(recipe))
     native_metadata = "\n".join(
         f"{key}=({' '.join(shlex.quote(value) for value in values)})"
@@ -1492,8 +1782,12 @@ def render_pkgbuild(recipe: dict, target: str) -> dict[str, str]:
     if recipe["build_system"] == "cargo":
         workdir, cargo_package, binary = cargo_options(recipe)
         selector = f" --package {cargo_package}" if cargo_package else ""
-        environment = " ".join(filter(None, [build_environment(recipe), "CARGO_PROFILE_RELEASE_DEBUG=1"]))
-        prelude = "\n  ".join(filter(None, [prepare_commands(recipe), cargo_config_commands(recipe)]))
+        environment = " ".join(
+            filter(None, [build_environment(recipe), "CARGO_PROFILE_RELEASE_DEBUG=1"])
+        )
+        prelude = "\n  ".join(
+            filter(None, [prepare_commands(recipe), cargo_config_commands(recipe)])
+        )
         # Arch's makepkg enables LTO by default. A Rust crate that compiles C via
         # the cc crate (niri's libspa-sys PipeWire bindings, for example) then
         # emits pure thin-LTO bitcode whose wrapper symbols vanish at the final
@@ -1502,14 +1796,21 @@ def render_pkgbuild(recipe: dict, target: str) -> dict[str, str]:
         # those symbols resolve. Inert for pure-Rust crates. Arch's own niri
         # PKGBUILD applies the identical flag.
         cflags = "CFLAGS+=(' -ffat-lto-objects')"
-        build = f"cd {workdir}\n  {prelude + chr(10) + '  ' if prelude else ''}{cflags}\n  {environment} cargo build --release{cargo_lock_flag(recipe)}{cargo_build_flags(recipe)}{selector}"
+        build = (
+            f"cd {workdir}\n  {prelude + chr(10) + '  ' if prelude else ''}{cflags}\n"
+            f"  {environment} cargo build "
+            f"--release{cargo_lock_flag(recipe)}{cargo_build_flags(recipe)}{selector}"
+        )
         install = f"install -Dm0755 {workdir}/target/release/{binary} \"$pkgdir/usr/bin/{binary}\""
     elif recipe["build_system"] == "go":
         workdir = build_option(recipe, "working_directory", ".")
         binary = build_option(recipe, "binary", recipe["name"])
         package = build_option(recipe, "go_package", ".")
         prepare = prepare_commands(recipe)
-        build = f"{prepare + chr(10) if prepare else ''}cd {workdir}\n  {with_build_environment(recipe, go_build_command(recipe, binary, package))}"
+        build = (
+            f"{prepare + chr(10) if prepare else ''}cd {workdir}\n"
+            f"  {with_build_environment(recipe, go_build_command(recipe, binary, package))}"
+        )
         install = f"install -Dm0755 {workdir}/{binary} \"$pkgdir/usr/bin/{binary}\""
     elif recipe["build_system"] == "data":
         build = ":"
@@ -1518,7 +1819,17 @@ def render_pkgbuild(recipe: dict, target: str) -> dict[str, str]:
         build = "python -m build --wheel --no-isolation"
         install = 'python -m installer --destdir="$pkgdir" dist/*.whl'
     elif recipe["build_system"] == "custom":
-        build = "\n  ".join(filter(None, [prepare_commands(recipe), build_environment_exports(recipe), cargo_config_commands(recipe), custom_commands(recipe, "build", target=target)]))
+        build = "\n  ".join(
+            filter(
+                None,
+                [
+                    prepare_commands(recipe),
+                    build_environment_exports(recipe),
+                    cargo_config_commands(recipe),
+                    custom_commands(recipe, "build", target=target),
+                ],
+            )
+        )
         install = custom_commands(recipe, "install", "$pkgdir", target)
     elif recipe["build_system"] == "meson":
         build = f"arch-meson build {meson_options(recipe)}\n  meson compile -C build".rstrip()
@@ -1534,9 +1845,13 @@ def render_pkgbuild(recipe: dict, target: str) -> dict[str, str]:
         install = "make DESTDIR=\"$pkgdir\" install"
     else:
         options = " ".join(filter(None, [cmake_generator(recipe), cmake_options(recipe)]))
-        build = f"cmake -B build -S . -DCMAKE_INSTALL_PREFIX=/usr {options}\n  cmake --build build".rstrip()
+        build = (
+            f"cmake -B build -S . -DCMAKE_INSTALL_PREFIX=/usr {options}\n  cmake --build build"
+        ).rstrip()
         install = "DESTDIR=\"$pkgdir\" cmake --install build"
-    extra_install = "\n".join(filter(None, [install_commands(recipe, "$pkgdir"), install_directories(recipe, "$pkgdir")]))
+    extra_install = "\n".join(
+        filter(None, [install_commands(recipe, "$pkgdir"), install_directories(recipe, "$pkgdir")])
+    )
     if extra_install:
         install = f"{install}\n  {extra_install.replace(chr(10), chr(10) + '  ')}"
     source_lines = "\n".join(
@@ -1545,9 +1860,15 @@ def render_pkgbuild(recipe: dict, target: str) -> dict[str, str]:
     checksum_lines = "\n".join(f"  '{item['sha256']}'" for item in sources)
     auxiliary_prepare = "\n  ".join(
         (
-            f"mkdir -p {shlex.quote(item['destination'])}\n  tar --extract --file \"$srcdir/{source_filename(item, index)}\" --strip-components={item.get('strip_components', 1)} --directory {shlex.quote(item['destination'])}"
+            f"mkdir -p {shlex.quote(item['destination'])}\n"
+            f"  tar --extract --file \"$srcdir/{source_filename(item, index)}\" "
+            f"--strip-components={item.get('strip_components', 1)} --directory "
+            f"{shlex.quote(item['destination'])}"
             if item.get("extract", True)
-            else f"install -Dm0644 \"$srcdir/{source_filename(item, index)}\" {shlex.quote(item['destination'])}"
+            else (
+                f"install -Dm0644 \"$srcdir/{source_filename(item, index)}\" "
+                f"{shlex.quote(item['destination'])}"
+            )
         )
         for index, item in enumerate(sources[1:], start=1)
     )
@@ -1773,7 +2094,17 @@ def main() -> None:
     if args.command == "validate":
         print(f"{args.recipe}: valid")
     elif args.command == "plan":
-        print(json.dumps({"package": recipe["name"], "target": target, "build_dependencies": target_dependencies(recipe, target), "format": load_targets()[target]["format"]}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "package": recipe["name"],
+                    "target": target,
+                    "build_dependencies": target_dependencies(recipe, target),
+                    "format": load_targets()[target]["format"],
+                },
+                indent=2,
+            )
+        )
     elif args.command == "verify":
         value = verify_metadata(recipe, target).get(args.field)
         if not value or not str(value).strip():
