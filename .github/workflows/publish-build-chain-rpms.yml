@@ -727,7 +727,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Install cosign
         if: ${{ !inputs.dry_run }}
-        uses: sigstore/cosign-installer@v4.1.3
+        uses: sigstore/cosign-installer@v4.1.4
       - name: Sign the published image
         if: ${{ !inputs.dry_run }}
         env:
@@ -845,7 +845,7 @@ jobs:
           printf '[storage]\ndriver = "overlay"\ngraphroot = "%s/containers"\nrunroot = "%s/podman-run"\n' "$work" "$RUNNER_TEMP" > "$RUNNER_TEMP/storage.conf"
           echo "CONTAINERS_STORAGE_CONF=$RUNNER_TEMP/storage.conf" >> "$GITHUB_ENV"
       - uses: $/.github/actions/install-oras
-      - uses: sigstore/cosign-installer@v4.1.3
+      - uses: sigstore/cosign-installer@v4.1.4
       - name: Registry authentication
         env:
           GH_TOKEN: ${{ github.token }}
