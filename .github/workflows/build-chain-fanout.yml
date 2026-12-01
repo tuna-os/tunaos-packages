@@ -329,7 +329,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: pip install --disable-pip-version-check PyYAML
+      - run: pip install --disable-pip-version-check -r requirements-publish.txt
       - name: Install tooling
         run: |
           sudo apt-get update -q
