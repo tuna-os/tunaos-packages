@@ -72,6 +72,7 @@ jobs:
             extends: default
             ignore: |
               src/
+              wolfi/
             rules:
               line-length: disable
               document-start: disable
@@ -92,6 +93,7 @@ jobs:
           severity: warning
           format: tty
           ignore_paths: >
+            wolfi
             src/deps
             src/gnome-49
             src/gnome-50

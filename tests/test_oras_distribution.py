@@ -30,7 +30,8 @@ def tree(tmp_path):
 
 
 @pytest.mark.parametrize('fmt,target', [('rpm', 'gnome50-el10'), ('rpm', 'opensuse'),
-                                      ('deb', 'debian'), ('arch', 'arch'), ('gentoo', 'gentoo')])
+                                      ('deb', 'debian'), ('arch', 'arch'), ('gentoo', 'gentoo'),
+                                      ('apk', 'wolfi')])
 @pytest.mark.parametrize('arch', ['x86_64', 'aarch64'])
 def test_all_formats_and_architectures_roundtrip(tree, tmp_path, fmt, target, arch):
     selected = d.scope(fmt, target, arch)

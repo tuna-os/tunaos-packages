@@ -1,0 +1,10 @@
+wolfi/ in tuna-os/tunaos-packages
+
+Some recipes here are derived from Construct (https://github.com/Construct-Linux/os),
+Copyright the Construct authors, licensed under the Apache License, Version 2.0.
+This repository is under the same license (LICENSE at the top). A derived recipe names the Construct file
+and commit it comes from in its first lines, and says what was changed.
+
+Derived recipes:
+  recipes/ostree.yaml   Construct recipes/ostree.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+

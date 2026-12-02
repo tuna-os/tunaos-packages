@@ -1,0 +1,121 @@
+name: Wolfi recipes
+
+# Builds and tests the melange recipes in wolfi/ (tunaOS#5345). Publishes nothing:
+# wolfi-publish.yml pushes the repository, and only on workflow_dispatch.
+#
+# Path-filtered to wolfi/, and not a required check: the RPM workflows and this one do not
+# block each other. lint.yml leaves wolfi/ to the lint job here.
+on:
+  pull_request:
+    paths:
+      - 'wolfi/**'
+      - 'tests/test_wolfi_scripts.py'
+      - '.github/workflows/wolfi-recipes.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'wolfi/**'
+      - 'tests/test_wolfi_scripts.py'
+      - '.github/workflows/wolfi-recipes.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: pytest
+        run: python3 -m pip install --quiet pyyaml pytest && python3 -m pytest -q tests/test_wolfi_scripts.py
+      - name: yamllint and shellcheck
+        run: |
+          python3 -m pip install --quiet yamllint
+          yamllint -d '{extends: default, rules: {line-length: disable, document-start: disable, truthy: disable, comments: disable, comments-indentation: disable}}' wolfi
+          shellcheck --severity=warning wolfi/scripts/*.sh
+
+  build:
+    name: Build and test recipes
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Choose recipes
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pyyaml
+          case "$EVENT" in
+          pull_request) base=$PR_BASE ;;
+          push) base=$PUSH_BASE ;;
+          *) base= ;;
+          esac
+          # A change outside wolfi/recipes/ (scripts, this workflow) can break any recipe, so it
+          # builds them all. A recipe-only change builds it and every recipe that needs it.
+          # No change under those paths builds nothing.
+          mode=--all
+          if [[ -n $base && $base != 0000000000000000000000000000000000000000 ]]; then
+            mapfile -t changed < <(git diff --name-only "$base" HEAD -- wolfi .github/workflows/wolfi-recipes.yml)
+            if ((${#changed[@]} == 0)); then
+              mode=none
+            elif ! printf '%s\n' "${changed[@]}" | grep -qv '^wolfi/recipes/'; then
+              mode="--changed $(printf '%s\n' "${changed[@]}" | grep '\.yaml$' | tr '\n' ' ')"
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          # shellcheck disable=SC2086  # the --changed list is a word list
+          [[ $mode == none ]] || echo "Recipes: $(python3 wolfi/scripts/order.py ${mode#--all} | tr '\n' ' ')"
+      - name: Free runner disk
+        if: steps.plan.outputs.mode != 'none'
+        # The kernel's build tree with BTF debug info is over 20 GB.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo docker image prune -af >/dev/null
+          df -h /
+      - name: Wolfi recipes
+        if: steps.plan.outputs.mode != 'none'
+        env:
+          CONTAINER: docker
+          MODE: ${{ steps.plan.outputs.mode }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086  # MODE is a flag and a list of recipe paths
+          wolfi/scripts/build.sh $MODE
+      - name: Install every built package into wolfi-base
+        if: steps.plan.outputs.mode != 'none'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(wolfi/packages/x86_64/*.apk)
+          ((${#apks[@]})) || { echo "no packages built"; exit 0; }
+          names=$(for a in "${apks[@]}"; do tar -xzOf "$a" .PKGINFO 2>/dev/null | sed -n 's/^pkgname = //p'; done | sort -u | tr '\n' ' ')
+          echo "Installing: $names"
+          # wolfi-base pinned by digest (tunaOS#462: no mutable base tags).
+          # shellcheck disable=SC2086  # names is a word list
+          docker run --rm -v "$PWD/wolfi:/w:ro" cgr.dev/chainguard/wolfi-base:latest@sha256:88a20e2d017bd20cdc0cb3910de603e7bea9512a6c351a8dd3c9df212ab03d73 sh -euc \
+            "cp /w/melange.rsa.pub /etc/apk/keys/ && apk add --no-cache --repository /w/packages $names"
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() && steps.plan.outputs.mode != 'none' }}
+        with:
+          name: wolfi-packages-x86_64
+          path: |
+            wolfi/packages/x86_64/*.apk
+            wolfi/logs/*.log
+          retention-days: 7

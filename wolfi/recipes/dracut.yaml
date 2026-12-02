@@ -1,0 +1,59 @@
+# dracut-ng: Wolfi has no dracut (only cryptsetup-dracut, a module for it). bootc's composefs
+# backend mounts the root with its dracut module (51bootc), so a bootc image on Wolfi needs it.
+package:
+  name: dracut
+  version: "113"
+  epoch: 0
+  description: Initramfs generator using udev
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - bash
+      - coreutils
+      - cpio
+      - findutils
+      - gawk
+      - grep
+      - kmod
+      - procps
+      - sed
+      - systemd
+      - util-linux
+      - xz
+      - zstd
+
+environment:
+  contents:
+    packages:
+      - bash
+      - build-base
+      - busybox
+      - kmod-dev
+      - pkgconf
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/dracut-ng/dracut/archive/refs/tags/${{package.version}}.tar.gz
+      expected-sha256: a476ed20c8675ab6fd760a8210b2393afca0321d411747f3976f54fbb4b436b3
+
+  - runs: |
+      ./configure --prefix=/usr --sysconfdir=/etc --libdir=/usr/lib \
+        --sbindir=/usr/bin --bindir=/usr/bin \
+        --systemdsystemunitdir=/usr/lib/systemd/system --disable-documentation
+      make -j$(nproc) enable_documentation=no
+      make install DESTDIR="${{targets.destdir}}" enable_documentation=no
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        # melange's test pod needs a shell; the package under test brings nothing else.
+        - busybox
+  pipeline:
+    - runs: |
+        dracut --version 2>&1 | grep -F "${{package.version}}"
+        test -d /usr/lib/dracut/modules.d/10systemd

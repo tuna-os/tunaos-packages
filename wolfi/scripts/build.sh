@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Build wolfi/recipes into wolfi/packages/<arch>, a local apk repository on top of Wolfi.
+#
+#   wolfi/scripts/build.sh bootc            one recipe (its in-repo dependencies must be built)
+#   wolfi/scripts/build.sh --all            every recipe, dependencies first (scripts/order.py)
+#   wolfi/scripts/build.sh --changed FILE…  changed recipes and every recipe that needs them
+#
+# melange runs in a container (podman, or docker when CONTAINER=docker) with bubblewrap inside,
+# which needs --privileged. The signing key is wolfi/melange.rsa, made on first use and never
+# committed: a PR build signs with a throwaway key, and the publish workflow makes its own and
+# ships the public half inside the repository it pushes (consumers pin that by digest).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+CONTAINER="${CONTAINER:-podman}"
+ARCH="${ARCH:-x86_64}"
+# melange v0.x, pinned by digest (the same digest Construct-Linux/os builds with).
+MELANGE="cgr.dev/chainguard/melange@sha256:3285b57ff3d6f241993f181c1cb154a590ec3ade8c3f6d987686b42693d27afe"
+WOLFI=(--repository-append https://packages.wolfi.dev/os --keyring-append https://packages.wolfi.dev/os/wolfi-signing.rsa.pub)
+SUDO=()
+[[ $CONTAINER == podman && $(id -u) != 0 ]] && SUDO=(sudo)
+run() { "${SUDO[@]}" "$CONTAINER" run --rm -v "$PWD:/work" -w /work "$@"; }
+
+case "${1:-}" in
+--all) mapfile -t names < <(python3 scripts/order.py) ;;
+--changed) shift; mapfile -t names < <(python3 scripts/order.py --changed "$@") ;;
+'' | -h | --help) sed -n 2,11p "$0"; exit 2 ;;
+*) names=("$@") ;;
+esac
+((${#names[@]})) || { echo "nothing to build"; exit 0; }
+
+mkdir -p "packages/$ARCH" .cache/apk logs
+[[ -f melange.rsa ]] || run "$MELANGE" keygen melange.rsa
+
+for name in "${names[@]}"; do
+	[[ -f recipes/$name.yaml ]] || { echo "no recipe: $name" >&2; exit 1; }
+	local_repo=()
+	[[ -f packages/$ARCH/APKINDEX.tar.gz ]] &&
+		local_repo=(--repository-append /work/packages --keyring-append /work/melange.rsa.pub)
+	echo "::group::melange build $name"
+	run --privileged "$MELANGE" build "recipes/$name.yaml" --arch "$ARCH" --runner bubblewrap \
+		--signing-key melange.rsa "${WOLFI[@]}" "${local_repo[@]}" \
+		--out-dir /work/packages --apk-cache-dir /work/.cache/apk 2>&1 | tee "logs/$name.log"
+	echo "::endgroup::"
+	echo "::group::melange test $name"
+	run --privileged "$MELANGE" test "recipes/$name.yaml" --arch "$ARCH" --runner bubblewrap \
+		"${WOLFI[@]}" --repository-append /work/packages --keyring-append /work/melange.rsa.pub \
+		--apk-cache-dir /work/.cache/apk 2>&1 | tee -a "logs/$name.log"
+	echo "::endgroup::"
+done
+"${SUDO[@]}" chown -R "$(id -u):$(id -g)" packages logs .cache melange.rsa melange.rsa.pub 2>/dev/null || true
+ls -l "packages/$ARCH"
