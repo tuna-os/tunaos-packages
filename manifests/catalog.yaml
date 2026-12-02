@@ -3893,6 +3893,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: granite
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: granite
+    upstream:
+      distgit: granite
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: graphene
     family: hummingbird-desktops
     packaging:

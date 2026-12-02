@@ -516,6 +516,7 @@
           "gnome-icon-theme",
           "gnome-system-monitor",
           "gpsd",
+          "granite",
           "gspell",
           "gssdp",
           "gstreamer1-plugins-base",
@@ -4522,6 +4523,7 @@
         "gnome-keyring-pam",
         "gobject-introspection",
         "gpsd-libs",
+        "granite",
         "graphene",
         "greetd",
         "gsm",
@@ -4779,7 +4781,7 @@
           "mesa"
         ]
       ],
-      "closure_binary_packages": 299,
+      "closure_binary_packages": 300,
       "roots": [
         "niri",
         "quickshell",
@@ -4806,7 +4808,8 @@
         "pavucontrol",
         "gnome-keyring",
         "gnome-keyring-pam",
-        "nautilus"
+        "nautilus",
+        "granite"
       ],
       "roots_absent_from_reference": [
         "dms-greeter"
@@ -4839,7 +4842,8 @@
         "pavucontrol",
         "gnome-keyring",
         "gnome-keyring-pam",
-        "nautilus"
+        "nautilus",
+        "granite"
       ],
       "source_packages_to_build": [
         "DankMaterialShell",
@@ -4888,6 +4892,7 @@
         "gnome-keyring",
         "gobject-introspection",
         "gpsd",
+        "granite",
         "graphene",
         "greetd",
         "gsm",
@@ -5331,6 +5336,7 @@
             "blueman",
             "gcr3",
             "gpsd",
+            "granite",
             "gstreamer1-plugins-base",
             "gtk-layer-shell",
             "gtkmm3.0",
