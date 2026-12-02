@@ -8,3 +8,6 @@ and commit it comes from in its first lines, and says what was changed.
 Derived recipes:
   recipes/ostree.yaml   Construct recipes/ostree.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/plymouth.yaml Construct recipes/plymouth.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/networkmanager.yaml Construct recipes/networkmanager.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libndp.yaml Construct recipes/libndp.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libgudev.yaml Construct recipes/libgudev.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
