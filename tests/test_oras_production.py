@@ -33,13 +33,44 @@ def test_workflow_separates_legacy_and_opt_in_paths():
     trigger = doc.get('on', doc.get(True))
     assert trigger['workflow_dispatch']['inputs']['distribution']['default'] == 'r2'
     assert doc['concurrency'] == {'group': 'publish-rpms', 'cancel-in-progress': False}
-    assert "inputs.distribution != 'oras'" in doc['jobs']['publish']['if']
-    assert "inputs.distribution != 'oras'" in doc['jobs']['verify']['if']
+    # R2 only on an explicit r2 dispatch; neither ORAS transport reaches it.
+    assert "inputs.distribution == 'r2'" in doc['jobs']['publish']['if']
+    assert "inputs.distribution == 'r2'" in doc['jobs']['verify']['if']
     production = doc['jobs']['publish-oras']
     assert "inputs.distribution == 'oras'" in production['if']
     assert 'secrets.R2' not in str(production) and 'rclone' not in str(production)
     assert production['strategy']['max-parallel'] == 1
     assert 'validate-oras-admission.py' in str(doc['jobs']['plan'])
+    bootstrap = doc['jobs']['bootstrap-oras']
+    assert "inputs.distribution == 'oras-bootstrap'" in bootstrap['if']
+    assert 'secrets.R2' not in str(bootstrap) and 'rclone' not in str(bootstrap)
+    assert bootstrap['strategy']['max-parallel'] == 1
+    assert "inputs.distribution != 'oras-bootstrap'" in doc['jobs']['build']['if']
+
+
+def test_bootstrap_admission_is_one_admitted_cell_without_a_seed():
+    a.validate(['cell'], 'oras-bootstrap', 'true', ['cell'], {})
+    for args in [(['cell'], 'oras-bootstrap', '', ['cell'], {}),
+                 (['cell'], 'oras-bootstrap', 'true', [], {}),
+                 (['cell', 'other'], 'oras-bootstrap', 'true', ['cell', 'other'], {}),
+                 (['cell'], 'oras-bootstrap', 'true', ['cell'], {'cell': SEED})]:
+        with pytest.raises(ValueError):
+            a.validate(*args)
+
+
+def test_the_bootstrap_seeds_once_and_never_replaces_a_seed():
+    text = (ROOT / 'scripts/bootstrap-oras-rpm-seed.sh').read_text()
+    assert text.count('tag_absent') >= 3, 'checked before any work and again before tagging'
+    assert text.index('cosign sign') < text.index('oras_distribution.py pull')
+    assert text.index('diff -qr') < text.index('oras tag "$ref" "$CELL"')
+    assert '--metadata-layer' in text and 'select-current-rpms.py select' in text
+    assert 'rclone' not in text and 'secrets.R2' not in text
+
+
+def test_the_lane_replaces_what_it_rebuilt_and_leads_with_metadata():
+    text = (ROOT / 'scripts/publish-oras-rpm.sh').read_text()
+    assert text.index('select-current-rpms.py prune') < text.index('publish-rpm-wave.sh')
+    assert '--metadata-layer' in text
 
 
 def test_immutable_verified_publish_precedes_channel_advancement():

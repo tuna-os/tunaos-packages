@@ -94,32 +94,14 @@ def layer_limit(value=None):
     raise ValueError(f'layer size limit must be a positive integer of bytes, got {value!r}')
 
 
-def prepare(repository, layout, selected, max_layer_bytes=None):
-    """Make a single-layer scratch image; native metadata/signatures stay intact."""
-    limit = layer_limit(max_layer_bytes)
-    repository = repository.resolve()
-    if not repository.is_dir() or layout.exists():
-        raise ValueError('repository must exist and layout must be new')
-    paths = sorted(repository.rglob('*'))
-    if not any(p.is_file() for p in paths):
-        raise ValueError('empty repository')
-    # Normalize safe symlinks (e.g. Arch database aliases) to regular files.
-    # Never follow a directory symlink or a link outside this repository.
-    for path in paths:
-        if path.is_symlink():
-            if not path.resolve().is_relative_to(repository) or not path.resolve().is_file():
-                raise ValueError('unsafe repository symlink')
-        elif not path.is_file() and not path.is_dir():
-            raise ValueError('special files are not repository content')
-    entries = []
+METADATA_DIR = 'repodata'
+
+
+def _preflight(entries, limit):
+    """Serialized tar size of entries, refused above the layer size policy."""
     tar_bytes = 0
-    for path in paths:
-        if not path.is_file():
-            continue
-        info = tarfile.TarInfo('repository/' + path.relative_to(repository).as_posix())
-        snapshot = path.stat()
-        info.size = snapshot.st_size
-        info.mode = 0o644
+    serialized = ((1024 + 10239) // 10240) * 10240
+    for _, info, _ in entries:
         # Include extended PAX headers, file padding, end markers and record padding.
         tar_bytes += len(info.tobuf(format=tarfile.PAX_FORMAT))
         tar_bytes += ((info.size + 511) // 512) * 512
@@ -132,18 +114,12 @@ def prepare(repository, layout, selected, max_layer_bytes=None):
                 '19,508,954,174-byte layer for hummingbird-aarch64. Qualify the upload, then '
                 f'raise the limit with --max-layer-bytes or {MAX_LAYER_ENV}, '
                 'or split the transport')
-        entries.append((path, info, snapshot))
-    if not entries:
-        raise ValueError('empty repository after size preflight')
-    # Stat timestamps can remain unchanged after a same-size write.
-    content_digests = {}
-    for path, info, _ in entries:
-        with path.open('rb') as source:
-            content_digests[info.name] = hashlib.file_digest(source, 'sha256').digest()
-    layout.mkdir(parents=True)
-    (layout / 'blobs' / 'sha256').mkdir(parents=True)
-    # Write one tar copy only after the complete size preflight succeeds.
-    layer_path = layout / 'layer.tmp'
+    return serialized
+
+
+def _write_layer(layout, entries, serialized, content_digests, name):
+    """Write one uncompressed tar layer of entries into the layout; return its descriptor."""
+    layer_path = layout / f'{name}.tmp'
     with tarfile.open(layer_path, mode='w', format=tarfile.PAX_FORMAT) as archive:
         for path, info, snapshot in entries:
             current = path.stat()
@@ -164,7 +140,7 @@ def prepare(repository, layout, selected, max_layer_bytes=None):
                         or after.st_mtime_ns != snapshot.st_mtime_ns
                         or after.st_ctime_ns != snapshot.st_ctime_ns):
                     raise ValueError('repository changed during archive creation')
-    if layer_path.stat().st_size != serialized or serialized > limit:
+    if layer_path.stat().st_size != serialized:
         raise ValueError('serialized layer size violates publication preflight')
     # Check the archived bytes, not a second read of a possibly restored source.
     with tarfile.open(layer_path, mode='r:') as archive:
@@ -176,11 +152,75 @@ def prepare(repository, layout, selected, max_layer_bytes=None):
         layer_digest = 'sha256:' + hashlib.file_digest(source, 'sha256').hexdigest()
     layer = {'mediaType': LAYER, 'digest': layer_digest, 'size': layer_path.stat().st_size}
     layer_path.rename(layout / 'blobs' / 'sha256' / layer_digest.split(':')[1])
+    return layer
+
+
+def is_metadata(name):
+    """repository/repodata/<file>: what an rpm image's leading layer carries."""
+    parts = pathlib.PurePosixPath(name).parts
+    return len(parts) >= 3 and parts[0] == 'repository' and parts[1] == METADATA_DIR
+
+
+def prepare(repository, layout, selected, max_layer_bytes=None, metadata_layer=False):
+    """Make a scratch image; native metadata/signatures stay intact.
+
+    With metadata_layer (rpm only) the image has two layers, the
+    projectbluefin/utah-packages contract: layers[0] holds only
+    repository/repodata, layers[1] the whole tree with the repodata repeated.
+    A consumer resolves dependencies from the leading few-MB layer without
+    pulling the payload, and /repository still mounts whole. Otherwise the
+    image has one layer.
+    """
+    limit = layer_limit(max_layer_bytes)
+    repository = repository.resolve()
+    if not repository.is_dir() or layout.exists():
+        raise ValueError('repository must exist and layout must be new')
+    paths = sorted(repository.rglob('*'))
+    if not any(p.is_file() for p in paths):
+        raise ValueError('empty repository')
+    # Normalize safe symlinks (e.g. Arch database aliases) to regular files.
+    # Never follow a directory symlink or a link outside this repository.
+    for path in paths:
+        if path.is_symlink():
+            if not path.resolve().is_relative_to(repository) or not path.resolve().is_file():
+                raise ValueError('unsafe repository symlink')
+        elif not path.is_file() and not path.is_dir():
+            raise ValueError('special files are not repository content')
+    entries = []
+    for path in paths:
+        if not path.is_file():
+            continue
+        info = tarfile.TarInfo('repository/' + path.relative_to(repository).as_posix())
+        snapshot = path.stat()
+        info.size = snapshot.st_size
+        info.mode = 0o644
+        entries.append((path, info, snapshot))
+    if not entries:
+        raise ValueError('empty repository after size preflight')
+    groups = [entries]
+    if metadata_layer:
+        if selected['format'] != 'rpm':
+            raise ValueError('a leading metadata layer is the rpm repodata contract')
+        metadata = [e for e in entries if is_metadata(e[1].name)]
+        if not metadata:
+            raise ValueError('an rpm repository needs repodata/ for its leading metadata layer')
+        groups = [metadata, entries]
+    # Write any tar copy only after the complete size preflight succeeds.
+    sizes = [_preflight(group, limit) for group in groups]
+    # Stat timestamps can remain unchanged after a same-size write.
+    content_digests = {}
+    for path, info, _ in entries:
+        with path.open('rb') as source:
+            content_digests[info.name] = hashlib.file_digest(source, 'sha256').digest()
+    layout.mkdir(parents=True)
+    (layout / 'blobs' / 'sha256').mkdir(parents=True)
+    layers = [_write_layer(layout, group, size, content_digests, f'layer{index}')
+              for index, (group, size) in enumerate(zip(groups, sizes))]
     config = {'architecture': ARCHES[selected['architecture']], 'os': 'linux',
               'config': {'Labels': {LABEL + k: v for k, v in selected.items()}},
-              'rootfs': {'type': 'layers', 'diff_ids': [layer_digest]}}
+              'rootfs': {'type': 'layers', 'diff_ids': [layer['digest'] for layer in layers]}}
     manifest = {'schemaVersion': 2, 'mediaType': MANIFEST,
-                'config': blob(layout, encoded(config), CONFIG), 'layers': [layer]}
+                'config': blob(layout, encoded(config), CONFIG), 'layers': layers}
     descriptor = blob(layout, encoded(manifest), MANIFEST)
     descriptor['annotations'] = {'org.opencontainers.image.ref.name': 'repository'}
     (layout / 'index.json').write_bytes(encoded({'schemaVersion': 2, 'manifests': [descriptor]}))
@@ -207,17 +247,39 @@ def extract(layout, identity, destination, selected):
     if any(labels.get(LABEL + k) != v for k, v in selected.items()):
         raise ValueError('wrong repository scope')
     layers = manifest['layers']
-    if (len(layers) != 1
-            or config.get('rootfs') != {'type': 'layers', 'diff_ids': [layers[0]['digest']]}):
-        raise ValueError('expected exactly one uncompressed repository layer')
-    layer = layers[0]
-    if layer.get('mediaType') != LAYER or not DIGEST.fullmatch(layer.get('digest', '')):
-        raise ValueError('unsupported repository layer')
+    allowed = {1, 2} if selected['format'] == 'rpm' else {1}
+    expected = len(layers) if isinstance(layers, list) else 0
+    if (expected not in allowed
+            or config.get('rootfs') != {'type': 'layers',
+                                        'diff_ids': [x.get('digest') for x in layers]}):
+        raise ValueError('expected the uncompressed repository layer contract '
+                         '(rpm: repodata layer, then the whole tree; others: one layer)')
+    for layer in layers:
+        if layer.get('mediaType') != LAYER or not DIGEST.fullmatch(layer.get('digest', '')):
+            raise ValueError('unsupported repository layer')
+        path = layout / 'blobs' / 'sha256' / layer['digest'].split(':')[1]
+        with path.open('rb') as source:
+            actual = 'sha256:' + hashlib.file_digest(source, 'sha256').hexdigest()
+        if actual != layer['digest'] or path.stat().st_size != layer['size']:
+            raise ValueError('layer size/digest mismatch')
+    # The tree is the last layer; a leading metadata layer must repeat its
+    # repodata byte for byte and carry nothing else.
+    layer = layers[-1]
     path = layout / 'blobs' / 'sha256' / layer['digest'].split(':')[1]
-    with path.open('rb') as source:
-        actual = 'sha256:' + hashlib.file_digest(source, 'sha256').hexdigest()
-    if actual != layer['digest'] or path.stat().st_size != layer['size']:
-        raise ValueError('layer size/digest mismatch')
+    metadata = {}
+    if expected == 2:
+        head = layout / 'blobs' / 'sha256' / layers[0]['digest'].split(':')[1]
+        with tarfile.open(head, 'r:') as archive:
+            for member in archive:
+                if (member.type not in {tarfile.REGTYPE, tarfile.AREGTYPE}
+                        or not is_metadata(member.name) or '..' in member.name
+                        or pathlib.PurePosixPath(member.name).as_posix() != member.name
+                        or member.name in metadata or member.size > 4 * 1024**3):
+                    raise ValueError('metadata layer carries more than repository/repodata')
+                with archive.extractfile(member) as source:
+                    metadata[member.name] = hashlib.file_digest(source, 'sha256').digest()
+        if not metadata:
+            raise ValueError('empty metadata layer')
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         root = pathlib.Path(tmp) / 'repository'
@@ -252,6 +314,14 @@ def extract(layout, identity, destination, selected):
                 target.chmod(0o644)
         if not seen:
             raise ValueError('empty repository layer')
+        if expected == 2:
+            tree_metadata = {name for name in seen if is_metadata(name)}
+            if tree_metadata != set(metadata):
+                raise ValueError('metadata layer does not match the tree repodata')
+            for name, wanted in metadata.items():
+                with root.joinpath(*pathlib.PurePosixPath(name).parts[1:]).open('rb') as source:
+                    if hashlib.file_digest(source, 'sha256').digest() != wanted:
+                        raise ValueError('metadata layer does not match the tree repodata')
         os.rename(root, destination)
 
 
@@ -278,6 +348,9 @@ def main():
     parser.add_argument('--reference')
     parser.add_argument('--destination', type=pathlib.Path)
     parser.add_argument('--identity')
+    parser.add_argument('--metadata-layer', action='store_true',
+                        help='prepare only, rpm only: lead with a repodata-only layer '
+                             '(the utah-packages layer contract)')
     parser.add_argument('--max-layer-bytes',
                         help=f'prepare only: layer size ceiling in bytes; default '
                              f'{DEFAULT_MAX_LAYER_BYTES}, or ${MAX_LAYER_ENV} when set')
@@ -293,12 +366,14 @@ def main():
             layer_limit(override)
         except ValueError as error:
             parser.error(str(error))
-        print(prepare(args.repository, args.layout, selected, override))
+        print(prepare(args.repository, args.layout, selected, override, args.metadata_layer))
     else:
         if not args.reference or not args.destination or not args.identity:
             parser.error('pull requires --reference, --destination and --identity')
         if args.max_layer_bytes is not None:
             parser.error('--max-layer-bytes applies to prepare only')
+        if args.metadata_layer:
+            parser.error('--metadata-layer applies to prepare only')
         pull(args.reference, args.destination, selected, args.identity)
 
 

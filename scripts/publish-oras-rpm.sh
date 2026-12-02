@@ -39,6 +39,10 @@ while IFS= read -r -d '' package; do
   [[ "$package_arch" = "$ARCH" || "$package_arch" = noarch ]]
   [[ "$release" = *"$dist" || "$release" = *"$dist".* ]]
 done < <(find staged -name '*.rpm' ! -name '*.src.rpm' -print0)
+# Replace what this wave rebuilt, as utah-packages does: drop the staged
+# debug packages and every seed package a staged build supersedes. The
+# image then carries one current build per package (select-current-rpms.py).
+python3 scripts/select-current-rpms.py prune --repo repo --staged staged
 # No foreign eviction in the ORAS lane; retain the verified accumulated tree.
 bash scripts/publish-rpm-wave.sh --staged staged --repo repo --subdir build-chain
 repo_bytes=$(du -sb repo | cut -f1)
@@ -49,7 +53,7 @@ if ((available <= repo_bytes * 2 + 1073741824)); then
 fi
 python3 scripts/oras_distribution.py prepare --repository repo \
   --layout "$ORAS_WORKDIR/layout" --format rpm --target "$CELL" \
-  --architecture "$ARCH" > candidate.digest
+  --architecture "$ARCH" --metadata-layer > candidate.digest
 staging="${CELL}-oras-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 oras cp --from-oci-layout "$ORAS_WORKDIR/layout:repository" "${image}:${staging}"
 rm -rf "$ORAS_WORKDIR/layout"
