@@ -698,11 +698,13 @@ jobs:
           mkdir -p "${DOCKER_CONFIG}"
           echo "${GITHUB_TOKEN}" | podman login ghcr.io -u "${GITHUB_ACTOR}" \
             --password-stdin --authfile "${DOCKER_CONFIG}/config.json"
-          # FROM scratch, one layer: repo/ at /repository. Not `podman build`
-          # with COPY: that keeps three copies of the tree on one disk (repo/,
-          # the container layer, the commit blob in /var/tmp), and the 32 GB
-          # hummingbird prefix filled the 145 GB runner (run 43641087208;
-          # /mnt is the same disk there). The script writes the layer once.
+          # FROM scratch, repo/ at /repository in two layers: repodata alone
+          # first, then the whole tree (utah-packages' layer contract). Not
+          # `podman build` with COPY: that keeps three copies of the tree on
+          # one disk (repo/, the container layer, the commit blob in
+          # /var/tmp), and the 32 GB hummingbird prefix filled the 145 GB
+          # runner (run 43641087208; /mnt is the same disk there). The
+          # script writes each layer once.
           bash scripts/publish-repo-oci-image.sh repo "${image}:${TAG}" \
             "${DOCKER_CONFIG}/config.json" /tmp/digest "${RUNNER_TEMP}/repo-oci"
           digest=$(cat /tmp/digest)
