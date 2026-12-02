@@ -1,0 +1,103 @@
+# SDDM, the display manager tunaos.toml names for KDE (display_manager = "sddm"), built with
+# Qt 6 (tunaOS#5355). Wolfi does not have it. Pin and flags follow tuna-os/tromso
+# elements/kde/plasma/sddm.bst. The PAM files use Wolfi's base-* stacks, because Wolfi has no
+# system-login or system-local-login for SDDM's own files to include.
+package:
+  name: sddm
+  version: "0.21.0"
+  epoch: 0
+  description: QML-based X11 and Wayland display manager
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - linux-pam
+      - qt6-qtdeclarative
+      - qt6-qtsvg
+      - qt6-qt5compat
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - extra-cmake-modules
+      - libxau-dev
+      - libxcb-dev
+      - libxkbcommon-dev
+      - linux-pam-dev
+      - pkgconf
+      - py3.13-docutils
+      - qt6-qtbase-dev
+      - qt6-qtdeclarative-dev
+      - qt6-qttools-dev
+      - samurai
+      - systemd-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/sddm/sddm
+      tag: v${{package.version}}
+      expected-commit: 63780fcd79f1dbf81a30eef48c28c699ab15aded
+
+  - uses: cmake/configure
+    with:
+      opts: -DBUILD_WITH_QT6=ON -DBUILD_MAN_PAGES=OFF -DENABLE_JOURNALD=ON -DNO_SYSTEMD=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DUID_MIN=1000 -DUID_MAX=60513 -DSYSTEMD_SYSTEM_UNIT_DIR=/usr/lib/systemd/system -DSYSTEMD_SYSUSERS_DIR=/usr/lib/sysusers.d -DSYSTEMD_TMPFILES_DIR=/usr/lib/tmpfiles.d -DDBUS_CONFIG_DIR=/usr/share/dbus-1/system.d
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - runs: |
+      d=${{targets.destdir}}/etc/pam.d
+      mkdir -p "$d"
+      cat > "$d/sddm" <<'PAM'
+      #%PAM-1.0
+      auth       include      base-auth
+      -auth      optional     pam_kwallet5.so
+      account    include      base-account
+      password   include      base-password
+      -password  optional     pam_kwallet5.so
+      session    include      base-session
+      -session   optional     pam_systemd.so
+      -session   optional     pam_kwallet5.so auto_start
+      PAM
+      cat > "$d/sddm-autologin" <<'PAM'
+      #%PAM-1.0
+      auth       required     pam_permit.so
+      -auth      optional     pam_kwallet5.so
+      account    include      base-account
+      session    include      base-session
+      -session   optional     pam_systemd.so
+      -session   optional     pam_kwallet5.so auto_start
+      PAM
+      cat > "$d/sddm-greeter" <<'PAM'
+      #%PAM-1.0
+      auth       required     pam_env.so
+      auth       required     pam_permit.so
+      account    required     pam_permit.so
+      password   required     pam_deny.so
+      session    required     pam_unix.so
+      -session   optional     pam_systemd.so
+      PAM
+      sed -i 's/^      //' "$d/sddm" "$d/sddm-autologin" "$d/sddm-greeter"
+
+  - uses: strip
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - runs: |
+        sddm --version
+        test -f /usr/lib/systemd/system/sddm.service
+        grep -q base-auth /etc/pam.d/sddm
+        ! ldd /usr/bin/sddm-greeter-qt6 | grep "not found"

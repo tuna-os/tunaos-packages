@@ -1,0 +1,56 @@
+# libfakekey: X11 key-event injection. kdeconnect requires it for remote input on X11
+# (tunaOS#5355). Wolfi does not have it. Pinned by commit (tag 0.3).
+package:
+  name: libfakekey
+  version: "0.3"
+  epoch: 0
+  description: Library for converting characters to X key-presses
+  copyright:
+    - license: LGPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - autoconf
+      - automake
+      - build-base
+      - busybox
+      - libtool
+      - libx11-dev
+      - libxtst-dev
+      - pkgconf
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://git.yoctoproject.org/libfakekey
+      tag: ${{package.version}}
+      expected-commit: 7ad885912efb2131e80914e964d5e635b0d07b40
+
+  - runs: autoreconf -fi
+
+  - uses: autoconf/configure
+    with:
+      opts: --disable-static
+
+  - uses: autoconf/make
+
+  - uses: autoconf/make-install
+
+  - uses: strip
+
+subpackages:
+  - name: libfakekey-dev
+    pipeline:
+      - uses: split/dev
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -f /usr/lib/libfakekey.so.0
