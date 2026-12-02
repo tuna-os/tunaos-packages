@@ -9431,6 +9431,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: papirus-icon-theme
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: papirus-icon-theme
+    upstream:
+      distgit: papirus-icon-theme
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: passim
     family: hummingbird-desktops
     packaging:
@@ -10772,6 +10785,19 @@ packages:
         distgit: qaccessibilityclient
     upstream:
       distgit: qaccessibilityclient
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: qca
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: qca
+    upstream:
+      distgit: qca
     targets:
       - hummingbird
     membership: runtime
@@ -13489,6 +13515,21 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-xfce.yml
+      - manifests/package-builds.yaml
+  - name: xfwl4
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfwl4
+    upstream:
+      version: 4.21.0
+      source: https://gitlab.xfce.org/xfce/xfwl4/-/archive/%{commit}/xfwl4-%{commit}.tar.gz
+      spec: src/xfce-wayland/xfwl4/xfwl4.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: xfwl4
     family: queue-xfce

@@ -99,9 +99,14 @@ desktops:
     install_packages: [ModemManager, gjs, gnome-session, NetworkManager-adsl, NetworkManager-openconnect-gnome, NetworkManager-openvpn-gnome, NetworkManager-ppp, NetworkManager-ssh-gnome, NetworkManager-vpnc-gnome, NetworkManager-wwan, avahi, dconf, fprintd-pam, gdm, glib-networking, gnome-backgrounds, gnome-bluetooth, gnome-browser-connector, gnome-classic-session, gnome-color-manager, gnome-control-center, gnome-disk-utility, gnome-initial-setup, gnome-keyring, gnome-remote-desktop, gnome-session-wayland-session, gnome-settings-daemon, gnome-shell, gnome-system-monitor, gnome-user-docs, gnome-user-share, gsettings-desktop-schemas, gtk4, gvfs, gvfs-afc, gvfs-fuse, gvfs-goa, gvfs-gphoto2, gvfs-mtp, gvfs-smb, libadwaita, librsvg2, libsane-hpaio, mesa-dri-drivers, mesa-libEGL, mesa-vulkan-drivers, mutter, nautilus, pinentry-gnome3, pipewire, polkit, ptyxis, wireplumber, xdg-desktop-portal, xdg-desktop-portal-gnome, xdg-desktop-portal-gtk, xdg-user-dirs-gtk, yelp]
   kde:
     release: latest
-    sources: [{fedora_distgit: plasma-desktop}, {fedora_distgit: plasma-workspace}, {fedora_distgit: kde-cli-tools}, {fedora_distgit: plasma-systemsettings}, {fedora_distgit: sddm}, {fedora_distgit: xdg-desktop-portal-kde}]
+    # qca-qt6: the published kf6-kwallet links libqca-qt6.so.2 and requires
+    # qca-qt6-ossl, but the closure never reached qca, and neither
+    # public-hummingbird nor utah-packages ships it.  `dnf install --assumeno`
+    # in the pinned base, 2026-12-02: "nothing provides libqca-qt6.so.2()(64bit)
+    # needed by kf6-kwallet-6.29.0-1.1.bfin1" (tunaos-packages#1112).
+    sources: [{fedora_distgit: plasma-desktop}, {fedora_distgit: plasma-workspace}, {fedora_distgit: kde-cli-tools}, {fedora_distgit: plasma-systemsettings}, {fedora_distgit: sddm}, {fedora_distgit: xdg-desktop-portal-kde}, {fedora_distgit: qca}]
     required_packages: [plasma-desktop, plasma-workspace, plasma-systemsettings, sddm, xdg-desktop-portal-kde]
-    install_packages: [sddm, dolphin, konsole, kate, ark, plasma-discover, xdg-desktop-portal-kde, qt6-qtwayland, ksshaskpass, ksystemlog, plasma-desktop, plasma-workspace, plasma-systemsettings]
+    install_packages: [sddm, dolphin, konsole, kate, ark, plasma-discover, xdg-desktop-portal-kde, qt6-qtwayland, ksshaskpass, ksystemlog, plasma-desktop, plasma-workspace, plasma-systemsettings, qca-qt6, qca-qt6-ossl]
   cosmic:
     release: latest
     sources: [{fedora_distgit: cosmic-session}, {fedora_distgit: cosmic-comp}, {fedora_distgit: cosmic-greeter}, {fedora_distgit: cosmic-settings}, {fedora_distgit: xdg-desktop-portal-cosmic}]
@@ -114,12 +119,19 @@ desktops:
     # SwayNotificationCenter Requires, which do not name it, so the closure
     # never reached granite.  public-hummingbird and utah-packages ship
     # neither granite nor libgranite.so.6 (tunaos-packages#1112).
-    sources: [{fedora_distgit: niri}, {upstream_rpm: https://github.com/outfoxxed/quickshell}, {upstream_rpm: https://github.com/AvengeMedia/DankMaterialShell}, {fedora_distgit: greetd}, {fedora_distgit: granite}]
+    # papirus-icon-theme: tunaOS's niri icon theme. No loaded repository
+    # ships it (same measurement, 2026-12-02).
+    sources: [{fedora_distgit: niri}, {upstream_rpm: https://github.com/outfoxxed/quickshell}, {upstream_rpm: https://github.com/AvengeMedia/DankMaterialShell}, {fedora_distgit: greetd}, {fedora_distgit: granite}, {fedora_distgit: papirus-icon-theme}]
     required_packages: [niri, quickshell, dms, dms-cli, dms-greeter, greetd]
-    install_packages: [niri, quickshell, dms, dms-cli, dms-greeter, greetd, swaylock, SwayNotificationCenter, waybar, fuzzel, swayidle, swaybg, wl-clipboard, xdg-desktop-portal-gnome, xdg-desktop-portal-gtk, xdg-user-dirs, pipewire, wireplumber, NetworkManager-tui, brightnessctl, playerctl, blueman, pavucontrol, gnome-keyring, gnome-keyring-pam, nautilus, granite]
+    install_packages: [niri, quickshell, dms, dms-cli, dms-greeter, greetd, swaylock, SwayNotificationCenter, waybar, fuzzel, swayidle, swaybg, wl-clipboard, xdg-desktop-portal-gnome, xdg-desktop-portal-gtk, xdg-user-dirs, pipewire, wireplumber, NetworkManager-tui, brightnessctl, playerctl, blueman, pavucontrol, gnome-keyring, gnome-keyring-pam, nautilus, granite, papirus-icon-theme]
   xfce:
     release: "4.21"
-    sources: [{local: src/xfce-wayland}]
+    # xfwl4 is not in Fedora, so the measurement reports it under
+    # roots_absent_from_reference and never places it in a layer.  The tree
+    # source above is not one package's directory, so the generator skips it.
+    # Naming the spec directory puts xfwl4 in `local-00`, after the xfconf and
+    # libxfce4ui it links (tunaos-packages#1112).
+    sources: [{local: src/xfce-wayland}, {local: src/xfce-wayland/xfwl4}]
     # greetd + gtkgreet + cage are the XFCE Wayland greetd login path from the
     # upstream parity register (docs/UPSTREAM_PARITY.md): gtkgreet is a project
     # recipe (packages/gtkgreet), cage is a Fedora distro package, greetd is
