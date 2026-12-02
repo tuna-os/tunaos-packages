@@ -1,0 +1,73 @@
+# xfwm4: Wolfi has no XFCE. On wolffish it is here for xfwl4, which needs two things from it
+# (xfwl4 README, "Prerequisites"): its window themes, without which xfwl4 does not start, and its
+# settings dialogs (xfwm4-settings, xfwm4-tweaks-settings), which write the xfwm4 xfconf channel
+# that xfwl4 reads. The X11 window manager binary is never started, so it is not shipped.
+# Version, the release tarball and LIBS=-lxfce4util follow tuna-os/brussels
+# elements/xfce-linux/xfwm4.bst: the git tag needs maintainer mode to regenerate *_ui.h, and the
+# settings dialogs call libxfce4util without linking it ("DSO missing from command line").
+package:
+  name: xfwm4
+  version: "4.20.0"
+  epoch: 0
+  description: Xfce window manager themes and settings dialogs (for xfwl4)
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - xfconf
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - intltool
+      - libepoxy-dev
+      - libwnck3-dev
+      - libx11-dev
+      - libxcomposite-dev
+      - libxdamage-dev
+      - libxext-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - libxfixes-dev
+      - libxi-dev
+      - libxinerama-dev
+      - libxrandr-dev
+      - libxrender-dev
+      - perl
+      - perl-xml-parser
+      - xfce4-dev-tools
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfwm4/4.20/xfwm4-${{package.version}}.tar.bz2
+      expected-sha256: a58b63e49397aa0d8d1dcf0636be93c8bb5926779aef5165e0852890190dcf06
+
+  - uses: autoconf/configure
+    with:
+      opts: LIBS=-lxfce4util --disable-startup-notification --disable-xpresent
+
+  - uses: autoconf/make
+
+  - uses: autoconf/make-install
+
+  - runs: rm -f "${{targets.destdir}}/usr/bin/xfwm4"
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfwm4-settings
+        test -x /usr/bin/xfwm4-tweaks-settings
+        test -f /usr/share/themes/Default/xfwm4/themerc

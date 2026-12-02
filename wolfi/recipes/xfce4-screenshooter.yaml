@@ -1,0 +1,55 @@
+# xfce4-screenshooter: Wolfi has no XFCE. The XFCE screenshot tool and panel plugin. On Wayland it
+# captures through wlr-screencopy, which xfwl4 implements. X11 is off (wolffish runs xfwl4).
+package:
+  name: xfce4-screenshooter
+  version: "1.11.3"
+  epoch: 0
+  description: Screenshot tool for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - exo-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - gtk-layer-shell-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - wayland-dev
+      - wayland-protocols
+      - xfce4-dev-tools
+      - xfce4-panel-dev
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/apps/xfce4-screenshooter/1.11/xfce4-screenshooter-${{package.version}}.tar.xz
+      expected-sha256: 1f6a14f7d1b0c440f31e24a8cc4fe2996185357fa786f0c2cdfe564ef673a710
+
+  - uses: meson/configure
+    with:
+      opts: -Dwayland=enabled -Dx11=disabled -Dxfixes=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfce4-screenshooter
+        test -e /usr/lib/xfce4/panel/plugins/libscreenshooterplugin.so

@@ -1,0 +1,72 @@
+# xfce4-panel: Wolfi has no XFCE. The XFCE panel and its built-in plugins.
+# Version and flags follow tuna-os/brussels elements/xfce-linux/xfce4-panel.bst (Wayland and
+# gtk-layer-shell required, so a missing dependency fails the build instead of dropping Wayland).
+# X11 is off: libxfce4windowing is built Wayland-only. dbusmenu (the status-tray menus of old
+# libappindicator apps) is off: Wolfi lacks libdbusmenu.
+package:
+  name: xfce4-panel
+  version: "4.21.3"
+  epoch: 0
+  description: Xfce panel
+  copyright:
+    - license: GPL-2.0-or-later AND LGPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cairo-dev
+      - garcon-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - gtk-layer-shell-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - libxfce4windowing-dev
+      - meson
+      - ninja-build
+      - wayland-dev
+      - xfce4-dev-tools
+      - xfce4-session-dev
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfce4-panel/4.21/xfce4-panel-${{package.version}}.tar.xz
+      expected-sha256: daa277162735e024552586dac0df24bf9e0ed3fdcaa3bc4210b97c0679013db3
+
+  - uses: meson/configure
+    with:
+      opts: >-
+        -Dintrospection=false -Dvala=disabled -Dgtk-doc=false
+        -Dwayland=enabled -Dgtk-layer-shell=enabled -Dx11=disabled -Ddbusmenu=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: xfce4-panel-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - gtk-layer-shell-dev
+        - libxfce4ui-dev
+        - xfce4-panel
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfce4-panel
+        test -f /etc/xdg/xfce4/panel/default.xml
+        test -e /usr/lib/libxfce4panel-2.0.so.4

@@ -1,0 +1,71 @@
+# xfce4-settings: Wolfi has no XFCE. The XFCE settings manager, its dialogs and xfsettingsd.
+# Version and flags follow tuna-os/brussels elements/xfce-linux/xfce4-settings.bst (Wayland and
+# gtk-layer-shell required). The release tarball carries the wlr-protocols and
+# xfce-wayland-protocols submodules. X11 is off (wolffish's XFCE runs on xfwl4), and with it the
+# X-only libxklavier, xcursor, xrandr and xorg-libinput pages. colord is off (no recipe yet);
+# upower (laptop-lid display rules) uses the upower recipe.
+package:
+  name: xfce4-settings
+  version: "4.21.3"
+  epoch: 0
+  description: Settings manager for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - xfconf
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - exo-dev
+      - garcon-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - gtk-layer-shell-dev
+      - libnotify-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - libxfce4windowing-dev
+      - libxkbcommon-dev
+      - libxml2-utils
+      - meson
+      - ninja-build
+      - upower-dev
+      - wayland-dev
+      - wayland-protocols
+      - xfce4-dev-tools
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfce4-settings/4.21/xfce4-settings-${{package.version}}.tar.xz
+      expected-sha256: 2f620939359dc9737800adfcb88fa86cad89b02d83f182ad1704bbebcd86b609
+
+  - uses: meson/configure
+    with:
+      opts: >-
+        -Dwayland=enabled -Dgtk-layer-shell=enabled -Dlibnotify=enabled
+        -Dx11=disabled -Dlibxklavier=disabled -Dxcursor=disabled -Dxrandr=disabled
+        -Dxorg-libinput=disabled -Dupower=enabled -Dcolord=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfce4-settings-manager
+        test -x /usr/bin/xfsettingsd
+        test -f /etc/xdg/autostart/xfsettingsd.desktop
