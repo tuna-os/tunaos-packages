@@ -329,6 +329,14 @@ jobs:
           TIERS: ${{ inputs.tiers }}
           UTAH_REPO_DIR: ${{ startsWith(matrix.mock_config, 'hummingbird') && '/tmp/utah-root' || '' }}
         if: steps.verdict.outputs.hit != 'true'
+        # The step, not only the job, has a ceiling. CHAIN_BUDGET_SECONDS
+        # stops dispatching, but the in-flight packages still drain, and in
+        # run 46895998535 that drain ran the step to 5h44m: the job hit its
+        # 360-minute cap while ORAS staging ran, and neither artifact upload
+        # below started. Seventy-four built packages were lost. A step that
+        # hits its own timeout fails, and the always() uploads still run in
+        # the minutes the job has left.
+        timeout-minutes: ${{ inputs.runner != 'runs-on' && 315 || 615 }}
         run: bash scripts/run-package-factory-cell.sh
       # Fail fast on an empty wave. When every queued package was already
       # served -- run 38901123271 dispatched tiers=local-00, which queued
@@ -357,42 +365,6 @@ jobs:
             exit 1
           fi
           echo "cell '${MATRIX_ID}' banked $count RPM(s)"
-      # Stage whatever this leg banked in ORAS, so an independent one-off
-      # dispatch (built to fill a single missing package, say) doesn't have
-      # to become the one process serialized on the R2 bucket to be useful
-      # -- the publish job's own "pull-all" step picks this up before its
-      # normal sync. See scripts/oras-stage-artifacts.py's module docstring
-      # for why concurrent pushes here are safe where concurrent `rclone
-      # sync`s are not.
-      #
-      # always(), same reasoning as the partial-chain upload below: a leg
-      # that built 40 of 50 packages before its budget ran out banked 40
-      # real, already-verified RPMs, and staging them must not depend on
-      # the leg's own overall outcome.
-      - name: Install oras
-        if: always()
-        run: |
-          set -euo pipefail
-          arch="${{ matrix.architecture == 'aarch64' && 'arm64' || 'amd64' }}"
-          version=1.3.4
-          curl -fsSLO "https://github.com/oras-project/oras/releases/download/v${version}/oras_${version}_linux_${arch}.tar.gz"
-          case "$arch" in
-            amd64) echo "f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454  oras_${version}_linux_${arch}.tar.gz" | sha256sum -c ;;
-            arm64) echo "15702c6e3a4a56a8bd8ac5c17efdbcab56d9bada661ccbcf017f5b10c1d89399  oras_${version}_linux_${arch}.tar.gz" | sha256sum -c ;;
-          esac
-          sudo tar -xzf "oras_${version}_linux_${arch}.tar.gz" -C /usr/local/bin oras
-          rm "oras_${version}_linux_${arch}.tar.gz"
-      - name: Log in to ghcr.io for ORAS
-        if: always()
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-      - name: Stage banked RPMs in ORAS
-        if: always()
-        env:
-          BUILD_CHAIN_ORAS_PUSH: "1"
-          MATRIX_ID: ${{ matrix.id }}
-        run: python3 scripts/oras-stage-artifacts.py push ".factory/${MATRIX_ID}/artifacts"
       # always(): the wave is every RPM the chain banked, and a chain that
       # failed ONE package out of 674 still banked the rest. Without it this
       # upload skips on any build failure, the publish job starves, and the
@@ -450,6 +422,46 @@ jobs:
             .factory/${{ matrix.id }}/action-key.txt
           if-no-files-found: warn
 
+      # Stage whatever this leg banked in ORAS, so an independent one-off
+      # dispatch (built to fill a single missing package, say) doesn't have
+      # to become the one process serialized on the R2 bucket to be useful
+      # -- the publish job's own "pull-all" step picks this up before its
+      # normal sync. See scripts/oras-stage-artifacts.py's module docstring
+      # for why concurrent pushes here are safe where concurrent `rclone
+      # sync`s are not.
+      #
+      # After both uploads (run 46895998535): the publish job reads the
+      # artifact, so the artifact goes first, and this push of every RPM
+      # (debuginfo included) uses whatever time the job has left.
+      #
+      # always(), same reasoning as the partial-chain upload above: a leg
+      # that built 40 of 50 packages before its budget ran out banked 40
+      # real, already-verified RPMs, and staging them must not depend on
+      # the leg's own overall outcome.
+      - name: Install oras
+        if: always()
+        run: |
+          set -euo pipefail
+          arch="${{ matrix.architecture == 'aarch64' && 'arm64' || 'amd64' }}"
+          version=1.3.4
+          curl -fsSLO "https://github.com/oras-project/oras/releases/download/v${version}/oras_${version}_linux_${arch}.tar.gz"
+          case "$arch" in
+            amd64) echo "f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454  oras_${version}_linux_${arch}.tar.gz" | sha256sum -c ;;
+            arm64) echo "15702c6e3a4a56a8bd8ac5c17efdbcab56d9bada661ccbcf017f5b10c1d89399  oras_${version}_linux_${arch}.tar.gz" | sha256sum -c ;;
+          esac
+          sudo tar -xzf "oras_${version}_linux_${arch}.tar.gz" -C /usr/local/bin oras
+          rm "oras_${version}_linux_${arch}.tar.gz"
+      - name: Log in to ghcr.io for ORAS
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+      - name: Stage banked RPMs in ORAS
+        if: always()
+        env:
+          BUILD_CHAIN_ORAS_PUSH: "1"
+          MATRIX_ID: ${{ matrix.id }}
+        run: python3 scripts/oras-stage-artifacts.py push ".factory/${MATRIX_ID}/artifacts"
   publish:
     needs: [plan, build]
     permissions:
