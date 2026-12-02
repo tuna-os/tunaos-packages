@@ -44,7 +44,7 @@ def repo(tmp_path):
     (r / 'x86_64').mkdir(parents=True)
     (r / 'x86_64' / 'APKINDEX.tar.gz').write_bytes(b'index')
     (r / 'x86_64' / 'bootc-1.0-r0.apk').write_bytes(b'apk')
-    (r / 'melange.rsa.pub').write_bytes(b'key')
+    (r / 'tunaos-wolfi.rsa.pub').write_bytes(b'key')
     return r
 
 

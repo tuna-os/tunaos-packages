@@ -110,7 +110,7 @@ jobs:
           # wolfi-base pinned by digest (tunaOS#462: no mutable base tags).
           # shellcheck disable=SC2086  # names is a word list
           docker run --rm -v "$PWD/wolfi:/w:ro" cgr.dev/chainguard/wolfi-base:latest@sha256:88a20e2d017bd20cdc0cb3910de603e7bea9512a6c351a8dd3c9df212ab03d73 sh -euc \
-            "cp /w/melange.rsa.pub /etc/apk/keys/ && apk add --no-cache --repository /w/packages $names"
+            "cp /w/tunaos-wolfi.rsa.pub /etc/apk/keys/ && apk add --no-cache --repository /w/packages $names"
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() && steps.plan.outputs.mode != 'none' }}
         with:

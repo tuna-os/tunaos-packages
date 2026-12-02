@@ -6,9 +6,11 @@
 #   wolfi/scripts/build.sh --changed FILE…  changed recipes and every recipe that needs them
 #
 # melange runs in a container (podman, or docker when CONTAINER=docker) with bubblewrap inside,
-# which needs --privileged. The signing key is wolfi/melange.rsa, made on first use and never
+# which needs --privileged. The signing key is wolfi/tunaos-wolfi.rsa, made on first use and never
 # committed: a PR build signs with a throwaway key, and the publish workflow makes its own and
 # ships the public half inside the repository it pushes (consumers pin that by digest).
+# apk finds the verifying key by the signing key's file name, so the name is specific to this
+# repository: /etc/apk/keys/tunaos-wolfi.rsa.pub in a consumer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CONTAINER="${CONTAINER:-podman}"
@@ -29,23 +31,23 @@ esac
 ((${#names[@]})) || { echo "nothing to build"; exit 0; }
 
 mkdir -p "packages/$ARCH" .cache/apk logs
-[[ -f melange.rsa ]] || run "$MELANGE" keygen melange.rsa
+[[ -f tunaos-wolfi.rsa ]] || run "$MELANGE" keygen tunaos-wolfi.rsa
 
 for name in "${names[@]}"; do
 	[[ -f recipes/$name.yaml ]] || { echo "no recipe: $name" >&2; exit 1; }
 	local_repo=()
 	[[ -f packages/$ARCH/APKINDEX.tar.gz ]] &&
-		local_repo=(--repository-append /work/packages --keyring-append /work/melange.rsa.pub)
+		local_repo=(--repository-append /work/packages --keyring-append /work/tunaos-wolfi.rsa.pub)
 	echo "::group::melange build $name"
 	run --privileged "$MELANGE" build "recipes/$name.yaml" --arch "$ARCH" --runner bubblewrap \
-		--signing-key melange.rsa "${WOLFI[@]}" "${local_repo[@]}" \
+		--signing-key tunaos-wolfi.rsa "${WOLFI[@]}" "${local_repo[@]}" \
 		--out-dir /work/packages --apk-cache-dir /work/.cache/apk 2>&1 | tee "logs/$name.log"
 	echo "::endgroup::"
 	echo "::group::melange test $name"
 	run --privileged "$MELANGE" test "recipes/$name.yaml" --arch "$ARCH" --runner bubblewrap \
-		"${WOLFI[@]}" --repository-append /work/packages --keyring-append /work/melange.rsa.pub \
+		"${WOLFI[@]}" --repository-append /work/packages --keyring-append /work/tunaos-wolfi.rsa.pub \
 		--apk-cache-dir /work/.cache/apk 2>&1 | tee -a "logs/$name.log"
 	echo "::endgroup::"
 done
-"${SUDO[@]}" chown -R "$(id -u):$(id -g)" packages logs .cache melange.rsa melange.rsa.pub 2>/dev/null || true
+"${SUDO[@]}" chown -R "$(id -u):$(id -g)" packages logs .cache tunaos-wolfi.rsa tunaos-wolfi.rsa.pub 2>/dev/null || true
 ls -l "packages/$ARCH"

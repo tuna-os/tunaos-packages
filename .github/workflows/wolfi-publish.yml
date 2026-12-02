@@ -5,7 +5,7 @@ name: Wolfi repository publish
 # (scripts/oras_distribution.py, the transport the RPM families use). Never R2.
 #
 # The repository is signed with a key this run makes; its public half ships inside the
-# image as repository/melange.rsa.pub. tunaOS pins the image by digest in
+# image as repository/tunaos-wolfi.rsa.pub. tunaOS pins the image by digest in
 # image-versions.yaml, and that pin is what makes the key trusted, as for
 # gnome50-el10-x86_64. The image digest is also cosign-signed by this workflow.
 #
@@ -54,7 +54,7 @@ jobs:
           repo="$RUNNER_TEMP/repo"
           mkdir -p "$repo"
           cp -a wolfi/packages/x86_64 "$repo/"
-          cp wolfi/melange.rsa.pub "$repo/"
+          cp wolfi/tunaos-wolfi.rsa.pub "$repo/"
           test -s "$repo/x86_64/APKINDEX.tar.gz"
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tunaos-packages"
           tag=wolfi-x86_64

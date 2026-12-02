@@ -19,7 +19,7 @@ reference. Copy its recipes where they fit, and keep its notice (see below).
 | `wolfi/scripts/order.py` | Gives the build order from the dependencies between recipes. |
 | `wolfi/NOTICE` | Attribution for recipes derived from Construct, and for copied scripts. |
 
-`wolfi/packages/`, `wolfi/.cache/`, `wolfi/logs/` and the key `wolfi/melange.rsa` are local only. Git ignores them.
+`wolfi/packages/`, `wolfi/.cache/`, `wolfi/logs/` and the key `wolfi/tunaos-wolfi.rsa` are local only. Git ignores them.
 
 ## Build one recipe
 
@@ -32,14 +32,14 @@ wolfi/scripts/build.sh --all           # every recipe, dependencies first
 wolfi/scripts/build.sh --changed wolfi/recipes/ostree.yaml   # ostree and all that need it
 ```
 
-The script makes a throwaway key `wolfi/melange.rsa` on first use. It runs `melange build`, then
+The script makes a throwaway key `wolfi/tunaos-wolfi.rsa` on first use. It runs `melange build`, then
 `melange test`. Packages go to `wolfi/packages/x86_64/` with a signed `APKINDEX.tar.gz`.
 
 To try the packages in a Wolfi container:
 
 ```sh
 podman run --rm -v "$PWD/wolfi:/w:ro" cgr.dev/chainguard/wolfi-base:latest@sha256:88a20e2d017bd20cdc0cb3910de603e7bea9512a6c351a8dd3c9df212ab03d73 \
-  sh -c 'cp /w/melange.rsa.pub /etc/apk/keys/ && apk add --repository /w/packages bootc && bootc --version'
+  sh -c 'cp /w/tunaos-wolfi.rsa.pub /etc/apk/keys/ && apk add --repository /w/packages bootc && bootc --version'
 ```
 
 ## Dependencies between recipes
@@ -86,7 +86,7 @@ check. It publishes nothing.
 `.github/workflows/wolfi-publish.yml` builds every recipe and pushes the repository to
 `ghcr.io/tuna-os/tunaos-packages:wolfi-x86_64` as an OCI image, with `oras`. This is the shape of
 [projectbluefin/utah-packages](https://github.com/projectbluefin/utah-packages). The image holds
-the repository under `/repository`, with the public key `melange.rsa.pub` next to
+the repository under `/repository`, with the public key `tunaos-wolfi.rsa.pub` next to
 `x86_64/`. tunaOS pins the image by digest in `image-versions.yaml` and mounts it in
 `Containerfile.wolfi`. The digest pin is what makes the key trusted.
 
