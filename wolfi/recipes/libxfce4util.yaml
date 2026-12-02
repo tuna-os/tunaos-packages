@@ -1,0 +1,55 @@
+# libxfce4util: Wolfi has no XFCE. The base utility library of every XFCE component.
+# Version follows tuna-os/brussels elements/xfce-linux/libxfce4util.bst (XFCE 4.21).
+# No GObject introspection or Vala: nothing on the image consumes them.
+package:
+  name: libxfce4util
+  version: "4.21.1"
+  epoch: 0
+  description: Basic utility non-GUI functions for Xfce
+  copyright:
+    - license: LGPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - meson
+      - ninja-build
+      - xfce4-dev-tools
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/libxfce4util/4.21/libxfce4util-${{package.version}}.tar.xz
+      expected-sha256: 509e0ead3bc98c4f04b79069be7521b7cc35b63702262e148c5364b5a08e2e9a
+
+  - uses: meson/configure
+    with:
+      opts: --sbindir=bin -Dintrospection=false -Dvala=disabled -Dgtk-doc=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: libxfce4util-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - libxfce4util
+        - glib-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -e /usr/lib/libxfce4util.so.7

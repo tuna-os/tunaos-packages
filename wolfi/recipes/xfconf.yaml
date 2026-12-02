@@ -1,0 +1,60 @@
+# xfconf: Wolfi has no XFCE. The settings store (D-Bus daemon and client library) of XFCE.
+# Version follows tuna-os/brussels elements/xfce-linux/xfconf.bst (XFCE 4.21).
+package:
+  name: xfconf
+  version: "4.21.2"
+  epoch: 0
+  description: D-Bus-based configuration storage system for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - dbus
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - xfce4-dev-tools
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfconf/4.21/xfconf-${{package.version}}.tar.xz
+      expected-sha256: 99aa4366e909ba7b9f746aba48b610b9e9d2933aeb283c7fa5f37a7c3dc7a3a6
+
+  # Tests need a session bus; the gsettings backend is the GIO module other toolkits use.
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=false -Dvala=disabled -Dgtk-doc=false -Dtests=false -Dgsettings-backend=true
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: xfconf-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - xfconf
+        - libxfce4util-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        xfconf-query --version | grep -F "${{package.version}}"
+        test -x /usr/lib/xfce4/xfconf/xfconfd
