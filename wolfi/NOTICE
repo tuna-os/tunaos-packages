@@ -29,3 +29,9 @@ Derived recipes:
   recipes/upower.yaml   Construct recipes/upower.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/xdg-dbus-proxy.yaml   Construct recipes/xdg-dbus-proxy.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/xwayland.yaml   Construct recipes/xwayland.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+
+
+Some recipes are derived from wolfi-dev/os (https://github.com/wolfi-dev/os), Copyright Chainguard,
+Inc., licensed under the Apache License, Version 2.0. The recipe header says what was changed.
+
+  recipes/qt6-qtbase.yaml   wolfi-dev/os qt6-qtbase.yaml at 1e5f8d4b733f33d7b7d28a389af4b125fa23f27d

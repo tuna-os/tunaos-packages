@@ -1,0 +1,62 @@
+# Qt 6.12.1 qtdeclarative for KDE Plasma on wolffish (tunaOS#5355). Wolfi ships only qtbase. Same version as
+# qt6-qtbase (Qt modules use private API and must match it), and Wolfi's install layout.
+package:
+  name: qt6-qtdeclarative
+  version: "6.12.1"
+  epoch: 0
+  description: Qt6 QML and Qt Quick
+  copyright:
+    - license: LGPL-3.0-or-later
+  resources:
+    cpu: 16
+    memory: 16Gi
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - python-3.13
+      - qt6-qtbase-dev
+      - qt6-qtshadertools-dev
+      - qt6-qtsvg-dev
+      - samurai
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.qt.io/official_releases/qt/6.12/${{package.version}}/submodules/qtdeclarative-everywhere-src-${{package.version}}.tar.xz
+      expected-sha256: 91853e52d7ba958bfd85ea46b5efcf4a3b28b02e7bcd0e7c97a7b797ed6d1ecc
+
+  - uses: cmake/configure
+    with:
+      opts: -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DQT_FEATURE_qml_jit=ON
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: qt6-qtdeclarative-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - qt6-qtbase-dev
+        - qt6-qtshadertools-dev
+        - qt6-qtsvg-dev
+
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -f /usr/lib/libQt6Quick.so.6 && test -d /usr/lib/qt6/qml/QtQuick/Controls && /usr/lib/qt6/bin/qml --version
