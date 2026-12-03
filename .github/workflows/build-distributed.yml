@@ -1409,11 +1409,7 @@ jobs:
           git_committer_name: RPM Builder
           git_committer_email: rpm-signing@tunaos.org
       - name: Configure RPM macros
-        run: 'echo "%_signature gpg" > ~/.rpmmacros
-
-          echo "%_gpg_name ${STEPS_IMPORT_GPG_OUTPUTS_KEYID}" >> ~/.rpmmacros
-
-          echo "%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} %{__plaintext_filename}" >> ~/.rpmmacros
+        run: 'bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
 
           '
         env:
