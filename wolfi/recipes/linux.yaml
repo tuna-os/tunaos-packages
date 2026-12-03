@@ -84,7 +84,12 @@ pipeline:
 
   - runs: |
       set -eu
-      export LLVM=1
+      # The workspace is also HOME (/home/build), where a .config directory can already exist;
+      # the kernel needs .config to be its configuration file (run 47037332718: "cat: .config:
+      # Is a directory"). Move HOME away and clear the directory.
+      export HOME=/tmp/kbuild-home LLVM=1
+      mkdir -p "$HOME"
+      if [ -d .config ]; then rm -rf .config; fi
       fragments="$PWD/linux/platform.config $PWD/linux/desktop.config $PWD/linux/wolffish.config"
       mkdir -p ../promised
       scripts/kconfig/merge_config.sh -m -O ../promised $fragments
@@ -110,7 +115,7 @@ pipeline:
 
   - runs: |
       set -eu
-      export LLVM=1
+      export HOME=/tmp/kbuild-home LLVM=1
       make -j"$(nproc)" \
         KBUILD_BUILD_USER=tunaos KBUILD_BUILD_HOST=wolffish \
         bzImage modules
