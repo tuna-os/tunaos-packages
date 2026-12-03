@@ -820,7 +820,10 @@ jobs:
   publish-oras:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'oras' }}
-    runs-on: ubuntu-latest
+    # Pinned: the ORAS lane's signing and native verification were written
+    # against rpm 4.18; ubuntu-latest moved to 26.04 / rpm 6.0.1 under it
+    # (run 47061767077). Move deliberately, with a proof run.
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
       contents: read
@@ -920,7 +923,10 @@ jobs:
   bootstrap-oras:
     needs: plan
     if: ${{ needs.plan.result == 'success' && inputs.distribution == 'oras-bootstrap' }}
-    runs-on: ubuntu-latest
+    # Pinned: the ORAS lane's signing and native verification were written
+    # against rpm 4.18; ubuntu-latest moved to 26.04 / rpm 6.0.1 under it
+    # (run 47061767077). Move deliberately, with a proof run.
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
       contents: read
