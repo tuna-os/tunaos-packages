@@ -46,7 +46,7 @@ def digest(data):
 
 
 def scope(format, target, architecture):
-    if format not in {'rpm', 'deb', 'arch', 'gentoo'} or architecture not in ARCHES:
+    if format not in {'rpm', 'deb', 'arch', 'gentoo', 'apk'} or architecture not in ARCHES:
         raise ValueError('unsupported repository format or architecture')
     if not re.fullmatch(r'[a-z0-9][a-z0-9._-]{0,95}', target):
         raise ValueError('invalid target')
