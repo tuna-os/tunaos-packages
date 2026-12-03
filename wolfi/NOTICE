@@ -29,6 +29,23 @@ Derived recipes:
   recipes/upower.yaml   Construct recipes/upower.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/xdg-dbus-proxy.yaml   Construct recipes/xdg-dbus-proxy.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/xwayland.yaml   Construct recipes/xwayland.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/alsa-ucm-conf.yaml   Construct recipes/alsa-ucm-conf.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/bluez.yaml   Construct recipes/bluez.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/bolt.yaml   Construct recipes/bolt.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/iio-sensor-proxy.yaml   Construct recipes/iio-sensor-proxy.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libblockdev.yaml   Construct recipes/libblockdev.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libbytesize.yaml   Construct recipes/libbytesize.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libcamera.yaml   Construct recipes/libcamera.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/pipewire.yaml   Construct recipes/pipewire.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/power-profiles-daemon.yaml   Construct recipes/power-profiles-daemon.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/rtkit.yaml   Construct recipes/rtkit.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/setxkbmap.yaml   Construct recipes/setxkbmap.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/sof-firmware.yaml   Construct recipes/sof-firmware.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/udisks2.yaml   Construct recipes/udisks2.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/volume_key.yaml   Construct recipes/volume_key.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/wireplumber.yaml   Construct recipes/wireplumber.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/wpa_supplicant.yaml   Construct recipes/wpa_supplicant.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/xdg-user-dirs.yaml   Construct recipes/xdg-user-dirs.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/adwaita-fonts.yaml   Construct recipes/adwaita-fonts.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/adwaita-icon-theme.yaml   Construct recipes/adwaita-icon-theme.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/colord-gtk.yaml   Construct recipes/colord-gtk.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
@@ -48,23 +65,5 @@ Derived recipes:
   recipes/libproxy.yaml   Construct recipes/libproxy.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/libpwquality.yaml   Construct recipes/libpwquality.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/libsoup3.yaml   Construct recipes/libsoup3.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-||||||| 6a70e059
-  recipes/alsa-ucm-conf.yaml   Construct recipes/alsa-ucm-conf.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/bluez.yaml   Construct recipes/bluez.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/bolt.yaml   Construct recipes/bolt.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/iio-sensor-proxy.yaml   Construct recipes/iio-sensor-proxy.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/libblockdev.yaml   Construct recipes/libblockdev.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/libbytesize.yaml   Construct recipes/libbytesize.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/libcamera.yaml   Construct recipes/libcamera.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/pipewire.yaml   Construct recipes/pipewire.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/power-profiles-daemon.yaml   Construct recipes/power-profiles-daemon.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/rtkit.yaml   Construct recipes/rtkit.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/setxkbmap.yaml   Construct recipes/setxkbmap.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/sof-firmware.yaml   Construct recipes/sof-firmware.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/udisks2.yaml   Construct recipes/udisks2.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/volume_key.yaml   Construct recipes/volume_key.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/wireplumber.yaml   Construct recipes/wireplumber.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/wpa_supplicant.yaml   Construct recipes/wpa_supplicant.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
-  recipes/xdg-user-dirs.yaml   Construct recipes/xdg-user-dirs.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/linux.yaml and recipes/linux/ (platform.config, desktop.config, patches/)
                         Construct kernel/ at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
