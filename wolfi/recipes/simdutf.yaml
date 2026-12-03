@@ -1,0 +1,58 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/simdutf.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: simdutf
+  version: 9.3.3
+  epoch: 0
+  description: Unicode validation and transcoding at billions of characters per second
+  copyright:
+    - license: Apache-2.0 OR MIT
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - ninja
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/simdutf/simdutf/archive/v${{package.version}}/simdutf-${{package.version}}.tar.gz
+      expected-sha256: 441e374e8629bd8469f6d5cde9f0fa17ef3ad158aeb077791606d8aa73b565ef
+
+  # Tools (sutf, fastbase64) are not needed by the desktop and pull dependencies over the network via CPM.
+  - uses: cmake/configure
+    with:
+      opts: -DBUILD_SHARED_LIBS=ON -DSIMDUTF_CXX_STANDARD=20 -DSIMDUTF_TESTS=OFF -DSIMDUTF_BENCHMARKS=OFF -DSIMDUTF_TOOLS=OFF
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: simdutf-dev
+    pipeline:
+      - uses: split/dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:simdutf '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

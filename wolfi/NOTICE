@@ -65,5 +65,33 @@ Derived recipes:
   recipes/libproxy.yaml   Construct recipes/libproxy.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/libpwquality.yaml   Construct recipes/libpwquality.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/libsoup3.yaml   Construct recipes/libsoup3.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/blueprint-compiler.yaml   Construct recipes/blueprint-compiler.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/editorconfig.yaml   Construct recipes/editorconfig.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/evolution-data-server.yaml   Construct recipes/evolution-data-server.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/exempi.yaml   Construct recipes/exempi.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/fast_float.yaml   Construct recipes/fast_float.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/geocode-glib.yaml   Construct recipes/geocode-glib.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gjs.yaml   Construct recipes/gjs.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/glibmm.yaml   Construct recipes/glibmm.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-autoar.yaml   Construct recipes/gnome-autoar.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-desktop.yaml   Construct recipes/gnome-desktop.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-online-accounts.yaml   Construct recipes/gnome-online-accounts.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gtkmm4.yaml   Construct recipes/gtkmm4.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gtksourceview5.yaml   Construct recipes/gtksourceview5.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gweather-locations.yaml   Construct recipes/gweather-locations.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/ibus.yaml   Construct recipes/ibus.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libgweather4.yaml   Construct recipes/libgweather4.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libmtp.yaml   Construct recipes/libmtp.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libnma.yaml   Construct recipes/libnma.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libspelling.yaml   Construct recipes/libspelling.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/localsearch.yaml   Construct recipes/localsearch.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/mozjs140.yaml   Construct recipes/mozjs140.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/pangomm.yaml   Construct recipes/pangomm.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/rest1.yaml   Construct recipes/rest1.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/simdutf.yaml   Construct recipes/simdutf.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/tecla.yaml   Construct recipes/tecla.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/tinysparql.yaml   Construct recipes/tinysparql.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/totem-pl-parser.yaml   Construct recipes/totem-pl-parser.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/vte3.yaml   Construct recipes/vte3.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/linux.yaml and recipes/linux/ (platform.config, desktop.config, patches/)
                         Construct kernel/ at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6

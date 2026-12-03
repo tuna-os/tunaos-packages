@@ -1,0 +1,77 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/gjs.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: gjs
+  version: 1.90.1
+  epoch: 0
+  description: GNOME JavaScript bindings
+  copyright:
+    - license: MIT AND LGPL-2.0-or-later
+  dependencies:
+    runtime:
+      # libmozjs-140.so has no versioned soname, so no so: dependency is generated for it.
+      - mozjs140
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cairo-dev
+      - glib-dev
+      - glib-gir
+      - gobject-introspection-dev
+      - libffi-dev
+      - meson
+      # mozjs140-dev does not pull in libmozjs-140.so, which it links against.
+      - mozjs140
+      - mozjs140-dev
+      - ninja
+      - readline-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/gjs/${{vars.series}}/gjs-${{package.version}}.tar.xz
+      expected-sha256: 05ceaa80f48e3782e5c44938572fad863e02b8c4a6c55657a99aa81db8ce9efa
+
+  # profiler needs sysprof, which is not available.
+  - uses: meson/configure
+    with:
+      opts: -Dbuildtype=release -Db_ndebug=true -Dprofiler=disabled -Dreadline=enabled -Dinstalled_tests=false -Dskip_dbus_tests=true -Dskip_gtk_tests=true
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  # The gobject-introspection-tests subproject installs its test libraries even with installed_tests off.
+  - runs: rm -rf ${{targets.destdir}}/usr/libexec/installed-tests
+
+  - uses: strip
+
+vars:
+  series: "1.90"
+
+subpackages:
+  - name: gjs-dev
+    pipeline:
+      - uses: split/dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:gjs '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

@@ -1,0 +1,104 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/mozjs140.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: mozjs140
+  version: 140.17.0
+  epoch: 0
+  description: SpiderMonkey, the Mozilla JavaScript engine (ESR), for gjs
+  copyright:
+    - license: MPL-2.0
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cbindgen
+      - clang-${{vars.llvm}}
+      - icu-dev
+      - libffi-dev
+      - lld-${{vars.llvm}}
+      - llvm-${{vars.llvm}}
+      - llvm-${{vars.llvm}}-dev
+      - m4
+      - perl
+      # python-3.14 removed ast.Str, which the 140 ESR build system still uses.
+      - python-3.13
+      - rust-1.95
+      - zlib-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://ftp.mozilla.org/pub/firefox/releases/${{package.version}}esr/source/firefox-${{package.version}}esr.source.tar.xz
+      expected-sha256: 4d6ed3b18b2069c55bab12d8ba95da6013ac0b036d8a031df8b9f39a25d05c33
+
+  # mozjs-140.pc lacks -DXP_UNIX, which gjs needs for UniquePtrExtensions.h (bug 1973994).
+  - uses: patch
+    with:
+      patches: mozjs140/XP_UNIX.patch
+
+  - runs: |
+      cat > .mozconfig <<- END
+      ac_add_options --enable-project=js
+      mk_add_options MOZ_OBJDIR='${PWD}'/obj
+      ac_add_options --prefix=/usr
+      ac_add_options --enable-release
+      ac_add_options --enable-hardening
+      ac_add_options --enable-optimize
+      ac_add_options --enable-linker=lld
+      ac_add_options --disable-bootstrap
+      ac_add_options --disable-debug
+      ac_add_options --disable-debug-symbols
+      ac_add_options --disable-strip
+      # A shared libmozjs must not bring its own allocator into gjs.
+      ac_add_options --disable-jemalloc
+      ac_add_options --disable-tests
+      ac_add_options --with-system-icu
+      ac_add_options --with-system-zlib
+      ac_add_options --enable-shared-js
+      ac_add_options --with-intl-api
+      END
+
+      export PATH="/usr/lib/llvm-${{vars.llvm}}/bin:$PATH"
+      export CC=clang CXX=clang++
+      export SHELL=/bin/sh
+      export PYTHON3=/usr/bin/python3.13
+      export MACH_BUILD_PYTHON_NATIVE_PACKAGE_SOURCE=system
+      export MOZBUILD_STATE_PATH="$PWD/.mozbuild"
+      export MOZ_NOSPAM=1
+      export LDFLAGS="$LDFLAGS -Wl,-z,stack-size=1048576"
+
+      python3.13 ./mach build
+
+      make -C obj DESTDIR=${{targets.destdir}} install
+      rm -f ${{targets.destdir}}/usr/lib/*.ajs
+
+  - uses: strip
+
+vars:
+  llvm: "22"
+
+subpackages:
+  - name: mozjs140-dev
+    pipeline:
+      - uses: split/dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:mozjs140 '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]
