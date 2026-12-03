@@ -1,5 +1,6 @@
 # Derived from Construct (https://github.com/Construct-Linux/os), recipes/colord.yaml at
-# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block; the tarball comes from
+# snapshot.debian.org.
 package:
   name: colord
   version: 1.4.8
@@ -26,9 +27,12 @@ environment:
       - systemd-dev
 
 pipeline:
+  # www.freedesktop.org, the upstream release host, failed TLS on 2026-12-03 (expired
+  # certificate). snapshot.debian.org keeps the identical tarball (Debian's .orig.tar.xz,
+  # same sha256) under its SHA-1, permanently.
   - uses: fetch
     with:
-      uri: https://www.freedesktop.org/software/colord/releases/colord-${{package.version}}.tar.xz
+      uri: https://snapshot.debian.org/file/28f3df939fee1f35aa037433addaefddd16d994c/colord_${{package.version}}.orig.tar.xz
       expected-sha256: 21500bd68975312a7f0f3ce6019d9f75f42aacaa75ca7115ec720b5445406896
 
   # The post-install chown to the colord user fails in the build root, where
