@@ -1,0 +1,47 @@
+# Corrosion: CMake integration for Rust crates. kdeplasma-addons (kameleon helper) and
+# cxx-rust-cssparser (Union, Plasma 6.8) need it. Wolfi does not have it (tunaOS#5355).
+package:
+  name: corrosion
+  version: "0.6.1"
+  epoch: 0
+  description: Tool for integrating Rust into an existing CMake project
+  copyright:
+    - license: MIT
+  dependencies:
+    runtime:
+      - cmake
+      - rust
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - rust
+      - samurai
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/corrosion-rs/corrosion/archive/refs/tags/v${{package.version}}.tar.gz
+      expected-sha256: e9e95b1ee2bad52681f347993fb1a5af5cce458c5ce8a2636c9e476e4babf8e3
+
+  - uses: cmake/configure
+    with:
+      opts: -DCORROSION_BUILD_TESTS=OFF
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -f /usr/lib/cmake/Corrosion/CorrosionConfig.cmake
