@@ -113,7 +113,7 @@ jobs:
               # and rebuilding all of them (the kernel alone is about three hours, run
               # 47040056100) does not fit the job. Build the changed recipes and dracut, a short
               # recipe that runs the scripts end to end.
-              mode="--changed wolfi/recipes/dracut.yaml $(printf '%s\n' "${changed[@]}" | grep '^wolfi/recipes/.*\.yaml$' | tr '\n' ' ')"
+              mode="--changed wolfi/recipes/dracut.yaml $(printf '%s\n' "${changed[@]}" | { grep '^wolfi/recipes/.*\.yaml$' || true; } | tr '\n' ' ')"
             fi
           fi
           # A seed can lack a recipe's package: a cancelled main run, or a recipe merged while
