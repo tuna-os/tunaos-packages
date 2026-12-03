@@ -93,5 +93,24 @@ Derived recipes:
   recipes/tinysparql.yaml   Construct recipes/tinysparql.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/totem-pl-parser.yaml   Construct recipes/totem-pl-parser.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/vte3.yaml   Construct recipes/vte3.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/dotconf.yaml   Construct recipes/dotconf.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/espeak-ng.yaml   Construct recipes/espeak-ng.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gdm.yaml   Construct recipes/gdm.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-bluetooth.yaml   Construct recipes/gnome-bluetooth.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-control-center.yaml   Construct recipes/gnome-control-center.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-initial-setup.yaml   Construct recipes/gnome-initial-setup.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-keyring.yaml   Construct recipes/gnome-keyring.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-session.yaml   Construct recipes/gnome-session.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-settings-daemon.yaml   Construct recipes/gnome-settings-daemon.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gnome-shell.yaml   Construct recipes/gnome-shell.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gvfs.yaml   Construct recipes/gvfs.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/mutter.yaml   Construct recipes/mutter.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/orca.yaml   Construct recipes/orca.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/py3-dasbus.yaml   Construct recipes/py3-dasbus.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/pyatspi.yaml   Construct recipes/pyatspi.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/speech-dispatcher.yaml   Construct recipes/speech-dispatcher.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/xdg-desktop-portal-gnome.yaml   Construct recipes/xdg-desktop-portal-gnome.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/xdg-desktop-portal-gtk.yaml   Construct recipes/xdg-desktop-portal-gtk.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/xdg-desktop-portal.yaml   Construct recipes/xdg-desktop-portal.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/linux.yaml and recipes/linux/ (platform.config, desktop.config, patches/)
                         Construct kernel/ at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
