@@ -136,7 +136,9 @@ case ${FORMAT:?} in
           rpmbuild -ba --define "_topdir /work/rpmbuild" /work/rpmbuild/SPECS/*.spec
         '
     elif [[ $target == alma10 || $target == alma10-kitten ]]; then
-      docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+      # A fixed hostname keeps the random container id out of the RPM BUILDHOST
+      # header, which would otherwise differ on every rebuild.
+      docker run --rm --hostname tunaos-build --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env ARCHITECTURE="$ARCHITECTURE" --env BUILD_IMAGE="$image" \
         --env PUBLISHED_INDEX="$published_index" \
         --volume "$PWD:/factory:ro" --volume "$PWD/scripts:/scripts:ro" \

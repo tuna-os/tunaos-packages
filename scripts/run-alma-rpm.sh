@@ -86,7 +86,11 @@ for compiler in gcc clang rustc cargo go; do
   fi
 done
 export TUNAOS_COMPILER_EVIDENCE_DIR=/work/evidence/compiler
+# rpm ignores SOURCE_DATE_EPOCH unless these two macros opt in, so without them
+# BUILDTIME and the packaged file mtimes follow the wall clock.
 python3 /factory/scripts/alma-rpmbuild-guard.py "$ARCHITECTURE" -ba --define '_topdir /work/rpmbuild' \
+  --define 'use_source_date_epoch_as_buildtime 1' \
+  --define 'clamp_mtime_to_source_date_epoch 1' \
   --define "_target_cpu $ARCHITECTURE" /work/rpmbuild/SPECS/*.spec
 python3 - <<'PY'
 import hashlib
