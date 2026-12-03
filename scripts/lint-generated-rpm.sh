@@ -29,7 +29,7 @@ if command -v zypper >/dev/null 2>&1; then
     zypper --non-interactive install rpmlint >/dev/null
 else
     dnf_options=()
-    if dnf repolist --enabled 2>/dev/null | grep -q 'fedora-cisco-openh264'; then
+    if grep -q 'fedora-cisco-openh264' <<<"$(dnf repolist --enabled 2>/dev/null)"; then
         dnf_options+=(--disablerepo=fedora-cisco-openh264)
     fi
     if dnf -y "${dnf_options[@]}" install rpmlint >/dev/null; then
