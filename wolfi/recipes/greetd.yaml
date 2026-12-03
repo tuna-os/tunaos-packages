@@ -1,0 +1,81 @@
+# greetd: Wolfi has no greetd. COSMIC starts cosmic-greeter under greetd
+# (cosmic-greeter.service runs `greetd --config /etc/greetd/cosmic-greeter.toml`); niri and
+# XFCE use it too. Pins as tuna-os/tunaos-packages packages/greetd (0.10.3).
+#
+# The stock /etc/greetd/config.toml runs agreety, a text prompt. A desktop's greeter ships its
+# own config (cosmic-greeter: /etc/greetd/cosmic-greeter.toml). The PAM file uses Wolfi's
+# base-* stacks from linux-pam.
+package:
+  name: greetd
+  version: "0.10.3"
+  epoch: 0
+  description: Minimal and flexible login manager daemon
+  copyright:
+    - license: GPL-3.0-only
+  dependencies:
+    runtime:
+      - linux-pam
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - cargo-auditable
+      - linux-pam-dev
+      - rust-${{vars.rust-version}}
+      - scdoc
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://git.sr.ht/~kennylevinsen/greetd
+      tag: ${{package.version}}
+      expected-commit: 08efe60feceea8c81f9571c666880ff1e1c2e3ff
+
+  - name: Fetch crates
+    runs: |
+      # Cargo.lock pins every crate by checksum. The build below runs --frozen (offline).
+      cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      cargo auditable build --release --frozen
+      make -C man
+
+  - runs: |
+      d="${{targets.destdir}}"
+      install -Dm0755 target/release/greetd "$d"/usr/bin/greetd
+      install -Dm0755 target/release/agreety "$d"/usr/bin/agreety
+      install -Dm0755 target/release/fakegreet "$d"/usr/bin/fakegreet
+      install -Dm0644 config.toml "$d"/etc/greetd/config.toml
+      install -Dm0644 greetd.service "$d"/usr/lib/systemd/system/greetd.service
+      install -Dm0644 greetd/greetd.pam "$d"/etc/pam.d/greetd
+      install -Dm0644 greetd/greetd.sysusers "$d"/usr/lib/sysusers.d/greetd.conf
+      install -Dm0644 greetd/greetd.tmpfiles "$d"/usr/lib/tmpfiles.d/greetd.conf
+      make -C man install PREFIX=/usr DESTDIR="$d"
+
+  - uses: strip
+
+subpackages:
+  - name: greetd-doc
+    description: greetd manual pages
+    pipeline:
+      - uses: split/manpages
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        greetd --help 2>&1 | grep -qi usage || greetd --help
+        test -x /usr/bin/agreety
+        test -f /etc/pam.d/greetd
+        test -f /usr/lib/systemd/system/greetd.service
+        test -f /usr/lib/sysusers.d/greetd.conf
