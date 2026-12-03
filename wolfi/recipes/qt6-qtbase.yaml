@@ -144,8 +144,15 @@ subpackages:
         - openssl-${{vars.openssl-version}}-dev
         - vulkan-headers
     test:
+      environment:
+        contents:
+          packages:
+            - busybox
+            - pkgconf
       pipeline:
-        - uses: test/pkgconf
+        - runs: |
+            pkg-config --modversion Qt6Core Qt6Gui Qt6Widgets Qt6WaylandClient
+            test -f /usr/lib/cmake/Qt6/Qt6Config.cmake
 
   # Wolfi's split, kept so no Wolfi qt6-qtbase-x11 gets mixed with this build. Despite the name it
   # holds QtGui, QtWidgets and every platform plugin, Wayland included.
