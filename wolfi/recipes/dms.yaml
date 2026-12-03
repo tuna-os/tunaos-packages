@@ -1,0 +1,90 @@
+# dms: Wolfi lacks it. DankMaterialShell (now "Dux Modular Shell"), the session shell of
+# wolffish's niri desktop (bar, launcher, notifications, lock screen, polkit agent). Packaged as
+# upstream's Fedora spec splits it (distro/fedora/dms.spec at v2.1.2):
+# - dms: the QML shell, from the release's dms-qml.tar.gz (it carries the dux-qml-common
+#   submodule as DCommon/, which the source tarball lacks), in /usr/share/quickshell/dms, plus the
+#   systemd user unit niri-system-config.sh enables.
+# - dms-cli: the `dms` Go binary, built here from dms-source.tar.gz with the distro_binary tag
+#   (no embedded shell, no self-update), where the spec downloads a prebuilt one.
+package:
+  name: dms
+  version: "2.1.2"
+  epoch: 0
+  description: DankMaterialShell, a Material 3 desktop shell for Wayland compositors on Quickshell
+  copyright:
+    - license: MIT
+  dependencies:
+    runtime:
+      - accountsservice
+      - dms-cli
+      - quickshell
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - go-1.27
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/AvengeMedia/DankMaterialShell/releases/download/v${{package.version}}/dms-source.tar.gz
+      expected-sha256: d704be87ef2c12ab3ad2786953b7a9e57c6b6d3daac04e95f837649b08656117
+
+  - uses: fetch
+    with:
+      uri: https://github.com/AvengeMedia/DankMaterialShell/releases/download/v${{package.version}}/dms-qml.tar.gz
+      expected-sha256: 562fbd74cd60eda0bbfb8b41fddcaa8bf314ea34f49f6df21672ba98ed763f08
+      extract: false
+
+  - runs: |
+      cd core
+      CGO_ENABLED=0 go build -trimpath -tags distro_binary \
+        -ldflags "-s -w -X main.Version=${{package.version}}" -o ../dms-bin ./cmd/dms
+
+  - runs: |
+      d="${{targets.destdir}}"
+      install -dm755 "$d"/usr/share/quickshell/dms
+      tar xzf dms-qml.tar.gz -C "$d"/usr/share/quickshell/dms
+      rm -rf "$d"/usr/share/quickshell/dms/.git* "$d"/usr/share/quickshell/dms/distro
+      echo "${{package.version}}" > "$d"/usr/share/quickshell/dms/VERSION
+      install -Dm644 assets/systemd/dms.service "$d"/usr/lib/systemd/user/dms.service
+      for f in dms-open.desktop dev.duxlabs.shell.desktop dev.duxlabs.shell.notepad.desktop; do
+        [ -f assets/$f ] && install -Dm644 assets/$f "$d"/usr/share/applications/$f
+      done
+      [ -f assets/dev.duxlabs.shell.svg ] &&
+        install -Dm644 assets/dev.duxlabs.shell.svg "$d"/usr/share/icons/hicolor/scalable/apps/dev.duxlabs.shell.svg
+      true
+
+subpackages:
+  - name: dms-cli
+    description: DankMaterialShell command-line tool (dms)
+    pipeline:
+      - runs: |
+          d="${{targets.subpkgdir}}"
+          install -Dm755 dms-bin "$d"/usr/bin/dms
+          mkdir -p "$d"/usr/share/bash-completion/completions "$d"/usr/share/zsh/site-functions \
+            "$d"/usr/share/fish/vendor_completions.d
+          ./dms-bin completion bash > "$d"/usr/share/bash-completion/completions/dms
+          ./dms-bin completion zsh > "$d"/usr/share/zsh/site-functions/_dms
+          ./dms-bin completion fish > "$d"/usr/share/fish/vendor_completions.d/dms.fish
+    test:
+      environment:
+        contents:
+          packages:
+            - busybox
+      pipeline:
+        - runs: dms --help 2>&1 | grep -qi dms
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -f /usr/share/quickshell/dms/shell.qml
+        test -d /usr/share/quickshell/dms/DCommon
+        test -f /usr/lib/systemd/user/dms.service

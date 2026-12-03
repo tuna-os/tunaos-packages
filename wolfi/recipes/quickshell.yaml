@@ -1,0 +1,72 @@
+# quickshell: Wolfi lacks it. The QtQuick shell toolkit that DankMaterialShell (dms), the session
+# shell of wolffish's niri desktop, runs on. Builds on the qt6-* recipes (qtbase, qtdeclarative,
+# qtwayland, qtsvg, qtshadertools).
+# The crash handler is off: it needs cpptrace, which Wolfi lacks.
+package:
+  name: quickshell
+  version: "0.3.2"
+  epoch: 0
+  description: Flexible QtQuick based desktop shell toolkit
+  copyright:
+    - license: LGPL-3.0-only
+  dependencies:
+    runtime:
+      - qt6-qtdeclarative
+      - qt6-qtsvg
+      - qt6-qtwayland
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cli11
+      - cmake
+      - glib-dev
+      - jemalloc-dev
+      - libdrm-dev
+      - libxcb-dev
+      - linux-pam-dev
+      - libglvnd-dev
+      - mesa-dev
+      - ninja-build
+      - pipewire-dev
+      - pkgconf
+      - polkit-dev
+      - qt6-qtbase-dev
+      - qt6-qtdeclarative-dev
+      - qt6-qtshadertools-dev
+      - qt6-qtsvg-dev
+      - qt6-qtwayland-dev
+      - vulkan-headers
+      - wayland-dev
+      - wayland-protocols
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v${{package.version}}.tar.gz
+      expected-sha256: 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7
+
+  - uses: cmake/configure
+    with:
+      opts: >-
+        -GNinja -DCMAKE_BUILD_TYPE=Release -DDISTRIBUTOR=tunaOS
+        -DDISTRIBUTOR_DEBUGINFO_AVAILABLE=NO -DCRASH_HANDLER=OFF -DINSTALL_QML_PREFIX=lib/qt6/qml
+        -DBUILD_TESTING=OFF
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/quickshell
+        test -e /usr/bin/qs

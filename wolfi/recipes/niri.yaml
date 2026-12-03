@@ -1,0 +1,102 @@
+# niri: Wolfi lacks it. The scrollable-tiling Wayland compositor of wolffish's niri desktop.
+# Build and install layout follow hecknt/wolfi-bootc manifests/niri.yaml (Apache-2.0) at
+# 61d1a7fabdd6584362784066d9775a7e0b14a2a4, rewritten: newer release, release tarball pinned by
+# checksum, crates fetched by Cargo.lock, no cargo test (it needs a GPU and many threads).
+# Default features: D-Bus, systemd, and PipeWire screencasting through xdg-desktop-portal-gnome.
+#
+# The libdisplay-info-sys 0.3 crate accepts libdisplay-info < 0.4 only, and the libdisplay-info
+# recipe (the GNOME stack, for mutter) ships 0.4. So, as recipes/cosmic-comp.yaml does, this
+# recipe builds libdisplay-info 0.3.0 as a static library in the build tree and links it in;
+# nothing of it is installed.
+package:
+  name: niri
+  version: "26.04"
+  epoch: 0
+  description: Scrollable-tiling Wayland compositor
+  copyright:
+    - license: GPL-3.0-or-later
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - cairo-dev
+      - cargo-auditable
+      - clang
+      - glib-dev
+      - git
+      - hwdata-dev
+      - hwdata-pnp
+      - meson
+      - ninja-build
+      - libinput-dev
+      - libseat-dev
+      - libxkbcommon-dev
+      - libglvnd-dev
+      - mesa-dev
+      - pango-dev
+      - pipewire-dev
+      - pixman-dev
+      - python3
+      - rust-${{vars.rust-version}}
+      - systemd-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/YaLTeR/niri/archive/refs/tags/v${{package.version}}.tar.gz
+      expected-sha256: 134c602d8e0d53413a52d6cd58f9ce7e79a07d03288ee0a51ba1abd5db1b1ad9
+
+  - name: libdisplay-info 0.3.0 (static, build tree only)
+    uses: git-checkout
+    with:
+      repository: https://gitlab.freedesktop.org/emersion/libdisplay-info.git
+      tag: 0.3.0
+      expected-commit: 47a5590e9c4eb35d67651b8c05a55f1a48259329
+      destination: libdisplay-info
+
+  - runs: |
+      cd libdisplay-info
+      meson setup build --prefix="$PWD/../.di" --libdir=lib --default-library=static --buildtype=release
+      meson compile -C build
+      meson install -C build
+
+  - name: Fetch crates
+    runs: cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      export NIRI_BUILD_VERSION_STRING="${{package.version}}"
+      export PKG_CONFIG_PATH="$PWD/.di/lib/pkgconfig"
+      cargo auditable build --release --frozen
+
+  - runs: |
+      d="${{targets.destdir}}"
+      install -Dm755 target/release/niri resources/niri-session -t "$d"/usr/bin/
+      install -Dm644 resources/niri.service resources/niri-shutdown.target -t "$d"/usr/lib/systemd/user/
+      install -Dm644 resources/niri.desktop -t "$d"/usr/share/wayland-sessions/
+      install -Dm644 resources/niri-portals.conf -t "$d"/usr/share/xdg-desktop-portal/
+      install -Dm644 resources/default-config.kdl "$d"/usr/share/doc/niri/default-config.kdl
+      mkdir -p "$d"/usr/share/bash-completion/completions "$d"/usr/share/zsh/site-functions \
+        "$d"/usr/share/fish/vendor_completions.d
+      target/release/niri completions bash > "$d"/usr/share/bash-completion/completions/niri
+      target/release/niri completions zsh > "$d"/usr/share/zsh/site-functions/_niri
+      target/release/niri completions fish > "$d"/usr/share/fish/vendor_completions.d/niri.fish
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        niri --version | grep -F "${{package.version}}"
+        niri validate -c /usr/share/doc/niri/default-config.kdl
+        test -f /usr/share/wayland-sessions/niri.desktop
