@@ -1,6 +1,6 @@
 # Derived from Construct (https://github.com/Construct-Linux/os), recipes/appstream.yaml at
-# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block; the source is the git tag, not the
-# freedesktop.org tarball.
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block; the tarball comes from
+# snapshot.debian.org.
 package:
   name: appstream
   version: 1.0.6
@@ -32,13 +32,13 @@ environment:
 
 # 1.0.x: 1.1 and later need libfyaml, which Wolfi does not ship; 1.0 parses YAML with libyaml.
 pipeline:
-  # From git: www.freedesktop.org, which serves the release tarballs, failed TLS on
-  # 2026-12-03 (expired certificate) and broke every build.
-  - uses: git-checkout
+  # www.freedesktop.org, the upstream release host, failed TLS on 2026-12-03 (expired
+  # certificate). snapshot.debian.org keeps the identical tarball (Debian's .orig.tar.xz,
+  # same sha256) under its SHA-1, permanently.
+  - uses: fetch
     with:
-      repository: https://github.com/ximion/appstream.git
-      tag: v${{package.version}}
-      expected-commit: f3ccabfa4d9582b7b0baa90d79899eb93b28b10c
+      uri: https://snapshot.debian.org/file/d5c17a1aa59a57eb47b79edfe28ce618954b7c14/appstream_${{package.version}}.orig.tar.xz
+      expected-sha256: db4439db6a33de3ca1041473501610844ddf1b72ae23016c05242c681c380b4d
       # The tarball's entries start with ./AppStream-<version>/.
       strip-components: 2
 

@@ -1,6 +1,6 @@
 # Derived from Construct (https://github.com/Construct-Linux/os), recipes/colord-gtk.yaml at
-# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block; the source is the git tag, not the
-# freedesktop.org tarball.
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block; the tarball comes from
+# snapshot.debian.org.
 package:
   name: colord-gtk
   version: 0.3.1
@@ -25,13 +25,13 @@ environment:
       - ninja
 
 pipeline:
-  # From git: www.freedesktop.org, which serves the release tarballs, failed TLS on
-  # 2026-12-03 (expired certificate) and broke every build.
-  - uses: git-checkout
+  # www.freedesktop.org, the upstream release host, failed TLS on 2026-12-03 (expired
+  # certificate). snapshot.debian.org keeps the identical tarball (Debian's .orig.tar.xz,
+  # same sha256) under its SHA-1, permanently.
+  - uses: fetch
     with:
-      repository: https://github.com/hughsie/colord-gtk.git
-      tag: ${{package.version}}
-      expected-commit: b5a0ca3c512277842011757d9ce2efbfd6a8d888
+      uri: https://snapshot.debian.org/file/e55474b35660df0e0a1b0fbaea6780492bfcd708/colord-gtk_${{package.version}}.orig.tar.xz
+      expected-sha256: c176b889b75630a17f4e3d7ef24c09a3e12368e633496087459c8b53ac3a122d
 
   # gtk3 off: only gnome-control-center links it, through the gtk4 library
   - uses: meson/configure
