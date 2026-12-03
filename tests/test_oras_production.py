@@ -231,3 +231,24 @@ if name == 'rpm':
     assert [c[-1] for c in calls if '--import' in c] == ['public.gpg', 'public.gpg']
     assert len({c[c.index('--homedir')+1] for c in gpg_calls}) == 1
     assert len({c[c.index('--dbpath')+1] for c in rpm_trust_calls}) == 1
+
+
+@pytest.mark.parametrize('href,safe', [
+    ('build-chain/libsigc..20-2.12.2-1.fc43.x86_64.rpm', True),
+    ('a-1-1.x86_64.rpm', True),
+    ('../escape-1-1.x86_64.rpm', False),
+    ('build-chain/../../x-1-1.x86_64.rpm', False),
+    ('/abs-1-1.x86_64.rpm', False),
+    ('build-chain/x-1-1.x86_64.rpm.sig', False),
+])
+def test_the_bootstrap_href_guard(href, safe):
+    """Run 47004110561 refused libsigc..20 (publish-rpm-wave.sh renames '+'):
+    only a '..' path component is unsafe, not '..' inside a file name."""
+    import re
+    import subprocess
+
+    text = (ROOT / 'scripts/bootstrap-oras-rpm-seed.sh').read_text()
+    guard = re.search(r'^  \[\[ "\$href" =~ .*?\n.*?exit 1; \}', text, re.M | re.S).group(0)
+    script = f'href={href!r}\n{guard}\necho ok\n'
+    result = subprocess.run(['bash', '-c', script], capture_output=True, text=True)
+    assert (result.returncode == 0) is safe, result.stderr
