@@ -1,0 +1,80 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/libcanberra.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: libcanberra
+  version: "0.30"
+  epoch: 1
+  description: Simple audio library for GTK applications
+  copyright:
+    - license: LGPL-2.1-or-later
+  dependencies:
+    runtime:
+      - sound-theme-freedesktop
+
+environment:
+  contents:
+    packages:
+      - alsa-lib-dev
+      - build-base
+      - busybox
+      - gtk-3-dev
+      - libltdl
+      - libogg-dev
+      - libtool
+      - libvorbis-dev
+      - pulseaudio-dev
+      - systemd-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://dev.alpinelinux.org/archive/libcanberra/libcanberra-${{package.version}}.tar.xz
+      expected-sha256: c2b671e67e0c288a69fc33dc1b6f1b534d07882c2aceed37004bf48c601afa72
+
+  # GNOME runs on Wayland; the GTK module otherwise calls Xlib on a non-X11 display.
+  - uses: patch
+    with:
+      patches: libcanberra/dont-assume-all-GdkDisplays-are-GdkX11Displays.patch
+
+  # gtk2 is not shipped; OSS is obsolete; the gstreamer backend is unneeded next to pulse/alsa;
+  # tdb caching is optional; lynx only regenerates the README.
+  - uses: autoconf/configure
+    with:
+      opts: --disable-oss --disable-gstreamer --disable-gtk --enable-gtk3 --enable-pulse --enable-alsa --enable-udev --disable-tdb --disable-gtk-doc --disable-lynx --disable-static
+
+  - uses: autoconf/make
+
+  - uses: autoconf/make-install
+
+  # Not its GNOME login sound: GNOME plays none, and the freedesktop theme has no desktop-login
+  # sound for it to play, so at every login it only logged "Failed to play sound".
+  - runs: |
+      rm -rf ${{targets.destdir}}/usr/share/doc ${{targets.destdir}}/usr/share/gtk-doc
+      rm ${{targets.destdir}}/usr/share/gnome/autostart/libcanberra-login-sound.desktop
+      find ${{targets.destdir}} -name '*.la' -delete
+
+  - uses: strip
+
+subpackages:
+  - name: libcanberra-dev
+    pipeline:
+      - uses: split/dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:libcanberra '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

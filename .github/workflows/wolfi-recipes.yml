@@ -99,10 +99,11 @@ jobs:
           esac
           # A change outside wolfi/recipes/ (scripts, this workflow) can break any recipe, so it
           # builds them all. A recipe-only change builds it and every recipe that needs it.
-          # No change under those paths builds nothing.
+          # No change under those paths builds nothing. NOTICE and the Markdown files build
+          # nothing: each derived recipe adds a NOTICE line, which must not rebuild every recipe.
           mode=--all
           if [[ -n $base && $base != 0000000000000000000000000000000000000000 ]]; then
-            mapfile -t changed < <(git diff --name-only "$base" HEAD -- wolfi .github/workflows/wolfi-recipes.yml)
+            mapfile -t changed < <(git diff --name-only "$base" HEAD -- wolfi .github/workflows/wolfi-recipes.yml ':!wolfi/NOTICE' ':!wolfi/*.md')
             if ((${#changed[@]} == 0)); then
               mode=none
             elif ! printf '%s\n' "${changed[@]}" | grep -qv '^wolfi/recipes/'; then

@@ -1,0 +1,49 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/sound-theme-freedesktop.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: sound-theme-freedesktop
+  version: "0.8"
+  epoch: 0
+  description: Desktop sound theme from Freedesktop
+  copyright:
+    - license: CC-BY-SA-3.0 AND GPL-2.0-or-later AND GPL-2.0-only AND CC-BY-3.0
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext
+      - intltool
+      - perl-xml-parser
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://people.freedesktop.org/~mccann/dist/sound-theme-freedesktop-${{package.version}}.tar.bz2
+      expected-sha256: cb518b20eef05ec2e82dda1fa89a292c1760dc023aba91b8aa69bafac85e8a14
+
+  - uses: autoconf/configure
+
+  - uses: autoconf/make
+
+  - uses: autoconf/make-install
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:sound-theme-freedesktop '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]
