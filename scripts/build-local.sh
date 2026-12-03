@@ -112,7 +112,7 @@ build_with_mock() {
     fi
     
     # Ensure container exists
-    if ! $CONTAINER_RUNTIME images | grep -q "$CONTAINER_IMAGE"; then
+    if ! grep -q "$CONTAINER_IMAGE" <<<"$($CONTAINER_RUNTIME images)"; then
         build_container
     fi
     
@@ -153,7 +153,7 @@ main() {
     echo ""
     
     # Build container if needed
-    if ! $CONTAINER_RUNTIME images | grep -q "$CONTAINER_IMAGE"; then
+    if ! grep -q "$CONTAINER_IMAGE" <<<"$($CONTAINER_RUNTIME images)"; then
         build_container
     fi
     

@@ -1,0 +1,10 @@
+#%PAM-1.0
+# greetd PAM stack on Wolfi: linux-pam ships base-auth, base-account, base-password and
+# base-session (with pam_systemd), which /etc/pam.d/login uses too.
+auth       requisite    pam_nologin.so
+auth       include      base-auth
+account    include      base-account
+password   include      base-password
+session    required     pam_loginuid.so
+session    optional     pam_keyinit.so force revoke
+session    include      base-session
