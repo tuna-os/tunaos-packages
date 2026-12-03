@@ -11,5 +11,23 @@ Derived recipes:
   recipes/networkmanager.yaml Construct recipes/networkmanager.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/libndp.yaml Construct recipes/libndp.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/libgudev.yaml Construct recipes/libgudev.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/accountsservice.yaml   Construct recipes/accountsservice.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/appstream.yaml   Construct recipes/appstream.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/at-spi2-core.yaml   Construct recipes/at-spi2-core.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/dconf.yaml   Construct recipes/dconf.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/duktape.yaml   Construct recipes/duktape.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/flatpak.yaml   Construct recipes/flatpak.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gsettings-desktop-schemas.yaml   Construct recipes/gsettings-desktop-schemas.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/json-glib.yaml   Construct recipes/json-glib.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libcanberra.yaml   Construct recipes/libcanberra.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libdisplay-info.yaml   Construct recipes/libdisplay-info.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libei.yaml   Construct recipes/libei.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libwacom.yaml   Construct recipes/libwacom.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libxmlb.yaml   Construct recipes/libxmlb.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/mesa.yaml   Construct recipes/mesa.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/sound-theme-freedesktop.yaml   Construct recipes/sound-theme-freedesktop.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/upower.yaml   Construct recipes/upower.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/xdg-dbus-proxy.yaml   Construct recipes/xdg-dbus-proxy.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/xwayland.yaml   Construct recipes/xwayland.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/linux.yaml and recipes/linux/ (platform.config, desktop.config, patches/)
                         Construct kernel/ at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6

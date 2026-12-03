@@ -1,0 +1,56 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/xdg-dbus-proxy.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: xdg-dbus-proxy
+  version: 0.1.9
+  epoch: 0
+  description: Filtering proxy for D-Bus connections
+  copyright:
+    - license: LGPL-2.1-or-later
+  dependencies:
+    runtime:
+      - dbus
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - glib-dev
+      - meson
+      - ninja
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/flatpak/xdg-dbus-proxy/releases/download/${{package.version}}/xdg-dbus-proxy-${{package.version}}.tar.xz
+      expected-sha256: 5450dda586ec3bb3ca709d311e845487883faa3b09cf562608d7e84f4311dced
+
+  - uses: meson/configure
+    with:
+      opts: -Dman=disabled -Dtests=false -Dinstalled_tests=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:xdg-dbus-proxy '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]
