@@ -126,9 +126,13 @@ def decompress(name: str, data: bytes) -> bytes:
     if name.endswith(".xz"):
         return lzma.decompress(data)
     if name.endswith(".zst"):
-        import zstandard
+        try:
+            from compression import zstd  # Python >= 3.14, no extra package
+        except ImportError:
+            import zstandard
 
-        return zstandard.ZstdDecompressor().decompressobj().decompress(data)
+            return zstandard.ZstdDecompressor().decompressobj().decompress(data)
+        return zstd.decompress(data)
     return data
 
 
