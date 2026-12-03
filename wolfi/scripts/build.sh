@@ -25,10 +25,12 @@ run() { "${SUDO[@]}" "$CONTAINER" run --rm -v "$PWD:/work" -w /work "$@"; }
 case "${1:-}" in
 --all) mapfile -t names < <(python3 scripts/order.py) ;;
 --changed) shift; mapfile -t names < <(python3 scripts/order.py ${SEEDED:+--seeded} --changed "$@") ;;
+# Sign a seed in packages/ with this run's key and build nothing (wolfi-publish.yml).
+--resign) SEEDED=1; names=() ;;
 '' | -h | --help) sed -n 2,11p "$0"; exit 2 ;;
 *) names=("$@") ;;
 esac
-((${#names[@]})) || { echo "nothing to build"; exit 0; }
+((${#names[@]})) || [[ ${1:-} == --resign ]] || { echo "nothing to build"; exit 0; }
 
 mkdir -p "packages/$ARCH" .cache/apk logs
 [[ -f tunaos-wolfi.rsa ]] || run "$MELANGE" keygen tunaos-wolfi.rsa
