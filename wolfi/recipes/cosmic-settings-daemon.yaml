@@ -1,0 +1,69 @@
+# cosmic-settings-daemon: Wolfi has no COSMIC (tunaOS#5354). COSMIC epoch 1.12.0 from pop-os/cosmic-settings-daemon.
+# Build as Alpine (aports community/cosmic-settings-daemon) and Arch do: `cargo fetch --locked` pulls the
+# crates that Cargo.lock pins by checksum, then the build runs --frozen (offline) and the
+# upstream justfile installs.
+# Upstream also wants geoclue, playerctl and alsa-utils at run time; Wolfi has none of
+# them yet, and tunaos.toml installs what the image gets.
+package:
+  name: cosmic-settings-daemon
+  version: "1.12.0"
+  epoch: 0
+  description: Settings daemon for the COSMIC desktop
+  copyright:
+    - license: GPL-3.0-or-later
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - clang-22
+      - cmake
+      - coreutils
+      - findutils
+      - git
+      - just
+      - libinput-dev
+      - libudev-dev
+      - libxkbcommon-dev
+      - llvm-22-dev
+      - openssl-dev
+      - perl
+      - pipewire-dev
+      - pkgconf
+      - pulseaudio-dev
+      - rust-${{vars.rust-version}}
+      - util-linux
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/pop-os/cosmic-settings-daemon
+      tag: epoch-${{package.version}}
+      expected-commit: 03ea96f3fa0e118491b9186a9a2df94cb6cadbee
+
+  - name: Fetch crates
+    runs: |
+      # Cargo.lock pins every crate by checksum. The build below runs --frozen (offline).
+      cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      export VERGEN_GIT_SHA=${{package.version}}-03ea96f
+      just build-release --frozen
+      just rootdir="${{targets.destdir}}" install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/cosmic-settings-daemon
