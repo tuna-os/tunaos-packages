@@ -85,6 +85,8 @@ environment:
       - xcb-util-wm-dev
       - zlib-dev
       - zstd-dev
+      # Wolfi's zstd-dev CMake config names libzstd.a, which only zstd-static ships.
+      - zstd-static
 
 pipeline:
   - uses: fetch
