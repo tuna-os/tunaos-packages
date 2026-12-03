@@ -47,8 +47,17 @@ fi
 # on with the rest, then fails at the end. One flaky source download (a 503 from
 # freedesktop.org, main run 47130871673) otherwise threw away hours of other recipes.
 failed=()
+skipped=()
+# BUDGET_MINUTES (CI): start no new recipe after this many minutes. A job that hits its own
+# timeout is cancelled, and a cancelled job uploads nothing, so every package it built is lost.
+# Stopping early fails the step normally, and the artifact keeps what was built.
+started=$SECONDS
 for name in "${names[@]}"; do
 	[[ -f recipes/$name.yaml ]] || { echo "no recipe: $name" >&2; exit 1; }
+	if [[ -n ${BUDGET_MINUTES:-} ]] && (((SECONDS - started) / 60 >= BUDGET_MINUTES)); then
+		skipped+=("$name")
+		continue
+	fi
 	marker=$(mktemp)
 	local_repo=()
 	[[ -f packages/$ARCH/APKINDEX.tar.gz ]] &&
@@ -80,7 +89,12 @@ for name in "${names[@]}"; do
 done
 "${SUDO[@]}" chown -R "$(id -u):$(id -g)" packages logs .cache tunaos-wolfi.rsa tunaos-wolfi.rsa.pub 2>/dev/null || true
 ls -l "packages/$ARCH"
+if ((${#skipped[@]})); then
+	echo "::error::time budget of ${BUDGET_MINUTES} min reached; not built: ${skipped[*]}" >&2
+fi
 if ((${#failed[@]})); then
 	echo "failed recipes: ${failed[*]}" >&2
+fi
+if ((${#failed[@]} + ${#skipped[@]})); then
 	exit 1
 fi
