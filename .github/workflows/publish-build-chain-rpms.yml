@@ -274,6 +274,29 @@ jobs:
       # 2026-10-24, seven weeks after the root moved, because this skip said
       # they existed. The installability checker names them; withholding them
       # here is what makes the wave rebuild them in the right root.
+      # The ORAS lane reads what it serves from its own seed image, not from
+      # the R2 prefix frozen at 2026-11-14: the served-NVR skip, the
+      # installability exceptions and the buildroot's [tunaos-hummingbird]
+      # (mock/hummingbird-ci.cfg) all use it, so legs accumulate.
+      - name: Materialise the cell's ORAS seed image
+        if: steps.verdict.outputs.hit != 'true' && inputs.distribution == 'oras'
+        env:
+          SEEDS: ${{ inputs.oras_seeds }}
+          MATRIX_ID: ${{ matrix.id }}
+          ARCH: ${{ matrix.architecture }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          seed=$(jq -er --arg cell "$MATRIX_ID" '.[$cell] | select(type == "string")' <<< "$SEEDS")
+          [[ "$seed" =~ ^sha256:[a-f0-9]{64}$ ]]
+          pip install -q -r requirements-publish.txt
+          python3 scripts/materialize-consumed-repo.py \
+            --ref "oci://ghcr.io/${OWNER,,}/tunaos-packages@${seed}" \
+            --arch "$ARCH" --out /tmp/tunaos-root --cache-dir /tmp/oci-cache-tunaos
+          {
+            echo "TUNAOS_REPO_DIR=/tmp/tunaos-root"
+            echo "SERVED_INDEX=file:///tmp/tunaos-root/repository/"
+          } >> "$GITHUB_ENV"
       - name: List what the published index already serves
         if: steps.verdict.outputs.hit != 'true'
         env:
@@ -286,13 +309,15 @@ jobs:
           except=()
           if [[ "$TARGET" == hummingbird ]]; then
             pip install -q -r requirements-publish.txt
+            published=()
+            [[ -n "${SERVED_INDEX:-}" ]] && published=(--published-index "$SERVED_INDEX")
             python3 scripts/check-hummingbird-installability.py --arch "$ARCH" \
-              --print-rebuild-names > /tmp/rebuild-names-"${MATRIX_ID}".txt
+              "${published[@]}" --print-rebuild-names > /tmp/rebuild-names-"${MATRIX_ID}".txt
             echo "served but uninstallable, to rebuild: $(wc -l < /tmp/rebuild-names-"${MATRIX_ID}".txt)"
             except=(--except-names /tmp/rebuild-names-"${MATRIX_ID}".txt)
           fi
           python3 scripts/list-served-nvrs.py \
-            "https://repo.tunaos.org/${R2_PATH}/" "${except[@]}" \
+            "${SERVED_INDEX:-https://repo.tunaos.org/${R2_PATH}/}" "${except[@]}" \
             > /tmp/served-nvrs-"${MATRIX_ID}".txt
           echo "served NVRs for ${MATRIX_ID}: $(wc -l < /tmp/served-nvrs-"${MATRIX_ID}".txt)"
       # Hummingbird's mock config resolves utah-shipped BuildRequires (gtk4,
