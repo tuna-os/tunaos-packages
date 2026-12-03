@@ -1,5 +1,6 @@
 # Derived from Construct (https://github.com/Construct-Linux/os), recipes/orca.yaml at
-# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block, and py3-dasbus named by its recipe
+# name in the build environment.
 # Orca, GNOME's screen reader: Settings' Accessibility > Screen Reader, and Super+Alt+S, started
 # orca.service, which was not there. It speaks through speech-dispatcher and espeak-ng and reads
 # applications through pyatspi. Braille (brltty, liblouis) is not built: neither is in Wolfi, and
@@ -36,7 +37,9 @@ environment:
       - meson
       - ninja
       - pkgconf
-      - py3.13-dasbus
+      # py3-dasbus by its recipe name: order.py orders by package names, not provides, so
+      # py3.13-dasbus alone let orca build before py3-dasbus.
+      - py3-dasbus
       - py3.13-gobject3
       - py3.13-gobject3-dev
       - pyatspi
