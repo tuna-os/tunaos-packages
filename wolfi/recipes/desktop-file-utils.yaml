@@ -1,5 +1,6 @@
 # Derived from Construct (https://github.com/Construct-Linux/os), recipes/desktop-file-utils.yaml at
-# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block; the source is the git tag, not the
+# freedesktop.org tarball.
 package:
   name: desktop-file-utils
   version: "0.28"
@@ -18,10 +19,13 @@ environment:
       - ninja
 
 pipeline:
-  - uses: fetch
+  # From git: www.freedesktop.org, which serves the release tarballs, failed TLS on
+  # 2026-12-03 (expired certificate) and broke every build.
+  - uses: git-checkout
     with:
-      uri: https://www.freedesktop.org/software/desktop-file-utils/releases/desktop-file-utils-${{package.version}}.tar.xz
-      expected-sha256: 4401d4e231d842c2de8242395a74a395ca468cd96f5f610d822df33594898a70
+      repository: https://gitlab.freedesktop.org/xdg/desktop-file-utils.git
+      tag: ${{package.version}}
+      expected-commit: bc403b7e9ea4847b1590c41eb1581aa3f1d24b36
 
   - uses: meson/configure
 

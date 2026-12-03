@@ -1,5 +1,6 @@
 # Derived from Construct (https://github.com/Construct-Linux/os), recipes/colord.yaml at
-# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block; the source is the git tag, not the
+# freedesktop.org tarball.
 package:
   name: colord
   version: 1.4.8
@@ -26,10 +27,13 @@ environment:
       - systemd-dev
 
 pipeline:
-  - uses: fetch
+  # From git: www.freedesktop.org, which serves the release tarballs, failed TLS on
+  # 2026-12-03 (expired certificate) and broke every build.
+  - uses: git-checkout
     with:
-      uri: https://www.freedesktop.org/software/colord/releases/colord-${{package.version}}.tar.xz
-      expected-sha256: 21500bd68975312a7f0f3ce6019d9f75f42aacaa75ca7115ec720b5445406896
+      repository: https://github.com/hughsie/colord.git
+      tag: ${{package.version}}
+      expected-commit: e3ee294acdc53d7f191e1090631d75f471e59d82
 
   # The post-install chown to the colord user fails in the build root, where
   # that user does not exist; systemd-tmpfiles sets the owner at boot instead.
