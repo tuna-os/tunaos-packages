@@ -19,6 +19,7 @@ environment:
       - libgudev-dev
       - meson
       - polkit-dev
+      - python-3.13
       - systemd-dev
 
 pipeline:
