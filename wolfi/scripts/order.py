@@ -27,12 +27,14 @@ def load():
         name = doc['package']['name']
         if name != path.stem:
             sys.exit(f'{path}: package.name {name!r} must match the file name')
-        makes = {name} | {s['name'].replace('${{package.name}}', name) for s in doc.get('subpackages', [])}
+        subpackages = doc.get('subpackages', [])
+        makes = {name} | {s['name'].replace('${{package.name}}', name) for s in subpackages}
         needs = set(doc.get('environment', {}).get('contents', {}).get('packages', []))
         needs |= set(doc['package'].get('dependencies', {}).get('runtime', []))
         recipes[name] = (makes, {n.split('=')[0].split('~')[0] for n in needs})
     maker = {m: r for r, (makes, _) in recipes.items() for m in makes}
-    return {r: sorted({maker[n] for n in needs if n in maker} - {r}) for r, (_, needs) in recipes.items()}
+    return {r: sorted({maker[n] for n in needs if n in maker} - {r})
+            for r, (_, needs) in recipes.items()}
 
 
 def topo(graph):
@@ -57,7 +59,8 @@ def topo(graph):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--changed', nargs='*', help='recipe files or names that changed')
-    ap.add_argument('--seeded', action='store_true', help='with --changed: do not add the recipes they build on')
+    ap.add_argument('--seeded', action='store_true',
+                    help='with --changed: do not add the recipes they build on')
     a = ap.parse_args()
     graph = load()
     order = topo(graph)
