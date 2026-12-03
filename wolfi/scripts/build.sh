@@ -43,21 +43,44 @@ if [[ -n ${SEEDED:-} ]] && compgen -G "packages/$ARCH/*.apk" >/dev/null; then
 	run "$MELANGE" index --signing-key tunaos-wolfi.rsa -o "packages/$ARCH/APKINDEX.tar.gz" packages/"$ARCH"/*.apk
 fi
 
+# KEEP_GOING=1 (CI): a recipe that fails to build or test loses its packages and the run goes
+# on with the rest, then fails at the end. One flaky source download (a 503 from
+# freedesktop.org, main run 47130871673) otherwise threw away hours of other recipes.
+failed=()
 for name in "${names[@]}"; do
 	[[ -f recipes/$name.yaml ]] || { echo "no recipe: $name" >&2; exit 1; }
+	marker=$(mktemp)
 	local_repo=()
 	[[ -f packages/$ARCH/APKINDEX.tar.gz ]] &&
 		local_repo=(--repository-append /work/packages --keyring-append /work/tunaos-wolfi.rsa.pub)
 	echo "::group::melange build $name"
 	run --privileged "$MELANGE" build "recipes/$name.yaml" --arch "$ARCH" --runner bubblewrap \
 		--signing-key tunaos-wolfi.rsa "${WOLFI[@]}" "${local_repo[@]}" \
-		--out-dir /work/packages --apk-cache-dir /work/.cache/apk 2>&1 | tee "logs/$name.log"
+		--out-dir /work/packages --apk-cache-dir /work/.cache/apk 2>&1 | tee "logs/$name.log" &&
+		ok=1 || ok=
 	echo "::endgroup::"
-	echo "::group::melange test $name"
-	run --privileged "$MELANGE" test "recipes/$name.yaml" --arch "$ARCH" --runner bubblewrap \
-		"${WOLFI[@]}" --repository-append /work/packages --keyring-append /work/tunaos-wolfi.rsa.pub \
-		--apk-cache-dir /work/.cache/apk 2>&1 | tee -a "logs/$name.log"
-	echo "::endgroup::"
+	if [[ -n $ok ]]; then
+		echo "::group::melange test $name"
+		run --privileged "$MELANGE" test "recipes/$name.yaml" --arch "$ARCH" --runner bubblewrap \
+			"${WOLFI[@]}" --repository-append /work/packages --keyring-append /work/tunaos-wolfi.rsa.pub \
+			--apk-cache-dir /work/.cache/apk 2>&1 | tee -a "logs/$name.log" || ok=
+		echo "::endgroup::"
+	fi
+	if [[ -z $ok ]]; then
+		[[ -n ${KEEP_GOING:-} ]] || { rm -f "$marker"; exit 1; }
+		echo "::error::$name failed; its packages from this run are removed"
+		failed+=("$name")
+		# Packages this recipe wrote in this run: newer than the marker.
+		find "packages/$ARCH" -name '*.apk' -newer "$marker" -print0 | "${SUDO[@]}" xargs -0 -r rm -f
+		if compgen -G "packages/$ARCH/*.apk" >/dev/null; then
+			run "$MELANGE" index --signing-key tunaos-wolfi.rsa -o "packages/$ARCH/APKINDEX.tar.gz" packages/"$ARCH"/*.apk
+		fi
+	fi
+	rm -f "$marker"
 done
 "${SUDO[@]}" chown -R "$(id -u):$(id -g)" packages logs .cache tunaos-wolfi.rsa tunaos-wolfi.rsa.pub 2>/dev/null || true
 ls -l "packages/$ARCH"
+if ((${#failed[@]})); then
+	echo "failed recipes: ${failed[*]}" >&2
+	exit 1
+fi

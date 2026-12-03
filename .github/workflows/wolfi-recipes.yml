@@ -69,9 +69,14 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          run_id=$(gh run list -R "$REPO" -w wolfi-recipes.yml -b main -e push -s success -L 1 --json databaseId -q '.[0].databaseId // empty')
+          # The newest finished main run that left packages, green or not: with KEEP_GOING a
+          # failed run still uploads every recipe that built and passed its tests.
+          run_id=
+          for id in $(gh run list -R "$REPO" -w wolfi-recipes.yml -b main -e push -s completed -L 8 --json databaseId,conclusion -q '.[]|select(.conclusion=="success" or .conclusion=="failure")|.databaseId'); do
+            if gh run download "$id" -R "$REPO" -n wolfi-packages-x86_64 -D "$RUNNER_TEMP/seed" 2>/dev/null; then run_id=$id; break; fi
+          done
           seeded=
-          if [[ -n $run_id ]] && gh run download "$run_id" -R "$REPO" -n wolfi-packages-x86_64 -D "$RUNNER_TEMP/seed"; then
+          if [[ -n $run_id ]]; then
             if compgen -G "$RUNNER_TEMP/seed/packages/x86_64/*.apk" >/dev/null; then
               # build.sh signs these again with this run's key (SEEDED=1).
               mkdir -p wolfi/packages
@@ -149,6 +154,7 @@ jobs:
         if: steps.plan.outputs.mode != 'none'
         env:
           CONTAINER: docker
+          KEEP_GOING: 1
           MODE: ${{ steps.plan.outputs.mode }}
           SEEDED: ${{ steps.seed.outputs.seeded }}
         run: |
