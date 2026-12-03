@@ -112,10 +112,26 @@ def is_debug(name: str) -> bool:
     return name.endswith(DEBUG_SUFFIXES)
 
 
+def open_metadata(path: pathlib.Path):
+    """Open primary.xml, .gz or .zst. createrepo_c >= 1.0 writes zstd by
+    default (bootstrap run 47019239151 got primary.xml.zst on the runner)."""
+    if path.suffix == '.gz':
+        return gzip.open(path, 'rb')
+    if path.suffix == '.zst':
+        try:
+            from compression import zstd  # Python >= 3.14
+            return zstd.open(path, 'rb')
+        except ImportError:
+            import io
+            data = subprocess.run(['zstd', '-dc', str(path)], check=True,
+                                  capture_output=True).stdout
+            return io.BytesIO(data)
+    return open(path, 'rb')
+
+
 def read_primary(path: pathlib.Path):
     """(name, arch, (epoch, version, release), href) for each package."""
-    opener = gzip.open if path.suffix == '.gz' else open
-    with opener(path, 'rb') as stream:
+    with open_metadata(path) as stream:
         for _, element in ET.iterparse(stream):
             if element.tag != COMMON + 'package':
                 continue

@@ -100,3 +100,28 @@ def test_prune_replaces_what_the_wave_rebuilt(tmp_path, monkeypatch):
                     'build-chain/papirus-icon-theme-20250501-1.bfin1.noarch.rpm',
                     'kf6-filesystem-6.0-1.fc43.x86_64.rpm']
     assert (dropped_staged, dropped_tree) == (1, 4)
+
+
+@pytest.mark.parametrize('suffix', ['.gz', '.zst', ''])
+def test_primary_is_read_in_every_createrepo_compression(tmp_path, suffix):
+    """createrepo_c >= 1.0 writes primary.xml.zst (bootstrap run 47019239151)."""
+    import shutil
+    import subprocess
+    plain = tmp_path / 'plain.xml.gz'
+    write_primary(plain, PACKAGES)
+    xml = gzip.open(plain).read()
+    target = tmp_path / f'x-primary.xml{suffix}'
+    if suffix == '.gz':
+        target.write_bytes(gzip.compress(xml))
+    elif suffix == '.zst':
+        try:
+            from compression import zstd
+            target.write_bytes(zstd.compress(xml))
+        except ImportError:
+            if not shutil.which('zstd'):
+                pytest.skip('no zstd available')
+            target.write_bytes(subprocess.run(['zstd', '-c'], input=xml, capture_output=True,
+                                              check=True).stdout)
+    else:
+        target.write_bytes(xml)
+    assert len(s.select(target)) == 3
