@@ -36,7 +36,7 @@ tag_absent() {
 }
 tag_absent || { echo "::error::${image}:${CELL} exists or cannot be read; a bootstrap never replaces a seed" >&2; exit 1; }
 
-if [[ ! -d staged ]] || ! find staged -name '*.rpm' -print -quit | grep -q .; then
+if [[ ! -d staged ]] || [[ -z "$(find staged -name '*.rpm' -print -quit)" ]]; then
   echo "::error::no staged wave; the bootstrap must carry the build it was approved with" >&2
   exit 1
 fi
