@@ -1,0 +1,61 @@
+# xfce4-power-manager: Wolfi has no XFCE. XFCE's power manager (battery, lid, brightness, DPMS) and
+# its panel plugin. Version follows tuna-os/brussels elements/xfce-linux/xfce4-power-manager.bst.
+# It needs upower-glib, from the upower recipe. The release tarball carries wlr-protocols.
+# X11 is off (wolffish's XFCE runs on xfwl4).
+package:
+  name: xfce4-power-manager
+  version: "4.21.1"
+  epoch: 0
+  description: Power manager for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - upower
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - libnotify-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - polkit-dev
+      - upower-dev
+      - wayland-dev
+      - wayland-protocols
+      - xfce4-dev-tools
+      - xfce4-panel-dev
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfce4-power-manager/4.21/xfce4-power-manager-${{package.version}}.tar.xz
+      expected-sha256: bb89be7b1be431b29e765e2c632e98fb20a688e495e4ef18495bd70c1524767a
+
+  - uses: meson/configure
+    with:
+      opts: -Dwayland=enabled -Dx11=disabled -Dpanel-plugin=enabled -Dpolkit=enabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfce4-power-manager
+        test -x /usr/bin/xfce4-power-manager-settings
