@@ -7,7 +7,9 @@ Everything else comes from Wolfi. A cycle is an error, not a guess.
 
   order.py                      every recipe, dependencies first
   order.py --changed a.yaml ... the changed recipes, every recipe that needs them, and the
-                                in-repo recipes all of those build on (no published repo yet)
+                                in-repo recipes all of those build on
+  order.py --seeded --changed … the same without the recipes they build on: a seed repository
+                                (main's last green build) already has those
 """
 import argparse
 import pathlib
@@ -55,6 +57,7 @@ def topo(graph):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--changed', nargs='*', help='recipe files or names that changed')
+    ap.add_argument('--seeded', action='store_true', help='with --changed: do not add the recipes they build on')
     a = ap.parse_args()
     graph = load()
     order = topo(graph)
@@ -68,7 +71,7 @@ def main():
                     want.add(r)
                     grew = True
         need = set(want)
-        stack = list(want)
+        stack = [] if a.seeded else list(want)
         while stack:
             for dep in graph[stack.pop()]:
                 if dep not in need:

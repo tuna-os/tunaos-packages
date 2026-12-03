@@ -58,3 +58,10 @@ def test_apk_repository_roundtrip(repo, tmp_path):
             assert (tmp_path / 'out' / p.relative_to(repo)).read_bytes() == p.read_bytes()
     index = json.loads((tmp_path / 'layout' / 'index.json').read_text())
     assert d.read_blob(tmp_path / 'layout', index['manifests'][0], d.MANIFEST)
+
+
+def test_seeded_changed_leaves_out_what_it_builds_on():
+    # With a seed repository, bootc alone builds; ostree comes from the seed.
+    assert order('--seeded', '--changed', 'recipes/bootc.yaml') == ['bootc']
+    # Dependents still rebuild: a changed ostree rebuilds bootc.
+    assert order('--seeded', '--changed', 'recipes/ostree.yaml') == ['ostree', 'bootc']

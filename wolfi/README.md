@@ -77,7 +77,10 @@ package without an error.
 `.github/workflows/wolfi-recipes.yml` runs on each pull request that changes `wolfi/`. It
 builds the changed recipes, every recipe that needs them and the in-repo recipes they build on,
 in order, with a throwaway key. A change to `wolfi/scripts/` or the workflow builds every
-recipe. The RPM, catalog and prose workflows of this repository do not run for `wolfi/`. Then it
+recipe. Until `wolfi-publish.yml` has published a repository, the job starts from the packages
+of main's last green run of the workflow (its `wolfi-packages-x86_64` artifact) and builds
+only the changed recipes and their dependents. `build.sh` signs those seed packages again
+with the run's key (`SEEDED=1`). The RPM, catalog and prose workflows of this repository do not run for `wolfi/`. Then it
 installs every package it built into `wolfi-base`, so a missing runtime dependency fails the
 check. It publishes nothing.
 

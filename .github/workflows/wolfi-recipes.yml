@@ -47,15 +47,46 @@ jobs:
     name: Build and test recipes
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    permissions:
+      contents: read
+      # gh run download: the seed packages from main's last green run of this workflow.
+      actions: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+      # Until wolfi-publish.yml publishes a repository, the packages the changed recipes build on
+      # come from main's last green run of this workflow: its artifact holds every package main
+      # has built so far, and the public key they are signed with. Without a seed a change to one
+      # KF6 recipe rebuilt Qt and all of KF6 first, past the 300-minute job limit
+      # (tuna-os/tunaos-packages#1123 review). No seed (first run, expired artifact): the
+      # dependencies are built here, as before.
+      - name: Seed from main's last green build
+        id: seed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh run list -R "$REPO" -w wolfi-recipes.yml -b main -e push -s success -L 1 --json databaseId -q '.[0].databaseId // empty')
+          seeded=
+          if [[ -n $run_id ]] && gh run download "$run_id" -R "$REPO" -n wolfi-packages-x86_64 -D "$RUNNER_TEMP/seed"; then
+            if compgen -G "$RUNNER_TEMP/seed/packages/x86_64/*.apk" >/dev/null; then
+              # build.sh signs these again with this run's key (SEEDED=1).
+              mkdir -p wolfi/packages
+              cp -a "$RUNNER_TEMP/seed/packages/x86_64" wolfi/packages/
+              seeded=1
+              echo "Seeded from run $run_id: $(find wolfi/packages/x86_64 -name "*.apk" | wc -l) packages"
+            fi
+          fi
+          [[ -n $seeded ]] || echo "No seed: building dependencies here"
+          echo "seeded=$seeded" >> "$GITHUB_OUTPUT"
       - name: Choose recipes
         id: plan
         env:
           EVENT: ${{ github.event_name }}
+          SEEDED: ${{ steps.seed.outputs.seeded }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BASE: ${{ github.event.before }}
         run: |
@@ -80,7 +111,7 @@ jobs:
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           # shellcheck disable=SC2086  # the --changed list is a word list
-          [[ $mode == none ]] || echo "Recipes: $(python3 wolfi/scripts/order.py ${mode#--all} | tr '\n' ' ')"
+          [[ $mode == none ]] || echo "Recipes: $(python3 wolfi/scripts/order.py ${SEEDED:+--seeded} ${mode#--all} | tr '\n' ' ')"
       - name: Free runner disk
         if: steps.plan.outputs.mode != 'none'
         # The kernel's build tree with BTF debug info is over 20 GB.
@@ -94,6 +125,7 @@ jobs:
         env:
           CONTAINER: docker
           MODE: ${{ steps.plan.outputs.mode }}
+          SEEDED: ${{ steps.seed.outputs.seeded }}
         run: |
           set -euo pipefail
           # shellcheck disable=SC2086  # MODE is a flag and a list of recipe paths
@@ -114,8 +146,12 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() && steps.plan.outputs.mode != 'none' }}
         with:
+          # On main this is the next run's seed: every package, seed and new. The next run signs
+          # them again with its own key; the public key here is for a person who downloads them.
           name: wolfi-packages-x86_64
           path: |
             wolfi/packages/x86_64/*.apk
+            wolfi/packages/x86_64/APKINDEX.tar.gz
+            wolfi/tunaos-wolfi.rsa.pub
             wolfi/logs/*.log
-          retention-days: 7
+          retention-days: 90

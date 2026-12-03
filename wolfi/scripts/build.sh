@@ -24,7 +24,7 @@ run() { "${SUDO[@]}" "$CONTAINER" run --rm -v "$PWD:/work" -w /work "$@"; }
 
 case "${1:-}" in
 --all) mapfile -t names < <(python3 scripts/order.py) ;;
---changed) shift; mapfile -t names < <(python3 scripts/order.py --changed "$@") ;;
+--changed) shift; mapfile -t names < <(python3 scripts/order.py ${SEEDED:+--seeded} --changed "$@") ;;
 '' | -h | --help) sed -n 2,11p "$0"; exit 2 ;;
 *) names=("$@") ;;
 esac
@@ -32,6 +32,14 @@ esac
 
 mkdir -p "packages/$ARCH" .cache/apk logs
 [[ -f tunaos-wolfi.rsa ]] || run "$MELANGE" keygen tunaos-wolfi.rsa
+
+# A seed repository (SEEDED=1: CI copies main's last green packages into packages/) was signed
+# with another run's throwaway key under the same file name, and apk finds a key by that name.
+# Sign the seed again with this run's key, so one key verifies every package here.
+if [[ -n ${SEEDED:-} ]] && compgen -G "packages/$ARCH/*.apk" >/dev/null; then
+	run "$MELANGE" sign --signing-key tunaos-wolfi.rsa packages/"$ARCH"/*.apk
+	run "$MELANGE" index --signing-key tunaos-wolfi.rsa -o "packages/$ARCH/APKINDEX.tar.gz" packages/"$ARCH"/*.apk
+fi
 
 for name in "${names[@]}"; do
 	[[ -f recipes/$name.yaml ]] || { echo "no recipe: $name" >&2; exit 1; }
