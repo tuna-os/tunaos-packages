@@ -529,7 +529,10 @@ jobs:
           set -euo pipefail
           echo "%_signature gpg" > ~/.rpmmacros
           echo "%_gpg_name ${STEPS_IMPORT_GPG_OUTPUTS_KEYID}" >> ~/.rpmmacros
-          echo "%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} %{__plaintext_filename}" >> ~/.rpmmacros
+          # rpm's own %__gpg_sign_cmd: hard-coding one with a literal "gpg" argv[0] broke
+          # under rpm 6.0.1 on ubuntu-latest (26.04), which passes it as an argument
+          # (ORAS bootstrap run 47061767077: "gpg: Note: '--batch' is not considered an option").
+          echo "%_gpg_sign_cmd_extra_args --batch --use-agent" >> ~/.rpmmacros
           mkdir -p ~/.config/rclone
           umask 077
           cat > ~/.config/rclone/rclone.conf << EOF
@@ -892,7 +895,8 @@ jobs:
         run: |
           echo '%_signature gpg' > ~/.rpmmacros
           echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
-          echo '%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u "%{_gpg_name}" -sbo %{__signature_filename} %{__plaintext_filename}' >> ~/.rpmmacros
+          # rpm's own %__gpg_sign_cmd (see the publish job): a literal "gpg" argv[0] breaks rpm 6.
+          echo '%_gpg_sign_cmd_extra_args --batch --use-agent' >> ~/.rpmmacros
       - name: Publish and verify the immutable ORAS repository
         id: publish
         run: bash scripts/publish-oras-rpm.sh
@@ -998,7 +1002,8 @@ jobs:
         run: |
           echo '%_signature gpg' > ~/.rpmmacros
           echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
-          echo '%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u "%{_gpg_name}" -sbo %{__signature_filename} %{__plaintext_filename}' >> ~/.rpmmacros
+          # rpm's own %__gpg_sign_cmd (see the publish job): a literal "gpg" argv[0] breaks rpm 6.
+          echo '%_gpg_sign_cmd_extra_args --batch --use-agent' >> ~/.rpmmacros
       - name: Bootstrap the signed ORAS seed
         id: bootstrap
         run: bash scripts/bootstrap-oras-rpm-seed.sh
