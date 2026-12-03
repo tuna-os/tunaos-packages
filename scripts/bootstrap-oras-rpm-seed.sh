@@ -51,7 +51,10 @@ python3 scripts/select-current-rpms.py select --primary "source/$(basename "$pri
 count=$(wc -l < source/select.txt)
 test "$count" -gt 0
 while IFS= read -r href; do
-  [[ "$href" =~ ^[A-Za-z0-9._+^~/-]+\.rpm$ && "$href" != *..* ]] || { echo "unsafe href: $href" >&2; exit 1; }
+  # A '..' path component is unsafe; '..' inside a file name is not
+  # (publish-rpm-wave.sh renamed libsigc++20 to libsigc..20).
+  [[ "$href" =~ ^[A-Za-z0-9._+^~/-]+\.rpm$ && "/$href/" != */../* && "$href" != /* ]] ||
+    { echo "unsafe href: $href" >&2; exit 1; }
 done < source/select.txt
 # shellcheck disable=SC2016
 xargs -P 16 -I{} sh -c 'mkdir -p "repo/$(dirname "$1")" && curl -fsS --retry 5 -o "repo/$1" "$2$1"' _ {} "$SOURCE_URL" < source/select.txt
