@@ -46,9 +46,7 @@ from __future__ import annotations
 
 import argparse
 import collections
-import gzip
 import json
-import lzma
 import pathlib
 import sys
 import xml.etree.ElementTree as ET
@@ -72,12 +70,9 @@ def local_primary(repo: pathlib.Path) -> bytes:
         href = data.find(f"{gap.REPO}location").get("href")
         if href.endswith(".zck"):
             continue
-        blob = (repo / href).read_bytes()
-        if href.endswith(".gz"):
-            return gzip.decompress(blob)
-        if href.endswith(".xz"):
-            return lzma.decompress(blob)
-        return blob
+        # gz, xz or zst: createrepo_c >= 1.0 writes zstd by default
+        # (ORAS bootstrap run 47022400506 failed here on primary.xml.zst).
+        return gap.decompress(href, (repo / href).read_bytes())
     raise SystemExit(f"{repo}: repodata carries no readable primary index")
 
 

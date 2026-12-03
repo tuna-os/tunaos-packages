@@ -12,6 +12,8 @@ import gzip
 import importlib.util
 import pathlib
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
@@ -246,3 +248,18 @@ def test_an_obsoletes_against_a_served_name_is_reported(tmp_path):
     blob = rdeps.local_primary(wave_repo)
     obsoletes = rdeps.parse_obsoletes(blob)
     assert obsoletes == {"glib2": ["glib2"]}
+
+
+def test_a_zstd_primary_is_readable(tmp_path):
+    """createrepo_c >= 1.0 writes primary.xml.zst; ORAS bootstrap run
+    47022400506 stopped here with "syntax error: line 1, column 0"."""
+    compression = pytest.importorskip("compression.zstd")
+    wave_repo = _write_wave_repo(tmp_path)
+    repodata = wave_repo / "repodata"
+    xml = gzip.decompress((repodata / "primary.xml.gz").read_bytes())
+    (repodata / "primary.xml.gz").unlink()
+    (repodata / "primary.xml.zst").write_bytes(compression.compress(xml))
+    repomd = repodata / "repomd.xml"
+    repomd.write_text(repomd.read_text().replace("primary.xml.gz", "primary.xml.zst"))
+    gap = rdeps.load("gap", "gap_engine.py")
+    assert list(gap.parse_primary(rdeps.local_primary(wave_repo))["packages"]) == ["glib2"]
