@@ -1,0 +1,65 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/upower.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: upower
+  version: 1.91.5
+  epoch: 0
+  description: Power management service
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - glib-dev
+      - glib-gir
+      - gobject-introspection-dev
+      - libgudev-dev
+      - meson
+      - ninja
+      - polkit-dev
+      - systemd-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://gitlab.freedesktop.org/upower/upower.git
+      tag: v${{package.version}}
+      expected-commit: 233615a1505166ef4a28c959836fe8c7781f5697
+
+  # idevice off: iPhone battery reporting needs libimobiledevice, which Wolfi has not.
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=enabled -Dman=false -Dgtk-doc=false -Dinstalled_tests=false -Didevice=disabled -Dpolkit=enabled -Dos_backend=linux -Dsystemdsystemunitdir=/usr/lib/systemd/system -Dudevrulesdir=/usr/lib/udev/rules.d -Dudevhwdbdir=/usr/lib/udev/hwdb.d -Dzshcompletiondir=no
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: upower-dev
+    pipeline:
+      - uses: split/dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:upower '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]
