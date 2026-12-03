@@ -108,6 +108,30 @@ jobs:
               mode=none
             elif ! printf '%s\n' "${changed[@]}" | grep -qv '^wolfi/recipes/'; then
               mode="--changed $(printf '%s\n' "${changed[@]}" | grep '\.yaml$' | tr '\n' ' ')"
+            elif [[ -n $SEEDED ]]; then
+              # A script or workflow change with a seed: the seed already holds every package,
+              # and rebuilding all of them (the kernel alone is about three hours, run
+              # 47040056100) does not fit the job. Build the changed recipes and dracut, a short
+              # recipe that runs the scripts end to end.
+              mode="--changed wolfi/recipes/dracut.yaml $(printf '%s\n' "${changed[@]}" | { grep '^wolfi/recipes/.*\.yaml$' || true; } | tr '\n' ' ')"
+            fi
+          fi
+          # A seed can lack a recipe's package: a cancelled main run, or a recipe merged while
+          # another run was pending. Build those too, so each main run leaves a complete set.
+          if [[ -n $SEEDED && $mode != --all ]]; then
+            mapfile -t absent < <(python3 - <<'PY'
+          import pathlib, yaml
+          have = {p.name for p in pathlib.Path('wolfi/packages/x86_64').glob('*.apk')}
+          for r in sorted(pathlib.Path('wolfi/recipes').glob('*.yaml')):
+              pkg = yaml.safe_load(r.read_text())['package']
+              if f"{pkg['name']}-{pkg['version']}-r{pkg.get('epoch', 0)}.apk" not in have:
+                  print(r.as_posix())
+          PY
+            )
+            if ((${#absent[@]})); then
+              echo "Not in the seed: ${absent[*]}"
+              [[ $mode == none ]] && mode=--changed
+              mode="$mode ${absent[*]}"
             fi
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"

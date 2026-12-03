@@ -86,7 +86,8 @@ check. It publishes nothing.
 
 ## Publish
 
-`.github/workflows/wolfi-publish.yml` builds every recipe and pushes the repository to
+`.github/workflows/wolfi-publish.yml` takes the packages that main's `Wolfi recipes` run built
+for the same commit, signs them again with its own key, and pushes the repository to
 `ghcr.io/tuna-os/tunaos-packages:wolfi-x86_64` as an OCI image, with `oras`. This is the shape of
 [projectbluefin/utah-packages](https://github.com/projectbluefin/utah-packages). The image holds
 the repository under `/repository`, with the public key `tunaos-wolfi.rsa.pub` next to
