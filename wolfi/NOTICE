@@ -29,3 +29,22 @@ Derived recipes:
   recipes/upower.yaml   Construct recipes/upower.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/xdg-dbus-proxy.yaml   Construct recipes/xdg-dbus-proxy.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/xwayland.yaml   Construct recipes/xwayland.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/adwaita-fonts.yaml   Construct recipes/adwaita-fonts.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/adwaita-icon-theme.yaml   Construct recipes/adwaita-icon-theme.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/colord-gtk.yaml   Construct recipes/colord-gtk.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/colord.yaml   Construct recipes/colord.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/cracklib.yaml   Construct recipes/cracklib.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/desktop-file-utils.yaml   Construct recipes/desktop-file-utils.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gcr.yaml   Construct recipes/gcr.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gcr4.yaml   Construct recipes/gcr4.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/geoclue.yaml   Construct recipes/geoclue.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/glib-networking.yaml   Construct recipes/glib-networking.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/gsound.yaml   Construct recipes/gsound.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libadwaita.yaml   Construct recipes/libadwaita.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libgtop.yaml   Construct recipes/libgtop.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libgusb.yaml   Construct recipes/libgusb.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libhandy1.yaml   Construct recipes/libhandy1.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libportal.yaml   Construct recipes/libportal.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libproxy.yaml   Construct recipes/libproxy.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libpwquality.yaml   Construct recipes/libpwquality.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/libsoup3.yaml   Construct recipes/libsoup3.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
