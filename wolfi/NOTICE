@@ -46,3 +46,5 @@ Derived recipes:
   recipes/wireplumber.yaml   Construct recipes/wireplumber.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/wpa_supplicant.yaml   Construct recipes/wpa_supplicant.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
   recipes/xdg-user-dirs.yaml   Construct recipes/xdg-user-dirs.yaml at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
+  recipes/linux.yaml and recipes/linux/ (platform.config, desktop.config, patches/)
+                        Construct kernel/ at 4e60b54c265620e2fa62dfffbbbc263477f6bcd6
