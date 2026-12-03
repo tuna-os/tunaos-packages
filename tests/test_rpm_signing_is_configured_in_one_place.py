@@ -22,14 +22,14 @@ def code_lines(path):
 
 
 def test_no_workflow_hand_writes_the_sign_command():
-    offenders = [p.name for p in SOURCES if any('__gpg_sign_cmd' in l for l in code_lines(p))]
+    offenders = [p.name for p in SOURCES if any('__gpg_sign_cmd' in line for line in code_lines(p))]
     assert offenders == []
 
 
 def test_every_workflow_that_writes_rpm_macros_uses_the_helper():
     for path in SOURCES:
         lines = code_lines(path)
-        if any('rpmmacros' in l and '_gpg_name' in l for l in lines):
+        if any('rpmmacros' in line and '_gpg_name' in line for line in lines):
             raise AssertionError(f'{path.name} writes signing macros itself; '
                                  'call scripts/configure-rpm-signing.sh')
 
