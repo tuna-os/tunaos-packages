@@ -527,12 +527,7 @@ jobs:
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
         run: |
           set -euo pipefail
-          echo "%_signature gpg" > ~/.rpmmacros
-          echo "%_gpg_name ${STEPS_IMPORT_GPG_OUTPUTS_KEYID}" >> ~/.rpmmacros
-          # rpm's own %__gpg_sign_cmd: hard-coding one with a literal "gpg" argv[0] broke
-          # under rpm 6.0.1 on ubuntu-latest (26.04), which passes it as an argument
-          # (ORAS bootstrap run 47061767077: "gpg: Note: '--batch' is not considered an option").
-          echo "%_gpg_sign_cmd_extra_args --batch --use-agent" >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
           mkdir -p ~/.config/rclone
           umask 077
           cat > ~/.config/rclone/rclone.conf << EOF
@@ -896,10 +891,7 @@ jobs:
         env:
           KEY_ID: ${{ steps.key.outputs.keyid }}
         run: |
-          echo '%_signature gpg' > ~/.rpmmacros
-          echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
-          # rpm's own %__gpg_sign_cmd (see the publish job): a literal "gpg" argv[0] breaks rpm 6.
-          echo '%_gpg_sign_cmd_extra_args --batch --use-agent' >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "$KEY_ID"
       - name: Publish and verify the immutable ORAS repository
         id: publish
         run: bash scripts/publish-oras-rpm.sh
@@ -1006,10 +998,7 @@ jobs:
         env:
           KEY_ID: ${{ steps.key.outputs.keyid }}
         run: |
-          echo '%_signature gpg' > ~/.rpmmacros
-          echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
-          # rpm's own %__gpg_sign_cmd (see the publish job): a literal "gpg" argv[0] breaks rpm 6.
-          echo '%_gpg_sign_cmd_extra_args --batch --use-agent' >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "$KEY_ID"
       - name: Bootstrap the signed ORAS seed
         id: bootstrap
         run: bash scripts/bootstrap-oras-rpm-seed.sh
