@@ -55,6 +55,7 @@ subpackages:
       environment:
         contents:
           packages:
+            - busybox
             - pkgconf
       pipeline:
         - runs: pkgconf --exists gtk4-layer-shell-0
