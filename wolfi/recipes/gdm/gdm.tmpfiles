@@ -1,0 +1,2 @@
+# The gdm user's home: its greeter session keeps state here.
+d /var/lib/gdm 1770 gdm gdm -

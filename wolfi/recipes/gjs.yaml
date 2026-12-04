@@ -3,7 +3,7 @@
 package:
   name: gjs
   version: 1.90.1
-  epoch: 0
+  epoch: 1
   description: GNOME JavaScript bindings
   copyright:
     - license: MIT AND LGPL-2.0-or-later
@@ -11,6 +11,10 @@ package:
     runtime:
       # libmozjs-140.so has no versioned soname, so no so: dependency is generated for it.
       - mozjs140
+      # GLib-2.0, GObject-2.0 and Gio-2.0 typelibs. Every gjs program imports them; without them
+      # gnome-shell stopped at "Typelib file for namespace 'GLib', version '2.0' not found"
+      # (wolffish:gnome boot, tunaOS#5350).
+      - glib-gir
 
 environment:
   contents:
