@@ -21,7 +21,7 @@ environment:
       - meson
       - ninja
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
 
 pipeline:
   - uses: git-checkout
