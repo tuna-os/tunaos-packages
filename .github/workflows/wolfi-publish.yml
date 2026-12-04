@@ -35,21 +35,31 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Install tools
         run: python3 -m pip install --quiet pyyaml
       # Not a rebuild: the kernel alone takes about three hours on a hosted runner (run
-      # 47040056100), and every recipe together does not fit this job. main's push run of
-      # wolfi-recipes.yml for this exact commit built and tested every package (each main run
-      # starts from the one before), so this publishes those bytes, signed again with this run's
-      # key. A missing or failed run for HEAD, or a recipe with no package, stops the publish.
+      # 47040056100), and every recipe together does not fit this job. A green push run of
+      # wolfi-recipes.yml built and tested every package (each main run starts from the one
+      # before), so this publishes those bytes, signed again with this run's key. The run must be
+      # for HEAD or for a commit whose wolfi/ tree and recipes workflow equal HEAD's: that
+      # workflow is path-filtered, so a commit outside wolfi/ has no run of its own. No such
+      # run, or a recipe with no package, stops the publish.
       - name: Take the packages main's run built for this commit
         env:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          run_id=$(gh run list -R "$REPO" -w wolfi-recipes.yml -b main -e push -c "$SHA" -s success -L 1 --json databaseId -q '.[0].databaseId // empty')
-          [[ -n $run_id ]] || { echo "::error::no successful wolfi-recipes.yml push run for $SHA yet"; exit 1; }
+          run_id=
+          while read -r id sha; do
+            if git diff --quiet "$sha" "$SHA" -- wolfi .github/workflows/wolfi-recipes.yml; then
+              run_id=$id
+              echo "Run $id built $sha; wolfi/ is the same at $SHA"
+              break
+            fi
+          done < <(gh run list -R "$REPO" -w wolfi-recipes.yml -b main -e push -s success -L 20 --json databaseId,headSha -q '.[]|"\(.databaseId) \(.headSha)"')
+          [[ -n $run_id ]] || { echo "::error::no green wolfi-recipes.yml push run matches wolfi/ at $SHA"; exit 1; }
           gh run download "$run_id" -R "$REPO" -n wolfi-packages-x86_64 -D "$RUNNER_TEMP/main"
           mkdir -p wolfi/packages
           cp -a "$RUNNER_TEMP/main/packages/x86_64" wolfi/packages/
