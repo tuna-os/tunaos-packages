@@ -31,6 +31,10 @@ pipeline:
   - uses: meson/install
 
 test:
+  environment:
+    contents:
+      packages:
+        - busybox
   pipeline:
     - name: ships the wallpapers and their list
       runs: |

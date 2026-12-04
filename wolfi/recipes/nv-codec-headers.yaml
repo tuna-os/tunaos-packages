@@ -28,6 +28,7 @@ test:
   environment:
     contents:
       packages:
+        - busybox
         - pkgconf
   pipeline:
     - runs: pkgconf --modversion ffnvcodec | grep -F ${{package.version}}
