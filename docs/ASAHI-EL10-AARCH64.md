@@ -7,7 +7,7 @@ publishes to `asahi/10-stream-aarch64`.
 
 | Piece | Source | State |
 | --- | --- | --- |
-| `tiny-dfr` and `tiny-dfr.service` | `src/asahi/tiny-dfr/` | Spec added. It needs the vendor archive release `tiny-dfr-vendor-<commit>` before it can build. |
+| `tiny-dfr` and `tiny-dfr.service` | `src/asahi/tiny-dfr/` | Spec added but not built. It needs the vendor archive release `tiny-dfr-vendor-<commit>`, which is not published. Add it to the build order after that release exists. |
 | `update-m1n1` kernel-install hook | `src/asahi/update-m1n1-hook/` | Spec added. The hook is a `kernel-install` plugin. |
 | `kernel-16k` with `apple-isp.ko` | none | Not built. See below. |
 
