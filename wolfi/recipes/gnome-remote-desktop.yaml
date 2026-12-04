@@ -35,7 +35,6 @@ environment:
       - pipewire-dev
       - polkit-dev
       - shaderc
-      - spirv-tools
       - systemd-dev
       - tpm2-tss-dev
       - vulkan-headers
