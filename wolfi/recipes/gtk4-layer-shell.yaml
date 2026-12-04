@@ -16,6 +16,7 @@ environment:
       - build-base
       - busybox
       - glib-dev
+      - glib-gir
       - gobject-introspection-dev
       - gtk-4-dev
       - meson
