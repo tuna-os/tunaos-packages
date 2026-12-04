@@ -1,0 +1,110 @@
+# Tuna Desktop, the session of tunaOS's tuna flavor: a Wayland compositor in Rust (Smithay) with
+# its GTK 4 shell out of process, following GNOME 51. Wolfi has no recipe. This follows the
+# release's own Arch package (packaging/arch/PKGBUILD at the tag): the same programs, files and
+# runtime dependencies, with Wolfi's names.
+# libseat comes from the seatd recipe; the compositor's hardware session opens devices through it
+# (logind behind it, so no seatd daemon runs).
+package:
+  name: tuna-desktop
+  version: "1.0.0_beta3"
+  epoch: 0
+  description: "Tuna Desktop: GNOME-style Wayland desktop session in Rust"
+  copyright:
+    - license: GPL-3.0-or-later
+  dependencies:
+    runtime:
+      - adwaita-fonts
+      - dbus
+      - fontconfig
+      - gdk-pixbuf
+      - glycin-2
+      - gnome-session
+      - gnome-settings-daemon
+      - gtk-4
+      - gtk4-layer-shell
+      - libadwaita
+      - libcanberra
+      - libseat
+      - librsvg
+      - mesa
+      - pipewire
+      - python3
+      - sound-theme-freedesktop
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - clang
+      - dbus-dev
+      - gdk-pixbuf-dev
+      - glib-dev
+      - graphene-dev
+      - gtk-4-dev
+      - gtk4-layer-shell-dev
+      - libadwaita-dev
+      - libdrm-dev
+      - libinput-dev
+      - libseat-dev
+      - libxkbcommon-dev
+      - mesa-dev
+      - pango-dev
+      - pipewire-dev
+      - rust-1.96
+      - systemd-dev
+      - wayland-dev
+
+vars:
+  # The release tag; package.version is apk's spelling of it.
+  tag: v1.0.0-beta.3
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/tuna-os/tuna-desktop.git
+      tag: ${{vars.tag}}
+      expected-commit: 721c55033dd5d2a1127f24473542e16646cb34e5
+
+  - name: build
+    runs: |
+      # Every binary's --version reports the tag, as the release's packages do.
+      export TUNA_VERSION=${{vars.tag}}
+      cargo build --locked --release \
+        -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk
+
+  - name: install
+    runs: |
+      d=${{targets.destdir}}
+      for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg; do
+        install -Dm0755 target/release/$bin "$d/usr/bin/$bin"
+      done
+      install -Dm0644 share/wayland-sessions/tuna.desktop "$d/usr/share/wayland-sessions/tuna.desktop"
+      install -Dm0644 share/compat/wayland-sessions/roost.desktop "$d/usr/share/wayland-sessions/roost.desktop"
+      install -Dm0644 share/systemd/user/tuna-session.target "$d/usr/lib/systemd/user/tuna-session.target"
+      install -Dm0644 share/xdg-desktop-portal/portals/tuna.portal "$d/usr/share/xdg-desktop-portal/portals/tuna.portal"
+      install -Dm0644 packaging/marlin/tuna-portals.conf "$d/usr/share/xdg-desktop-portal/tuna-portals.conf"
+      install -Dm0755 packaging/marlin/tuna-geoclue-agent-policy "$d/usr/libexec/tuna-geoclue-agent-policy"
+      install -d "$d/usr/share/tuna-desktop/icons"
+      cp -a share/tuna-desktop/icons/. "$d/usr/share/tuna-desktop/icons/"
+      install -Dm0644 share/pam.d/tuna-lock "$d/etc/pam.d/tuna-lock"
+      install -Dm0644 share/compat/pam.d/roost-lock "$d/etc/pam.d/roost-lock"
+      install -Dm0644 LICENSE "$d/usr/share/licenses/tuna-desktop/LICENSE"
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: every program runs and reports the release
+      runs: |
+        for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg; do
+          ! ldd /usr/bin/$bin | grep 'not found'
+          $bin --version | grep -F 1.0.0-beta.3
+        done
+        test -f /usr/share/wayland-sessions/tuna.desktop
