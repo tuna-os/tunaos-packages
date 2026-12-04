@@ -42,24 +42,23 @@ jobs:
       # 47040056100), and every recipe together does not fit this job. A green push run of
       # wolfi-recipes.yml built and tested every package (each main run starts from the one
       # before), so this publishes those bytes, signed again with this run's key. The run must be
-      # for HEAD or for a commit whose wolfi/ tree and recipes workflow equal HEAD's: that
-      # workflow is path-filtered, so a commit outside wolfi/ has no run of its own. No such
-      # run, or a recipe with no package, stops the publish.
+      # the newest green push run on main. Its commit, not HEAD, is what is published, and the
+      # completeness check reads that commit's recipes: main moves several times an hour while
+      # the desktop recipes land, so a run for HEAD exactly is rarely finished. A recipe with no
+      # package stops the publish.
       - name: Take the packages main's run built for this commit
         env:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          run_id=
-          while read -r id sha; do
-            if git diff --quiet "$sha" "$SHA" -- wolfi .github/workflows/wolfi-recipes.yml; then
-              run_id=$id
-              echo "Run $id built $sha; wolfi/ is the same at $SHA"
-              break
-            fi
-          done < <(gh run list -R "$REPO" -w wolfi-recipes.yml -b main -e push -s success -L 20 --json databaseId,headSha -q '.[]|"\(.databaseId) \(.headSha)"')
-          [[ -n $run_id ]] || { echo "::error::no green wolfi-recipes.yml push run matches wolfi/ at $SHA"; exit 1; }
+          read -r run_id built < <(gh run list -R "$REPO" -w wolfi-recipes.yml -b main -e push -s success -L 1 --json databaseId,headSha -q '.[]|"\(.databaseId) \(.headSha)"')
+          [[ -n ${run_id:-} ]] || { echo "::error::no green wolfi-recipes.yml push run on main"; exit 1; }
+          git merge-base --is-ancestor "$built" "$SHA" || { echo "::error::$built is not on main"; exit 1; }
+          echo "Run $run_id built $built (main HEAD is $SHA)"
+          # The recipes of the commit that was built, for the completeness check below.
+          rm -rf wolfi/recipes
+          git archive "$built" wolfi/recipes | tar -x
           gh run download "$run_id" -R "$REPO" -n wolfi-packages-x86_64 -D "$RUNNER_TEMP/main"
           mkdir -p wolfi/packages
           cp -a "$RUNNER_TEMP/main/packages/x86_64" wolfi/packages/
@@ -76,7 +75,7 @@ jobs:
               sys.exit('recipes with no package in the run: ' + ' '.join(missing))
           print(f'{len(have)} packages, every recipe present')
           PY
-          echo "Publishing the packages of run $run_id" >> "$GITHUB_STEP_SUMMARY"
+          echo "Publishing the packages of run $run_id, built from $built" >> "$GITHUB_STEP_SUMMARY"
       - name: Sign with this run's key
         env:
           CONTAINER: docker
