@@ -155,6 +155,8 @@ jobs:
         env:
           CONTAINER: docker
           KEEP_GOING: 1
+          # Under the job's 300-minute timeout, leaving time for the install check and upload.
+          BUDGET_MINUTES: 255
           MODE: ${{ steps.plan.outputs.mode }}
           SEEDED: ${{ steps.seed.outputs.seeded }}
         run: |
