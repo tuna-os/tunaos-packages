@@ -1,6 +1,6 @@
 # Asahi EL10 aarch64 packages
 
-This family builds the Apple Silicon runtime pieces that CentOS Hyperscale
+This family builds the runtime pieces for Apple Silicon that CentOS Hyperscale
 `packages-asahi` and EPEL10 do not ship (tunaos-packages#1117). The cell is
 `asahi-el10-aarch64`. It is built from `build-order-asahi-aarch64.yml` and
 publishes to `asahi/10-stream-aarch64`.
