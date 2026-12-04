@@ -44,7 +44,8 @@ root = Path(sys.argv[2])
 target = sys.argv[3] if len(sys.argv) > 3 else None
 # Native mode must be validated before extracting or replacing any packaging.
 native = tideforge.native_deb_source(recipe)
-if native is not None:
+upstream = tideforge.upstream_deb_packaging(recipe)
+if native is not None or upstream is not None:
     tideforge.validate(recipe, target)
 archive = root / "source.tar.gz"
 materialise(recipe["source"], archive, "primary source")
@@ -53,6 +54,10 @@ with tarfile.open(archive) as tar:
 source = root / "source" / recipe["source"].get("directory", f"{recipe['name']}-{recipe['version']}")
 if not source.is_dir():
     raise SystemExit(f"declared source directory does not exist: {source}")
+if upstream is not None and (source / "debian").exists():
+    # Two packagings in one tree is the pop-icon-theme collision below; here
+    # it would also mean the pinned packaging commit is not what builds.
+    raise SystemExit("upstream release archive already carries debian/; pin one packaging only")
 materialised_sources = {}
 # Reconstruct checksum-locked source closures (for example upstream
 # submodules) in the same paths used by the RPM/Pacman renderers.
@@ -147,6 +152,40 @@ if native is not None:
     series.write_text(
         original_series + ("" if original_series.endswith("\n") else "\n") + patch_name + "\n"
     )
+    changelog.write_text((root / "rendered" / "native-changelog").read_text() + changelog.read_text())
+    raise SystemExit(0)
+if upstream is not None:
+    debian = source / "debian"
+    control = (debian / "control").read_text() if (debian / "control").is_file() else ""
+    source_name = Parser().parsestr(control.split("\n\n", 1)[0]).get("Source")
+    if source_name != recipe["name"]:
+        raise SystemExit(
+            f"upstream debian/control names source {source_name!r}, recipe is {recipe['name']!r}"
+        )
+    source_format = debian / "source" / "format"
+    if not source_format.is_file() or source_format.read_text().strip() != upstream["format"]:
+        raise SystemExit(f"upstream packaging is not the declared {upstream['format']}")
+    changelog = debian / "changelog"
+    # Upstream's own top entry names the release it packages (its suite is
+    # upstream's, e.g. noble); a packaging commit for another release is refused.
+    if not changelog.read_text().startswith(f"{recipe['name']} ({recipe['version']}) "):
+        raise SystemExit("upstream packaging changelog does not package this release")
+    rendered_files = {
+        path.relative_to(root / "rendered").as_posix()
+        for path in (root / "rendered").rglob("*")
+        if path.is_file()
+    }
+    if rendered_files != {"native-changelog"}:
+        raise SystemExit("upstream packaging renderer may only add its changelog entry")
+    originals = source.parent / "original-source"
+    originals.mkdir()
+    shutil.copyfile(archive, originals / tideforge.source_filename(recipe["source"], 0))
+    shutil.copyfile(
+        materialised_sources[upstream["debian_tree"]], originals / upstream["debian_tree"]
+    )
+    if upstream["format"] == "3.0 (quilt)":
+        # The release-tag archive is the orig tarball, byte for byte.
+        shutil.copyfile(archive, source.parent / f"{recipe['name']}_{recipe['version']}.orig.tar.gz")
     changelog.write_text((root / "rendered" / "native-changelog").read_text() + changelog.read_text())
     raise SystemExit(0)
 # Tideforge owns the packaging. pop-os sources ship their own

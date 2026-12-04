@@ -148,3 +148,51 @@ A higher version of Ubuntu does not by itself prove that this behavioral gap
 has closed.
 Retire the owned patch when the native source supplies the correction.
 Do not keep a runtime shim or force an unrelated backport.
+
+## Upstream packaging at a release tag
+
+Some upstream projects keep their own `debian/` directory.
+elementary keeps it on a `deb-packaging` branch of each repository.
+Pantheon uses this shape on grouper (tunaOS#5433).
+Use `outputs.deb.upstream_packaging` to rebuild that packaging unchanged:
+
+```yaml
+version: "8.6.2"
+release: tuna1
+source:
+  url: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
+sources:
+  - url: https://github.com/elementary/gala/archive/<full commit>.tar.gz
+    filename: gala-deb-packaging-<commit>.tar.gz
+    destination: .
+    strip_components: 1
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: gala-deb-packaging-<commit>.tar.gz
+targets: [ubuntu]
+```
+
+The validator enforces these rules:
+
+- The primary source is the release-tag archive of `version`.
+- The only auxiliary source is a packaging commit from the same GitHub repository.
+  Pin a full commit, not a branch name.
+- Pick the newest packaging commit whose changelog names the release.
+  A newer commit can depend on source changes after the tag.
+- `release` is `tunaN`. The Debian version is `<version>+tunaN` for a native tree.
+  It is `<version>-0tunaN` for a quilt tree.
+- Only the `ubuntu` target (`resolute`) accepts this shape now.
+
+Assembly stops if the release archive already contains `debian/`.
+It also stops if `debian/control` names another source, or if the source format differs.
+It also stops if the top changelog entry names another release.
+Tideforge adds one changelog entry and nothing else.
+A quilt build uses the release-tag archive as its orig tarball.
+The cell builds the source package and then the binaries.
+It keeps both archives under `original-source/` as evidence.
+
+A recipe can only use build dependencies from the target archive or a published index.
+Publish the packages that other recipes build against first.

@@ -1,0 +1,39 @@
+schema: 1
+name: gala
+version: "8.6.2"
+release: tuna1
+summary: Pantheon window manager and compositor
+description: >-
+  Gala, the mutter-based window manager of the Pantheon desktop, with libgala and its development files. Gala 8.6.2 supports mutter 50 (libmutter-18), which resolute ships.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# elementary's release tag 8.6.2. GitHub archives can be regenerated: the
+# SHA-256 binds the bytes this recipe admitted.
+source:
+  url: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
+  sha256: 3d2234b91ccba0c9676f8a9d8cb186956f9e934578c16dd0f5375a0423ef8bed
+  filename: gala-8.6.2.tar.gz
+  directory: gala-8.6.2
+# Upstream's own Debian packaging for 8.6.2: the newest deb-packaging
+# commit whose changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/gala/archive/b99eb679d3eeb40870c3720cddbd3ddf1a3c2d62.tar.gz
+    sha256: 886248581475d5d1bb9a1127153af8bb2baa86ecf72b40250af6c0d74cefa337
+    filename: gala-deb-packaging-b99eb679d3ee.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: gala-deb-packaging-b99eb679d3ee.tar.gz
+files:
+  common:
+    - usr/bin/gala
+verify:
+  install_name: gala
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' gala)" = 8.6.2+tuna1 && test -x /usr/bin/gala
+targets: [ubuntu]

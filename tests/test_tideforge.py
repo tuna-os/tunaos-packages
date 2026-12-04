@@ -116,6 +116,91 @@ def test_native_source_contract_refuses_invalid_inputs(native_recipe, defect):
         tideforge.validate(native_recipe, "ubuntu")
 
 
+@pytest.fixture
+def upstream_recipe(recipe):
+    """elementary's shape: a release-tag archive plus its deb-packaging commit."""
+    commit = "d" * 40
+    recipe["targets"] = ["ubuntu"]
+    recipe["release"] = "tuna1"
+    recipe["source"]["url"] = "https://github.com/elementary/hello-tuna/archive/refs/tags/1.2.3.tar.gz"
+    recipe["sources"] = [{
+        "url": f"https://github.com/elementary/hello-tuna/archive/{commit}.tar.gz",
+        "sha256": "b" * 64, "filename": "hello-tuna-deb-packaging.tar.gz",
+        "destination": ".", "strip_components": 1,
+    }]
+    recipe["outputs"] = {"deb": {"upstream_packaging": {
+        "suite": "resolute", "format": "3.0 (native)",
+        "debian_tree": "hello-tuna-deb-packaging.tar.gz",
+    }}}
+    return recipe
+
+
+@pytest.mark.parametrize("source_format, version", [
+    ("3.0 (native)", "1.2.3+tuna1"),
+    ("3.0 (quilt)", "1.2.3-0tuna1"),
+])
+def test_upstream_packaging_renders_only_a_parseable_changelog_entry(
+    upstream_recipe, tmp_path, source_format, version
+):
+    upstream_recipe["outputs"]["deb"]["upstream_packaging"]["format"] = source_format
+    tideforge.validate(upstream_recipe, "ubuntu")
+    rendered = tideforge.render(upstream_recipe, "ubuntu")
+    assert set(rendered) == {"native-changelog"}
+    changelog = tmp_path / "changelog"
+    changelog.write_text(rendered["native-changelog"])
+    for field, expected in [("Source", "hello-tuna"), ("Version", version),
+                            ("Distribution", "resolute")]:
+        result = subprocess.run(
+            ["dpkg-parsechangelog", "-l", str(changelog), "-S", field],
+            capture_output=True, text=True,
+        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == expected
+
+
+@pytest.mark.parametrize("defect", [
+    "both-modes", "suite", "target", "format", "release", "version", "no-closure",
+    "two-closures", "tree-name", "tree-destination", "tree-strip", "tree-filtered",
+    "other-repository", "branch-packaging", "untagged-source",
+])
+def test_upstream_packaging_contract_refuses_invalid_inputs(upstream_recipe, defect):
+    upstream = upstream_recipe["outputs"]["deb"]["upstream_packaging"]
+    tree = upstream_recipe["sources"][0]
+    if defect == "both-modes":
+        upstream_recipe["outputs"]["deb"]["native_source"] = {}
+    elif defect == "suite":
+        upstream["suite"] = "noble"
+    elif defect == "target":
+        upstream_recipe["targets"] = ["ubuntu", "debian"]
+    elif defect == "format":
+        upstream["format"] = "1.0"
+    elif defect == "release":
+        upstream_recipe["release"] = "tuna0"
+    elif defect == "version":
+        upstream_recipe["version"] = "1.2.3-1"
+        upstream_recipe["source"]["url"] = upstream_recipe["source"]["url"].replace("1.2.3", "1.2.3-1")
+    elif defect == "no-closure":
+        upstream_recipe["sources"] = []
+    elif defect == "two-closures":
+        upstream_recipe["sources"].append(dict(tree, filename="other.tar.gz"))
+    elif defect == "tree-name":
+        upstream["debian_tree"] = "other.tar.gz"
+    elif defect == "tree-destination":
+        tree["destination"] = "debian"
+    elif defect == "tree-strip":
+        tree["strip_components"] = 0
+    elif defect == "tree-filtered":
+        tree["targets"] = ["ubuntu"]
+    elif defect == "other-repository":
+        tree["url"] = tree["url"].replace("/elementary/hello-tuna/", "/someone/hello-tuna/")
+    elif defect == "branch-packaging":
+        tree["url"] = "https://github.com/elementary/hello-tuna/archive/deb-packaging.tar.gz"
+    elif defect == "untagged-source":
+        upstream_recipe["source"]["url"] = "https://github.com/elementary/hello-tuna/archive/main.tar.gz"
+    with pytest.raises(SystemExit):
+        tideforge.validate(upstream_recipe, "ubuntu")
+
+
 def test_recipe_renders_el10_rpm(recipe: dict) -> None:
     tideforge.validate(recipe, "el10")
     rendered = tideforge.render(recipe, "el10")

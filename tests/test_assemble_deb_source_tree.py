@@ -441,3 +441,107 @@ def test_native_rejects_invalid_version_before_extraction(native_case, field, va
     assert result.returncode != 0
     assert "native source" in result.stderr
     assert not (root / "source").exists()
+
+
+# ── upstream packaging: a release-tag archive plus upstream's own debian/ ──
+
+UPSTREAM_COMMIT = "d" * 40
+
+
+def _tree(files):
+    import io
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for name, payload in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(payload)
+            tar.addfile(info, io.BytesIO(payload))
+    return buf.getvalue()
+
+
+def _upstream_case(tmp_path, *, source_format="3.0 (native)", tag_files=None, packaging=None):
+    """Assemble a hello-tuna upstream-packaging recipe; return (result, root)."""
+    tag = _tree(tag_files or {"hello-tuna-1.2.3/meson.build": b"project('hello-tuna')\n"})
+    packaging = packaging or {
+        "debian/control": b"Source: hello-tuna\n\nPackage: hello-tuna\nArchitecture: any\n",
+        "debian/changelog": b"hello-tuna (1.2.3) noble; urgency=medium\n\n  * Release\n\n"
+                            b" -- U <u@example.invalid>  Thu, 01 Jan 2026 00:00:00 +0000\n",
+        "debian/source/format": source_format.encode() + b"\n",
+        "debian/rules": b"#!/usr/bin/make -f\n%:\n\tdh $@\n",
+    }
+    tree = _tree({f"hello-tuna-{UPSTREAM_COMMIT}/{name}": blob for name, blob in packaging.items()})
+    home = tmp_path / "home"
+    cache = home / ".cache/tideforge/sources"
+    for blob in (tag, tree):
+        _seed_cache(cache, hashlib.sha256(blob).hexdigest(), blob)
+    recipe = {
+        "schema": 1, "name": "hello-tuna", "version": "1.2.3", "release": "tuna1",
+        "summary": "Hello Tuna", "description": "A test package.", "license": "MIT",
+        "source": {"url": "https://github.com/elementary/hello-tuna/archive/refs/tags/1.2.3.tar.gz",
+                   "sha256": hashlib.sha256(tag).hexdigest(), "directory": "hello-tuna-1.2.3"},
+        "sources": [{"url": f"https://github.com/elementary/hello-tuna/archive/{UPSTREAM_COMMIT}.tar.gz",
+                     "sha256": hashlib.sha256(tree).hexdigest(), "filename": "hello-tuna-debian.tar.gz",
+                     "destination": ".", "strip_components": 1}],
+        "build_system": "meson",
+        "outputs": {"deb": {"upstream_packaging": {
+            "suite": "resolute", "format": source_format, "debian_tree": "hello-tuna-debian.tar.gz"}}},
+        "files": {"common": ["usr/bin/hello-tuna"]},
+        "targets": ["ubuntu"],
+    }
+    recipe_path = tmp_path / "recipe.yaml"
+    recipe_path.write_text(yaml.safe_dump(recipe))
+    root = tmp_path / "root"
+    root.mkdir()
+    env = dict(os.environ, HOME=str(home))
+    _checked([sys.executable, str(ROOT / "scripts/tideforge.py"), "render", str(recipe_path),
+              "--target", "ubuntu", "--output", str(root / "rendered")], cwd=ROOT, env=env)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(recipe_path), str(root), "ubuntu"],
+        cwd=ROOT, env=env, capture_output=True, text=True,
+    )
+    return result, root
+
+
+@pytest.mark.parametrize("source_format, version, orig", [
+    ("3.0 (native)", "1.2.3+tuna1", False),
+    ("3.0 (quilt)", "1.2.3-0tuna1", True),
+])
+def test_upstream_packaging_keeps_upstream_debian_and_adds_one_entry(
+    tmp_path, source_format, version, orig
+):
+    result, root = _upstream_case(tmp_path, source_format=source_format)
+    assert result.returncode == 0, result.stderr
+    source = root / "source/hello-tuna-1.2.3"
+    assert (source / "debian/rules").read_text() == "#!/usr/bin/make -f\n%:\n\tdh $@\n"
+    changelog = (source / "debian/changelog").read_text()
+    assert changelog.startswith(f"hello-tuna ({version}) resolute;")
+    assert "hello-tuna (1.2.3) noble;" in changelog
+    assert sorted(p.name for p in (root / "source/original-source").iterdir()) == [
+        "1.2.3.tar.gz", "hello-tuna-debian.tar.gz"]
+    assert (root / "source/hello-tuna_1.2.3.orig.tar.gz").exists() is orig
+
+
+@pytest.mark.parametrize("defect, message", [
+    ("tag-has-debian", "already carries debian/"),
+    ("source-name", "names source 'other'"),
+    ("format", "is not the declared 3.0 (native)"),
+    ("other-release", "does not package this release"),
+])
+def test_upstream_packaging_refuses_a_tree_that_is_not_this_release(tmp_path, defect, message):
+    kwargs = {}
+    packaging = {
+        "debian/control": b"Source: hello-tuna\n",
+        "debian/changelog": b"hello-tuna (1.2.3) noble; urgency=medium\n",
+        "debian/source/format": b"3.0 (native)\n",
+    }
+    if defect == "tag-has-debian":
+        kwargs["tag_files"] = {"hello-tuna-1.2.3/debian/control": b"Source: hello-tuna\n"}
+    elif defect == "source-name":
+        packaging["debian/control"] = b"Source: other\n"
+    elif defect == "format":
+        packaging["debian/source/format"] = b"3.0 (quilt)\n"
+    elif defect == "other-release":
+        packaging["debian/changelog"] = b"hello-tuna (1.2.2) noble; urgency=medium\n"
+    result, _ = _upstream_case(tmp_path, packaging=packaging, **kwargs)
+    assert result.returncode != 0
+    assert message in result.stderr
