@@ -1,0 +1,23 @@
+#!/bin/bash
+# kernel-install plugin: refresh m1n1 stage 2 after a kernel change.
+# Usage (kernel-install): $1 = add|remove, $2 = kernel version.
+COMMAND="$1"
+
+case "$COMMAND" in
+    add|remove) ;;
+    *) exit 0 ;;
+esac
+
+# Only Apple Silicon has m1n1 (device-tree compatible starts with "apple,").
+if ! tr '\0' '\n' < /proc/device-tree/compatible 2>/dev/null | grep -q '^apple,'; then
+    exit 0
+fi
+
+[ -x /usr/sbin/update-m1n1 ] || exit 0
+
+# A failure here must not abort the kernel transaction: the previous
+# stage 2 stays in place and still boots.
+if ! /usr/sbin/update-m1n1; then
+    echo "60-update-m1n1: update-m1n1 failed; the previous m1n1 payload is unchanged" >&2
+fi
+exit 0

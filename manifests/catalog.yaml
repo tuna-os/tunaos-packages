@@ -12005,6 +12005,35 @@ packages:
     referenced_by:
       - build-order-xfce.yml
       - manifests/package-builds.yaml
+  - name: tiny-dfr
+    family: asahi
+    packaging:
+      rpm:
+        native: src/asahi/tiny-dfr
+    upstream:
+      version: 0.3.7
+      source: '%{url}/archive/%{commit}/tiny-dfr-%{commit}.tar.gz'
+      spec: src/asahi/tiny-dfr/tiny-dfr.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: tiny-dfr
+    family: asahi-aarch64
+    packaging:
+      rpm:
+        native: src/asahi/tiny-dfr
+    upstream:
+      version: 0.3.7
+      source: '%{url}/archive/%{commit}/tiny-dfr-%{commit}.tar.gz'
+      spec: src/asahi/tiny-dfr/tiny-dfr.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
   - name: tinysparql
     family: gnome50
     packaging:
@@ -12258,6 +12287,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: update-m1n1-hook
+    family: asahi
+    packaging:
+      rpm:
+        native: src/asahi/update-m1n1-hook
+    upstream:
+      version: '1'
+      source: 60-update-m1n1.install
+      spec: src/asahi/update-m1n1-hook/update-m1n1-hook.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: update-m1n1-hook
+    family: asahi-aarch64
+    packaging:
+      rpm:
+        native: src/asahi/update-m1n1-hook
+    upstream:
+      version: '1'
+      source: 60-update-m1n1.install
+      spec: src/asahi/update-m1n1-hook/update-m1n1-hook.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
   - name: upower
     family: hummingbird-desktops
     packaging:

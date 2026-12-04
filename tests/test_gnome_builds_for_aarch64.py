@@ -70,7 +70,13 @@ def test_every_build_chain_family_now_has_both_arches():
     for cell in planned("--selector", "engine=build-chain"):
         by_family.setdefault(cell["family"], set()).add(cell["architecture"])
     assert by_family, "no build-chain cells planned"
-    missing = {f: a for f, a in by_family.items() if a != {"x86_64", "aarch64"}}
+    # Apple Silicon only: there is no x86_64 Asahi image to build for.
+    aarch64_only = {"asahi"}
+    missing = {
+        f: a
+        for f, a in by_family.items()
+        if a != ({"aarch64"} if f in aarch64_only else {"x86_64", "aarch64"})
+    }
     assert not missing, missing
 
 
