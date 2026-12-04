@@ -138,6 +138,7 @@ def upstream_recipe(recipe):
 @pytest.mark.parametrize("source_format, version", [
     ("3.0 (native)", "1.2.3+tuna1"),
     ("3.0 (quilt)", "1.2.3-0tuna1"),
+    ("1.0", "1.2.3+tuna1"),
 ])
 def test_upstream_packaging_renders_only_a_parseable_changelog_entry(
     upstream_recipe, tmp_path, source_format, version
@@ -173,7 +174,7 @@ def test_upstream_packaging_contract_refuses_invalid_inputs(upstream_recipe, def
     elif defect == "target":
         upstream_recipe["targets"] = ["ubuntu", "debian"]
     elif defect == "format":
-        upstream["format"] = "1.0"
+        upstream["format"] = "2.0"
     elif defect == "release":
         upstream_recipe["release"] = "tuna0"
     elif defect == "version":
@@ -199,6 +200,54 @@ def test_upstream_packaging_contract_refuses_invalid_inputs(upstream_recipe, def
         upstream_recipe["source"]["url"] = "https://github.com/elementary/hello-tuna/archive/main.tar.gz"
     with pytest.raises(SystemExit):
         tideforge.validate(upstream_recipe, "ubuntu")
+
+
+@pytest.fixture
+def snapshot_recipe(upstream_recipe):
+    """A main commit pinned because no tag builds on the target (mutter 50)."""
+    commit = "e" * 40
+    upstream_recipe["version"] = f"1.2.3+git20261128.{commit[:7]}"
+    upstream_recipe["source"]["url"] = f"https://github.com/elementary/hello-tuna/archive/{commit}.tar.gz"
+    upstream = upstream_recipe["outputs"]["deb"]["upstream_packaging"]
+    upstream["format"] = "3.0 (quilt)"
+    upstream["snapshot"] = {"base": "1.2.3", "commit": commit, "date": "20261128"}
+    return upstream_recipe
+
+
+def test_a_snapshot_sorts_above_its_base_and_below_the_next_tag(snapshot_recipe, tmp_path):
+    tideforge.validate(snapshot_recipe, "ubuntu")
+    changelog = tmp_path / "changelog"
+    changelog.write_text(tideforge.render(snapshot_recipe, "ubuntu")["native-changelog"])
+    version = subprocess.run(["dpkg-parsechangelog", "-l", str(changelog), "-S", "Version"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+    assert version == "1.2.3+git20261128.eeeeeee-0tuna1"
+    for lower, upper in [("1.2.3-0tuna1", version), (version, "1.2.4-0tuna1"),
+                         (version, "1.2.4+tuna1")]:
+        assert subprocess.run(["dpkg", "--compare-versions", lower, "lt", upper]).returncode == 0
+    assert "eeeeeeee" in changelog.read_text()
+
+
+@pytest.mark.parametrize("defect", [
+    "short-commit", "bad-date", "extra-key", "version-mismatch", "tag-source", "other-commit",
+])
+def test_a_snapshot_refuses_anything_but_its_pinned_commit(snapshot_recipe, defect):
+    snapshot = snapshot_recipe["outputs"]["deb"]["upstream_packaging"]["snapshot"]
+    if defect == "short-commit":
+        snapshot["commit"] = "e" * 12
+    elif defect == "bad-date":
+        snapshot["date"] = "2026-11-28"
+    elif defect == "extra-key":
+        snapshot["branch"] = "main"
+    elif defect == "version-mismatch":
+        snapshot_recipe["version"] = "1.2.3+git20261129.eeeeeee"
+    elif defect == "tag-source":
+        snapshot_recipe["source"]["url"] = \
+            "https://github.com/elementary/hello-tuna/archive/refs/tags/1.2.3.tar.gz"
+    elif defect == "other-commit":
+        snapshot_recipe["source"]["url"] = \
+            f"https://github.com/elementary/hello-tuna/archive/{'f' * 40}.tar.gz"
+    with pytest.raises(SystemExit):
+        tideforge.validate(snapshot_recipe, "ubuntu")
 
 
 def test_recipe_renders_el10_rpm(recipe: dict) -> None:

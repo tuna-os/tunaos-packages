@@ -163,12 +163,13 @@ if upstream is not None:
             f"upstream debian/control names source {source_name!r}, recipe is {recipe['name']!r}"
         )
     source_format = debian / "source" / "format"
-    if not source_format.is_file() or source_format.read_text().strip() != upstream["format"]:
+    declared = source_format.read_text().strip() if source_format.is_file() else "1.0"
+    if declared != upstream["format"]:
         raise SystemExit(f"upstream packaging is not the declared {upstream['format']}")
     changelog = debian / "changelog"
     # Upstream's own top entry names the release it packages (its suite is
     # upstream's, e.g. noble); a packaging commit for another release is refused.
-    if not changelog.read_text().startswith(f"{recipe['name']} ({recipe['version']}) "):
+    if not changelog.read_text().startswith(f"{recipe['name']} ({upstream['packaged']}) "):
         raise SystemExit("upstream packaging changelog does not package this release")
     rendered_files = {
         path.relative_to(root / "rendered").as_posix()

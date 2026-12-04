@@ -185,6 +185,38 @@ The validator enforces these rules:
 - `release` is `tunaN`. The Debian version is `<version>+tunaN` for a native tree.
   It is `<version>-0tunaN` for a quilt tree.
 - Only the `ubuntu` target (`resolute`) accepts this shape now.
+- With no `debian/source/format` file, declare `format: "1.0"`.
+
+### Snapshots when no tag builds
+
+Some elementary tags cannot build on resolute.
+Resolute ships mutter 50 (`libmutter-18`).
+The greeter 8.1.2 and wingpanel 8.0.4 tags support mutter 49 at most.
+Upstream added mutter 50 support on `main` only.
+Other tags need packages that resolute removed, such as libchamplain-0.12.
+For these, the owner decided to pin an upstream `main` commit (tunaOS#5433).
+
+Add `snapshot` to `upstream_packaging`:
+
+```yaml
+version: "8.0.4+git20261128.3011d7d"
+source:
+  url: https://github.com/elementary/wingpanel/archive/<full main commit>.tar.gz
+outputs:
+  deb:
+    upstream_packaging:
+      snapshot: {base: "8.0.4", commit: <full main commit>, date: "20261128"}
+```
+
+- `version` is `<base>+git<date>.<first 7 characters of the commit>`.
+  A later tag, such as 8.0.5, sorts above it.
+- `base` is the last tag. The packaging changelog must name it.
+- Pin the packaging branch head, because it tracks `main`.
+  A tag build uses the release commit of the packaging instead.
+- When upstream releases a tag that builds, change the recipe back to the tag.
+
+Use upstream's packages as they are.
+Do not replace the Pantheon greeter with another greeter.
 
 Assembly stops if the release archive already contains `debian/`.
 It also stops if `debian/control` names another source, or if the source format differs.
