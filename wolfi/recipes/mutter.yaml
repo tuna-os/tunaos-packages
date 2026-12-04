@@ -3,7 +3,7 @@
 package:
   name: mutter
   version: "51.1"
-  epoch: 0
+  epoch: 1
   description: Wayland display server and window manager behind GNOME Shell
   copyright:
     - license: GPL-2.0-or-later
@@ -17,6 +17,9 @@ package:
     runtime:
       - gnome-settings-daemon
       - gsettings-desktop-schemas
+      # libinput's device quirks (/usr/share/libinput). Without them libinput logs "failed to find
+      # data files" and handles touchpads and tablets without their fixes.
+      - libinput-libs
       - xkeyboard-config
       - xwayland
 

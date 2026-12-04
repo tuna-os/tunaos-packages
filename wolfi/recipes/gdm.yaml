@@ -3,7 +3,7 @@
 package:
   name: gdm
   version: "51.1.1"
-  epoch: 0
+  epoch: 1
   description: GNOME display manager
   copyright:
     - license: GPL-2.0-or-later
@@ -94,6 +94,12 @@ pipeline:
 
   - uses: meson/install
 
+  # gdm installs no sysusers.d or tmpfiles.d entry, and Wolfi has no gdm user:
+  # the daemon crashed at start (wolffish:gnome boot, tunaOS#5350).
+  - runs: |
+      install -Dm0644 gdm/gdm.sysusers ${{targets.destdir}}/usr/lib/sysusers.d/gdm.conf
+      install -Dm0644 gdm/gdm.tmpfiles ${{targets.destdir}}/usr/lib/tmpfiles.d/gdm.conf
+
   - uses: strip
 
 vars:
@@ -126,3 +132,7 @@ test:
           if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
         done
         [ $bad = 0 ]
+    - name: ships the gdm user and its home
+      runs: |
+        grep -qx 'u gdm - "GNOME Display Manager" /var/lib/gdm' /usr/lib/sysusers.d/gdm.conf
+        grep -q '^d /var/lib/gdm ' /usr/lib/tmpfiles.d/gdm.conf

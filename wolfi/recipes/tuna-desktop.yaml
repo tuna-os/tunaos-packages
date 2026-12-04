@@ -7,7 +7,7 @@
 package:
   name: tuna-desktop
   version: "1.0.0_beta3"
-  epoch: 0
+  epoch: 1
   description: "Tuna Desktop: GNOME-style Wayland desktop session in Rust"
   copyright:
     - license: GPL-3.0-or-later
@@ -71,6 +71,14 @@ pipeline:
       tag: ${{vars.tag}}
       expected-commit: 721c55033dd5d2a1127f24473542e16646cb34e5
 
+  # tuna-geoclue-agent-policy reads GeoClue's packaged config digest from the native package
+  # database, and knows pacman, dpkg, rpm and Portage only. On Wolfi the tuna image build stopped
+  # at "supported original native package database unavailable" (wolffish:tuna, tunaOS#5351).
+  # This adds an apk backend: the installed database's Z:Q1 SHA-1 for /etc/geoclue/geoclue.conf.
+  - uses: patch
+    with:
+      patches: tuna-desktop/geoclue-agent-policy-apk.patch
+
   - name: build
     runs: |
       # Every binary's --version reports the tag, as the release's packages do.
@@ -112,3 +120,4 @@ test:
           $bin --version | grep -F 1.0.0-beta.3
         done
         test -f /usr/share/wayland-sessions/tuna.desktop
+        grep -q "backend = 'apk'" /usr/libexec/tuna-geoclue-agent-policy
