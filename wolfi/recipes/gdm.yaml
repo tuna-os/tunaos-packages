@@ -1,0 +1,128 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/gdm.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: gdm
+  version: "51.1.1"
+  epoch: 0
+  description: GNOME display manager
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - dbus
+      - dconf
+      - gnome-session
+      - gnome-settings-daemon
+      - gnome-shell
+      - gsettings-desktop-schemas
+      - linux-pam
+
+environment:
+  contents:
+    packages:
+      - accountsservice-dev
+      - audit-dev
+      - build-base
+      - busybox
+      - dconf
+      - gettext
+      - glib-dev
+      - glib-gir
+      - gobject-introspection-dev
+      - itstool
+      - json-glib-dev
+      - keyutils-dev
+      - libgudev-dev
+      - linux-pam-dev
+      - meson
+      - plymouth-dev
+      - ninja
+      - polkit-dev
+      - systemd-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/gdm/${{vars.series}}/gdm-${{package.version}}.tar.xz
+      expected-sha256: 390ae9e7540f71db28a3dc64319a8f687f4d88bd4d5f1ff816b7a9f2249ab4aa
+
+  # Wolfi's linux-pam ships base-{auth,account,password,session}, not common-*. And GDM unlocks
+  # the login keyring with the password typed (pam_gnome_keyring, as upstream's Fedora and Arch
+  # files do), or everything using libsecret - Chrome, GNOME Online Accounts - finds it locked.
+  - uses: patch
+    with:
+      patches: gdm/pam-base.patch
+
+  # A session whose display has not registered 10 s after the session did - a live stick's first
+  # boot, every file read cold - makes GDM quit Plymouth without the transition. Hiding the splash
+  # activates Plymouth's VT, the login VT, and GDM's VT watch puts a greeter there, in front of the
+  # live session (measured: the shell took 11 s, the greeter came at 33 s). The registered session
+  # holds its VT, so the timeout quits with the transition, as the display's own registration does.
+  - uses: patch
+    with:
+      patches: gdm/plymouth-timeout-retain-splash.patch
+
+  # Each unlock's reauthentication left its D-Bus connection and server open in the session
+  # worker (the interfaces exported on the connection and the connection hold each other): 5
+  # file descriptors per unlock, and at 1024 the lock screen shows no prompt until a reboot.
+  - uses: patch
+    with:
+      patches: gdm/session-close-outside-connections.patch
+
+  # A reauthentication the client left - its connection closed, or a new one replacing it - kept
+  # its session alive through the conversations still running (a gdm-password worker waiting for
+  # a password): a worker and 4 file descriptors each time, every wake from suspend.
+  - uses: patch
+    with:
+      patches: gdm/reauthentication-close-session.patch
+
+  # A conversation stopped - the prompt cancelled, or taken down - had its worker's connection
+  # closed before the worker was signalled: the query it waited on failed, and pam_unix logged
+  # "conversation failed" and "could not identify password" for a prompt nobody failed. The
+  # worker, which exits on SIGTERM at once, is stopped first.
+  - uses: patch
+    with:
+      patches: gdm/stop-worker-before-closing.patch
+
+  # x11-support off: gnome-shell 51 runs only as a Wayland compositor. selinux off: it is not in
+  # the image. Plymouth on: GDM takes the screen over from the boot splash without a flash.
+  - uses: meson/configure
+    with:
+      opts: -Dsbindir=bin -Dlogind-provider=systemd -Dsystemd-journal=true -Dsystemdsystemunitdir=/usr/lib/systemd/system -Dsystemduserunitdir=/usr/lib/systemd/user -Ddbus-sys=/usr/share/dbus-1/system.d -Ddefault-pam-config=openembedded -Dpam-services-dir=/etc/pam.d -Dlibaudit=enabled -Dselinux=disabled -Dplymouth=enabled -Dx11-support=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+vars:
+  series: "51"
+
+subpackages:
+  - name: gdm-dev
+    pipeline:
+      - uses: split/dev
+
+  - name: gdm-lang
+    pipeline:
+      - uses: split/locales
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:gdm '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]
