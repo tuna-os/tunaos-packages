@@ -27,6 +27,8 @@ package:
       - libseat
       - librsvg
       - mesa
+      - mesa-egl
+      - mesa-gbm
       - pipewire
       - python3
       - sound-theme-freedesktop
@@ -49,7 +51,9 @@ environment:
       - libinput-dev
       - libseat-dev
       - libxkbcommon-dev
+      # mesa-dev has gbm.pc, but the libgbm.so link the linker needs is in mesa-gbm.
       - mesa-dev
+      - mesa-gbm
       - pango-dev
       - pipewire-dev
       - rust-1.96
