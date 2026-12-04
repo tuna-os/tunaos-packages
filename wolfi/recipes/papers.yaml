@@ -1,0 +1,86 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/papers.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: papers
+  version: "51.1"
+  epoch: 0
+  description: GNOME document viewer
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - appstream
+      - blueprint-compiler
+      - build-base
+      - busybox
+      - desktop-file-utils
+      - exempi-dev
+      - gdk-pixbuf-dev
+      - gettext-dev
+      - glib-dev
+      - glib-gir
+      - gobject-introspection-dev
+      - gtk-4-dev
+      - libadwaita-dev
+      - libarchive-dev
+      - libsecret-dev
+      - libspelling-dev
+      - meson
+      - nautilus-dev
+      - ninja
+      - poppler-dev
+      - poppler-glib
+      - rust
+      - tiff-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/papers/${{vars.series}}/papers-${{package.version}}.tar.xz
+      expected-sha256: ac0db229883b3d2aacbbda1700dc12aa69716664df201120926096f066e4796b
+
+  # nautilus: the document properties tab in Files. djvu (djvulibre) and PostScript are formats
+  # left out to keep the image small; sysprof is not shipped; docs and tests are not part of the
+  # image.
+  - uses: meson/configure
+    with:
+      opts: -Dnautilus=true -Ddjvu=disabled -Dcomics=enabled -Dtiff=enabled -Dpdf=enabled -Dintrospection=enabled -Dsysprof=disabled -Dtests=false -Dfile_tests=false -Ddocumentation=false -Duser_doc=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+vars:
+  series: "51"
+
+subpackages:
+  - name: papers-dev
+    pipeline:
+      - uses: split/dev
+
+  - name: papers-lang
+    pipeline:
+      - uses: split/locales
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:papers '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

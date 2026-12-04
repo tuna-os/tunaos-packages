@@ -1,0 +1,78 @@
+# GNOME's remote desktop server (RDP): Settings' Remote Desktop and Remote Login pages need it.
+# Wolfi has no recipe. VNC stays off, as upstream defaults; Wolfi's freerdp-3 has the server
+# libraries the RDP backend links.
+package:
+  name: gnome-remote-desktop
+  version: "51.1"
+  epoch: 0
+  description: GNOME remote desktop server
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cairo-dev
+      - fdk-aac-dev
+      - freerdp-3-dev
+      - fuse3-dev
+      - gettext
+      - glib-dev
+      - krb5-dev
+      - libdrm-dev
+      - libei-dev
+      - libepoxy-dev
+      - libnotify-dev
+      - libsecret-dev
+      - libva-dev
+      - libxkbcommon-dev
+      - meson
+      - ninja
+      - nv-codec-headers
+      - opus-dev
+      - pipewire-dev
+      - polkit-dev
+      - shaderc
+      - spirv-tools
+      - systemd-dev
+      - tpm2-tss-dev
+      - vulkan-headers
+      - vulkan-loader-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://gitlab.gnome.org/GNOME/gnome-remote-desktop.git
+      tag: ${{package.version}}
+      expected-commit: 06226107e50ccdb67b4139750fedd57b3aec9ef7
+
+  - uses: meson/configure
+    with:
+      opts: -Drdp=true -Dvnc=false -Dsystemd=true -Dtests=false -Dman=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: gnome-remote-desktop-lang
+    pipeline:
+      - uses: split/locales
+    description: gnome-remote-desktop translations
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: the daemon finds its libraries
+      runs: |
+        test -x /usr/libexec/gnome-remote-desktop-daemon
+        ! ldd /usr/libexec/gnome-remote-desktop-daemon | grep 'not found'
+        test -x /usr/bin/grdctl

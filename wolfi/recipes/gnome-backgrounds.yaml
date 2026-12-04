@@ -1,0 +1,38 @@
+# GNOME's default wallpapers. Wolfi has no recipe. The GNOME desktop's gsettings defaults name
+# files under /usr/share/backgrounds/gnome; without this package the desktop is a flat colour.
+package:
+  name: gnome-backgrounds
+  version: "51.0.1"
+  epoch: 0
+  description: Default wallpapers for GNOME
+  copyright:
+    - license: CC-BY-SA-3.0
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext
+      - meson
+      - ninja
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://gitlab.gnome.org/GNOME/gnome-backgrounds.git
+      tag: ${{package.version}}
+      expected-commit: e2e7f0553df48c9c81e02eebaee4b9450952a31f
+
+  - uses: meson/configure
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+test:
+  pipeline:
+    - name: ships the wallpapers and their list
+      runs: |
+        ls /usr/share/backgrounds/gnome/ | grep -q .
+        ls /usr/share/gnome-background-properties/*.xml
