@@ -818,10 +818,11 @@ def upstream_deb_packaging(recipe: dict) -> dict | None:
         fail("outputs.deb may declare native_source or upstream_packaging, not both")
     upstream = deb["upstream_packaging"]
     if not isinstance(upstream, dict) or not (
-        {"suite", "debian_tree", "format"} <= set(upstream) <= {"suite", "debian_tree", "format", "snapshot"}
+        {"suite", "debian_tree", "format"} <= set(upstream)
+        <= {"suite", "debian_tree", "format", "snapshot", "patches"}
     ):
         fail("outputs.deb.upstream_packaging requires suite, debian_tree and format "
-             "(and optionally snapshot)")
+             "(and optionally snapshot and patches)")
     if upstream["format"] not in UPSTREAM_PACKAGING_FORMATS:
         fail("upstream_packaging.format must be one of: " + ", ".join(UPSTREAM_PACKAGING_FORMATS))
     targets = recipe.get("targets")
@@ -856,7 +857,8 @@ def upstream_deb_packaging(recipe: dict) -> dict | None:
         fail("upstream_packaging.debian_tree must name the checksum-locked packaging archive")
     if (tree.get("destination") != "." or tree.get("strip_components", 1) != 1
             or tree.get("extract", True) is not True or "targets" in tree):
-        fail("upstream packaging must extract its top directory at the source root, for every target")
+        fail("upstream packaging must extract its top directory at the source root, "
+             "for every target")
     primary = GITHUB_ARCHIVE.fullmatch(str(recipe["source"].get("url", "")))
     packaging = GITHUB_ARCHIVE.fullmatch(str(tree.get("url", "")))
     if primary is None or packaging is None or primary.groups()[:2] != packaging.groups()[:2]:
@@ -866,7 +868,22 @@ def upstream_deb_packaging(recipe: dict) -> dict | None:
              "or the snapshot commit's archive")
     if not re.fullmatch(r"[0-9a-f]{40}\.tar\.gz", packaging.group(3)):
         fail("upstream packaging must be pinned to a full commit, not a branch")
-    return {**upstream, "packaged": packaged,
+    # Packaging fixes only: each patch is recipe-owned, checksum-locked and,
+    # at assembly, may touch nothing outside debian/.
+    patches = upstream.get("patches", [])
+    if not isinstance(patches, list):
+        fail("upstream_packaging.patches must be a list")
+    for patch in patches:
+        if not isinstance(patch, dict) or set(patch) != {"path", "sha256"}:
+            fail("each upstream packaging patch requires path and sha256")
+        path = Path(str(patch["path"]))
+        if (path.is_absolute() or ".." in path.parts
+                or path.parent != Path("packages") / recipe["name"] / "patches"
+                or not path.name.endswith(".patch") or not (ROOT / path).is_file()):
+            fail("an upstream packaging patch must be a .patch in this recipe's patches directory")
+        if hashlib.sha256((ROOT / path).read_bytes()).hexdigest() != patch["sha256"]:
+            fail("upstream packaging patch checksum mismatch")
+    return {**upstream, "packaged": packaged, "patches": patches,
             "version": UPSTREAM_PACKAGING_FORMATS[upstream["format"]].format(
                 version=version, release=release)}
 
@@ -1548,7 +1565,8 @@ def render_deb(recipe: dict, target: str) -> dict[str, str]:
             "native-changelog": (
                 f"{recipe['name']} ({upstream['version']}) {upstream['suite']}; urgency=medium\n\n"
                 + "\n".join(entry) + "\n\n"
-                " -- TunaOS Package Factory <packages@tunaos.org>  Fri, 04 Dec 2026 00:00:00 +0000\n\n"
+                " -- TunaOS Package Factory <packages@tunaos.org>  "
+                "Fri, 04 Dec 2026 00:00:00 +0000\n\n"
             ),
         }
     # The Build-Depends line below always emits "debhelper-compat (= 13)", so a

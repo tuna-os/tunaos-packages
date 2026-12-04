@@ -1277,3 +1277,28 @@ def test_python_recipe_with_install_files_appends_to_staged_wheel(recipe: dict) 
     assert "install -Dm0644 demo.service debian/hello-tuna/usr/lib/systemd/system/demo.service" in rules
     pkgbuild = tideforge.render(recipe, "arch")["PKGBUILD"]
     assert "install -Dm0644 demo.service $pkgdir/usr/lib/systemd/system/demo.service" in pkgbuild
+
+
+@pytest.mark.parametrize("defect", ["other-recipe", "digest", "extra-key", "not-a-list"])
+def test_upstream_packaging_patches_are_recipe_owned_and_locked(
+    upstream_recipe, tmp_path, monkeypatch, defect
+):
+    patch = tmp_path / "packages/hello-tuna/patches/0001.patch"
+    patch.parent.mkdir(parents=True)
+    patch.write_text("--- a/debian/control\n+++ b/debian/control\n")
+    monkeypatch.setattr(tideforge, "ROOT", tmp_path)
+    entry = {"path": "packages/hello-tuna/patches/0001.patch",
+             "sha256": hashlib.sha256(patch.read_bytes()).hexdigest()}
+    upstream = upstream_recipe["outputs"]["deb"]["upstream_packaging"]
+    upstream["patches"] = [entry]
+    tideforge.validate(upstream_recipe, "ubuntu")
+    if defect == "other-recipe":
+        entry["path"] = "packages/other/patches/0001.patch"
+    elif defect == "digest":
+        entry["sha256"] = "0" * 64
+    elif defect == "extra-key":
+        entry["strip"] = 1
+    elif defect == "not-a-list":
+        upstream["patches"] = entry
+    with pytest.raises(SystemExit):
+        tideforge.validate(upstream_recipe, "ubuntu")

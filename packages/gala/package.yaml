@@ -29,6 +29,11 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: gala-deb-packaging-b99eb679d3ee.tar.gz
+      # gala.postinst runs gsettings, which upstream's Depends never names:
+      # a minimal install (the factory's verify) failed on "gsettings: not found".
+      patches:
+        - path: packages/gala/patches/0001-depend-on-libglib2.0-bin-for-postinst.patch
+          sha256: def987d9e61ac4bf3a1bbcae361ce6bbda2d0903f28ecd43c034f2f5e4a1b028
 files:
   common:
     - usr/bin/gala

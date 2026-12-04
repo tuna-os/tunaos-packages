@@ -15,6 +15,7 @@ for those targets, as the RPM and PKGBUILD renderers do
 """
 import hashlib
 import shutil
+import subprocess
 import sys
 import tarfile
 from email.parser import Parser
@@ -152,7 +153,8 @@ if native is not None:
     series.write_text(
         original_series + ("" if original_series.endswith("\n") else "\n") + patch_name + "\n"
     )
-    changelog.write_text((root / "rendered" / "native-changelog").read_text() + changelog.read_text())
+    entry = (root / "rendered" / "native-changelog").read_text()
+    changelog.write_text(entry + changelog.read_text())
     raise SystemExit(0)
 if upstream is not None:
     debian = source / "debian"
@@ -178,6 +180,42 @@ if upstream is not None:
     }
     if rendered_files != {"native-changelog"}:
         raise SystemExit("upstream packaging renderer may only add its changelog entry")
+    for patch in upstream["patches"]:
+        text = (Path(patch["path"])).read_text()
+        touched = {
+            line.split(None, 1)[1].split("\t", 1)[0].strip()
+            for line in text.splitlines()
+            if line.startswith(("--- ", "+++ ")) and len(line.split(None, 1)) == 2
+        }
+        if not touched or any(
+            name != "/dev/null" and not name.split("/", 1)[-1].startswith("debian/")
+            for name in touched
+        ):
+            raise SystemExit(f"upstream packaging patch may only touch debian/: {patch['path']}")
+        applied = subprocess.run(
+            ["patch", "-p1", "--forward", "--batch", "--no-backup-if-mismatch",
+             "-d", str(source), "-i", str(Path(patch["path"]).resolve())],
+            capture_output=True, text=True,
+        )
+        if applied.returncode != 0:
+            raise SystemExit(f"upstream packaging patch did not apply: {patch['path']}\n"
+                             + applied.stdout + applied.stderr)
+    # A rebuild names its own maintainer and keeps upstream's, as Ubuntu does.
+    # It also avoids "elementary, Inc.": resolute's dpkg-source reads the comma
+    # as a list separator and refuses the field.
+    head, sep, rest = (debian / "control").read_text().partition("\n\n")
+    lines = head.splitlines()
+    original = [line.split(":", 1)[1].strip() for line in lines if line.startswith("Maintainer:")]
+    if len(original) != 1:
+        raise SystemExit("upstream debian/control must name exactly one Maintainer")
+    lines = [
+        line for line in lines if not line.startswith(("Maintainer:", "XSBC-Original-Maintainer:"))
+    ]
+    lines[1:1] = [
+        "Maintainer: TunaOS Package Factory <packages@tunaos.org>",
+        f"XSBC-Original-Maintainer: {original[0]}",
+    ]
+    (debian / "control").write_text("\n".join(lines) + "\n" + sep + rest)
     originals = source.parent / "original-source"
     originals.mkdir()
     shutil.copyfile(archive, originals / tideforge.source_filename(recipe["source"], 0))
@@ -186,8 +224,10 @@ if upstream is not None:
     )
     if upstream["format"] == "3.0 (quilt)":
         # The release-tag archive is the orig tarball, byte for byte.
-        shutil.copyfile(archive, source.parent / f"{recipe['name']}_{recipe['version']}.orig.tar.gz")
-    changelog.write_text((root / "rendered" / "native-changelog").read_text() + changelog.read_text())
+        orig = f"{recipe['name']}_{recipe['version']}.orig.tar.gz"
+        shutil.copyfile(archive, source.parent / orig)
+    entry = (root / "rendered" / "native-changelog").read_text()
+    changelog.write_text(entry + changelog.read_text())
     raise SystemExit(0)
 # Tideforge owns the packaging. pop-os sources ship their own
 # in-tree debian/ directory, and overlaying rendered files onto it

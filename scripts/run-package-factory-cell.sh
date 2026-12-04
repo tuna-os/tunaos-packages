@@ -353,12 +353,12 @@ PY
         dpkg-buildpackage -us -uc -b
         mkdir -p /work/artifacts
         cp ../*.deb /work/artifacts/
-        if [ "$NATIVE_DEB_SOURCE" != 0 ]; then
+        if [ "$NATIVE_DEB_SOURCE" = 1 ] || [ "$NATIVE_DEB_SOURCE" = upstream ]; then
           cp ../*.changes ../*.buildinfo /work/artifacts/source/
         fi
       '
     cp "$root"/artifacts/*.deb "$out/artifacts/"
-    if [[ $native_deb_source != 0 ]]; then
+    if [[ $native_deb_source == 1 || $native_deb_source == upstream ]]; then
       cp -a "$root/artifacts/source" "$out/artifacts/"
     fi
     ;;
