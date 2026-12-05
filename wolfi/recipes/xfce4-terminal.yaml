@@ -36,7 +36,7 @@ pipeline:
 
   - uses: meson/configure
     with:
-      opts: -Dwayland=enabled -Dgtk-layer-shell=enabled -Dx11=disabled -Dlibutempter=disabled -Ddoc=disabled
+      opts: -Dwayland=enabled -Dgtk-layer-shell=enabled -Dx11=disabled -Dlibutempter=disabled -Ddoc=false
 
   - uses: meson/compile
 

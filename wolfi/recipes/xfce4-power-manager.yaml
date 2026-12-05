@@ -40,9 +40,12 @@ pipeline:
       uri: https://archive.xfce.org/src/xfce/xfce4-power-manager/4.21/xfce4-power-manager-${{package.version}}.tar.xz
       expected-sha256: bb89be7b1be431b29e765e2c632e98fb20a688e495e4ef18495bd70c1524767a
 
+  # --sbindir=bin: Wolfi is usrmerged, and melange's usrmerge lint fails a package with
+  # /usr/sbin (xfce4-pm-helper, xfpm-power-backlight-helper). The polkit policy takes the
+  # helper path from sbindir.
   - uses: meson/configure
     with:
-      opts: -Dwayland=enabled -Dx11=disabled -Dpanel-plugin=enabled -Dpolkit=enabled
+      opts: --sbindir=bin -Dwayland=enabled -Dx11=disabled -Dpanel-plugin=enabled -Dpolkit=enabled
 
   - uses: meson/compile
 
