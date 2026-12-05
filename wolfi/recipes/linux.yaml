@@ -1,0 +1,148 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), kernel/Dockerfile,
+# kernel/platform.config, kernel/desktop.config and kernel/patches/ at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE.
+# Changed: a melange recipe in place of a Dockerfile; wolffish.config merged last (no ThinLTO,
+# AutoFDO or Propeller, no -march=x86-64-v3); no turbostat or perf.
+#
+# Wolfi ships no kernel. This is Construct's: kernel.org's tarball, built with Wolfi's Clang over
+# Arch Linux's configuration, with platform.config, desktop.config and wolffish.config merged
+# over it and every line of those asserted after olddefconfig. The fragments keep what bootc's
+# composefs backend needs built in: EROFS, overlayfs, fs-verity, dm-verity (platform.config).
+#
+# Modules are signed with a key made inside this build and thrown away, and
+# MODULE_SIG_FORCE loads no other module. An out-of-tree module (NVIDIA) cannot load: that is a
+# decision for tunaOS#5349, not a default to keep silently.
+package:
+  name: linux
+  version: "7.3.7"
+  epoch: 0
+  description: The Linux kernel, Construct's configuration, for tunaOS wolffish
+  copyright:
+    - license: GPL-2.0-only
+  dependencies:
+    runtime:
+      - kmod
+  options:
+    # Modules are not libraries; nothing should derive so: dependencies from them.
+    no-provides: true
+    no-depends: true
+
+environment:
+  contents:
+    packages:
+      - bash
+      - bc
+      - bison
+      - build-base
+      - busybox
+      - clang-23
+      - coreutils
+      - cpio
+      - diffutils
+      - elfutils-dev
+      - findutils
+      - flex
+      - gnutar
+      - kmod
+      - lld-23
+      - llvm-23
+      - ncurses-dev
+      - openssl
+      - openssl-dev
+      - pahole
+      - patch
+      - perl
+      - python-3
+      - xz
+      - zstd
+
+vars:
+  # Arch's configuration for 7.3.6 is the base for 7.3.7, as in Construct (build/versions.env).
+  arch-config-tag: 7.3.6.arch1-2
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${{package.version}}.tar.xz
+      expected-sha256: c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d
+
+  - uses: fetch
+    with:
+      uri: https://gitlab.archlinux.org/archlinux/packaging/packages/linux/-/raw/${{vars.arch-config-tag}}/config.x86_64
+      expected-sha256: 4f1c75c66623f09b80c4adcafd998377fea51ae962c26e0a30656e3edd873069
+      extract: false
+
+  # Construct's backports, each with its own header saying what and why. --forward and
+  # --fuzz=0 stop the build once a patch is in the pinned kernel or no longer fits exactly.
+  - runs: |
+      # melange copies the recipe directory (wolfi/recipes/) into the workspace, so this
+      # recipe's own files are under linux/ beside the kernel tree.
+      for p in linux/patches/*.patch; do
+        echo "applying $p"
+        patch -p1 --fuzz=0 --forward --no-backup-if-mismatch < "$p"
+      done
+
+  - runs: |
+      set -eu
+      # The workspace is also HOME (/home/build), where a .config directory can already exist;
+      # the kernel needs .config to be its configuration file (run 47037332718: "cat: .config:
+      # Is a directory"). Move HOME away and clear the directory.
+      export HOME=/tmp/kbuild-home LLVM=1
+      mkdir -p "$HOME"
+      if [ -d .config ]; then rm -rf .config; fi
+      fragments="$PWD/linux/platform.config $PWD/linux/desktop.config $PWD/linux/wolffish.config"
+      mkdir -p ../promised
+      scripts/kconfig/merge_config.sh -m -O ../promised $fragments
+      promised=../promised/.config
+      cp config.x86_64 .config
+      scripts/kconfig/merge_config.sh -m .config "$promised"
+      echo "symbols the base configuration does not know:"
+      make -s listnewconfig | tee ../newconfig
+      make olddefconfig
+      # A symbol olddefconfig dropped has a missing dependency, and the kernel it leaves boots
+      # without it. Fail here instead (Construct's assertion, unchanged).
+      fail=0
+      while IFS= read -r line; do
+        case "$line" in
+        CONFIG_*=*)
+          grep -qxF "$line" .config || { echo "$line did not survive olddefconfig: $(grep "^${line%%=*}=" .config || echo unset)"; fail=1; } ;;
+        "# CONFIG_"*" is not set")
+          sym=${line#\# }; sym=${sym%% *}
+          ! grep -q "^${sym}=" .config || { echo "$sym is set: $(grep "^${sym}=" .config)"; fail=1; } ;;
+        esac
+      done < "$promised"
+      exit $fail
+
+  - runs: |
+      set -eu
+      export HOME=/tmp/kbuild-home LLVM=1
+      make -j"$(nproc)" \
+        KBUILD_BUILD_USER=tunaos KBUILD_BUILD_HOST=wolffish \
+        bzImage modules
+      kver=$(make -s kernelrelease)
+      moddir="${{targets.destdir}}/usr/lib/modules/$kver"
+      make -s INSTALL_MOD_PATH="${{targets.destdir}}/usr" INSTALL_MOD_STRIP=1 modules_install
+      rm -f "$moddir/build" "$moddir/source"
+      # bootc and dracut find the kernel as /usr/lib/modules/<kver>/vmlinuz.
+      install -m 0644 arch/x86/boot/bzImage "$moddir/vmlinuz"
+      install -m 0644 .config "$moddir/config"
+      install -m 0644 System.map "$moddir/System.map"
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - kmod
+  pipeline:
+    - runs: |
+        set -eu
+        kver=$(ls /usr/lib/modules)
+        test -s "/usr/lib/modules/$kver/vmlinuz"
+        test -s "/usr/lib/modules/$kver/modules.dep"
+        # What the composefs root needs, built in (no module to forget in the initramfs).
+        for sym in CONFIG_EROFS_FS CONFIG_OVERLAY_FS CONFIG_FS_VERITY CONFIG_EXT4_FS CONFIG_EFI_STUB; do
+          grep -qx "$sym=y" "/usr/lib/modules/$kver/config"
+        done
+        grep -qx 'CONFIG_BLK_DEV_LOOP=[ym]' "/usr/lib/modules/$kver/config"
+        modinfo -k "$kver" virtio_blk >/dev/null || grep -qx 'CONFIG_VIRTIO_BLK=y' "/usr/lib/modules/$kver/config"

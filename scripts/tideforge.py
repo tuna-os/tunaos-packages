@@ -777,6 +777,124 @@ def portable_payload_contract(recipe: dict) -> dict | None:
     return None
 
 
+# Deb targets that may rebuild an upstream project's own debian/ tree, and the
+# suite named in the downstream changelog entry. Narrow on purpose: add a
+# target only with a measured build on it (tunaOS#5433 adds them base by base).
+UPSTREAM_PACKAGING_SUITES = {"ubuntu": "resolute"}
+# The downstream Debian version for each source format upstream may use. A
+# quilt source needs a Debian revision; a native one must not have one.
+UPSTREAM_PACKAGING_FORMATS = {
+    "3.0 (native)": "{version}+{release}",
+    "3.0 (quilt)": "{version}-0{release}",
+    # No debian/source/format file: dpkg's default, native for a version
+    # without a revision (elementary's stylesheet packaging).
+    "1.0": "{version}+{release}",
+}
+GITHUB_ARCHIVE = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/archive/(.+)")
+
+
+def upstream_deb_packaging(recipe: dict) -> dict | None:
+    """Validate a rebuild of upstream's own Debian packaging at a release tag.
+
+    The primary source is the project's release-tag archive. The single
+    auxiliary source is the same project's packaging commit (elementary keeps
+    debian/ on a `deb-packaging` branch), extracted over the source root. Both
+    come from the same GitHub repository and are checksum-locked. Tideforge
+    regenerates nothing: it adds one changelog entry. Its version is
+    `<version>+tunaN` for a 3.0 (native) tree and `<version>-0tunaN` for a
+    3.0 (quilt) one, whose orig tarball is the release-tag archive.
+
+    `snapshot` pins a full upstream commit instead of a tag, for a release
+    that cannot build on the target (greeter and wingpanel tags predate
+    mutter 50, which resolute ships). The version is then
+    `<base>+git<date>.<short sha>`, which sorts below the next real tag, and
+    the packaging must still name `base` as its release. Switch the recipe
+    back to a tag when upstream releases one.
+    """
+    deb = recipe.get("outputs", {}).get("deb", {})
+    if "upstream_packaging" not in deb:
+        return None
+    if "native_source" in deb:
+        fail("outputs.deb may declare native_source or upstream_packaging, not both")
+    upstream = deb["upstream_packaging"]
+    if not isinstance(upstream, dict) or not (
+        {"suite", "debian_tree", "format"} <= set(upstream)
+        <= {"suite", "debian_tree", "format", "snapshot", "patches"}
+    ):
+        fail("outputs.deb.upstream_packaging requires suite, debian_tree and format "
+             "(and optionally snapshot and patches)")
+    if upstream["format"] not in UPSTREAM_PACKAGING_FORMATS:
+        fail("upstream_packaging.format must be one of: " + ", ".join(UPSTREAM_PACKAGING_FORMATS))
+    targets = recipe.get("targets")
+    if (not isinstance(targets, list) or len(targets) != 1
+            or UPSTREAM_PACKAGING_SUITES.get(targets[0]) != upstream["suite"]):
+        fail("upstream Debian packaging requires one target and that target's suite: "
+             + ", ".join(f"{t} ({s})" for t, s in UPSTREAM_PACKAGING_SUITES.items()))
+    version = str(recipe["version"])
+    snapshot = upstream.get("snapshot")
+    if snapshot is None:
+        packaged = version
+        archive = f"refs/tags/{version}.tar.gz"
+    else:
+        if (not isinstance(snapshot, dict)
+                or not {"base", "commit", "date"} <= set(snapshot)
+                <= {"base", "commit", "date", "unreleased"}
+                or not re.fullmatch(r"[0-9a-f]{40}", str(snapshot["commit"]))
+                or not re.fullmatch(r"20[0-9]{6}", str(snapshot["date"]))
+                or not isinstance(snapshot.get("unreleased", False), bool)):
+            fail("upstream_packaging.snapshot requires base, a full commit and a YYYYMMDD date")
+        packaged = str(snapshot["base"])
+        archive = f"{snapshot['commit']}.tar.gz"
+        # base is the release the packaging names. A released base takes
+        # +git (above it); a base upstream has packaged but not tagged yet
+        # takes ~git, so that release, when tagged, still sorts above it.
+        mark = "~" if snapshot.get("unreleased") else "+"
+        if version != f"{packaged}{mark}git{snapshot['date']}.{snapshot['commit'][:7]}":
+            fail(f"a snapshot version must be <base>{mark}git<date>.<first 7 of the commit>")
+    if not re.fullmatch(r"[0-9][0-9A-Za-z.~]*", packaged):
+        fail("upstream packaging version must be the bare upstream release version")
+    release = recipe.get("release")
+    if not isinstance(release, str) or not re.fullmatch(r"tuna[1-9][0-9]*", release):
+        fail("upstream packaging release must be tunaN")
+    sources = recipe.get("sources", [])
+    if len(sources) != 1:
+        fail("upstream packaging closure is exactly its packaging archive")
+    tree = sources[0]
+    if source_filename(tree, 1) != upstream["debian_tree"]:
+        fail("upstream_packaging.debian_tree must name the checksum-locked packaging archive")
+    if (tree.get("destination") != "." or tree.get("strip_components", 1) != 1
+            or tree.get("extract", True) is not True or "targets" in tree):
+        fail("upstream packaging must extract its top directory at the source root, "
+             "for every target")
+    primary = GITHUB_ARCHIVE.fullmatch(str(recipe["source"].get("url", "")))
+    packaging = GITHUB_ARCHIVE.fullmatch(str(tree.get("url", "")))
+    if primary is None or packaging is None or primary.groups()[:2] != packaging.groups()[:2]:
+        fail("upstream source and packaging must be archives of the same GitHub repository")
+    if primary.group(3) != archive:
+        fail("upstream source must be the release-tag archive of the recipe version, "
+             "or the snapshot commit's archive")
+    if not re.fullmatch(r"[0-9a-f]{40}\.tar\.gz", packaging.group(3)):
+        fail("upstream packaging must be pinned to a full commit, not a branch")
+    # Packaging fixes only: each patch is recipe-owned, checksum-locked and,
+    # at assembly, may touch nothing outside debian/.
+    patches = upstream.get("patches", [])
+    if not isinstance(patches, list):
+        fail("upstream_packaging.patches must be a list")
+    for patch in patches:
+        if not isinstance(patch, dict) or set(patch) != {"path", "sha256"}:
+            fail("each upstream packaging patch requires path and sha256")
+        path = Path(str(patch["path"]))
+        if (path.is_absolute() or ".." in path.parts
+                or path.parent != Path("packages") / recipe["name"] / "patches"
+                or not path.name.endswith(".patch") or not (ROOT / path).is_file()):
+            fail("an upstream packaging patch must be a .patch in this recipe's patches directory")
+        if hashlib.sha256((ROOT / path).read_bytes()).hexdigest() != patch["sha256"]:
+            fail("upstream packaging patch checksum mismatch")
+    return {**upstream, "packaged": packaged, "patches": patches,
+            "version": UPSTREAM_PACKAGING_FORMATS[upstream["format"]].format(
+                version=version, release=release)}
+
+
 def native_deb_source(recipe: dict) -> dict | None:
     """Validate the owned Ubuntu source-package contract before any assembly."""
     deb = recipe.get("outputs", {}).get("deb", {})
@@ -1071,6 +1189,7 @@ def validate(recipe: dict, target: str | None = None) -> None:
         fail("files.common must list installed paths")
     validate_deb_packages(recipe)
     native_deb_source(recipe)
+    upstream_deb_packaging(recipe)
     native_arch_pkgbuild(recipe)
     for item in recipe.get("install", {}).get("files", []) + recipe.get("install", {}).get(
         "directories", []
@@ -1437,6 +1556,25 @@ def render_deb(recipe: dict, target: str) -> dict[str, str]:
         return {
             f"debian/patches/{patch.name}": patch.read_text(),
             "native-changelog": changelog,
+        }
+    upstream = upstream_deb_packaging(recipe)
+    if upstream is not None:
+        # The only file the factory contributes: upstream's debian/ is
+        # authoritative, and the date is fixed so the source package is
+        # reproducible.
+        entry = [
+            f"  * Rebuild upstream {recipe['version']} with upstream's own packaging",
+            f"    for Ubuntu {upstream['suite']} (tunaOS#5433).",
+        ]
+        if "snapshot" in upstream:
+            entry.append(f"  * Snapshot of upstream commit {upstream['snapshot']['commit']}.")
+        return {
+            "native-changelog": (
+                f"{recipe['name']} ({upstream['version']}) {upstream['suite']}; urgency=medium\n\n"
+                + "\n".join(entry) + "\n\n"
+                " -- TunaOS Package Factory <packages@tunaos.org>  "
+                "Fri, 04 Dec 2026 00:00:00 +0000\n\n"
+            ),
         }
     # The Build-Depends line below always emits "debhelper-compat (= 13)", so a
     # recipe that also lists a bare "debhelper-compat" produces the relation

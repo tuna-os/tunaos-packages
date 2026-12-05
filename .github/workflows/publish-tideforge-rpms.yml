@@ -137,6 +137,7 @@ jobs:
 
   publish:
     needs: [plan, build]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     strategy:
       # Serial: both arches talk to the same bucket and rclone config; one
@@ -166,9 +167,7 @@ jobs:
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
         run: |
           set -euo pipefail
-          echo "%_signature gpg" > ~/.rpmmacros
-          echo "%_gpg_name ${STEPS_IMPORT_GPG_OUTPUTS_KEYID}" >> ~/.rpmmacros
-          echo "%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} %{__plaintext_filename}" >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
           mkdir -p ~/.config/rclone
           umask 077
           cat > ~/.config/rclone/rclone.conf << EOF

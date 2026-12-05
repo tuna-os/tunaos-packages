@@ -1,0 +1,14 @@
+#%PAM-1.0
+# cosmic-greeter on Wolfi: upstream's debian/cosmic-greeter.pam includes Debian's common-*
+# stacks. Wolfi's linux-pam ships base-auth, base-account, base-password and base-session
+# (with pam_systemd) instead. gnome-keyring is optional: the module is skipped if absent.
+auth       requisite    pam_nologin.so
+auth       required     pam_succeed_if.so user != root quiet_success
+auth       include      base-auth
+-auth      optional     pam_gnome_keyring.so
+account    include      base-account
+password   include      base-password
+session    required     pam_loginuid.so
+session    optional     pam_keyinit.so force revoke
+session    include      base-session
+-session   optional     pam_gnome_keyring.so auto_start

@@ -1,0 +1,78 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/xdg-desktop-portal.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: xdg-desktop-portal
+  version: 1.22.1
+  epoch: 1
+  description: Desktop integration portal
+  copyright:
+    - license: LGPL-2.1-or-later
+  dependencies:
+    runtime:
+      # Image and sound validation run inside a bubblewrap sandbox.
+      - bubblewrap
+      - fuse3
+
+environment:
+  contents:
+    packages:
+      - bubblewrap
+      - build-base
+      - busybox
+      - fontconfig-dev
+      - fuse3-dev
+      - gdk-pixbuf-dev
+      - geoclue-dev
+      - gettext-dev
+      - glib-dev
+      - gst-plugins-base-dev
+      - gstreamer-dev
+      - json-glib-dev
+      - libgudev-dev
+      - meson
+      - ninja
+      - pipewire-dev
+      - python-3.13
+      - systemd-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/flatpak/xdg-desktop-portal/releases/download/${{package.version}}/xdg-desktop-portal-${{package.version}}.tar.xz
+      expected-sha256: d4879ddb3d65ff1a8f19187497e6f13dc5d267bcac404a5d501218be355753d3
+
+  # flatpak-interfaces off: in 1.22 it only finds flatpak's interface directory for the build
+  # summary; the portals Flatpak apps use are built either way.
+  - uses: meson/configure
+    with:
+      opts: -Dsystemd=enabled -Dgeoclue=enabled -Dgudev=enabled -Dflatpak-interfaces=disabled -Ddocumentation=disabled -Dman-pages=disabled -Dtests=disabled -Dinstalled-tests=false -Dsandboxed-image-validation=enabled -Dsandboxed-sound-validation=enabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: xdg-desktop-portal-dev
+    pipeline:
+      - uses: split/dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:xdg-desktop-portal '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

@@ -202,7 +202,10 @@ def test_the_repo_wipe_guard_is_still_enforced_in_the_workflow():
     checking it."""
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "min_rpms" in text
-    assert "refusing to risk a repo wipe" in text
+    # Inline, or through the shared guard (tests/test_r2_sync_down.py runs it).
+    assert "refusing to risk a repo wipe" in text or (
+        'scripts/r2-sync-down.sh' in text and '--min-files "${MATRIX_MIN_RPMS' in text
+    )
 
 
 def test_the_artifact_name_carries_the_target():
@@ -262,7 +265,11 @@ def test_rpm_secret_job_cannot_run_after_refused_plan():
     assert "plan" in jobs["publish"]["needs"]
     # Default dependency success admission; an always()/failure() override
     # would let this job acquire production credentials after plan refusal.
-    assert jobs["publish"].get("if", "success()") == "success()"
+    # The only term is the default-branch guard (#1174).
+    assert jobs["publish"].get("if", "success()") in (
+        "success()",
+        "github.ref == 'refs/heads/main'",
+    )
     assert "secrets.GPG_PRIVATE_KEY" not in str(jobs["plan"])
     assert "secrets.R2_ACCESS_KEY_ID" not in str(jobs["plan"])
     assert "scripts/plan-rpm-publish.py" in str(jobs["plan"])

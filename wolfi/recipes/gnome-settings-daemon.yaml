@@ -1,0 +1,108 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/gnome-settings-daemon.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: gnome-settings-daemon
+  version: "51.1"
+  epoch: 0
+  description: GNOME settings daemon
+  copyright:
+    - license: GPL-2.0-only AND LGPL-2.1-only
+
+environment:
+  contents:
+    packages:
+      - alsa-lib-dev
+      - build-base
+      - busybox
+      - colord-dev
+      - cups-dev
+      # plugins/meson-add-wants.sh runs ln --relative, which busybox lacks
+      - coreutils
+      - fontconfig-dev
+      - gcr4-dev
+      - geoclue-dev
+      - geocode-glib-dev
+      - gettext
+      - glib-dev
+      - gnome-desktop-dev
+      - gsettings-desktop-schemas-dev
+      - lcms2-dev
+      - libcanberra-dev
+      - libgudev-dev
+      - libgweather4-dev
+      - libnotify-dev
+      - libwacom-dev
+      - libx11-dev
+      - libxfixes-dev
+      - libxml2-utils
+      - meson
+      - networkmanager-dev
+      - ninja
+      - polkit-dev
+      - pulseaudio-dev
+      - systemd-dev
+      - upower-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/gnome-settings-daemon/${{vars.series}}/gnome-settings-daemon-${{package.version}}.tar.xz
+      expected-sha256: e7de8d30ae2d63c7a9a21f8f0247219275cbc1d7f5ed09205e4a47642666f6ae
+
+  # Stopping a sharing service the image does not have (rygel, gnome-user-share-webdav) warned at
+  # every network change, and accessibility's stopping and disabling orca when the screen reader is
+  # off: the plugins' check for NoSuchUnit never matched a message prefixed "Failed to stop ...",
+  # and disabling had none. A unit that is not there is stopped, and disabled.
+  - uses: patch
+    with:
+      patches: gnome-settings-daemon/stop-absent-unit-is-done.patch
+
+  # The keyboard plugin unref'd the person's xkb-options without checking there were any, and
+  # nobody has set them on a new account: a CRITICAL at every login (g_variant_unref: assertion
+  # 'value != NULL' failed), since 48 (3a9fce09), still on main.
+  - uses: patch
+    with:
+      patches: gnome-settings-daemon/keyboard-options-unset.patch
+
+  # wwan off: needs ModemManager, which is not shipped
+  # usb-protection off: it drives USBGuard, which is not shipped, and asked for it at every
+  # resume ("The name org.usbguard1 was not provided").
+  - uses: meson/configure
+    with:
+      opts: -Dsystemd=true -Dsystemd-units=true -Delogind=false -Dcups=true -Dwwan=false -Dgcr3=false -Dcolord=true -Dnetwork_manager=true -Dsmartcard=true -Dxwayland=true -Dusb-protection=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+vars:
+  series: "51"
+
+subpackages:
+  - name: gnome-settings-daemon-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - gnome-settings-daemon
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:gnome-settings-daemon '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

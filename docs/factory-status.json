@@ -690,31 +690,116 @@
         }
       },
       "measured_at": "2026-11-19T14:35:11+00:00"
+    },
+    {
+      "counts": {
+        "debian/amd64": {
+          "built": 6,
+          "needed": 51
+        },
+        "debian/arm64": {
+          "built": 6,
+          "needed": 51
+        },
+        "el10/aarch64": {
+          "built": 44,
+          "needed": 100
+        },
+        "el10/x86_64": {
+          "built": 117,
+          "needed": 27
+        },
+        "eln/aarch64": {
+          "built": 2,
+          "needed": 36
+        },
+        "eln/x86_64": {
+          "built": 2,
+          "needed": 36
+        },
+        "fedora/x86_64": {
+          "built": 4,
+          "needed": 0
+        },
+        "gentoo/amd64": {
+          "built": 1,
+          "needed": 0
+        },
+        "hummingbird/aarch64": {
+          "built": 617,
+          "needed": 60
+        },
+        "hummingbird/x86_64": {
+          "built": 639,
+          "needed": 38
+        },
+        "noble/amd64": {
+          "built": 2,
+          "needed": 0
+        },
+        "noble/arm64": {
+          "built": 2,
+          "needed": 0
+        },
+        "opensuse-tumbleweed/aarch64": {
+          "built": 11,
+          "needed": 9
+        },
+        "opensuse-tumbleweed/x86_64": {
+          "built": 11,
+          "needed": 9
+        },
+        "rawhide/aarch64": {
+          "built": 1,
+          "needed": 0
+        },
+        "rawhide/x86_64": {
+          "built": 1,
+          "needed": 0
+        },
+        "trixie/amd64": {
+          "built": 1,
+          "needed": 0
+        },
+        "trixie/arm64": {
+          "built": 1,
+          "needed": 0
+        },
+        "ubuntu/amd64": {
+          "built": 6,
+          "needed": 51
+        },
+        "ubuntu/arm64": {
+          "built": 6,
+          "needed": 51
+        }
+      },
+      "measured_at": "2026-11-30T17:14:50+00:00"
     }
   ],
-  "measured_at": "2026-11-30T17:14:50+00:00",
+  "measured_at": "2026-12-03T05:51:32+00:00",
   "reproducibility": {
     "by_coordinate": {
-      "tideforge/gpkg/amd64": {
-        "divergent": 1,
-        "rate": 0.0,
-        "reproducible": 0,
+      "tideforge/pkg.tar.zst/x86_64": {
+        "divergent": 0,
+        "rate": 100.0,
+        "reproducible": 1,
         "sampled": 1
       }
     },
     "by_engine": {
       "tideforge": {
-        "divergent": 1,
-        "rate": 0.0,
-        "reproducible": 0,
+        "divergent": 0,
+        "rate": 100.0,
+        "reproducible": 1,
         "sampled": 1
       }
     },
     "by_format": {
-      "gpkg": {
-        "divergent": 1,
-        "rate": 0.0,
-        "reproducible": 0,
+      "pkg.tar.zst": {
+        "divergent": 0,
+        "rate": 100.0,
+        "reproducible": 1,
         "sampled": 1
       }
     },
@@ -738,9 +823,19 @@
           "reproducible": 0,
           "sampled": 0
         }
+      },
+      {
+        "measured_at": "2026-11-20T16:42:23+00:00",
+        "summary": {
+          "divergent": 1,
+          "quarantined": 1,
+          "reproducibility_rate": 0.0,
+          "reproducible": 0,
+          "sampled": 1
+        }
       }
     ],
-    "measured_at": "2026-11-20T16:42:23+00:00",
+    "measured_at": "2026-11-30T20:28:24+00:00",
     "quarantined": [
       {
         "architecture": "amd64",
@@ -763,34 +858,28 @@
     ],
     "results": [
       {
-        "action_key": "sha256:f60038894f6e94c30795605e8cb573ee1827d47e6808d1dc9463fc12de12deed",
-        "architecture": "amd64",
-        "cell_id": "tideforge-tuna-desktop-gentoo-amd64",
+        "action_key": "sha256:77fce9ad197d7ef1bc9110b8908189db9b4b1cab632c42abae2f128dbbe9e838",
+        "architecture": "x86_64",
+        "cell_id": "tideforge-wayland-protocols-arch-x86_64",
         "engine": "tideforge",
         "extra": [],
-        "format": "gpkg",
-        "matching": [],
-        "mismatches": [
-          {
-            "actual_digest": "sha256:7317c8c391b866d3c1011de223c0e9b8d6a2ae256fcb84e01255179dc20838a4",
-            "actual_size": 19548160,
-            "expected_digest": "sha256:f828551416b3ca0c7a7a03e8c9514c4f227c5c983540f5a16214d603227b9603",
-            "expected_size": 19548160,
-            "name": "tuna-desktop-1.0.0_beta3-1.gpkg.tar"
-          }
+        "format": "pkg.tar.zst",
+        "matching": [
+          "wayland-protocols-1.49-1-x86_64.pkg.tar.zst"
         ],
+        "mismatches": [],
         "missing": [],
-        "package": "tuna-desktop",
-        "reproducible": false,
-        "target": "gentoo"
+        "package": "wayland-protocols",
+        "reproducible": true,
+        "target": "arch"
       }
     ],
     "schema": 1,
     "summary": {
-      "divergent": 1,
+      "divergent": 0,
       "quarantined": 1,
-      "reproducibility_rate": 0.0,
-      "reproducible": 0,
+      "reproducibility_rate": 100.0,
+      "reproducible": 1,
       "sampled": 1
     }
   },
@@ -2048,7 +2137,7 @@
           "zvbi",
           "zxing-cpp"
         ],
-        "catalog_entries": 677,
+        "catalog_entries": 681,
         "indexes": [
           {
             "baseurl": "https://repo.tunaos.org/hummingbird/20251124-aarch64/",
@@ -2077,6 +2166,7 @@
           "gnome-initial-setup",
           "gnome-user-share",
           "gpsd",
+          "granite",
           "grub2",
           "gstreamer1-plugins-bad-free",
           "intel-media-driver-free",
@@ -2104,6 +2194,7 @@
           "oo7",
           "orca",
           "pandoc-cli",
+          "papirus-icon-theme",
           "pavucontrol",
           "pcaudiolib",
           "plasma-desktop",
@@ -2111,6 +2202,7 @@
           "plasma-workspace",
           "plymouth",
           "pyatspi",
+          "qca",
           "qt6-qtmultimedia",
           "qt6-qtwebengine",
           "rpm-ostree",
@@ -2120,7 +2212,8 @@
           "stoken",
           "vdirsyncer",
           "xfce4-settings",
-          "xfdesktop"
+          "xfdesktop",
+          "xfwl4"
         ]
       },
       "x86_64": {
@@ -2765,7 +2858,7 @@
           "zvbi",
           "zxing-cpp"
         ],
-        "catalog_entries": 677,
+        "catalog_entries": 681,
         "indexes": [
           {
             "baseurl": "https://repo.tunaos.org/hummingbird/20251124-x86_64/",
@@ -2790,6 +2883,7 @@
           "fprintd",
           "gnome-user-share",
           "gpsd",
+          "granite",
           "grub2",
           "gstreamer1-plugins-bad-free",
           "iw",
@@ -2802,10 +2896,12 @@
           "libxml2_2.13",
           "oo7",
           "orca",
+          "papirus-icon-theme",
           "pcaudiolib",
           "plasma-union",
           "plymouth",
           "pyatspi",
+          "qca",
           "qt6-qtwebengine",
           "rpm-ostree",
           "rust-pathrs",
@@ -2815,7 +2911,8 @@
           "vdirsyncer",
           "webkitgtk",
           "xfce4-settings",
-          "xfdesktop"
+          "xfdesktop",
+          "xfwl4"
         ]
       }
     },
@@ -3153,7 +3250,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 45
+          "days": 47
         }
       },
       "debian/arm64": {
@@ -3165,7 +3262,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 45
+          "days": 47
         }
       },
       "el10/aarch64": {
@@ -3177,7 +3274,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 45
+          "days": 47
         }
       },
       "el10/x86_64": {
@@ -3189,7 +3286,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "eln/aarch64": {
@@ -3201,7 +3298,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "eln/x86_64": {
@@ -3213,7 +3310,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "fedora/x86_64": {
@@ -3225,7 +3322,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 45
+          "days": 47
         }
       },
       "gentoo/amd64": {
@@ -3237,31 +3334,31 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "hummingbird/aarch64": {
         "built_delta": 0,
-        "needed_delta": 0,
+        "needed_delta": 4,
         "new": false,
         "newly_built": [],
         "regressed": [],
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "hummingbird/x86_64": {
         "built_delta": 0,
-        "needed_delta": 0,
+        "needed_delta": 4,
         "new": false,
         "newly_built": [],
         "regressed": [],
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "noble/amd64": {
@@ -3273,7 +3370,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "noble/arm64": {
@@ -3285,7 +3382,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "opensuse-tumbleweed/aarch64": {
@@ -3297,7 +3394,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 45
+          "days": 47
         }
       },
       "opensuse-tumbleweed/x86_64": {
@@ -3309,7 +3406,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 45
+          "days": 47
         }
       },
       "rawhide/aarch64": {
@@ -3321,7 +3418,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "rawhide/x86_64": {
@@ -3333,7 +3430,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "trixie/amd64": {
@@ -3345,7 +3442,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "trixie/arm64": {
@@ -3357,7 +3454,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 12
+          "days": 14
         }
       },
       "ubuntu/amd64": {
@@ -3369,7 +3466,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 45
+          "days": 47
         }
       },
       "ubuntu/arm64": {
@@ -3381,12 +3478,12 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 45
+          "days": 47
         }
       }
     },
-    "since": "2026-11-19T14:35:11+00:00",
-    "staleness_days": 11
+    "since": "2026-11-30T17:14:50+00:00",
+    "staleness_days": 2
   },
   "unmeasured_targets": {
     "alma10": {
