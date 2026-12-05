@@ -9,3 +9,14 @@ polkit*/ @hanthor
 sshd_config* @hanthor
 ssh/ @hanthor
 cosign* @hanthor
+pam.d/ @hanthor
+*.pam @hanthor
+*.policy @hanthor
+policy.json @hanthor
+registries.d/ @hanthor
+*.gpg @hanthor
+*.asc @hanthor
+*.pub @hanthor
+*.pem @hanthor
+*.crt @hanthor
+*.cer @hanthor

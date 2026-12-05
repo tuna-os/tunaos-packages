@@ -1,0 +1,39 @@
+schema: 1
+name: elementary-default-settings
+version: "8.1.1"
+release: tuna1
+summary: Pantheon default settings
+description: >-
+  Default settings for the Pantheon desktop: AccountsService interface and policy, skeleton files and the CUPS test page package.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# elementary's release tag 8.1.1. GitHub archives can be regenerated: the
+# SHA-256 binds the bytes this recipe admitted.
+source:
+  url: https://github.com/elementary/default-settings/archive/refs/tags/8.1.1.tar.gz
+  sha256: cdfc8f21bd30544853f4af48ccf68f56b1271efcba8f34ea103665c8b593192e
+  filename: elementary-default-settings-8.1.1.tar.gz
+  directory: default-settings-8.1.1
+# Upstream's own Debian packaging for 8.1.1: the newest deb-packaging
+# commit whose changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/default-settings/archive/1057412902b4197edb38e2d9a1cf1f722f6cbe0f.tar.gz
+    sha256: 4032019159dcb850c4c69c1ab0b3fb54f11008812eea8721e754714f00b19ed3
+    filename: elementary-default-settings-deb-packaging-1057412902b4.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: elementary-default-settings-deb-packaging-1057412902b4.tar.gz
+files:
+  common:
+    - usr/share/polkit-1/actions/io.elementary.pantheon.AccountsService.policy
+verify:
+  install_name: elementary-default-settings
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' elementary-default-settings)" = 8.1.1+tuna1 && test -r /usr/share/polkit-1/actions/io.elementary.pantheon.AccountsService.policy
+targets: [ubuntu]

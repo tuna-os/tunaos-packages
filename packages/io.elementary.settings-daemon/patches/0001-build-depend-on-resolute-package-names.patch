@@ -1,0 +1,25 @@
+Description: Build-depend on the package names resolute provides
+ The 8.5.0 packaging names libgdk-pixbuf2.0-dev, which Ubuntu resolute no
+ longer provides; its replacement is libgdk-pixbuf-2.0-dev. data/meson.build
+ also needs systemd.pc, which ships in systemd-dev; nothing in the build
+ dependencies pulls it in on resolute (tunaos-packages#1181, arm64 cell of
+ run 47486300942: Dependency "systemd" not found).
+Forwarded: no
+---
+--- a/debian/control	2026-12-05 04:49:03.052381801 +0000
++++ b/debian/control	2026-12-05 06:44:37.869940126 +0000
+@@ -7,12 +7,13 @@
+                libaccountsservice-dev,
+                libdbus-1-dev,
+                libfwupd-dev,
+-               libgdk-pixbuf2.0-dev,
++               libgdk-pixbuf-2.0-dev,
+                libgexiv2-dev,
+                libgranite-dev,
+                libgeoclue-2-dev,
+                libpackagekit-glib2-dev,
+                meson,
++               systemd-dev,
+                valac
+ Standards-Version: 4.1.1
+ 

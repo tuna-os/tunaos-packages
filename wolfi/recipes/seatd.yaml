@@ -1,0 +1,104 @@
+# seatd: Wolfi has no seatd or libseat. cosmic-comp and niri open the seat through libseat
+# (smithay's backend_session_libseat). libseat talks to logind (systemd backend) by default and
+# falls back to a seatd daemon or its builtin backend. Pins as tuna-os/tunaos-packages
+# packages/libseat (0.9.3, -Dlibseat-logind=systemd).
+package:
+  name: seatd
+  version: "0.9.3"
+  epoch: 0
+  description: Minimal seat management daemon, and the universal seat management library
+  copyright:
+    - license: MIT
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - meson
+      - ninja-build
+      - pkgconf
+      - systemd-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://git.sr.ht/~kennylevinsen/seatd
+      tag: ${{package.version}}
+      expected-commit: daa8196e10b180b8b0caeafa8e5f860eb1bd6706
+
+  - uses: meson/configure
+    with:
+      opts: |
+        -Dlibseat-logind=systemd \
+        -Dlibseat-seatd=enabled \
+        -Dlibseat-builtin=enabled \
+        -Dserver=enabled \
+        -Dexamples=disabled \
+        -Dman-pages=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - runs: |
+      # The seatd daemon as a system service, for setups without logind.
+      install -Dm0644 /dev/stdin "${{targets.destdir}}"/usr/lib/systemd/system/seatd.service <<'UNIT'
+      [Unit]
+      Description=Seat management daemon
+      Documentation=man:seatd(1)
+
+      [Service]
+      Type=simple
+      ExecStart=/usr/bin/seatd -g video
+      Restart=always
+      RestartSec=1
+
+      [Install]
+      WantedBy=multi-user.target
+      UNIT
+
+  - uses: strip
+
+subpackages:
+  - name: libseat
+    description: Universal seat management library
+    pipeline:
+      - runs: |
+          mkdir -p "${{targets.subpkgdir}}"/usr/lib
+          mv "${{targets.destdir}}"/usr/lib/libseat.so.* "${{targets.subpkgdir}}"/usr/lib/
+    test:
+      environment:
+        contents:
+          packages:
+            - busybox
+      pipeline:
+        - runs: test -e /usr/lib/libseat.so.1
+
+  - name: libseat-dev
+    description: Universal seat management library (development files)
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - libseat
+    test:
+      environment:
+        contents:
+          packages:
+            - busybox
+            - pkgconf
+      pipeline:
+        - runs: |
+            pkgconf --modversion libseat | grep -F "${{package.version}}"
+            test -f /usr/include/libseat.h
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        seatd -v 2>&1 | grep -F "${{package.version}}" || seatd -h
+        test -f /usr/lib/systemd/system/seatd.service

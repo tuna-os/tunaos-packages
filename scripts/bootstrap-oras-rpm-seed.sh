@@ -36,7 +36,7 @@ tag_absent() {
 }
 tag_absent || { echo "::error::${image}:${CELL} exists or cannot be read; a bootstrap never replaces a seed" >&2; exit 1; }
 
-if [[ ! -d staged ]] || ! find staged -name '*.rpm' -print -quit | grep -q .; then
+if [[ ! -d staged ]] || [[ -z $(find staged -name '*.rpm' -print -quit) ]]; then
   echo "::error::no staged wave; the bootstrap must carry the build it was approved with" >&2
   exit 1
 fi
@@ -73,6 +73,10 @@ done < <(find staged -name '*.rpm' ! -name '*.src.rpm' -print0)
 
 # A tree with no repodata has nothing for prune to read; index it first.
 createrepo_c --quiet repo
+# Hold back, before pruning, the builds that would break the served tree
+# (run 47037182880: libcdio's soname move broke gvfs), as utah-packages does;
+# their previous builds stay. Then replace what the rest supersedes.
+python3 scripts/hold-back-breaking-builds.py --repo repo --staged staged --held held
 python3 scripts/select-current-rpms.py prune --repo repo --staged staged
 excludes=()
 [[ -s "${EXCLUDE_FILE:-}" ]] && excludes=(--exclude-file "$EXCLUDE_FILE")

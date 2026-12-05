@@ -1,0 +1,71 @@
+# xdg-desktop-portal-cosmic: Wolfi has no COSMIC (tunaOS#5354). COSMIC epoch 1.12.0 from pop-os/xdg-desktop-portal-cosmic.
+# Build as Alpine (aports community/xdg-desktop-portal-cosmic) and Arch do: `cargo fetch --locked` pulls the
+# crates that Cargo.lock pins by checksum, then the build runs --frozen (offline) and the
+# upstream justfile installs.
+# The portal frontend (xdg-desktop-portal) comes from the GNOME stack (tunaOS#5350);
+# tunaos.toml installs it, so it is not a dependency here.
+package:
+  name: xdg-desktop-portal-cosmic
+  version: "1.12.0"
+  epoch: 0
+  description: xdg-desktop-portal backend for the COSMIC desktop
+  copyright:
+    - license: GPL-3.0-or-later
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - clang-22
+      - coreutils
+      - findutils
+      - git
+      - glib-dev
+      - gst-plugins-base-1.28-dev
+      - gstreamer-1.28-dev
+      - just
+      - libdrm-dev
+      - libxkbcommon-dev
+      - llvm-22-dev
+      - mesa-dev
+      - mesa-gbm
+      - pipewire-dev
+      - pkgconf
+      - rust-${{vars.rust-version}}
+      - util-linux
+      - wayland-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/pop-os/xdg-desktop-portal-cosmic
+      tag: epoch-${{package.version}}
+      expected-commit: e046d1f29669e24d76fa7042e88e91dca8cdb782
+
+  - name: Fetch crates
+    runs: |
+      # Cargo.lock pins every crate by checksum. The build below runs --frozen (offline).
+      cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      export VERGEN_GIT_SHA=${{package.version}}-e046d1f
+      just build-release --frozen
+      just rootdir="${{targets.destdir}}" install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/libexec/xdg-desktop-portal-cosmic
+        test -f /usr/share/xdg-desktop-portal/portals/cosmic.portal

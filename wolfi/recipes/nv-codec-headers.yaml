@@ -1,0 +1,34 @@
+# FFmpeg's headers for NVIDIA's video codec interface (ffnvcodec.pc). Headers only: the driver
+# loads at run time, so nothing here links NVIDIA code. Wolfi has no recipe. gnome-remote-desktop's
+# RDP backend requires it at build time for its optional NVENC path.
+package:
+  name: nv-codec-headers
+  version: "13.0.19.1"
+  epoch: 0
+  description: FFmpeg version of headers required to interface with NVIDIA's codec APIs
+  copyright:
+    - license: MIT
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/FFmpeg/nv-codec-headers.git
+      tag: n${{package.version}}
+      expected-commit: 88fee5c37318c991a8762d423530f91681e32e3a
+
+  - runs: make PREFIX=/usr LIBDIR=lib DESTDIR=${{targets.destdir}} install
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - pkgconf
+  pipeline:
+    - runs: pkgconf --modversion ffnvcodec | grep -F ${{package.version}}

@@ -15,6 +15,7 @@ for those targets, as the RPM and PKGBUILD renderers do
 """
 import hashlib
 import shutil
+import subprocess
 import sys
 import tarfile
 from email.parser import Parser
@@ -44,7 +45,8 @@ root = Path(sys.argv[2])
 target = sys.argv[3] if len(sys.argv) > 3 else None
 # Native mode must be validated before extracting or replacing any packaging.
 native = tideforge.native_deb_source(recipe)
-if native is not None:
+upstream = tideforge.upstream_deb_packaging(recipe)
+if native is not None or upstream is not None:
     tideforge.validate(recipe, target)
 archive = root / "source.tar.gz"
 materialise(recipe["source"], archive, "primary source")
@@ -53,6 +55,10 @@ with tarfile.open(archive) as tar:
 source = root / "source" / recipe["source"].get("directory", f"{recipe['name']}-{recipe['version']}")
 if not source.is_dir():
     raise SystemExit(f"declared source directory does not exist: {source}")
+if upstream is not None and (source / "debian").exists():
+    # Two packagings in one tree is the pop-icon-theme collision below; here
+    # it would also mean the pinned packaging commit is not what builds.
+    raise SystemExit("upstream release archive already carries debian/; pin one packaging only")
 materialised_sources = {}
 # Reconstruct checksum-locked source closures (for example upstream
 # submodules) in the same paths used by the RPM/Pacman renderers.
@@ -147,7 +153,81 @@ if native is not None:
     series.write_text(
         original_series + ("" if original_series.endswith("\n") else "\n") + patch_name + "\n"
     )
-    changelog.write_text((root / "rendered" / "native-changelog").read_text() + changelog.read_text())
+    entry = (root / "rendered" / "native-changelog").read_text()
+    changelog.write_text(entry + changelog.read_text())
+    raise SystemExit(0)
+if upstream is not None:
+    debian = source / "debian"
+    control = (debian / "control").read_text() if (debian / "control").is_file() else ""
+    source_name = Parser().parsestr(control.split("\n\n", 1)[0]).get("Source")
+    if source_name != recipe["name"]:
+        raise SystemExit(
+            f"upstream debian/control names source {source_name!r}, recipe is {recipe['name']!r}"
+        )
+    source_format = debian / "source" / "format"
+    declared = source_format.read_text().strip() if source_format.is_file() else "1.0"
+    if declared != upstream["format"]:
+        raise SystemExit(f"upstream packaging is not the declared {upstream['format']}")
+    changelog = debian / "changelog"
+    # Upstream's own top entry names the release it packages (its suite is
+    # upstream's, e.g. noble); a packaging commit for another release is refused.
+    if not changelog.read_text().startswith(f"{recipe['name']} ({upstream['packaged']}) "):
+        raise SystemExit("upstream packaging changelog does not package this release")
+    rendered_files = {
+        path.relative_to(root / "rendered").as_posix()
+        for path in (root / "rendered").rglob("*")
+        if path.is_file()
+    }
+    if rendered_files != {"native-changelog"}:
+        raise SystemExit("upstream packaging renderer may only add its changelog entry")
+    for patch in upstream["patches"]:
+        text = (Path(patch["path"])).read_text()
+        touched = {
+            line.split(None, 1)[1].split("\t", 1)[0].strip()
+            for line in text.splitlines()
+            if line.startswith(("--- ", "+++ ")) and len(line.split(None, 1)) == 2
+        }
+        if not touched or any(
+            name != "/dev/null" and not name.split("/", 1)[-1].startswith("debian/")
+            for name in touched
+        ):
+            raise SystemExit(f"upstream packaging patch may only touch debian/: {patch['path']}")
+        applied = subprocess.run(
+            ["patch", "-p1", "--forward", "--batch", "--no-backup-if-mismatch",
+             "-d", str(source), "-i", str(Path(patch["path"]).resolve())],
+            capture_output=True, text=True,
+        )
+        if applied.returncode != 0:
+            raise SystemExit(f"upstream packaging patch did not apply: {patch['path']}\n"
+                             + applied.stdout + applied.stderr)
+    # A rebuild names its own maintainer and keeps upstream's, as Ubuntu does.
+    # It also avoids "elementary, Inc.": resolute's dpkg-source reads the comma
+    # as a list separator and refuses the field.
+    head, sep, rest = (debian / "control").read_text().partition("\n\n")
+    lines = head.splitlines()
+    original = [line.split(":", 1)[1].strip() for line in lines if line.startswith("Maintainer:")]
+    if len(original) != 1:
+        raise SystemExit("upstream debian/control must name exactly one Maintainer")
+    lines = [
+        line for line in lines if not line.startswith(("Maintainer:", "XSBC-Original-Maintainer:"))
+    ]
+    lines[1:1] = [
+        "Maintainer: TunaOS Package Factory <packages@tunaos.org>",
+        f"XSBC-Original-Maintainer: {original[0]}",
+    ]
+    (debian / "control").write_text("\n".join(lines) + "\n" + sep + rest)
+    originals = source.parent / "original-source"
+    originals.mkdir()
+    shutil.copyfile(archive, originals / tideforge.source_filename(recipe["source"], 0))
+    shutil.copyfile(
+        materialised_sources[upstream["debian_tree"]], originals / upstream["debian_tree"]
+    )
+    if upstream["format"] == "3.0 (quilt)":
+        # The release-tag archive is the orig tarball, byte for byte.
+        orig = f"{recipe['name']}_{recipe['version']}.orig.tar.gz"
+        shutil.copyfile(archive, source.parent / orig)
+    entry = (root / "rendered" / "native-changelog").read_text()
+    changelog.write_text(entry + changelog.read_text())
     raise SystemExit(0)
 # Tideforge owns the packaging. pop-os sources ship their own
 # in-tree debian/ directory, and overlaying rendered files onto it
