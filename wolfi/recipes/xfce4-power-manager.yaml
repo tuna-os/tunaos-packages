@@ -29,7 +29,7 @@ environment:
       - polkit-dev
       - upower-dev
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
       - xfce4-dev-tools
       - xfce4-panel-dev
       - xfconf-dev
