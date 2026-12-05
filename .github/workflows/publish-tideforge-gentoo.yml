@@ -126,6 +126,7 @@ jobs:
 
   publish:
     needs: [plan, build]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     strategy:
       # Serial: the arches talk to the same bucket and rclone config.

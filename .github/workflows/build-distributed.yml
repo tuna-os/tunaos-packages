@@ -1383,6 +1383,7 @@ jobs:
           retention-days: 1
   publish:
     needs: consolidate-post-session
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
