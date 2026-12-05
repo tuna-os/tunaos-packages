@@ -40,7 +40,7 @@ environment:
       - qt6-qtwayland-dev
       - vulkan-headers
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
 
 pipeline:
   - uses: fetch
