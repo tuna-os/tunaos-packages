@@ -30,6 +30,7 @@ env:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -77,9 +78,7 @@ jobs:
 
       - name: Configure RPM macros
         run: |
-          echo "%_signature gpg" > ~/.rpmmacros
-          echo "%_gpg_name ${STEPS_IMPORT_GPG_OUTPUTS_KEYID}" >> ~/.rpmmacros
-          echo "%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} %{__plaintext_filename}" >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
         env:
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
 

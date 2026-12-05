@@ -377,6 +377,17 @@ elif [[ -n "${UTAH_REPO_DIR:-}" ]]; then
     # shellcheck disable=SC2034
     UTAH_MOUNT_ARGS=(-v "${UTAH_REPO_DIR}:/run/utah-repo:Z")
 fi
+# TUNAOS_REPO_DIR: the cell's own materialised ORAS image, on the ORAS lane.
+# mock/hummingbird-ci.cfg reads [tunaos-hummingbird] from it when mounted, so
+# what an earlier leg published is in this leg's buildroot.
+if [[ -n "${TUNAOS_REPO_DIR:-}" ]]; then
+    if [[ ! -f "${TUNAOS_REPO_DIR}/repository/repodata/repomd.xml" ]]; then
+        echo "ERROR: TUNAOS_REPO_DIR=$TUNAOS_REPO_DIR has no repository/repodata/repomd.xml" >&2
+        exit 1
+    fi
+    # shellcheck disable=SC2034
+    UTAH_MOUNT_ARGS+=(-v "${TUNAOS_REPO_DIR}:/run/tunaos-repo:Z")
+fi
 
 # True when filters say this package is NOT ours to build. Deferral/skip
 # accounting deliberately does not count these: another shard owns them.

@@ -1,0 +1,55 @@
+# The Fraunhofer FDK AAC codec library. Wolfi has no recipe. gnome-remote-desktop's RDP backend
+# requires it to encode the session's audio as AAC. Its licence (the "FDK-AAC" licence) allows
+# redistribution; Fedora ships the same library as fdk-aac-free.
+package:
+  name: fdk-aac
+  version: "2.0.3"
+  epoch: 0
+  description: Fraunhofer FDK AAC codec library
+  copyright:
+    - license: FDK-AAC
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - ninja
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/mstorsjo/fdk-aac.git
+      tag: v${{package.version}}
+      expected-commit: 716f4394641d53f0d79c9ddac3fa93b03a49f278
+
+  - uses: cmake/configure
+    with:
+      opts: -DBUILD_SHARED_LIBS=ON -DBUILD_PROGRAMS=OFF
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: fdk-aac-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - fdk-aac
+    description: fdk-aac development files
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - runs: |
+        test -e /usr/lib/libfdk-aac.so.2
+        ! ldd /usr/lib/libfdk-aac.so.2 | grep 'not found'

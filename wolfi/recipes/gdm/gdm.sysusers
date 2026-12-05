@@ -1,0 +1,5 @@
+# The gdm daemon runs its greeter as this user; without it gdm crashes at start
+# ("Failed to find the GDM group", SIGSEGV in gdm_daemon_ensure_dirs).
+g gdm -
+u gdm - "GNOME Display Manager" /var/lib/gdm
+m gdm video

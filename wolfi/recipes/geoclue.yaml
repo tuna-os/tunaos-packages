@@ -1,0 +1,75 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/geoclue.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: geoclue
+  version: 2.8.2
+  epoch: 1
+  description: D-Bus geolocation service
+  copyright:
+    - license: LGPL-2.1-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - glib-dev
+      - glib-gir
+      - gobject-introspection-dev
+      - json-glib-dev
+      - libsoup3-dev
+      - meson
+      - ninja
+      - systemd-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://gitlab.freedesktop.org/geoclue/geoclue/-/archive/${{package.version}}/geoclue-${{package.version}}.tar.bz2
+      expected-sha256: d4d65933b704d4c8d4ca9747dc511b883e35099abe534c8560f2aab3017e4cd4
+
+  # 3g/cdma/modem-gps need ModemManager and nmea needs Avahi, none of which ship;
+  # the demo agent (libnotify) is unused because gnome-shell is the agent.
+  # dbus-srv-user=geoclue installs a sysusers.d entry so the service does not run as root.
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=true -Dvapi=false -Dgtk-doc=false -D3g-source=false -Dcdma-source=false -Dmodem-gps-source=false -Dnmea-source=false -Ddemo-agent=false -Ddbus-srv-user=geoclue -Ddbus-sys-dir=/usr/share/dbus-1/system.d -Dsystemd-system-unit-dir=/usr/lib/systemd/system
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  # The installed configuration enables every source, the ones built out too, and geoclue warns
+  # about each at every start; turn those off where they are declared.
+  - runs: |
+      conf=${{targets.destdir}}/etc/geoclue/geoclue.conf
+      for s in network-nmea 3g cdma modem-gps; do
+        sed -i "/^\[$s\]/,/^enable=/ s/^enable=true/enable=false/" "$conf"
+        sed -n "/^\[$s\]/,/^enable=/p" "$conf" | grep -qx "enable=false"
+      done
+
+  - uses: strip
+
+subpackages:
+  - name: geoclue-dev
+    pipeline:
+      - uses: split/dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:geoclue '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

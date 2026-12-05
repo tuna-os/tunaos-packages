@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.bluetooth-daemon
+version: "1.1.0"
+release: tuna1
+summary: Pantheon Bluetooth daemon
+description: >-
+  Ships the GSettings schema io.elementary.desktop.bluetooth: without it wingpanel-indicator-bluetooth aborts (gurnard run 46154695400).
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# elementary's release tag 1.1.0. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/bluetooth-daemon/archive/refs/tags/1.1.0.tar.gz
+  sha256: d9884ecd92821747f278940b903910ab2e7bcdcbcc364570b19a514149c73906
+  filename: io.elementary.bluetooth-daemon-1.1.0.tar.gz
+  directory: bluetooth-daemon-1.1.0
+# Upstream's packaging for 1.1.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/bluetooth-daemon/archive/41e540f64fcbd98b5e25760c38e5cfa3967b5dc7.tar.gz
+    sha256: 754d4e6c79bccb039c455d2e7146d748cc87650006ac0b28f6ad0834c8f67846
+    filename: io.elementary.bluetooth-daemon-deb-packaging-41e540f64fcb.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.bluetooth-daemon-deb-packaging-41e540f64fcb.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.bluetooth-daemon/copyright
+verify:
+  install_name: io.elementary.bluetooth-daemon
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.bluetooth-daemon)" = 1.1.0+tuna1
+    && dpkg -L io.elementary.bluetooth-daemon | grep -q -F 'io.elementary.bluetooth'
+targets: [ubuntu]

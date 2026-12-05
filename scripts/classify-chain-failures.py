@@ -400,7 +400,31 @@ def render(report: dict) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def main_upstream_check(argv: list[str]) -> int:
+    """`--upstream-check LOG...`: exit 0 and print the host when the logs read
+    as an upstream fetch failure, exit 1 otherwise.
+
+    Used by scripts/run-cell-with-upstream-retry.sh to decide whether a red
+    cell earns its one delayed re-run (#489). It reuses classify(), so a log
+    with a real build error classifies as that error and is never retried.
+    """
+    text = "\n".join(
+        pathlib.Path(p).read_text(errors="replace")
+        for p in argv
+        if pathlib.Path(p).is_file()
+    )
+    name, _, _ = classify(text)
+    if name != "upstream-fetch":
+        return 1
+    print(upstream_host(text))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "--upstream-check":
+        return main_upstream_check(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument(

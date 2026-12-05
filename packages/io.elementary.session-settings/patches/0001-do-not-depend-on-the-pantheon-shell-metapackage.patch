@@ -1,0 +1,18 @@
+Description: Do not depend on the pantheon-shell metapackage
+ pantheon-shell is elementary-meta's list of shell components (gala, the dock,
+ notifications, wingpanel and this session). tunaOS names those components in
+ the image instead, and nothing builds elementary-meta for resolute. The meta
+ also depends back on this package (tunaOS#5433).
+Forwarded: no
+---
+--- a/debian/control	2026-12-05 08:47:12.558624395 +0000
++++ b/debian/control	2026-12-05 08:47:12.562624388 +0000
+@@ -15,7 +15,7 @@
+ 
+ Package: io.elementary.session-settings
+ Architecture: all
+-Depends: gnome-session-bin, gala (>= 0.3.2~), pantheon-shell, xwayland, ${misc:Depends}
++Depends: gnome-session-bin, gala (>= 0.3.2~), xwayland, ${misc:Depends}
+ Breaks: pantheon-xsession-settings (<< 9.0.0)
+ Replaces: pantheon-xsession-settings (<< 9.0.0)
+ Description: Pantheon session for login screen
