@@ -1,27 +1,26 @@
 schema: 1
 name: io.elementary.settings-daemon
-version: "8.5.0+git20261203.20cc122"
+version: "8.5.0"
 release: tuna1
 summary: Pantheon settings daemon
 description: >-
   The Pantheon settings daemon (accounts, housekeeping, system updates).
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: GPL-3.0-or-later
-# Snapshot of elementary's main (owner decision, tunaOS#5433): The 8.5.0
-# packaging names libgdk-pixbuf2.0-dev, which resolute renamed; upstream's
-# packaging that resolves on resolute tracks main. # Switch back to a tag when
-# upstream releases one that builds on resolute.
+# elementary's release tag 8.5.0. The SHA-256 binds the archive bytes admitted.
+# A main snapshot does not build on resolute: main uses Gtk.InterfaceContrast,
+# which resolute's valac 0.56.18 GTK 4 bindings lack (tunaos-packages#1181).
 source:
-  url: https://github.com/elementary/settings-daemon/archive/20cc122b54605778d8ece553eea7dc7e4e9d8db8.tar.gz
-  sha256: 644cf4414e002667a74682002c04b1c9fb790a38a7a1154f60248564b0637eee
-  filename: io.elementary.settings-daemon-8.5.0+git20261203.20cc122.tar.gz
-  directory: settings-daemon-20cc122b54605778d8ece553eea7dc7e4e9d8db8
-# Upstream's deb-packaging head, which tracks main. Its changelog still
-# names the last tag, 8.5.0.
+  url: https://github.com/elementary/settings-daemon/archive/refs/tags/8.5.0.tar.gz
+  sha256: 6cff7ab2842f264e0f0b42093789de895fb28c0043a90f0fcaa2af84076ade03
+  filename: io.elementary.settings-daemon-8.5.0.tar.gz
+  directory: settings-daemon-8.5.0
+# Upstream's packaging for 8.5.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
 sources:
-  - url: https://github.com/elementary/settings-daemon/archive/e0a8910f772551b0f4736788b939c56155bef721.tar.gz
-    sha256: fb83d1099c72d654d7051f352793e9b2177aafc55d7dea6d763ed8c2a990cf62
-    filename: io.elementary.settings-daemon-deb-packaging-e0a8910f7725.tar.gz
+  - url: https://github.com/elementary/settings-daemon/archive/3d5fc2b07520f1e1e14095d693b9a32663ae9911.tar.gz
+    sha256: a4eb9c63a608fd79a03992d81ba22d1fe95bbfa56f125750b1aaa71e0b158aff
+    filename: io.elementary.settings-daemon-deb-packaging-3d5fc2b07520.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
@@ -30,14 +29,17 @@ outputs:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.settings-daemon-deb-packaging-e0a8910f7725.tar.gz
-      snapshot: {base: "8.5.0", commit: 20cc122b54605778d8ece553eea7dc7e4e9d8db8, date: "20261203"}
+      debian_tree: io.elementary.settings-daemon-deb-packaging-3d5fc2b07520.tar.gz
+      # resolute renamed libgdk-pixbuf2.0-dev to libgdk-pixbuf-2.0-dev.
+      patches:
+        - path: packages/io.elementary.settings-daemon/patches/0001-build-depend-on-the-renamed-gdk-pixbuf-dev.patch
+          sha256: f42b48642a4b0c65375c1e5ae6121434633bcaa5d1a047e2edc8d03008cb8378
 files:
   common:
     - usr/share/doc/io.elementary.settings-daemon/copyright
 verify:
   install_name: io.elementary.settings-daemon
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.settings-daemon)" = 8.5.0+git20261203.20cc122+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings-daemon)" = 8.5.0+tuna1
     && dpkg -L io.elementary.settings-daemon | grep -q -F 'io.elementary.settings-daemon'
 targets: [ubuntu]

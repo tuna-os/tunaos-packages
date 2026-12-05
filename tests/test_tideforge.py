@@ -227,6 +227,28 @@ def test_a_snapshot_sorts_above_its_base_and_below_the_next_tag(snapshot_recipe,
     assert "eeeeeeee" in changelog.read_text()
 
 
+def test_an_unreleased_base_sorts_below_its_release(snapshot_recipe, tmp_path):
+    """session-settings: the packaging names 9.0.0, which upstream has not tagged."""
+    snapshot = snapshot_recipe["outputs"]["deb"]["upstream_packaging"]["snapshot"]
+    snapshot.update(base="2.0.0", unreleased=True)
+    snapshot_recipe["version"] = "2.0.0~git20261128.eeeeeee"
+    tideforge.validate(snapshot_recipe, "ubuntu")
+    changelog = tmp_path / "changelog"
+    changelog.write_text(tideforge.render(snapshot_recipe, "ubuntu")["native-changelog"])
+    version = subprocess.run(["dpkg-parsechangelog", "-l", str(changelog), "-S", "Version"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+    assert version == "2.0.0~git20261128.eeeeeee-0tuna1"
+    for lower, upper in [("1.2.3-0tuna1", version), (version, "2.0.0-0tuna1")]:
+        assert subprocess.run(["dpkg", "--compare-versions", lower, "lt", upper]).returncode == 0
+    snapshot_recipe["version"] = "2.0.0+git20261128.eeeeeee"
+    with pytest.raises(SystemExit):
+        tideforge.validate(snapshot_recipe, "ubuntu")
+    snapshot_recipe["version"] = "2.0.0~git20261128.eeeeeee"
+    snapshot["unreleased"] = 1
+    with pytest.raises(SystemExit):
+        tideforge.validate(snapshot_recipe, "ubuntu")
+
+
 @pytest.mark.parametrize("defect", [
     "short-commit", "bad-date", "extra-key", "version-mismatch", "tag-source", "other-commit",
 ])

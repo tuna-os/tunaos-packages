@@ -211,6 +211,9 @@ outputs:
 - `version` is `<base>+git<date>.<first 7 characters of the commit>`.
   A later tag, such as 8.0.5, sorts above it.
 - `base` is the last tag. The packaging changelog must name it.
+- Sometimes the packaging already names a release that upstream did not tag yet.
+  Then set `unreleased: true` and use `<base>~git<date>.<commit>`.
+  The tilde makes that release sort above the snapshot when upstream tags it.
 - Pin the packaging branch head, because it tracks `main`.
   A tag build uses the release commit of the packaging instead.
 - When upstream releases a tag that builds, change the recipe back to the tag.
@@ -227,4 +230,5 @@ The cell builds the source package and then the binaries.
 It keeps both archives under `original-source/` as evidence.
 
 A recipe can only use build dependencies from the target archive or a published index.
-Publish the packages that other recipes build against first.
+Verify installs the package from its own build and the published index only.
+So publish the packages that other recipes build against or depend on first.

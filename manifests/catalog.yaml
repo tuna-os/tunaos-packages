@@ -4875,62 +4875,6 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
-  - name: io.elementary.dock
-    family: tideforge
-    packaging:
-      deb:
-        tideforge: packages/io.elementary.dock
-    upstream:
-      version: 8.3.3
-      source: https://github.com/elementary/dock/archive/refs/tags/8.3.3.tar.gz
-      sha256: e397d49110a91ef352e17c78b423aa966b8b12ea67c60765eea540abcd8c5cd5
-    targets:
-      - ubuntu
-    membership: runtime
-    referenced_by:
-      - .github/workflows/package-factory.yml
-  - name: io.elementary.greeter
-    family: tideforge
-    packaging:
-      deb:
-        tideforge: packages/io.elementary.greeter
-    upstream:
-      version: 8.1.2+git20261122.824e755
-      source: https://github.com/elementary/greeter/archive/824e7553d29a7437df18888f64446b86725e7728.tar.gz
-      sha256: 6010ec52f0c696f933efb7a9974e42ee0cf1d0d9820378f872aa03466887ddbc
-    targets:
-      - ubuntu
-    membership: runtime
-    referenced_by:
-      - .github/workflows/package-factory.yml
-  - name: io.elementary.mail
-    family: tideforge
-    packaging:
-      deb:
-        tideforge: packages/io.elementary.mail
-    upstream:
-      version: 8.0.1
-      source: https://github.com/elementary/mail/archive/refs/tags/8.0.1.tar.gz
-      sha256: 4c2e50f9958465911eb4d88a136eab8fa511d3870c4213a075c5bfe96ac51f8d
-    targets:
-      - ubuntu
-    membership: runtime
-    referenced_by:
-      - .github/workflows/package-factory.yml
-  - name: io.elementary.notifications
-    family: tideforge
-    packaging:
-      deb:
-        tideforge: packages/io.elementary.notifications
-    upstream:
-      version: 8.1.2
-      source: https://github.com/elementary/notifications/archive/refs/tags/8.1.2.tar.gz
-      sha256: 8d837736ba545e51e2bf4694020c5c7d948fead98d55835d2bfc9d82cffadd59
-    targets:
-      - ubuntu
-    membership: runtime
-    referenced_by:
-      - .github/workflows/package-factory.yml
   - name: io.elementary.settings
     family: tideforge
     packaging:
@@ -4951,9 +4895,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.settings-daemon
     upstream:
-      version: 8.5.0+git20261203.20cc122
-      source: https://github.com/elementary/settings-daemon/archive/20cc122b54605778d8ece553eea7dc7e4e9d8db8.tar.gz
-      sha256: 644cf4414e002667a74682002c04b1c9fb790a38a7a1154f60248564b0637eee
+      version: 8.5.0
+      source: https://github.com/elementary/settings-daemon/archive/refs/tags/8.5.0.tar.gz
+      sha256: 6cff7ab2842f264e0f0b42093789de895fb28c0043a90f0fcaa2af84076ade03
     targets:
       - ubuntu
     membership: runtime
@@ -9636,34 +9580,6 @@ packages:
       version: 8.0.2
       source: https://github.com/elementary/photos/archive/refs/tags/8.0.2.tar.gz
       sha256: a9108a9ac135076fadb526c23c2277ba7a69a4bbf3eeaa9d2ba041504e5c1799
-    targets:
-      - ubuntu
-    membership: runtime
-    referenced_by:
-      - .github/workflows/package-factory.yml
-  - name: pantheon-wayland-1
-    family: tideforge
-    packaging:
-      deb:
-        tideforge: packages/pantheon-wayland-1
-    upstream:
-      version: 1.1.0
-      source: https://github.com/elementary/pantheon-wayland/archive/refs/tags/1.1.0.tar.gz
-      sha256: 337a9f167b05a0202c230b72fcb0aac637deae6c8ff70420b49b4aa7670dc59d
-    targets:
-      - ubuntu
-    membership: runtime
-    referenced_by:
-      - .github/workflows/package-factory.yml
-  - name: pantheon-xsession-settings
-    family: tideforge
-    packaging:
-      deb:
-        tideforge: packages/pantheon-xsession-settings
-    upstream:
-      version: 8.1.0
-      source: https://github.com/elementary/session-settings/archive/refs/tags/8.1.0.tar.gz
-      sha256: 21a5dbeab661e5f36510b39368ed7b5c3e2fb397471488b0da8754a56b6eddc7
     targets:
       - ubuntu
     membership: runtime

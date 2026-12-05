@@ -836,14 +836,21 @@ def upstream_deb_packaging(recipe: dict) -> dict | None:
         packaged = version
         archive = f"refs/tags/{version}.tar.gz"
     else:
-        if (not isinstance(snapshot, dict) or set(snapshot) != {"base", "commit", "date"}
+        if (not isinstance(snapshot, dict)
+                or not {"base", "commit", "date"} <= set(snapshot)
+                <= {"base", "commit", "date", "unreleased"}
                 or not re.fullmatch(r"[0-9a-f]{40}", str(snapshot["commit"]))
-                or not re.fullmatch(r"20[0-9]{6}", str(snapshot["date"]))):
+                or not re.fullmatch(r"20[0-9]{6}", str(snapshot["date"]))
+                or not isinstance(snapshot.get("unreleased", False), bool)):
             fail("upstream_packaging.snapshot requires base, a full commit and a YYYYMMDD date")
         packaged = str(snapshot["base"])
         archive = f"{snapshot['commit']}.tar.gz"
-        if version != f"{packaged}+git{snapshot['date']}.{snapshot['commit'][:7]}":
-            fail("a snapshot version must be <base>+git<date>.<first 7 of the commit>")
+        # base is the release the packaging names. A released base takes
+        # +git (above it); a base upstream has packaged but not tagged yet
+        # takes ~git, so that release, when tagged, still sorts above it.
+        mark = "~" if snapshot.get("unreleased") else "+"
+        if version != f"{packaged}{mark}git{snapshot['date']}.{snapshot['commit'][:7]}":
+            fail(f"a snapshot version must be <base>{mark}git<date>.<first 7 of the commit>")
     if not re.fullmatch(r"[0-9][0-9A-Za-z.~]*", packaged):
         fail("upstream packaging version must be the bare upstream release version")
     release = recipe.get("release")
