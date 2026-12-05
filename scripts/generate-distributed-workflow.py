@@ -264,8 +264,9 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
     # Final Publish Job
     jobs['publish'] = {
         'needs': prev_consolidate_job,
-        # Sign and publish whatever the run did build.
-        'if': '${{ !cancelled() }}',
+        # Sign and publish whatever the run did build, and only from main: a
+        # manual run on a branch must not sign or sync that branch's build.
+        'if': "${{ !cancelled() && github.ref == 'refs/heads/main' }}",
         'runs-on': 'ubuntu-latest',
         'steps': [
             {'name': 'Checkout', 'uses': 'actions/checkout@v7'},
