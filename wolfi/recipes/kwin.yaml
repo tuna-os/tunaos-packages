@@ -85,7 +85,7 @@ environment:
       - vulkan-loader-dev
       - wayland-dev
       - wayland-protocols
-      - xorg-xwayland
+      - xwayland
 
 pipeline:
   - uses: fetch
