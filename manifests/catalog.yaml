@@ -4861,6 +4861,76 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: io.elementary.bluetooth-daemon
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.bluetooth-daemon
+    upstream:
+      version: 1.1.0
+      source: https://github.com/elementary/bluetooth-daemon/archive/refs/tags/1.1.0.tar.gz
+      sha256: d9884ecd92821747f278940b903910ab2e7bcdcbcc364570b19a514149c73906
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.dock
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.dock
+    upstream:
+      version: 8.3.3
+      source: https://github.com/elementary/dock/archive/refs/tags/8.3.3.tar.gz
+      sha256: e397d49110a91ef352e17c78b423aa966b8b12ea67c60765eea540abcd8c5cd5
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.greeter
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.greeter
+    upstream:
+      version: 8.1.2+git20261122.824e755
+      source: https://github.com/elementary/greeter/archive/824e7553d29a7437df18888f64446b86725e7728.tar.gz
+      sha256: 6010ec52f0c696f933efb7a9974e42ee0cf1d0d9820378f872aa03466887ddbc
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.mail
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.mail
+    upstream:
+      version: 8.0.1
+      source: https://github.com/elementary/mail/archive/refs/tags/8.0.1.tar.gz
+      sha256: 4c2e50f9958465911eb4d88a136eab8fa511d3870c4213a075c5bfe96ac51f8d
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.notifications
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.notifications
+    upstream:
+      version: 8.1.2
+      source: https://github.com/elementary/notifications/archive/refs/tags/8.1.2.tar.gz
+      sha256: 8d837736ba545e51e2bf4694020c5c7d948fead98d55835d2bfc9d82cffadd59
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.settings
     family: tideforge
     packaging:
@@ -4870,6 +4940,62 @@ packages:
       version: 8.0.3
       source: https://github.com/elementary/switchboard/archive/refs/tags/8.0.3.tar.gz
       sha256: cc41024b918cfcd0bd89b3c72e079ff12804cebefbaf34d5adb84191531ee7d1
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings-daemon
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings-daemon
+    upstream:
+      version: 8.5.0+git20261203.20cc122
+      source: https://github.com/elementary/settings-daemon/archive/20cc122b54605778d8ece553eea7dc7e4e9d8db8.tar.gz
+      sha256: 644cf4414e002667a74682002c04b1c9fb790a38a7a1154f60248564b0637eee
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.stylesheet
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.stylesheet
+    upstream:
+      version: 8.2.2
+      source: https://github.com/elementary/stylesheet/archive/refs/tags/8.2.2.tar.gz
+      sha256: b5f016c9e7c528d18bb1fa7a405bc294af336a9d967574a66eb22e5fffb89aa9
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.tasks
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.tasks
+    upstream:
+      version: 6.3.3+git20261203.629fc1b
+      source: https://github.com/elementary/tasks/archive/629fc1b0faa4eea0646520e906fd76bfe4fb0bcf.tar.gz
+      sha256: 8680f66d6aa4527e53564b7a4a2b291610e50aa8d9b54dd6e3b364a0b20f1258
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.terminal
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.terminal
+    upstream:
+      version: 8.1.0
+      source: https://github.com/elementary/terminal/archive/refs/tags/8.1.0.tar.gz
+      sha256: 2fc908bf9c89e21443e0f343dfe8f779027a912672c75422e9128be527f34217
     targets:
       - ubuntu
     membership: runtime
@@ -8643,6 +8769,20 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: maya-calendar
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/maya-calendar
+    upstream:
+      version: 8.0.2+git20261203.ddad824
+      source: https://github.com/elementary/calendar/archive/ddad82448624e8846e19a44320962c535e7a55f1.tar.gz
+      sha256: 68d29393c8cd50c383e26469cdc84f4b846dee9b14cc3f766fb0cdc5610fb804
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: mesa
     family: hummingbird-desktops
     packaging:
@@ -9473,6 +9613,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: pantheon-files
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/pantheon-files
+    upstream:
+      version: 7.3.3
+      source: https://github.com/elementary/files/archive/refs/tags/7.3.3.tar.gz
+      sha256: 4a3f1c531fb595545a8b05691b22d132fb62c3067b835c37905529f1b7ea3471
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: pantheon-photos
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/pantheon-photos
+    upstream:
+      version: 8.0.2
+      source: https://github.com/elementary/photos/archive/refs/tags/8.0.2.tar.gz
+      sha256: a9108a9ac135076fadb526c23c2277ba7a69a4bbf3eeaa9d2ba041504e5c1799
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: pantheon-wayland-1
     family: tideforge
     packaging:
