@@ -1,0 +1,226 @@
+# Override of Wolfi's qt6-qtbase (tunaOS#5355, KDE on wolffish).
+#
+# Derived from wolfi-dev/os qt6-qtbase.yaml at 1e5f8d4b733f33d7b7d28a389af4b125fa23f27d (6.12.1-r0, Apache-2.0,
+# see NOTICE): same version, package and
+# subpackage names and install directories, so Wolfi's own Qt consumers keep working. The epoch is
+# far above Wolfi's so apk takes this build.
+#
+# What Wolfi's build lacks for a desktop:
+# - No fontconfig, system FreeType or HarfBuzz. Configure turns fontconfig off without an error,
+#   and Qt then looks for fonts only in QT_QPA_FONTDIR (/usr/lib/fonts), so every glyph draws as
+#   an empty box (tuna-os/tromso#600, fixed there in tromso#606). The features are forced ON so
+#   configure fails if a dependency goes missing.
+# - No Wayland platform plugin (moved into qtbase in Qt 6.10) and no Vulkan, libinput or xcb
+#   utility features. KWin, Plasma and every KDE app need the Wayland plugin.
+# - No system SQLite driver (KF6 and Plasma use QSQLITE).
+# Flags follow tromso elements/kde/qt6/qt6-qtbase.bst. LTO is off, unlike Wolfi, to keep the
+# build within the CI runner's time.
+package:
+  name: qt6-qtbase
+  version: "6.12.1"
+  epoch: 50
+  description: Qt6 base module (desktop build with fontconfig, Wayland and Vulkan)
+  copyright:
+    - license: LGPL-3.0-or-later
+  resources:
+    cpu: 16
+    memory: 16Gi
+
+vars:
+  openssl-version: "4.0"
+  python-version: "3.13"
+
+environment:
+  contents:
+    packages:
+      - at-spi2-core-dev
+      - bison
+      - brotli-dev
+      - build-base
+      - busybox
+      - cmake
+      - cups-dev
+      - dbus-dev
+      - double-conversion-dev
+      - flex
+      - fontconfig-dev
+      - freetype-dev
+      - glib-dev
+      - glibc-2.44-dev
+      - gperf
+      - harfbuzz-dev
+      - icu-dev
+      - krb5-dev
+      - libdrm-dev
+      - libinput-dev
+      - libjpeg-turbo-dev
+      - libpng-dev
+      - libx11-dev
+      - libxcb-dev
+      - libxext-dev
+      - libxfixes-dev
+      - libxkbcommon-dev
+      - libxrender-dev
+      - libxxf86vm-dev
+      - mesa-dev
+      - mesa-egl
+      - mesa-gbm
+      - mesa-gl
+      - mtdev-dev
+      - openssl-${{vars.openssl-version}}-dev
+      - pcre2-dev
+      - perl
+      - py${{vars.python-version}}-html5lib
+      - samurai
+      - sqlite-dev
+      - systemd-dev
+      - vulkan-headers
+      - vulkan-loader-dev
+      - wayland-dev
+      - wayland-protocols
+      - wolfi-base
+      - xcb-util-cursor-dev
+      - xcb-util-image-dev
+      - xcb-util-keysyms-dev
+      - xcb-util-renderutil-dev
+      - xcb-util-wm-dev
+      - zlib-dev
+      - zstd-dev
+      # Wolfi's zstd-dev CMake config names libzstd.a, which only zstd-static ships.
+      - zstd-static
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.qt.io/official_releases/qt/6.12/${{package.version}}/submodules/qtbase-everywhere-src-${{package.version}}.tar.xz
+      expected-sha256: cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53
+
+  - uses: cmake/configure
+    with:
+      opts: |
+        -DINSTALL_BINDIR=lib/qt6/bin \
+        -DINSTALL_PUBLICBINDIR=usr/bin \
+        -DINSTALL_DOCDIR=share/doc/qt6 \
+        -DINSTALL_ARCHDATADIR=lib/qt6 \
+        -DINSTALL_DATADIR=share/qt6 \
+        -DINSTALL_INCLUDEDIR=include/qt6 \
+        -DINSTALL_MKSPECSDIR=lib/qt6/mkspecs \
+        -DINSTALL_EXAMPLESDIR=share/doc/qt6/examples \
+        -DQT_BUILD_EXAMPLES=OFF \
+        -DQT_BUILD_TESTS=OFF \
+        -DBUILD_WITH_PCH=OFF \
+        -DQT_FEATURE_reduce_relocations=OFF \
+        -DQT_FEATURE_journald=ON \
+        -DQT_FEATURE_openssl_linked=ON \
+        -DQT_FEATURE_dbus_linked=ON \
+        -DQT_FEATURE_fontconfig=ON \
+        -DQT_FEATURE_system_freetype=ON \
+        -DQT_FEATURE_system_harfbuzz=ON \
+        -DQT_FEATURE_system_jpeg=ON \
+        -DQT_FEATURE_system_png=ON \
+        -DQT_FEATURE_system_pcre2=ON \
+        -DQT_FEATURE_system_zlib=ON \
+        -DQT_FEATURE_system_doubleconversion=ON \
+        -DQT_FEATURE_system_sqlite=ON \
+        -DQT_FEATURE_sql_sqlite=ON \
+        -DQT_FEATURE_icu=ON \
+        -DQT_FEATURE_libinput=ON \
+        -DQT_FEATURE_egl=ON \
+        -DQT_FEATURE_vulkan=ON \
+        -DQT_FEATURE_wayland=ON \
+        -DQT_FEATURE_xcb=ON \
+        -DQT_FEATURE_xcb_xlib=ON \
+        -DQT_FEATURE_accessibility_atspi_bridge=ON
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: qt6-qtbase-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - openssl-${{vars.openssl-version}}-dev
+        - vulkan-headers
+    test:
+      environment:
+        contents:
+          packages:
+            - busybox
+            - pkgconf
+      pipeline:
+        - runs: |
+            pkg-config --modversion Qt6Core Qt6Gui Qt6Widgets Qt6WaylandClient
+            test -f /usr/lib/cmake/Qt6/Qt6Config.cmake
+        - name: The AT-SPI accessibility bridge is built (screen readers; needs at-spi2-core-dev)
+          runs: |
+            grep -rq 'QT_FEATURE_accessibility_atspi_bridge 1' /usr/include/qt6/QtGui
+
+  # Wolfi's split, kept so no Wolfi qt6-qtbase-x11 gets mixed with this build. Despite the name it
+  # holds QtGui, QtWidgets and every platform plugin, Wayland included.
+  - name: qt6-qtbase-x11
+    pipeline:
+      - runs: |
+          mkdir -p ${{targets.subpkgdir}}/usr/lib/qt6/plugins
+          mv ${{targets.destdir}}/usr/lib/libQt6EglFSDeviceIntegration.so.* ${{targets.subpkgdir}}/usr/lib
+          mv ${{targets.destdir}}/usr/lib/libQt6EglFsKms*Support.so.* ${{targets.subpkgdir}}/usr/lib
+          mv ${{targets.destdir}}/usr/lib/libQt6Gui.so.* ${{targets.subpkgdir}}/usr/lib
+          mv ${{targets.destdir}}/usr/lib/libQt6OpenGL*.so.* ${{targets.subpkgdir}}/usr/lib
+          mv ${{targets.destdir}}/usr/lib/libQt6PrintSupport.so.* ${{targets.subpkgdir}}/usr/lib
+          mv ${{targets.destdir}}/usr/lib/libQt6Widgets.so.* ${{targets.subpkgdir}}/usr/lib
+          mv ${{targets.destdir}}/usr/lib/libQt6WaylandClient.so.* ${{targets.subpkgdir}}/usr/lib
+          mv ${{targets.destdir}}/usr/lib/libQt6WlShellIntegration.so.* ${{targets.subpkgdir}}/usr/lib 2>/dev/null || true
+          mv ${{targets.destdir}}/usr/lib/libQt6XcbQpa.so.* ${{targets.subpkgdir}}/usr/lib
+          for d in egldeviceintegrations generic imageformats platforminputcontexts platforms platformthemes printsupport wayland-decoration-client wayland-graphics-integration-client wayland-shell-integration xcbglintegrations; do
+            [ -d ${{targets.destdir}}/usr/lib/qt6/plugins/$d ] || continue
+            mv ${{targets.destdir}}/usr/lib/qt6/plugins/$d ${{targets.subpkgdir}}/usr/lib/qt6/plugins
+          done
+    test:
+      pipeline:
+        - name: Platform plugins for Wayland and X11 are present
+          runs: |
+            ls /usr/lib/qt6/plugins/platforms/libqwayland*.so
+            test -f /usr/lib/qt6/plugins/platforms/libqxcb.so
+        - name: QtGui uses fontconfig and the system FreeType and HarfBuzz (tromso#606)
+          runs: |
+            ldd /usr/lib/libQt6Gui.so.6 | grep -q libfontconfig.so
+            ldd /usr/lib/libQt6Gui.so.6 | grep -q libfreetype.so
+            ldd /usr/lib/libQt6Gui.so.6 | grep -q libharfbuzz.so
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - build-base
+        - busybox
+        - font-liberation
+        - pkgconf
+        - qt6-qtbase-dev
+        - qt6-qtbase-x11
+  pipeline:
+    - name: TLS and SQLite plugins are present
+      runs: |
+        test -f /usr/lib/qt6/plugins/tls/libqopensslbackend.so
+        test -f /usr/lib/qt6/plugins/sqldrivers/libqsqlite.so
+    - name: Qt finds system fonts through fontconfig (empty-box bug, tromso#600)
+      runs: |
+        cat > fonts.cpp <<'EOF'
+        #include <QGuiApplication>
+        #include <QFontDatabase>
+        #include <cstdio>
+        int main(int argc, char **argv) {
+            QGuiApplication app(argc, argv);
+            const auto f = QFontDatabase::families();
+            std::printf("QT_FONT_FAMILIES %lld\n", (long long)f.size());
+            return f.isEmpty() ? 1 : 0;
+        }
+        EOF
+        g++ -fPIC $(pkg-config --cflags Qt6Gui) fonts.cpp -o fonts $(pkg-config --libs Qt6Gui)
+        QT_QPA_PLATFORM=offscreen ./fonts
