@@ -148,9 +148,7 @@ jobs:
             [[ "$rpm_arch" = "$arch" || "$rpm_arch" = noarch ]]
             [[ "$release" = *"$dist" || "$release" = *"$dist".* ]]
           done < <(find staged -name '*.rpm' ! -name '*.src.rpm' -print0)
-          echo '%_signature gpg' > ~/.rpmmacros
-          echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
-          echo '%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u "%{_gpg_name}" -sbo %{__signature_filename} %{__plaintext_filename}' >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "$KEY_ID"
           # Same empty-wave, reverse-dependency, supersession, never-shrink
           # and repomd-signature guards as production. No foreign eviction.
           bash scripts/publish-rpm-wave.sh --staged staged --repo repo --subdir build-chain

@@ -35,11 +35,11 @@ SHA = "c" * 40
 ALMA_PROBE = {
     ("alma10", "x86_64"): (
         "quay.io/almalinuxorg/almalinux@sha256:"
-        "51d5589de16b26f7145a20e2eba45aa2030fa12a2f9782b04fe5a4e8e6dc7912"
+        "fe654a75366863eecbfaafb176f6cdc99a6157bf1963d856346ad7be21d87333"
     ),
     ("alma10", "aarch64"): (
         "quay.io/almalinuxorg/almalinux@sha256:"
-        "f65410c601aa3b514801aecf8d10eeefaa5b6a56248279b96e4085f1861b7d64"
+        "b010919b54b90d0de6809a2455c545e4d5bb39a89707d225229a1b382d3ae3d1"
     ),
     ("alma10-kitten", "x86_64"): (
         "quay.io/almalinuxorg/almalinux@sha256:"

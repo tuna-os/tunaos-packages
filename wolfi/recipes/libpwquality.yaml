@@ -1,0 +1,67 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/libpwquality.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: libpwquality
+  version: 1.4.5
+  epoch: 1
+  description: Password quality checking library
+  copyright:
+    - license: BSD-3-Clause
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cracklib-dev
+      - gettext
+      - linux-pam-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/libpwquality/libpwquality/releases/download/libpwquality-${{package.version}}/libpwquality-${{package.version}}.tar.bz2
+      expected-sha256: 6fcf18b75d305d99d04d2e42982ed5b787a081af2842220ed63287a2d6a10988
+
+  # Python bindings off: accountsservice and gnome-control-center only link the C library. Its
+  # verdicts on a new password are shown to the person, translated (libpwquality-lang).
+  - uses: autoconf/configure
+    with:
+      opts: --disable-static --disable-python-bindings --enable-pam --with-securedir=/usr/lib/security
+
+  - uses: autoconf/make
+
+  - uses: autoconf/make-install
+
+  - runs: |
+      rm -rf ${{targets.destdir}}/usr/share/man
+
+  - uses: strip
+
+subpackages:
+  - name: libpwquality-dev
+    pipeline:
+      - uses: split/dev
+
+  - name: libpwquality-lang
+    pipeline:
+      - uses: split/locales
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:libpwquality '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

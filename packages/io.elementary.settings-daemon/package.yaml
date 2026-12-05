@@ -1,0 +1,46 @@
+schema: 1
+name: io.elementary.settings-daemon
+version: "8.5.0"
+release: tuna1
+summary: Pantheon settings daemon
+description: >-
+  The Pantheon settings daemon (accounts, housekeeping, system updates).
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# elementary's release tag 8.5.0. The SHA-256 binds the archive bytes admitted.
+# A main snapshot does not build on resolute: main uses Gtk.InterfaceContrast,
+# which resolute's valac 0.56.18 GTK 4 bindings lack (tunaos-packages#1181).
+source:
+  url: https://github.com/elementary/settings-daemon/archive/refs/tags/8.5.0.tar.gz
+  sha256: 6cff7ab2842f264e0f0b42093789de895fb28c0043a90f0fcaa2af84076ade03
+  filename: io.elementary.settings-daemon-8.5.0.tar.gz
+  directory: settings-daemon-8.5.0
+# Upstream's packaging for 8.5.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/settings-daemon/archive/3d5fc2b07520f1e1e14095d693b9a32663ae9911.tar.gz
+    sha256: a4eb9c63a608fd79a03992d81ba22d1fe95bbfa56f125750b1aaa71e0b158aff
+    filename: io.elementary.settings-daemon-deb-packaging-3d5fc2b07520.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings-daemon-deb-packaging-3d5fc2b07520.tar.gz
+      # resolute renamed libgdk-pixbuf2.0-dev, and systemd.pc (data/meson.build)
+      # is in systemd-dev, which no other build dependency pulls in there.
+      patches:
+        - path: packages/io.elementary.settings-daemon/patches/0001-build-depend-on-resolute-package-names.patch
+          sha256: 3091ebb3e685526912f0c2cb15af8e9632325ef1494fd4e22f6dadad5c4fd760
+files:
+  common:
+    - usr/share/doc/io.elementary.settings-daemon/copyright
+verify:
+  install_name: io.elementary.settings-daemon
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings-daemon)" = 8.5.0+tuna1
+    && dpkg -L io.elementary.settings-daemon | grep -q -F 'io.elementary.settings-daemon'
+targets: [ubuntu]

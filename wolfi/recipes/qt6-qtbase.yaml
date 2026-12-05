@@ -33,6 +33,7 @@ vars:
 environment:
   contents:
     packages:
+      - at-spi2-core-dev
       - bison
       - brotli-dev
       - build-base
@@ -155,6 +156,9 @@ subpackages:
         - runs: |
             pkg-config --modversion Qt6Core Qt6Gui Qt6Widgets Qt6WaylandClient
             test -f /usr/lib/cmake/Qt6/Qt6Config.cmake
+        - name: The AT-SPI accessibility bridge is built (screen readers; needs at-spi2-core-dev)
+          runs: |
+            grep -rq 'QT_FEATURE_accessibility_atspi_bridge 1' /usr/include/qt6/QtGui
 
   # Wolfi's split, kept so no Wolfi qt6-qtbase-x11 gets mixed with this build. Despite the name it
   # holds QtGui, QtWidgets and every platform plugin, Wayland included.
