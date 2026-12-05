@@ -190,8 +190,10 @@ dependencies:
       # event-sound stack. Optional integrations (xorg-xwayland, ibus,
       # xdg-desktop-portal-gnome, orca, geoclue, ...) are optdepends upstream;
       # the recipe schema has no optdepends, so the Marlin image installs them
-      # itself.
-      arch: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg, glycin, fontconfig, adwaita-fonts, gtk4, gtk4-layer-shell, libadwaita, libgweather-4, libcanberra, libdrm, libinput, libsecret, libx11, libxfixes, libxi, libxkbcommon, libxkbcommon-x11, mesa, pipewire, python, seatd, sound-theme-freedesktop, systemd-libs, wayland]
+      # itself. geocode-glib is not in upstream's list: tuna-shell-gtk links
+      # its libgeocode-glib-2.so.0 through libgweather-4 (from v1.0.0-beta.4),
+      # and assert-arch-runtime-closure requires every linked library's owner.
+      arch: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg, glycin, fontconfig, adwaita-fonts, gtk4, gtk4-layer-shell, libadwaita, libgweather-4, geocode-glib, libcanberra, libdrm, libinput, libsecret, libx11, libxfixes, libxi, libxkbcommon, libxkbcommon-x11, mesa, pipewire, python, seatd, sound-theme-freedesktop, systemd-libs, wayland]
       # The same depends in Fedora/EL package names. RPM derives the ELF
       # library requirements itself; listing them keeps the version floors
       # and the packages it cannot see: libpam is dlopen()ed by the lock
