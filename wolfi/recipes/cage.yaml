@@ -18,7 +18,7 @@ environment:
       - ninja-build
       - scdoc
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
       - wlroots-dev
 
 pipeline:

@@ -29,7 +29,7 @@ environment:
       - pixman-dev
       - systemd-dev
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
 
 pipeline:
   - uses: fetch
