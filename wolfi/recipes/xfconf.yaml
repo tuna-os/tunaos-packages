@@ -34,6 +34,11 @@ pipeline:
     with:
       opts: -Dintrospection=false -Dvala=disabled -Dgtk-doc=false -Dtests=false -Dgsettings-backend=true
 
+  # libxfconf includes common/xfconf-marshal.h and common/xfconf-gdbus-bindings.h, but its meson
+  # target only links the static libraries that generate them, so ninja can compile it first
+  # (run 47037382544). Generate the headers before the full build.
+  - runs: ninja -C output common/xfconf-marshal.h common/xfconf-gdbus-bindings.h
+
   - uses: meson/compile
 
   - uses: meson/install
