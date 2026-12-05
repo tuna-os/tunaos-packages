@@ -387,12 +387,23 @@ check_package_exists() {
     # It is also more correct. The NVR this computes is compared against RPMs
     # an earlier run built; re-resolving the tag mid-run could answer from a
     # different image than the one that produced them.
+    #
+    # --builtrpms, not plain -q. Plain `rpmspec -q` lists every package the
+    # spec DECLARES, and its first line is the source-named main package --
+    # which python-*, rust-*, pytz, pycairo, kf5/kf6, dejavu-fonts and dozens
+    # more declare with no %files, so it is never built and never served.
+    # The skip could then never match: python-flit-core's NVR came out as
+    # python-flit-core-4.0.2-1.bfin1 while the index serves
+    # python3-flit-core-4.0.2-1.bfin1, and all five hummingbird publish legs
+    # 47127548299..47407295561 rebuilt the same 46 served sources (and their
+    # retries) before reaching anything new. --builtrpms lists only packages
+    # that produce an RPM, so the first line is one the index can serve.
     local nvr
     nvr=$(podman run --rm \
         --pull=missing \
         -v "$(dirname "$spec"):/specdir:Z" \
         "${BUILD_IMAGE}" \
-        rpmspec -q "/specdir/${spec_basename}" \
+        rpmspec -q --builtrpms "/specdir/${spec_basename}" \
             --define "dist ${DIST}" \
             --queryformat "%{NAME}-%{VERSION}-%{RELEASE}\n" | head -1)
 

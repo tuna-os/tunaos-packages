@@ -2,14 +2,18 @@
 one pass, hours before a build would have found the first of them.
 
 JSONCPP SKEW. The base compose bumped jsoncpp to libjsoncpp.so.27 while
-every cmake it ships still requires libjsoncpp.so.26 -- rebuild-in-flight
+every cmake it ships still required libjsoncpp.so.26 -- rebuild-in-flight
 skew, appearing between ~17:00Z and ~23:25Z on 2026-08-26. cmake thereby
-became uninstallable, taking 211 of 673 build-order packages with it.
-Rawhide has NOT bumped: its jsoncpp/.so.26 + cmake pair is coherent. The
-dodge is to exclude jsoncpp* from BOTH the base (so Rawhide's provider
-survives name-masking) and our own repo (whose jsoncpp is also .so.27 at
-priority 11 and would otherwise reinstate the block). Only jsoncpp-devel
-requires .so.27 in either repo, and it leaves with its provider.
+became uninstallable, taking 211 of 673 build-order packages with it. The
+dodge was to exclude jsoncpp* from BOTH the base and our own repo.
+
+The skew has since closed: the base's newest cmake (4.4.3-1.hum1, both
+arches, measured 2026-12-05) links .so.27, and dnf's best-candidate rule
+picks it. With the base's jsoncpp still excluded, that cmake is the one
+that cannot install, so the dodge became the block: 56 of the 66 failures
+in publish leg 47407295561 were "cmake-4.4.3-1.hum1 requires
+libjsoncpp.so.27 ... filtered out by exclude filtering". The tests below
+now pin the exclude's REMOVAL.
 
 MINGW SPLIT-BRAIN. #551's '+'-glob excluded mingw{32,64}-gcc-c++ from our
 repo but left the rest of our mingw toolchain visible. dnf priorities then
@@ -47,20 +51,24 @@ def section_field(config: str, section: str, *keys: str) -> list[str]:
 
 
 @pytest.mark.parametrize("config", CONFIGS)
-def test_base_jsoncpp_is_excluded_so_rawhides_survives(config):
+@pytest.mark.parametrize("name", ["jsoncpp", "jsoncpp-devel"])
+def test_base_jsoncpp_is_not_excluded(config, name):
+    """The base's cmake 4.4.3-1.hum1 requires libjsoncpp.so.27, which only
+    the base's own jsoncpp provides. Excluding it makes cmake -- and every
+    cmake consumer in the build order -- uninstallable."""
     patterns = section_field(config, "hummingbird", "excludepkgs")
-    for name in ("jsoncpp", "jsoncpp-devel"):
-        assert any(fnmatch.fnmatch(name, p) for p in patterns), (
-            f"{config}: base {name!r} not excluded -- its .so.27 masks "
-            f"Rawhide's .so.26 provider and cmake cannot install")
+    assert not any(fnmatch.fnmatch(name, p) for p in patterns), (
+        f"{config}: base {name!r} excluded -- the base cmake needs its "
+        f"libjsoncpp.so.27 and cannot install without it")
 
 
 @pytest.mark.parametrize("config", CONFIGS)
-def test_our_jsoncpp_is_excluded_too(config):
-    """With only the base's excluded, OUR jsoncpp (priority 11, also .so.27)
-    wins the name against Rawhide (99) and reinstates the very block."""
+def test_our_jsoncpp_exclude_is_gone_too(config):
+    """The [tunaos-hummingbird] half of the dodge existed only so our copy
+    could not mask Rawhide's .so.26; with the base providing jsoncpp again
+    (priority 10 masks ours by name) it has no job left."""
     patterns = section_field(config, "tunaos-hummingbird", "exclude")
-    assert any(fnmatch.fnmatch("jsoncpp", p) for p in patterns), config
+    assert not any(fnmatch.fnmatch("jsoncpp", p) for p in patterns), config
 
 
 @pytest.mark.parametrize("config", CONFIGS)
