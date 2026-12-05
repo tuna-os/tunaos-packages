@@ -32,7 +32,7 @@ pipeline:
 
   - uses: meson/configure
     with:
-      opts: -Dmbim=false -Dqmi=false -Dqrtr=false -Dintrospection=false -Dvapi=false -Dman=false -Dgtk_doc=false -Dtests=false -Dbash_completion=false -Dpolkit=permissive -Dsystemdsystemunitdir=/usr/lib/systemd/system -Dudevdir=/usr/lib/udev -Ddbus_policy_dir=/usr/share/dbus-1/system.d
+      opts: --sbindir=bin -Dmbim=false -Dqmi=false -Dqrtr=false -Dintrospection=false -Dvapi=false -Dman=false -Dgtk_doc=false -Dtests=false -Dbash_completion=false -Dpolkit=permissive -Dsystemdsystemunitdir=/usr/lib/systemd/system -Dudevdir=/usr/lib/udev -Ddbus_policy_dir=/usr/share/dbus-1/system.d
 
   - uses: meson/compile
 
@@ -57,3 +57,8 @@ test:
     - runs: |
         ModemManager --version
         test -f /usr/lib/systemd/system/ModemManager.service
+    - name: The daemon is in /usr/bin (usrmerge) and the unit starts it from there
+      runs: |
+        test -x /usr/bin/ModemManager
+        test ! -e /usr/sbin/ModemManager
+        grep -q '^ExecStart=/usr/bin/ModemManager' /usr/lib/systemd/system/ModemManager.service
