@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.applications-menu
-version: "8.0.4+git20261201.1d24efd"
+version: "8.0.4+git20260813.6729fcd"
 release: tuna1
 summary: Pantheon applications menu
 description: >-
@@ -9,14 +9,19 @@ description: >-
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.4 tag
 # builds against pkg-config wingpanel (wingpanel 8, GTK 3); the published
-# wingpanel is wingpanel-9. Switch back to a tag when upstream releases one
-# that builds on resolute.
+# wingpanel is wingpanel-9. Pinned to the era of the published wingpanel
+# (9eda202, 2026-09-02): later commits use Wingpanel.ServerType (wingpanel
+# 548769a, 09-12, after wingpanel adopted GTK 4.20 API that resolute's valac
+# 0.56.18 lacks) or Gtk.Svg, which those bindings also lack (tunaos-
+# packages#1194, run 47555560728). Switch back to a tag when upstream releases
+# one that builds on resolute.
 source:
-  url: https://github.com/elementary/applications-menu/archive/1d24efd1bf6c12e63f4567bd66d8b25ca908780b.tar.gz
-  sha256: b050ea24f1aac14b61b1887bd2ac5aa8254aa114ddf4d3d6d9151554308e730a
-  filename: io.elementary.applications-menu-8.0.4+git20261201.1d24efd.tar.gz
-  directory: applications-menu-1d24efd1bf6c12e63f4567bd66d8b25ca908780b
-# Upstream's deb-packaging head, which tracks main. Its changelog names 8.0.4.
+  url: https://github.com/elementary/applications-menu/archive/6729fcd2f8efa8688742221fb2fe9350d52ee946.tar.gz
+  sha256: c0ca976cb4393ccb060bbd88dc37115bb5e9fddfa4f27810a87f83fa5a9d7fdb
+  filename: io.elementary.applications-menu-8.0.4+git20260813.6729fcd.tar.gz
+  directory: applications-menu-6729fcd2f8efa8688742221fb2fe9350d52ee946
+# Upstream's packaging of the same era: the newest deb-packaging commit on or
+# before 2026-09-02. It names libwingpanel-9-dev and 8.0.4.
 sources:
   - url: https://github.com/elementary/applications-menu/archive/9d1506f624e7703bade2100281b76070655b0c28.tar.gz
     sha256: 375ff378e21b664f9b3aa27a340632d71834152dafa8ba3958abba5094e401b0
@@ -30,13 +35,13 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.applications-menu-deb-packaging-9d1506f624e7.tar.gz
-      snapshot: {base: "8.0.4", commit: 1d24efd1bf6c12e63f4567bd66d8b25ca908780b, date: "20261201"}
+      snapshot: {base: "8.0.4", commit: 6729fcd2f8efa8688742221fb2fe9350d52ee946, date: "20260813"}
 files:
   common:
     - usr/share/doc/io.elementary.applications-menu/copyright
 verify:
   install_name: io.elementary.applications-menu
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.applications-menu)" = 8.0.4+git20261201.1d24efd+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.applications-menu)" = 8.0.4+git20260813.6729fcd+tuna1
     && dpkg -L io.elementary.applications-menu | grep -q -F '/usr/share/doc/io.elementary.applications-menu'
 targets: [ubuntu]

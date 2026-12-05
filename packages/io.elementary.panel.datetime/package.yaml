@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.panel.datetime
-version: "2.4.2+git20261128.d3351cc"
+version: "2.4.2+git20260830.b29dd1d"
 release: tuna1
 summary: Pantheon datetime indicator
 description: >-
@@ -8,15 +8,19 @@ description: >-
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 2.4.2 tag
-# builds against libwingpanel-8; the published wingpanel is libwingpanel-9
-# (main 9eda202). Main's newest commit is a translation update. Switch back to
-# a tag when upstream releases one that builds on resolute.
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
+# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
+# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
+# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
+# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
+# back to a tag when upstream releases one that builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-datetime/archive/d3351cc382c960ac71cc876149fcba583fd37d38.tar.gz
-  sha256: 97bd1b15ab4f29444a4ec683b8d90f7ae39de47ede60b808185ea35a7ca63d48
-  filename: io.elementary.panel.datetime-2.4.2+git20261128.d3351cc.tar.gz
-  directory: panel-datetime-d3351cc382c960ac71cc876149fcba583fd37d38
-# Upstream's deb-packaging head, which tracks main. Its changelog names 2.4.2.
+  url: https://github.com/elementary/wingpanel-indicator-datetime/archive/b29dd1d1e738996b8cf941db1b2904043d365034.tar.gz
+  sha256: 1fbbbdd5305df9553540da3f9872a9c16d9ef0213d560d8ec2db940f5299bea7
+  filename: io.elementary.panel.datetime-2.4.2+git20260830.b29dd1d.tar.gz
+  directory: panel-datetime-b29dd1d1e738996b8cf941db1b2904043d365034
+# Upstream's packaging of the same era: the newest deb-packaging commit on or
+# before 2026-09-02. It names libwingpanel-9-dev and 2.4.2.
 sources:
   - url: https://github.com/elementary/wingpanel-indicator-datetime/archive/31d7aebc890e5f2b3cb2c55dc0b557873ab25e79.tar.gz
     sha256: e00423207f98c4620a5d05a6ca232925312fc0e74e2e4a79ed1169a3272fa89c
@@ -30,13 +34,13 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.panel.datetime-deb-packaging-31d7aebc890e.tar.gz
-      snapshot: {base: "2.4.2", commit: d3351cc382c960ac71cc876149fcba583fd37d38, date: "20261128"}
+      snapshot: {base: "2.4.2", commit: b29dd1d1e738996b8cf941db1b2904043d365034, date: "20260830"}
 files:
   common:
     - usr/share/doc/io.elementary.panel.datetime/copyright
 verify:
   install_name: io.elementary.panel.datetime
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.datetime)" = 2.4.2+git20261128.d3351cc+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.datetime)" = 2.4.2+git20260830.b29dd1d+tuna1
     && dpkg -L io.elementary.panel.datetime | grep -q -F '/usr/share/doc/io.elementary.panel.datetime'
 targets: [ubuntu]

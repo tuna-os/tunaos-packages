@@ -4867,9 +4867,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.applications-menu
     upstream:
-      version: 8.0.4+git20261201.1d24efd
-      source: https://github.com/elementary/applications-menu/archive/1d24efd1bf6c12e63f4567bd66d8b25ca908780b.tar.gz
-      sha256: b050ea24f1aac14b61b1887bd2ac5aa8254aa114ddf4d3d6d9151554308e730a
+      version: 8.0.4+git20260813.6729fcd
+      source: https://github.com/elementary/applications-menu/archive/6729fcd2f8efa8688742221fb2fe9350d52ee946.tar.gz
+      sha256: c0ca976cb4393ccb060bbd88dc37115bb5e9fddfa4f27810a87f83fa5a9d7fdb
     targets:
       - ubuntu
     membership: runtime
@@ -4951,9 +4951,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.panel.bluetooth
     upstream:
-      version: 8.0.0+git20261128.77bce23
-      source: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/77bce233ec3153e96702780011d6f3df648b11af.tar.gz
-      sha256: cc6a1213ca8c51fb0d3c154b08bb9461fdccf8b84862a3892d0d56c965012933
+      version: 8.0.0+git20260822.daedfc2
+      source: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/daedfc2df36eb2476b3570a79cec12096425c156.tar.gz
+      sha256: aa6625c5ddf7204909932d2327efa2c20df580ea6d7c536348804dad93053cd5
     targets:
       - ubuntu
     membership: runtime
@@ -4965,9 +4965,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.panel.datetime
     upstream:
-      version: 2.4.2+git20261128.d3351cc
-      source: https://github.com/elementary/wingpanel-indicator-datetime/archive/d3351cc382c960ac71cc876149fcba583fd37d38.tar.gz
-      sha256: 97bd1b15ab4f29444a4ec683b8d90f7ae39de47ede60b808185ea35a7ca63d48
+      version: 2.4.2+git20260830.b29dd1d
+      source: https://github.com/elementary/wingpanel-indicator-datetime/archive/b29dd1d1e738996b8cf941db1b2904043d365034.tar.gz
+      sha256: 1fbbbdd5305df9553540da3f9872a9c16d9ef0213d560d8ec2db940f5299bea7
     targets:
       - ubuntu
     membership: runtime
@@ -4979,9 +4979,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.panel.keyboard
     upstream:
-      version: 2.4.2+git20261128.234bab6
-      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/234bab6665d3d1fb24e01a42f759d0903289cdd3.tar.gz
-      sha256: 865ee8ba7008095e88ec94f7a0ae9a63560cfa6b16b81379046e349faa1b3846
+      version: 2.4.2+git20260629.a1c6bed
+      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f.tar.gz
+      sha256: b200c155e6bb21de16faeaef4e5b62cd7295b4b2c8c04b31d817d832dea4b70f
     targets:
       - ubuntu
     membership: runtime
@@ -4993,9 +4993,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.panel.network
     upstream:
-      version: 8.0.1+git20261128.ff0e335
-      source: https://github.com/elementary/wingpanel-indicator-network/archive/ff0e335e7a3cdaed386151d639cd4a1da63f565b.tar.gz
-      sha256: 417c6424db74f3c75e6cc7c9d9024061027b44f358360e343a71c194ab910c65
+      version: 8.0.1+git20260828.82cdad0
+      source: https://github.com/elementary/wingpanel-indicator-network/archive/82cdad09cd8f19adbe0097f8c4de8b4bd8f6b4cd.tar.gz
+      sha256: 57649b7e7857f3c11fd764bf548bbce786ae09beaa2049939145135f3f9e0c85
     targets:
       - ubuntu
     membership: runtime
@@ -5007,9 +5007,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.panel.nightlight
     upstream:
-      version: 2.1.3+git20261128.5456351
-      source: https://github.com/elementary/wingpanel-indicator-nightlight/archive/5456351eae8f3f97ab0ab9f5a3353969ad4d41a9.tar.gz
-      sha256: 8460033c5466b591fa448087eff6c67a5dd99e410ece2a6967689abb1a09ce75
+      version: 2.1.3+git20260822.f226c2e
+      source: https://github.com/elementary/wingpanel-indicator-nightlight/archive/f226c2e6f7b1a1d39018101e515c61af69260ebd.tar.gz
+      sha256: afed96b8559db6647ebc64fd977a69dfc669b21e49887502986fde041e90cff2
     targets:
       - ubuntu
     membership: runtime
@@ -5021,9 +5021,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.panel.notifications
     upstream:
-      version: 7.1.1+git20261128.d50b45f
-      source: https://github.com/elementary/wingpanel-indicator-notifications/archive/d50b45fbb864e55501eabe65af793313ae4d8d4b.tar.gz
-      sha256: 13ff7c68fb85cd1be7755759531e3137d9cd08418492039786c53f39d5a6abbe
+      version: 7.1.1+git20260827.ec79297
+      source: https://github.com/elementary/wingpanel-indicator-notifications/archive/ec792973247144362d41db5bf7f0e95deb7e0e58.tar.gz
+      sha256: ee654ae850737f220ea03199f85bcb373ccbcbcc45db77cab19e05aaee3e9951
     targets:
       - ubuntu
     membership: runtime
@@ -5035,9 +5035,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.panel.power
     upstream:
-      version: 8.0.2+git20261128.7fa58e0
-      source: https://github.com/elementary/wingpanel-indicator-power/archive/7fa58e05fa26afb6074d579abbd47c1f2910115c.tar.gz
-      sha256: da4694f8fd45805503f1a26e5c3d2921617eeedbf00132672b07541a642929ac
+      version: 8.0.2+git20260830.f8baf7a
+      source: https://github.com/elementary/wingpanel-indicator-power/archive/f8baf7a1d35d1a18a271dd752acbcbf23657ae8a.tar.gz
+      sha256: 7f5bf978d9c13f356af0003bfe2d41edd569c4c5a22bef057fb0698fbde38cb7
     targets:
       - ubuntu
     membership: runtime
@@ -5049,9 +5049,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.panel.sound
     upstream:
-      version: 8.0.3+git20261128.f0c11d2
-      source: https://github.com/elementary/wingpanel-indicator-sound/archive/f0c11d2145392da64d82b557ea2f1b2029141a73.tar.gz
-      sha256: ba98c399975d1f19aad65afd11bcd8445457187856ee1f0e7a8013cbd4686ce6
+      version: 8.0.3+git20260828.8377fd5
+      source: https://github.com/elementary/wingpanel-indicator-sound/archive/8377fd57b3e1e0d15626a020ff3492d0e63dc9c7.tar.gz
+      sha256: 8601ad656cd46b500d9da022fb64a6f687349a3965690d9421eea904d5865d12
     targets:
       - ubuntu
     membership: runtime
@@ -5077,9 +5077,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.quick-settings
     upstream:
-      version: 1.4.0+git20261203.24a5608
-      source: https://github.com/elementary/quick-settings/archive/24a5608e2eeef71daaa2942f61725fa0811b38e1.tar.gz
-      sha256: b212e930c4ea0e4141465e2db41383a7b1f88c26c14c63c63d3a105b824e5610
+      version: 1.4.0+git20260901.34d4538
+      source: https://github.com/elementary/quick-settings/archive/34d4538176b751dc4fe2266e7cd646d26b927a46.tar.gz
+      sha256: a453382efff635bcb3b5439fab31e3259d4ec8efac814d109f739fddbf72abe7
     targets:
       - ubuntu
     membership: runtime

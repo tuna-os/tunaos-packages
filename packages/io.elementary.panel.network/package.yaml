@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.panel.network
-version: "8.0.1+git20261128.ff0e335"
+version: "8.0.1+git20260828.82cdad0"
 release: tuna1
 summary: Pantheon network indicator
 description: >-
@@ -8,15 +8,19 @@ description: >-
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: LGPL-2.1-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.1 tag
-# builds against libwingpanel-8; the published wingpanel is libwingpanel-9
-# (main 9eda202). Main's newest commit is a translation update. Switch back to
-# a tag when upstream releases one that builds on resolute.
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
+# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
+# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
+# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
+# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
+# back to a tag when upstream releases one that builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-network/archive/ff0e335e7a3cdaed386151d639cd4a1da63f565b.tar.gz
-  sha256: 417c6424db74f3c75e6cc7c9d9024061027b44f358360e343a71c194ab910c65
-  filename: io.elementary.panel.network-8.0.1+git20261128.ff0e335.tar.gz
-  directory: panel-network-ff0e335e7a3cdaed386151d639cd4a1da63f565b
-# Upstream's deb-packaging head, which tracks main. Its changelog names 8.0.1.
+  url: https://github.com/elementary/wingpanel-indicator-network/archive/82cdad09cd8f19adbe0097f8c4de8b4bd8f6b4cd.tar.gz
+  sha256: 57649b7e7857f3c11fd764bf548bbce786ae09beaa2049939145135f3f9e0c85
+  filename: io.elementary.panel.network-8.0.1+git20260828.82cdad0.tar.gz
+  directory: panel-network-82cdad09cd8f19adbe0097f8c4de8b4bd8f6b4cd
+# Upstream's packaging of the same era: the newest deb-packaging commit on or
+# before 2026-09-02. It names libwingpanel-9-dev and 8.0.1.
 sources:
   - url: https://github.com/elementary/wingpanel-indicator-network/archive/2d7119ba41fe9b869e9a671f74e1a86060fcd53c.tar.gz
     sha256: da3d65599dcc6612990ef407d0431d5a9e3457dbe060a58fde94143aafe8f0ce
@@ -30,13 +34,13 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.panel.network-deb-packaging-2d7119ba41fe.tar.gz
-      snapshot: {base: "8.0.1", commit: ff0e335e7a3cdaed386151d639cd4a1da63f565b, date: "20261128"}
+      snapshot: {base: "8.0.1", commit: 82cdad09cd8f19adbe0097f8c4de8b4bd8f6b4cd, date: "20260828"}
 files:
   common:
     - usr/share/doc/io.elementary.panel.network/copyright
 verify:
   install_name: io.elementary.panel.network
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.network)" = 8.0.1+git20261128.ff0e335+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.network)" = 8.0.1+git20260828.82cdad0+tuna1
     && dpkg -L io.elementary.panel.network | grep -q -F '/usr/share/doc/io.elementary.panel.network'
 targets: [ubuntu]

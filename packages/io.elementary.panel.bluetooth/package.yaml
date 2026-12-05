@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.panel.bluetooth
-version: "8.0.0+git20261128.77bce23"
+version: "8.0.0+git20260822.daedfc2"
 release: tuna1
 summary: Pantheon bluetooth indicator
 description: >-
@@ -8,15 +8,19 @@ description: >-
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: LGPL-2.1-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.0 tag
-# builds against libwingpanel-8; the published wingpanel is libwingpanel-9
-# (main 9eda202). Main's newest commit is a translation update. Switch back to
-# a tag when upstream releases one that builds on resolute.
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
+# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
+# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
+# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
+# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
+# back to a tag when upstream releases one that builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/77bce233ec3153e96702780011d6f3df648b11af.tar.gz
-  sha256: cc6a1213ca8c51fb0d3c154b08bb9461fdccf8b84862a3892d0d56c965012933
-  filename: io.elementary.panel.bluetooth-8.0.0+git20261128.77bce23.tar.gz
-  directory: panel-bluetooth-77bce233ec3153e96702780011d6f3df648b11af
-# Upstream's deb-packaging head, which tracks main. Its changelog names 8.0.0.
+  url: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/daedfc2df36eb2476b3570a79cec12096425c156.tar.gz
+  sha256: aa6625c5ddf7204909932d2327efa2c20df580ea6d7c536348804dad93053cd5
+  filename: io.elementary.panel.bluetooth-8.0.0+git20260822.daedfc2.tar.gz
+  directory: panel-bluetooth-daedfc2df36eb2476b3570a79cec12096425c156
+# Upstream's packaging of the same era: the newest deb-packaging commit on or
+# before 2026-09-02. It names libwingpanel-9-dev and 8.0.0.
 sources:
   - url: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/52178a837cc07123fdc77a0b992dcdb3f7bb973c.tar.gz
     sha256: eff588db6118eea75dbfd1446bfdf5dde5a7a28499801911d37ba11b510c4bb3
@@ -30,13 +34,13 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.panel.bluetooth-deb-packaging-52178a837cc0.tar.gz
-      snapshot: {base: "8.0.0", commit: 77bce233ec3153e96702780011d6f3df648b11af, date: "20261128"}
+      snapshot: {base: "8.0.0", commit: daedfc2df36eb2476b3570a79cec12096425c156, date: "20260822"}
 files:
   common:
     - usr/share/doc/io.elementary.panel.bluetooth/copyright
 verify:
   install_name: io.elementary.panel.bluetooth
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.bluetooth)" = 8.0.0+git20261128.77bce23+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.bluetooth)" = 8.0.0+git20260822.daedfc2+tuna1
     && dpkg -L io.elementary.panel.bluetooth | grep -q -F '/usr/share/doc/io.elementary.panel.bluetooth'
 targets: [ubuntu]

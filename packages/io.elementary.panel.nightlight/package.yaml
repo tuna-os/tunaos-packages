@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.panel.nightlight
-version: "2.1.3+git20261128.5456351"
+version: "2.1.3+git20260822.f226c2e"
 release: tuna1
 summary: Pantheon nightlight indicator
 description: >-
@@ -8,15 +8,19 @@ description: >-
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: GPL-2.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 2.1.3 tag
-# builds against libwingpanel-8; the published wingpanel is libwingpanel-9
-# (main 9eda202). Main's newest commit is a translation update. Switch back to
-# a tag when upstream releases one that builds on resolute.
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
+# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
+# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
+# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
+# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
+# back to a tag when upstream releases one that builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-nightlight/archive/5456351eae8f3f97ab0ab9f5a3353969ad4d41a9.tar.gz
-  sha256: 8460033c5466b591fa448087eff6c67a5dd99e410ece2a6967689abb1a09ce75
-  filename: io.elementary.panel.nightlight-2.1.3+git20261128.5456351.tar.gz
-  directory: panel-nightlight-5456351eae8f3f97ab0ab9f5a3353969ad4d41a9
-# Upstream's deb-packaging head, which tracks main. Its changelog names 2.1.3.
+  url: https://github.com/elementary/wingpanel-indicator-nightlight/archive/f226c2e6f7b1a1d39018101e515c61af69260ebd.tar.gz
+  sha256: afed96b8559db6647ebc64fd977a69dfc669b21e49887502986fde041e90cff2
+  filename: io.elementary.panel.nightlight-2.1.3+git20260822.f226c2e.tar.gz
+  directory: panel-nightlight-f226c2e6f7b1a1d39018101e515c61af69260ebd
+# Upstream's packaging of the same era: the newest deb-packaging commit on or
+# before 2026-09-02. It names libwingpanel-9-dev and 2.1.3.
 sources:
   - url: https://github.com/elementary/wingpanel-indicator-nightlight/archive/3381efdc209aca0a25b203076347e381bb0a23ad.tar.gz
     sha256: fff956d8fff950635084faf28dc3e418196988cf34c2ed59e136978cdd1d72f1
@@ -30,13 +34,13 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.panel.nightlight-deb-packaging-3381efdc209a.tar.gz
-      snapshot: {base: "2.1.3", commit: 5456351eae8f3f97ab0ab9f5a3353969ad4d41a9, date: "20261128"}
+      snapshot: {base: "2.1.3", commit: f226c2e6f7b1a1d39018101e515c61af69260ebd, date: "20260822"}
 files:
   common:
     - usr/share/doc/io.elementary.panel.nightlight/copyright
 verify:
   install_name: io.elementary.panel.nightlight
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.nightlight)" = 2.1.3+git20261128.5456351+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.nightlight)" = 2.1.3+git20260822.f226c2e+tuna1
     && dpkg -L io.elementary.panel.nightlight | grep -q -F '/usr/share/doc/io.elementary.panel.nightlight'
 targets: [ubuntu]

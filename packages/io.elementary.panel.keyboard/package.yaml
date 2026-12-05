@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.panel.keyboard
-version: "2.4.2+git20261128.234bab6"
+version: "2.4.2+git20260629.a1c6bed"
 release: tuna1
 summary: Pantheon keyboard indicator
 description: >-
@@ -8,15 +8,19 @@ description: >-
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 2.4.2 tag
-# builds against libwingpanel-8; the published wingpanel is libwingpanel-9
-# (main 9eda202). Main's newest commit is a translation update. Switch back to
-# a tag when upstream releases one that builds on resolute.
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
+# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
+# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
+# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
+# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
+# back to a tag when upstream releases one that builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/234bab6665d3d1fb24e01a42f759d0903289cdd3.tar.gz
-  sha256: 865ee8ba7008095e88ec94f7a0ae9a63560cfa6b16b81379046e349faa1b3846
-  filename: io.elementary.panel.keyboard-2.4.2+git20261128.234bab6.tar.gz
-  directory: panel-keyboard-234bab6665d3d1fb24e01a42f759d0903289cdd3
-# Upstream's deb-packaging head, which tracks main. Its changelog names 2.4.2.
+  url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f.tar.gz
+  sha256: b200c155e6bb21de16faeaef4e5b62cd7295b4b2c8c04b31d817d832dea4b70f
+  filename: io.elementary.panel.keyboard-2.4.2+git20260629.a1c6bed.tar.gz
+  directory: panel-keyboard-a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f
+# Upstream's packaging of the same era: the newest deb-packaging commit on or
+# before 2026-09-02. It names libwingpanel-9-dev and 2.4.2.
 sources:
   - url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/c875de1a561e0e864d1d7fdf648c3a9e33ac159b.tar.gz
     sha256: 04c9798417dbc9dc2ee08ef4325261e4dc2eef25c5c0088efdccfe1e61a7ecf0
@@ -30,13 +34,13 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.panel.keyboard-deb-packaging-c875de1a561e.tar.gz
-      snapshot: {base: "2.4.2", commit: 234bab6665d3d1fb24e01a42f759d0903289cdd3, date: "20261128"}
+      snapshot: {base: "2.4.2", commit: a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f, date: "20260629"}
 files:
   common:
     - usr/share/doc/io.elementary.panel.keyboard/copyright
 verify:
   install_name: io.elementary.panel.keyboard
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.keyboard)" = 2.4.2+git20261128.234bab6+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.keyboard)" = 2.4.2+git20260629.a1c6bed+tuna1
     && dpkg -L io.elementary.panel.keyboard | grep -q -F '/usr/share/doc/io.elementary.panel.keyboard'
 targets: [ubuntu]
