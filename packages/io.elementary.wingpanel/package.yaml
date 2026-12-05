@@ -1,0 +1,44 @@
+schema: 1
+name: io.elementary.wingpanel
+version: "8.0.4+git20261128.3011d7d"
+release: tuna1
+summary: Pantheon top panel
+description: >-
+  Wingpanel, the Pantheon top panel, and libwingpanel-9, which the indicators
+  build against.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: LGPL-2.1-or-later
+# Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.4 tag
+# supports mutter 48 at most (libmutter-16); resolute ships mutter 50. Upstream
+# added mutter 50 support on main only (8bc5eeb). Switch back to a tag when
+# upstream releases one that builds on resolute.
+source:
+  url: https://github.com/elementary/wingpanel/archive/3011d7d21664efddb929642eaa5217cc60840431.tar.gz
+  sha256: 8e74effee59fb26e646be1c5c61ce3002697e4b37489590eb542c650df6d8ce8
+  filename: io.elementary.wingpanel-8.0.4+git20261128.3011d7d.tar.gz
+  directory: wingpanel-3011d7d21664efddb929642eaa5217cc60840431
+# Upstream's deb-packaging head, which tracks main. Its changelog still
+# names the last tag, 8.0.4.
+sources:
+  - url: https://github.com/elementary/wingpanel/archive/dae52e0bf46b6cdbd33d117eaf17b16fc184d8f6.tar.gz
+    sha256: 600259edd9423be65e16f6c8fd2c309e83f053521ba6dd32ae19fcde01489eb8
+    filename: io.elementary.wingpanel-deb-packaging-dae52e0bf46b.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.wingpanel-deb-packaging-dae52e0bf46b.tar.gz
+      snapshot: {base: "8.0.4", commit: 3011d7d21664efddb929642eaa5217cc60840431, date: "20261128"}
+files:
+  common:
+    - usr/bin/io.elementary.wingpanel
+verify:
+  install_name: io.elementary.wingpanel
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.wingpanel)" = 8.0.4+git20261128.3011d7d+tuna1
+    && dpkg -L io.elementary.wingpanel | grep -q -F '/usr/bin/io.elementary.wingpanel'
+targets: [ubuntu]
