@@ -1,0 +1,57 @@
+# Qt 6.12.1 qtshadertools for KDE Plasma on wolffish (tunaOS#5355). Wolfi ships only qtbase. Same version as
+# qt6-qtbase (Qt modules use private API and must match it), and Wolfi's install layout.
+package:
+  name: qt6-qtshadertools
+  version: "6.12.1"
+  epoch: 0
+  description: Qt6 shader tools (qsb)
+  copyright:
+    - license: LGPL-3.0-or-later OR GPL-2.0-or-later
+  resources:
+    cpu: 16
+    memory: 16Gi
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - qt6-qtbase-dev
+      - samurai
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.qt.io/official_releases/qt/6.12/${{package.version}}/submodules/qtshadertools-everywhere-src-${{package.version}}.tar.xz
+      expected-sha256: f8c5b9c91eca0927198918c537d1b4d515f96dc9a3b178a88a1ff1d2f85c7877
+
+  - uses: cmake/configure
+    with:
+      opts: -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: qt6-qtshadertools-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - qt6-qtbase-dev
+
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -x /usr/lib/qt6/bin/qsb && test -f /usr/lib/libQt6ShaderTools.so.6
