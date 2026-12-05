@@ -120,6 +120,7 @@ jobs:
 
   publish:
     needs: [plan, build]
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.runner }}
     strategy:
       # Serial: the arches talk to the same bucket and rclone config.

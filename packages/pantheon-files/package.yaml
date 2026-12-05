@@ -1,0 +1,39 @@
+schema: 1
+name: pantheon-files
+version: "7.3.3"
+release: tuna1
+summary: Pantheon file manager
+description: >-
+  Files, the Pantheon file manager, with its core library.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# elementary's release tag 7.3.3. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/files/archive/refs/tags/7.3.3.tar.gz
+  sha256: 4a3f1c531fb595545a8b05691b22d132fb62c3067b835c37905529f1b7ea3471
+  filename: pantheon-files-7.3.3.tar.gz
+  directory: files-7.3.3
+# Upstream's packaging for 7.3.3: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/files/archive/fa826ad7b53e43de50903f791dcb257c91eb530e.tar.gz
+    sha256: a988f955eb1683c12644474a3246e251f9031715f775f1ad3959e5395a27f327
+    filename: pantheon-files-deb-packaging-fa826ad7b53e.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: pantheon-files-deb-packaging-fa826ad7b53e.tar.gz
+files:
+  common:
+    - usr/bin/io.elementary.files
+verify:
+  install_name: pantheon-files
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' pantheon-files)" = 7.3.3+tuna1
+    && dpkg -L pantheon-files | grep -q -F '/usr/bin/io.elementary.files'
+targets: [ubuntu]

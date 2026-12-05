@@ -1,0 +1,87 @@
+# cosmic-greeter: Wolfi has no COSMIC (tunaOS#5354). COSMIC epoch 1.12.0 from pop-os/cosmic-greeter.
+# Build as Alpine (aports community/cosmic-greeter) and Arch do: `cargo fetch --locked` pulls the
+# crates that Cargo.lock pins by checksum, then the build runs --frozen (offline) and the
+# upstream justfile installs.
+package:
+  name: cosmic-greeter
+  version: "1.12.0"
+  epoch: 0
+  description: Login greeter for the COSMIC desktop, on greetd
+  copyright:
+    - license: GPL-3.0-only
+  dependencies:
+    runtime:
+      - cosmic-comp
+      - dbus
+      - greetd
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - clang-22
+      - coreutils
+      - dav1d-dev
+      - findutils
+      - git
+      - just
+      - libinput-dev
+      - libudev-dev
+      - libxkbcommon-dev
+      - linux-pam-dev
+      - llvm-22-dev
+      - pkgconf
+      - rust-${{vars.rust-version}}
+      - systemd-dev
+      - util-linux
+      - wayland-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/pop-os/cosmic-greeter
+      tag: epoch-${{package.version}}
+      expected-commit: d01786a53f82e1f1ad1fa9ca1634f0a4906fd84c
+
+  - name: Fetch crates
+    runs: |
+      # Cargo.lock pins every crate by checksum. The build below runs --frozen (offline).
+      cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      export VERGEN_GIT_SHA=${{package.version}}-d01786a
+      just build-release --frozen
+      just rootdir="${{targets.destdir}}" install
+
+  - runs: |
+      d="${{targets.destdir}}"
+      install -Dm0644 cosmic-greeter.toml "$d"/etc/greetd/cosmic-greeter.toml
+      install -Dm0644 debian/cosmic-greeter.service "$d"/usr/lib/systemd/system/cosmic-greeter.service
+      install -Dm0644 debian/cosmic-greeter-daemon.service "$d"/usr/lib/systemd/system/cosmic-greeter-daemon.service
+      install -Dm0644 cosmic-greeter/cosmic-greeter.pam "$d"/etc/pam.d/cosmic-greeter
+      # cosmic-greeter.service is the display manager (Fedora and tunaos-packages enable it as
+      # display-manager.service; upstream's debian unit leaves that to debconf).
+      printf '\n[Install]\nAlias=display-manager.service\n' >> "$d"/usr/lib/systemd/system/cosmic-greeter.service
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/cosmic-greeter
+        test -x /usr/bin/cosmic-greeter-daemon
+        test -x /usr/bin/cosmic-greeter-start
+        test -f /etc/greetd/cosmic-greeter.toml
+        test -f /etc/pam.d/cosmic-greeter
+        test -f /usr/lib/systemd/system/cosmic-greeter.service
+        test -f /usr/lib/systemd/system/cosmic-greeter-daemon.service

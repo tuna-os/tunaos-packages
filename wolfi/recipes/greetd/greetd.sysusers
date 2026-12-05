@@ -1,0 +1,3 @@
+# The greeter runs as this user (config.toml: user = "greeter").
+u greeter - "greetd greeter" /var/lib/greetd -
+m greeter video

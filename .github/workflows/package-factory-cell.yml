@@ -336,7 +336,7 @@ jobs:
           # deliberately outside OUT_DIR, which is uploaded and published.
           MOCK_CACHE_DIR: ${{ runner.temp }}/mock-cache
           SOURCE_DATE_EPOCH: ${{ steps.identity.outputs.epoch }}
-        run: bash scripts/run-package-factory-cell.sh
+        run: bash scripts/run-cell-with-upstream-retry.sh
       # `chain_deferred` (set by run-package-factory-cell.sh when the chain
       # stopped at its soft deadline) keeps a PARTIAL out of the action
       # cache. An ActionResult recorded for a deferred chain would make every

@@ -1,0 +1,42 @@
+# cosmic-icons: Wolfi has no COSMIC icon theme (tunaOS#5354). COSMIC epoch 1.12.0 from
+# pop-os/cosmic-icons, installed with its justfile as Alpine (aports community/cosmic-icons)
+# does. Arch and Fedora call it cosmic-icon-theme, so the package provides that name too.
+# The theme inherits Pop (pop-icon-theme) and hicolor.
+package:
+  name: cosmic-icons
+  version: "1.12.0"
+  epoch: 0
+  description: Icon theme for the COSMIC desktop
+  copyright:
+    - license: CC-BY-SA-4.0
+  dependencies:
+    provides:
+      - cosmic-icon-theme=${{package.full-version}}
+    runtime:
+      - hicolor-icon-theme
+      - pop-icon-theme
+
+environment:
+  contents:
+    packages:
+      - busybox
+      - findutils
+      - just
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/pop-os/cosmic-icons/archive/refs/tags/epoch-${{package.version}}.tar.gz
+      expected-sha256: 0017b6eecac789496e59f9a4786f2d332ee1f040ba4a71a9116e4be0879f23c4
+
+  - runs: just rootdir="${{targets.destdir}}" install
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        grep -qx 'Name=COSMIC' /usr/share/icons/Cosmic/index.theme
+        test -d /usr/share/icons/Cosmic/scalable
