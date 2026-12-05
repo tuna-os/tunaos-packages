@@ -180,6 +180,13 @@ subpackages:
             mv ${{targets.destdir}}/usr/lib/qt6/plugins/$d ${{targets.subpkgdir}}/usr/lib/qt6/plugins
           done
     test:
+      # Without an environment the test pod has no /bin/sh, and ldd is in posix-libc-utils
+      # ("bwrap: execvp /bin/sh", run 47550310027).
+      environment:
+        contents:
+          packages:
+            - busybox
+            - posix-libc-utils
       pipeline:
         - name: Platform plugins for Wayland and X11 are present
           runs: |
