@@ -31,9 +31,9 @@ outputs:
       debian_tree: pantheon-wayland-1-deb-packaging-818bd71fa336.tar.gz
 files:
   common:
-    - usr/lib/*/libpantheon-wayland-1.so.*
+    - usr/lib/*/libpantheon-wayland.so.1*
 verify:
   install_name: libpantheon-wayland-1
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' libpantheon-wayland-1)" = 1.1.0+tuna1 && ls /usr/lib/*/libpantheon-wayland-1.so.* >/dev/null
+    test "$(dpkg-query -W -f='${Version}' libpantheon-wayland-1)" = 1.1.0+tuna1 && ls /usr/lib/*/libpantheon-wayland.so.1* >/dev/null
 targets: [ubuntu]

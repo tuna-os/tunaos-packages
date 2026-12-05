@@ -5007,9 +5007,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.wingpanel
     upstream:
-      version: 8.0.4+git20261128.3011d7d
-      source: https://github.com/elementary/wingpanel/archive/3011d7d21664efddb929642eaa5217cc60840431.tar.gz
-      sha256: 8e74effee59fb26e646be1c5c61ce3002697e4b37489590eb542c650df6d8ce8
+      version: 8.0.4+git20260902.9eda202
+      source: https://github.com/elementary/wingpanel/archive/9eda202f268adb70e89376063974a3f7895e095c.tar.gz
+      sha256: cd3851828811722b4c02db912cc5ce303b897f15f9423b15dd1d0571e0d34451
     targets:
       - ubuntu
     membership: runtime
