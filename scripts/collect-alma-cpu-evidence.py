@@ -146,7 +146,7 @@ class SameOriginRedirect(urllib.request.HTTPRedirectHandler):
 
 def validate_download_url(url):
     parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme != 'https' or parsed.hostname not in ('repo.almalinux.org', 'kitten.repo.almalinux.org') or parsed.username or parsed.password or parsed.query or parsed.fragment:
+    if parsed.scheme != 'https' or parsed.hostname not in ('repo.almalinux.org', 'vault.almalinux.org', 'kitten.repo.almalinux.org') or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise CollectionError('unapproved-native-url')
 
 
@@ -265,9 +265,22 @@ def repository_url(url):
     # Stable AlmaLinux is accepted only by minor release (10.N). The floating
     # /10/ alias drops the previous minor's NEVRAs on every point release, so it
     # cannot bind a digest-pinned image's installed packages (issue #1027).
-    if not re.fullmatch(r'https://(?:repo\.almalinux\.org/almalinux/10\.[0-9]+|kitten\.repo\.almalinux\.org/10-kitten)/(?:BaseOS|AppStream|CRB)/(?:x86_64_v2|aarch64)/os/', url):
+    # A superseded minor moves to vault.almalinux.org/10.N/ (10.2 did when
+    # 10.3 shipped on 2026-12-05), so that tree binds the same minor.
+    if not re.fullmatch(r'https://(?:repo\.almalinux\.org/almalinux/10\.[0-9]+|vault\.almalinux\.org/10\.[0-9]+|kitten\.repo\.almalinux\.org/10-kitten)/(?:BaseOS|AppStream|CRB)/(?:x86_64_v2|aarch64)/os/', url):
         raise CollectionError('unapproved-native-repository')
     return url
+
+
+def bind_release_repository(release_root, urls):
+    """Return the tree every repository URL is under: the release root, or
+    the vault copy of the same minor once AlmaLinux supersedes it."""
+    vault_root = re.sub(r'^https://repo\.almalinux\.org/almalinux/',
+                        'https://vault.almalinux.org/', release_root)
+    for candidate in dict.fromkeys((release_root, vault_root)):
+        if urls and all(url.startswith(candidate) for url in urls):
+            return candidate
+    raise CollectionError('repository-release-mismatch')
 
 
 def release_repository_root(root):
@@ -606,10 +619,8 @@ def collect(args, cpu):
         native_arch = 'x86_64_v2' if args.baseline == 'x86-64-v2' else 'aarch64'
         if any('/' + native_arch + '/os/' not in repository_url(url) for url in args.repository):
             raise CollectionError('repository-architecture-baseline-mismatch')
-        release_root = release_repository_root(root)
-        observation['nativeReleaseRepository'] = release_root
-        if any(not url.startswith(release_root) for url in args.repository):
-            raise CollectionError('repository-release-mismatch')
+        observation['nativeReleaseRepository'] = bind_release_repository(
+            release_repository_root(root), args.repository)
         repositories = [timed_call(timings, 'input-acquisition', Repository, url,
                                    output / ('repository-' + str(i)), cache_dir)
                         for i, url in enumerate(args.repository)]

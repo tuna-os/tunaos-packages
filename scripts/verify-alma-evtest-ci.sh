@@ -133,7 +133,12 @@ case "$TARGET:$release" in
   alma10:almalinux-release\ 10.[0-9]*)
     minor=${release#almalinux-release }
     [[ $minor =~ ^10\.[0-9]+$ ]] || { echo "Unexpected consumer release: $release" >&2; exit 1; }
-    repository=https://repo.almalinux.org/almalinux/$minor ;;
+    repository=https://repo.almalinux.org/almalinux/$minor
+    # AlmaLinux moves a superseded minor to the vault (10.2 when 10.3
+    # shipped); the collector accepts that tree for the same minor.
+    if ! curl -fsSI --retry 3 "$repository/BaseOS/x86_64_v2/os/repodata/repomd.xml" >/dev/null; then
+      repository=https://vault.almalinux.org/$minor
+    fi ;;
   alma10-kitten:almalinux-kitten-release\ 10.[0-9]*)
     repository=https://kitten.repo.almalinux.org/10-kitten ;;
   *) echo "Unexpected consumer release for $TARGET: $release" >&2; exit 1 ;;
