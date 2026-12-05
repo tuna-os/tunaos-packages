@@ -173,7 +173,7 @@ jobs:
 
   publish:
     needs: [plan, build]
-    if: inputs.verify_run_id == ''
+    if: inputs.verify_run_id == '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     strategy:
       # Serial, not parallel: the iterations sync against the same bucket

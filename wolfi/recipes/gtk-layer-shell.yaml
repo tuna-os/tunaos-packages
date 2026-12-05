@@ -1,0 +1,56 @@
+# gtk-layer-shell: Wolfi lacks it. GTK3 support for the wlr-layer-shell protocol. On Wayland the
+# XFCE panel, desktop, notifications and session dialogs need it, and so does gtkgreet.
+# Version follows tuna-os/brussels elements/xfce-linux/gtk-layer-shell.bst.
+package:
+  name: gtk-layer-shell
+  version: "0.10.1"
+  epoch: 0
+  description: Library to create panels and other desktop components for Wayland with GTK3
+  copyright:
+    - license: MIT
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gtk-3-dev
+      - meson
+      - ninja-build
+      - wayland-dev
+      - wayland-protocols-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/wmww/gtk-layer-shell/archive/refs/tags/v${{package.version}}.tar.gz
+      expected-sha256: 88c3a3e0a5300532f3d368d5df64838a87f1fb85273f22d41df0a6b8d0ec59c6
+
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=false -Dvapi=false -Dexamples=false -Dtests=false -Ddocs=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: gtk-layer-shell-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - gtk-3-dev
+        - gtk-layer-shell
+        - wayland-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -e /usr/lib/libgtk-layer-shell.so.0

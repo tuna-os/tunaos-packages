@@ -509,7 +509,7 @@ jobs:
     # red: one failed package must not hold the other built packages hostage,
     # or the chain can never accumulate across legs (#544). cancelled() still
     # aborts -- a torn-down run must not race a fresh one for the bucket.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     strategy:
       # Serial: every cell talks to the same bucket and rclone config.

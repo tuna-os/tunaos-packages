@@ -316,7 +316,7 @@ jobs:
   # !cancelled(): red shards must not strand the built wave (#563).
   publish:
     needs: [plan, band4-x86, band4-arm]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:

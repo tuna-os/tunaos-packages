@@ -1,0 +1,76 @@
+# xfce4-session: Wolfi has no XFCE. The XFCE session manager (and libxfce4session-client, which
+# 4.21's panel, thunar and xfdesktop link). xfwl4 starts it.
+# Version and flags follow tuna-os/brussels elements/xfce-linux/xfce4-session.bst: Wayland only,
+# since X11 session management needs iceauth, which Wolfi lacks, and wolffish's XFCE runs on xfwl4.
+package:
+  name: xfce4-session
+  version: "4.21.2"
+  epoch: 0
+  description: Xfce session manager
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - dbus
+      - xfconf
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gdk-pixbuf-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - gtk-layer-shell-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - libxfce4windowing-dev
+      - meson
+      - ninja-build
+      - polkit-dev
+      - wayland-dev
+      - wayland-protocols-dev
+      - xfce4-dev-tools
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfce4-session/4.21/xfce4-session-${{package.version}}.tar.xz
+      expected-sha256: 1809216cb1c658cba50c56b70bcdc1bd073bd357980a4dc335d442eb559bf18a
+
+  - uses: meson/configure
+    with:
+      opts: >-
+        -Dintrospection=false -Dvala=disabled -Dgtk-doc=false
+        -Dwayland=enabled -Dgtk-layer-shell=enabled -Dx11=disabled -Dpolkit=enabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: xfce4-session-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - libxfce4ui-dev
+        - libxfce4util-dev
+        - wayland-dev
+        - xfce4-session
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfce4-session
+        test -x /usr/bin/xfce4-session-settings
+        test -e /usr/lib/libxfce4session-client-1.so.0

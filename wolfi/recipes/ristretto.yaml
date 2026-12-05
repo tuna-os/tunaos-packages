@@ -1,0 +1,56 @@
+# ristretto: Wolfi has no XFCE. The XFCE image viewer (optional in tunaOS's xfce package list).
+# X11 is off: wolffish's XFCE runs on xfwl4.
+package:
+  name: ristretto
+  version: "0.14.0"
+  epoch: 0
+  description: Image viewer for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - tumbler
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cairo-dev
+      - exo-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - libexif-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - xfce4-dev-tools
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/apps/ristretto/0.14/ristretto-${{package.version}}.tar.xz
+      expected-sha256: 502cf1577de14b38132dc89e56884c5e10f86f6a028d8dde379a8839110fda55
+
+  - uses: meson/configure
+    with:
+      opts: -Dlibx11=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/ristretto
+        test -f /usr/share/applications/org.xfce.ristretto.desktop

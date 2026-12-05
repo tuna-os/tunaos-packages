@@ -1,0 +1,78 @@
+# libxfce4ui: Wolfi has no XFCE. The XFCE widget library and keyboard-shortcut code.
+# Version follows tuna-os/brussels elements/xfce-linux/libxfce4ui.bst (XFCE 4.21).
+# libgtop is off: Wolfi lacks it, and it only feeds the About dialog's system info. No GObject introspection or Vala: nothing on the image consumes them.
+package:
+  name: libxfce4ui
+  version: "4.21.10"
+  epoch: 0
+  description: Widgets library for the Xfce desktop environment
+  copyright:
+    - license: LGPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - libepoxy-dev
+      - libgudev-dev
+      - libice-dev
+      - libsm-dev
+      - libx11-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - wayland-dev
+      - wayland-protocols-dev
+      - xfce4-dev-tools
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/libxfce4ui/4.21/libxfce4ui-${{package.version}}.tar.xz
+      expected-sha256: 335b962a53058e2f560fc84f1bf1e4c4f2f5f88eeccb98900f329c48c469af39
+
+  - uses: meson/configure
+    with:
+      opts: >-
+        -Dintrospection=false -Dvala=disabled -Dgtk-doc=false
+        -Dwayland=enabled -Dx11=enabled -Dsession-management=enabled
+        -Dlibgtop=disabled -Dgudev=enabled -Depoxy=enabled
+        -Dvendor-info=tunaOS
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: libxfce4ui-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - gdk-pixbuf-dev
+        - gtk-3-dev
+        - libice-dev
+        - libsm-dev
+        - libx11-dev
+        - libxfce4ui
+        - libxfce4util-dev
+        - wayland-dev
+        - xfconf-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -e /usr/lib/libxfce4ui-2.so.0
+        test -e /usr/lib/libxfce4kbd-private-3.so.0
+        test -x /usr/bin/xfce4-about

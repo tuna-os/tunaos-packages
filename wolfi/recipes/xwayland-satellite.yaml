@@ -1,0 +1,50 @@
+# xwayland-satellite: Wolfi lacks it. niri has no built-in Xwayland; since 25.08 it starts
+# xwayland-satellite on demand to run X11 apps. Runtime needs the Xwayland binary (xwayland).
+package:
+  name: xwayland-satellite
+  version: "0.8.3"
+  epoch: 0
+  description: Xwayland outside your Wayland compositor
+  copyright:
+    - license: MPL-2.0
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - cargo-auditable
+      - clang
+      - libxcb-dev
+      - libxcursor-dev
+      - rust-${{vars.rust-version}}
+      - systemd-dev
+      - xcb-util-cursor-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/Supreeeme/xwayland-satellite/archive/refs/tags/v${{package.version}}.tar.gz
+      expected-sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
+
+  - name: Fetch crates
+    runs: cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      cargo auditable build --release --frozen --features systemd
+      install -Dm755 target/release/xwayland-satellite -t "${{targets.destdir}}"/usr/bin/
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -x /usr/bin/xwayland-satellite

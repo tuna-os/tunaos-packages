@@ -1,0 +1,65 @@
+# libxfce4windowing: Wolfi has no XFCE. The windowing abstraction (X11 and Wayland) that the XFCE
+# 4.21 panel, session, settings and desktop use to list windows, workspaces and outputs.
+# Version follows tuna-os/brussels elements/xfce-linux/libxfce4windowing.bst. The release tarball
+# carries the wlr-protocols and xfce-wayland-protocols submodules that a git checkout lacks.
+# Wayland only: the X11 backend needs libwnck and libdisplay-info, and wolffish's XFCE runs on xfwl4.
+package:
+  name: libxfce4windowing
+  version: "4.20.7"
+  epoch: 0
+  description: Windowing concept abstraction library for X11 and Wayland
+  copyright:
+    - license: LGPL-2.1-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gdk-pixbuf-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - python3
+      - wayland-dev
+      - wayland-protocols-dev
+      - xfce4-dev-tools
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/libxfce4windowing/4.20/libxfce4windowing-${{package.version}}.tar.bz2
+      expected-sha256: 01320b279648ab5b13263f8d260bc5958be599e1eaac77c4503598dfcf96c8bb
+
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=false -Dvala=disabled -Dgtk-doc=false -Dtests=false -Dwayland=enabled -Dx11=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: libxfce4windowing-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - gtk-3-dev
+        - libxfce4windowing
+        - wayland-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -e /usr/lib/libxfce4windowing-0.so.0
+        test -e /usr/lib/libxfce4windowingui-0.so.0
