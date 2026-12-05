@@ -45,6 +45,8 @@ environment:
       - libxkbcommon-dev
       - libglvnd-dev
       - mesa-dev
+      # libgbm.so (the link -lgbm needs) is in mesa-gbm, not mesa-dev.
+      - mesa-gbm
       - meson
       - ninja-build
       - pixman-dev
