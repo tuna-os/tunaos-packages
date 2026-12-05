@@ -1,0 +1,62 @@
+# exo: Wolfi has no XFCE. The XFCE application library: preferred applications (exo-open), the
+# desktop-file editor, and widgets that thunar, xfce4-settings and xfdesktop link.
+# Version and the release tarball follow tuna-os/brussels elements/xfce-linux/exo.bst: the git tag
+# needs gtk-doc to run xdt-autogen, and the tarball ships configure.
+package:
+  name: exo
+  version: "4.21.0"
+  epoch: 0
+  description: Application library for Xfce
+  copyright:
+    - license: GPL-2.0-or-later AND LGPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - autoconf
+      - automake
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - intltool
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - perl
+      - xfce4-dev-tools
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/exo/4.21/exo-${{package.version}}.tar.bz2
+      expected-sha256: 26f85ca2db3bcf99d8b8af28b0d565b0186ccc3d2ed4a5ba315f6a589b8bc2c9
+
+  - uses: autoconf/configure
+    with:
+      opts: --disable-gtk-doc --disable-static
+
+  - uses: autoconf/make
+
+  - uses: autoconf/make-install
+
+  - uses: strip
+
+subpackages:
+  - name: exo-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - exo
+        - libxfce4ui-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -e /usr/lib/libexo-2.so.0
+        test -x /usr/bin/exo-open
