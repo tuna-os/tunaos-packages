@@ -12125,9 +12125,9 @@ packages:
       gpkg:
         tideforge: packages/tuna-desktop
     upstream:
-      version: 1.0.0~beta.3
-      source: https://github.com/tuna-os/tuna-desktop/archive/refs/tags/v1.0.0-beta.3.tar.gz
-      sha256: 5861959ead54ca434f0e60513a3999f4e1c6464bc14d3454a0eba14b6ee6f9bf
+      version: 1.0.0~beta.4
+      source: https://github.com/tuna-os/tuna-desktop/archive/refs/tags/v1.0.0-beta.4.tar.gz
+      sha256: 596dcc1e5ab57196317c6c625d78b8d15ce78548c9ba531fdf0a14c4e516d9f6
     targets:
       - arch
       - debian
