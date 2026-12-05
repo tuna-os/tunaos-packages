@@ -26,7 +26,7 @@ environment:
       - meson
       - ninja-build
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
       - xfce4-dev-tools
       - xfconf-dev
 
