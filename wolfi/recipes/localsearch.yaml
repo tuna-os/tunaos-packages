@@ -1,0 +1,83 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/localsearch.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: localsearch
+  version: 3.12.0
+  epoch: 1
+  description: Filesystem indexer and metadata extractors for TinySPARQL
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - dbus-dev
+      - exempi-dev
+      - ffmpeg-8.1-dev
+      - giflib-dev
+      - glib-dev
+      - glib-gir
+      - gobject-introspection-dev
+      - icu-dev
+      - libgsf-dev
+      - libseccomp-dev
+      - libxml2-dev
+      - libzip-dev
+      - linux-headers
+      - meson
+      - ninja
+      - poppler-dev
+      - python-3.13
+      - systemd-dev
+      - tinysparql-dev
+      - totem-pl-parser-dev
+      - upower-dev
+      - zlib-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/localsearch/${{vars.series}}/localsearch-${{package.version}}.tar.xz
+      expected-sha256: 4bf45440ce7a899f2eca4d20343d31fc620fa2a3fe53bb929de244305330e930
+
+  # bash_completion stays on: with it off, the 3.12.0 summary references an undefined bash_completion_dir and configure fails.
+  # XMP metadata (exempi) and playlists (totem-pl-parser), from recipes/. Off because Wolfi lacks the library: gexiv2 (raw, exif, iptc, and the jpeg, png, tiff and webp extractors, which include gexiv2 headers unconditionally), libosinfo (iso), libcue (cue), libgxps (xps).
+  # libmediainfo off: libav already covers audio and video. writeback off: its audio-tag writer needs taglib, which Wolfi lacks.
+  - uses: meson/configure
+    with:
+      opts: -Dman=false -Dfunctional_tests=false -Dsandbox_tests=false -Dsystemd_user_services=true -Dsystemd_user_services_dir=/usr/lib/systemd/user -Dminer_fs=true -Dextract=true -Dwriteback=false -Dseccomp=true -Dlandlock=enabled -Dfanotify=enabled -Dbattery_detection=upower -Dcharset_detection=icu -Dxmp=enabled -Draw=disabled -Diso=disabled -Dplaylist=enabled -Dcue=disabled -Dxps=disabled -Dlibav=enabled -Dlibmediainfo=disabled -Dexif=disabled -Dgif=enabled -Dgsf=enabled -Djpeg=disabled -Dpdf=enabled -Dpng=disabled -Dtiff=disabled -Dxml=enabled -Dwebp=disabled -Dzip=enabled -Diptc=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+vars:
+  series: "3.12"
+
+subpackages:
+  - name: localsearch-lang
+    pipeline:
+      - uses: split/locales
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:localsearch '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

@@ -42,6 +42,7 @@ done < <(find staged -name '*.rpm' ! -name '*.src.rpm' -print0)
 # Replace what this wave rebuilt, as utah-packages does: drop the staged
 # debug packages and every seed package a staged build supersedes. The
 # image then carries one current build per package (select-current-rpms.py).
+python3 scripts/hold-back-breaking-builds.py --repo repo --staged staged --held held
 python3 scripts/select-current-rpms.py prune --repo repo --staged staged
 # No foreign eviction in the ORAS lane; retain the verified accumulated tree.
 bash scripts/publish-rpm-wave.sh --staged staged --repo repo --subdir build-chain

@@ -1,0 +1,42 @@
+schema: 1
+name: maya-calendar
+version: "8.0.2+git20261203.ddad824"
+release: tuna1
+summary: Pantheon calendar
+description: >-
+  Calendar, a default dock launcher.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# Snapshot of elementary's main (owner decision, tunaOS#5433): The 8.0.2 tag
+# needs libchamplain-0.12, which resolute removed; main no longer does. #
+# Switch back to a tag when upstream releases one that builds on resolute.
+source:
+  url: https://github.com/elementary/calendar/archive/ddad82448624e8846e19a44320962c535e7a55f1.tar.gz
+  sha256: 68d29393c8cd50c383e26469cdc84f4b846dee9b14cc3f766fb0cdc5610fb804
+  filename: maya-calendar-8.0.2+git20261203.ddad824.tar.gz
+  directory: calendar-ddad82448624e8846e19a44320962c535e7a55f1
+# Upstream's deb-packaging head, which tracks main. Its changelog still
+# names the last tag, 8.0.2.
+sources:
+  - url: https://github.com/elementary/calendar/archive/46f4df3f0c2d31e4c933522d44235d8d2c78daba.tar.gz
+    sha256: 98c5ed4333d68bbb7329cb3878c7da364f6b73c09a4d8fbf288b19d791f1ff77
+    filename: maya-calendar-deb-packaging-46f4df3f0c2d.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: maya-calendar-deb-packaging-46f4df3f0c2d.tar.gz
+      snapshot: {base: "8.0.2", commit: ddad82448624e8846e19a44320962c535e7a55f1, date: "20261203"}
+files:
+  common:
+    - usr/bin/io.elementary.calendar
+verify:
+  install_name: maya-calendar
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' maya-calendar)" = 8.0.2+git20261203.ddad824+tuna1
+    && dpkg -L maya-calendar | grep -q -F '/usr/bin/io.elementary.calendar'
+targets: [ubuntu]

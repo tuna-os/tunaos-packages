@@ -1,0 +1,140 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/mutter.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: mutter
+  version: "51.1"
+  epoch: 1
+  description: Wayland display server and window manager behind GNOME Shell
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    # clutter, cogl and mtk live in /usr/lib/mutter-51, where melange does not look for libraries
+    # to provide; gnome-shell links them and depends on these names.
+    provides:
+      - so:libmutter-clutter-51.so.0=0
+      - so:libmutter-cogl-51.so.0=0
+      - so:libmutter-mtk-51.so.0=0
+    runtime:
+      - gnome-settings-daemon
+      - gsettings-desktop-schemas
+      # libinput's device quirks (/usr/share/libinput). Without them libinput logs "failed to find
+      # data files" and handles touchpads and tablets without their fixes.
+      - libinput-libs
+      - xkeyboard-config
+      - xwayland
+
+environment:
+  contents:
+    packages:
+      - at-spi2-core-dev
+      - build-base
+      - busybox
+      - cairo-dev
+      - colord-dev
+      - fribidi-dev
+      - gettext
+      - glib-dev
+      - glib-gir
+      - gnome-desktop-dev
+      - gnome-settings-daemon-dev
+      - gobject-introspection-dev
+      - graphene-dev
+      - gsettings-desktop-schemas-dev
+      - gtk-4-dev
+      - harfbuzz-dev
+      - json-glib-dev
+      - lcms2-dev
+      - libcanberra-dev
+      - libdisplay-info-dev
+      - libdrm-dev
+      - libei-dev
+      - libgudev-dev
+      - libice-dev
+      - libinput-dev
+      - libsm-dev
+      - libwacom-dev
+      - libx11-dev
+      - libxau-dev
+      - libxcb-dev
+      - libxcomposite-dev
+      - libxcursor-dev
+      - libxcvt
+      - libxdamage-dev
+      - libxext-dev
+      - libxfixes-dev
+      - libxi-dev
+      - libxinerama-dev
+      - libxkbcommon-dev
+      - libxkbfile-dev
+      - libxrandr-dev
+      - libxtst-dev
+      - mesa-dev
+      - meson
+      - ninja
+      - pango-dev
+      - pipewire-dev
+      - pixman-dev
+      - python-3.13
+      - startup-notification-dev
+      - systemd-dev
+      - wayland-dev
+      - wayland-protocols-dev
+      - xkeyboard-config-dev
+      - xwayland
+      - xwayland-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/mutter/${{vars.series}}/mutter-${{package.version}}.tar.xz
+      expected-sha256: 0d311d87901dbcb94518fb89304febe30852ce5d8a4befa9f87e85c68eceefde
+
+  # The man pages are built unconditionally and need rst2man (docutils).
+  - runs: sed -i "/subdir('doc\/man')/d" meson.build
+
+  # profiler off: needs sysprof, which is not shipped
+  # devkit off: the Mutter Development Kit is a developer tool, not part of the session
+  # bash_completion off: needs register-python-argcomplete for a developer CLI
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=true -Dremote_desktop=true -Dxwayland=true -Dlibwacom=true -Dsound_player=true -Dstartup_notification=true -Dprofiler=false -Ddevkit=disabled -Dbash_completion=false -Ddocs=false -Dtests=disabled -Dcogl_tests=false -Dclutter_tests=false -Dmutter_tests=false -Dinstalled_tests=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+vars:
+  series: "51"
+
+subpackages:
+  - name: mutter-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - mutter
+
+  - name: mutter-lang
+    pipeline:
+      - uses: split/locales
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:mutter '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

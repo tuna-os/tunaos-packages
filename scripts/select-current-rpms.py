@@ -130,31 +130,48 @@ def open_metadata(path: pathlib.Path):
 
 
 def read_primary(path: pathlib.Path):
-    """(name, arch, (epoch, version, release), href) for each package."""
+    """(name, arch, (epoch, version, release), href, build time) per package."""
     with open_metadata(path) as stream:
         for _, element in ET.iterparse(stream):
             if element.tag != COMMON + 'package':
                 continue
             version = element.find(COMMON + 'version')
+            built = element.find(COMMON + 'time')
             yield (element.findtext(COMMON + 'name'), element.findtext(COMMON + 'arch'),
                    (version.get('epoch') or '0', version.get('ver'), version.get('rel')),
-                   element.find(COMMON + 'location').get('href'))
+                   element.find(COMMON + 'location').get('href'),
+                   int(built.get('build') or 0) if built is not None else 0)
             element.clear()
+
+
+def later(left, right) -> bool:
+    """Whether build (evr, built) is the current one over (evr, built).
+
+    The newest BUILD wins, and version order only breaks a tie. The prefix
+    held 1.fc43 builds from the old Rawhide root beside their 1.bfin1
+    rebuilds in the right root; rpm orders fc43 above bfin1, so a version
+    rule kept the wrong-root build (ffmpeg-free-8.1.2-12.1.fc43 needs
+    GLIBC_2.44, which Hummingbird's glibc 2.43 lacks).
+    """
+    (left_evr, left_built), (right_evr, right_built) = left, right
+    if left_built != right_built:
+        return left_built > right_built
+    return evrcmp(left_evr, right_evr) > 0
 
 
 def newest(packages):
     best = {}
-    for name, arch, evr, href in packages:
+    for name, arch, evr, href, built in packages:
         if arch == 'src' or is_debug(name):
             continue
         key = (name, arch)
-        if key not in best or evrcmp(evr, best[key][0]) > 0:
-            best[key] = (evr, href)
+        if key not in best or later((evr, built), best[key][:2]):
+            best[key] = (evr, built, href)
     return best
 
 
 def select(primary: pathlib.Path) -> list[str]:
-    return sorted(href for _, href in newest(read_primary(primary)).values())
+    return sorted(entry[2] for entry in newest(read_primary(primary)).values())
 
 
 def repo_primary(repo: pathlib.Path) -> pathlib.Path:
@@ -179,22 +196,27 @@ def staged_headers(staged: pathlib.Path):
 
 
 def prune(repo: pathlib.Path, staged: pathlib.Path) -> tuple[int, int]:
-    """Drop staged debug packages and tree packages a staged build supersedes."""
-    wave = {}
+    """Drop staged debug packages; keep one current build per tree package.
+
+    A staged build replaces every tree build of its (name, arch), whatever
+    the versions say -- the wave is what the factory builds now (utah's
+    "replace what built"). Among the rest of the tree, the newest build of
+    each (name, arch) stays, so leftovers of an earlier publication go too.
+    """
+    wave = set()
     dropped_staged = 0
-    for name, arch, evr, package in staged_headers(staged):
+    for name, arch, _evr, package in staged_headers(staged):
         if is_debug(name):
             package.unlink()
             dropped_staged += 1
             continue
-        key = (name, arch)
-        if key not in wave or evrcmp(evr, wave[key]) > 0:
-            wave[key] = evr
+        wave.add((name, arch))
+    tree = list(read_primary(repo_primary(repo)))
+    keep = {entry[2] for key, entry in newest(tree).items() if key not in wave}
     dropped_tree = 0
-    for name, arch, evr, href in read_primary(repo_primary(repo)):
+    for _name, _arch, _evr, href, _built in tree:
         target = repo / href
-        superseded = (name, arch) in wave and evrcmp(evr, wave[(name, arch)]) < 0
-        if (superseded or is_debug(name)) and target.is_file():
+        if href not in keep and target.is_file():
             target.unlink()
             dropped_tree += 1
     return dropped_staged, dropped_tree

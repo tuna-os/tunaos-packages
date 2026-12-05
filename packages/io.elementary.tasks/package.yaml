@@ -1,0 +1,42 @@
+schema: 1
+name: io.elementary.tasks
+version: "6.3.3+git20261203.629fc1b"
+release: tuna1
+summary: Pantheon tasks
+description: >-
+  Tasks, a default dock launcher.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# Snapshot of elementary's main (owner decision, tunaOS#5433): The 6.3.3 tag
+# needs libchamplain-0.12, which resolute removed; main no longer does. #
+# Switch back to a tag when upstream releases one that builds on resolute.
+source:
+  url: https://github.com/elementary/tasks/archive/629fc1b0faa4eea0646520e906fd76bfe4fb0bcf.tar.gz
+  sha256: 8680f66d6aa4527e53564b7a4a2b291610e50aa8d9b54dd6e3b364a0b20f1258
+  filename: io.elementary.tasks-6.3.3+git20261203.629fc1b.tar.gz
+  directory: tasks-629fc1b0faa4eea0646520e906fd76bfe4fb0bcf
+# Upstream's deb-packaging head, which tracks main. Its changelog still
+# names the last tag, 6.3.3.
+sources:
+  - url: https://github.com/elementary/tasks/archive/9077e36c4ad9328b2220ee89b8a034f272cc8569.tar.gz
+    sha256: 0c065fcc315c00efd94799f82d57f2ca41bf422741e97364da801fed0eb4cc18
+    filename: io.elementary.tasks-deb-packaging-9077e36c4ad9.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.tasks-deb-packaging-9077e36c4ad9.tar.gz
+      snapshot: {base: "6.3.3", commit: 629fc1b0faa4eea0646520e906fd76bfe4fb0bcf, date: "20261203"}
+files:
+  common:
+    - usr/bin/io.elementary.tasks
+verify:
+  install_name: io.elementary.tasks
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.tasks)" = 6.3.3+git20261203.629fc1b+tuna1
+    && dpkg -L io.elementary.tasks | grep -q -F '/usr/bin/io.elementary.tasks'
+targets: [ubuntu]

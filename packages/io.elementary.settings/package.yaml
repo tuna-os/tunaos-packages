@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.settings
+version: "8.0.3"
+release: tuna1
+summary: Pantheon system settings
+description: >-
+  io.elementary.settings (Switchboard) and libswitchboard-3, the plug interface that the settings plugs build against.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: LGPL-2.1-or-later
+# elementary's release tag 8.0.3. GitHub archives can be regenerated: the
+# SHA-256 binds the bytes this recipe admitted.
+source:
+  url: https://github.com/elementary/switchboard/archive/refs/tags/8.0.3.tar.gz
+  sha256: cc41024b918cfcd0bd89b3c72e079ff12804cebefbaf34d5adb84191531ee7d1
+  filename: io.elementary.settings-8.0.3.tar.gz
+  directory: settings-8.0.3
+# Upstream's own Debian packaging for 8.0.3: the newest deb-packaging
+# commit whose changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/switchboard/archive/6967002019d8ab55cf5e7142a097549fe9381660.tar.gz
+    sha256: 97df6291b464099172f892af15f2da407119e747672f5a05e607472b091e6ddc
+    filename: io.elementary.settings-deb-packaging-6967002019d8.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (quilt)"
+      debian_tree: io.elementary.settings-deb-packaging-6967002019d8.tar.gz
+files:
+  common:
+    - usr/bin/io.elementary.settings
+verify:
+  install_name: io.elementary.settings
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings)" = 8.0.3-0tuna1 && test -x /usr/bin/io.elementary.settings
+targets: [ubuntu]

@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.notifications
+version: "8.1.2"
+release: tuna1
+summary: Pantheon notification server
+description: >-
+  The Pantheon notification server and bubbles.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# elementary's release tag 8.1.2. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/notifications/archive/refs/tags/8.1.2.tar.gz
+  sha256: 8d837736ba545e51e2bf4694020c5c7d948fead98d55835d2bfc9d82cffadd59
+  filename: io.elementary.notifications-8.1.2.tar.gz
+  directory: notifications-8.1.2
+# Upstream's packaging for 8.1.2: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/notifications/archive/a381ca0248a3de46bcc91d6e7cabb436f385a666.tar.gz
+    sha256: a899298ef49766927ae3e732e036607ac64a3e8ca7c09345c237055b4b662eee
+    filename: io.elementary.notifications-deb-packaging-a381ca0248a3.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.notifications-deb-packaging-a381ca0248a3.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.notifications/copyright
+verify:
+  install_name: io.elementary.notifications
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.notifications)" = 8.1.2+tuna1
+    && dpkg -L io.elementary.notifications | grep -q -F 'io.elementary.notifications'
+targets: [ubuntu]
