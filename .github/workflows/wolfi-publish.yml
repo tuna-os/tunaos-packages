@@ -1,6 +1,7 @@
 name: Wolfi repository publish
 
-# Builds every wolfi/ recipe and pushes the apk repository to
+# Publishes the packages that main's own Wolfi recipes run built and tested, and pushes the
+# apk repository to
 # ghcr.io/tuna-os/tunaos-packages:wolfi-x86_64 as a COPY-compatible OCI image, with oras
 # (scripts/oras_distribution.py, the transport the RPM families use). Never R2.
 #
@@ -21,6 +22,7 @@ permissions:
   contents: read
   packages: write
   id-token: write
+  actions: read
 
 jobs:
   publish:
@@ -33,17 +35,51 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Install tools and free runner disk
-        # The kernel's build tree with BTF debug info is over 20 GB.
+          fetch-depth: 0
+      - name: Install tools
+        run: python3 -m pip install --quiet pyyaml
+      # Not a rebuild: the kernel alone takes about three hours on a hosted runner (run
+      # 47040056100), and every recipe together does not fit this job. A green push run of
+      # wolfi-recipes.yml built and tested every package (each main run starts from the one
+      # before), so this publishes those bytes, signed again with this run's key. The run must be
+      # the newest green push run on main. Its commit, not HEAD, is what is published, and the
+      # completeness check reads that commit's recipes: main moves several times an hour while
+      # the desktop recipes land, so a run for HEAD exactly is rarely finished. A recipe with no
+      # package stops the publish.
+      - name: Take the packages main's run built for this commit
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
-          python3 -m pip install --quiet pyyaml
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-            /opt/hostedtoolcache/CodeQL /usr/share/swift
-          sudo docker image prune -af >/dev/null
-      - name: Build every recipe
+          set -euo pipefail
+          read -r run_id built < <(gh run list -R "$REPO" -w wolfi-recipes.yml -b main -e push -s success -L 1 --json databaseId,headSha -q '.[]|"\(.databaseId) \(.headSha)"')
+          [[ -n ${run_id:-} ]] || { echo "::error::no green wolfi-recipes.yml push run on main"; exit 1; }
+          git merge-base --is-ancestor "$built" "$SHA" || { echo "::error::$built is not on main"; exit 1; }
+          echo "Run $run_id built $built (main HEAD is $SHA)"
+          # The recipes of the commit that was built, for the completeness check below.
+          rm -rf wolfi/recipes
+          git archive "$built" wolfi/recipes | tar -x
+          gh run download "$run_id" -R "$REPO" -n wolfi-packages-x86_64 -D "$RUNNER_TEMP/main"
+          mkdir -p wolfi/packages
+          cp -a "$RUNNER_TEMP/main/packages/x86_64" wolfi/packages/
+          python3 - <<'PY'
+          import pathlib, sys, yaml
+          have = {p.name for p in pathlib.Path('wolfi/packages/x86_64').glob('*.apk')}
+          missing = []
+          for r in sorted(pathlib.Path('wolfi/recipes').glob('*.yaml')):
+              pkg = yaml.safe_load(r.read_text())['package']
+              apk = f"{pkg['name']}-{pkg['version']}-r{pkg.get('epoch', 0)}.apk"
+              if apk not in have:
+                  missing.append(apk)
+          if missing:
+              sys.exit('recipes with no package in the run: ' + ' '.join(missing))
+          print(f'{len(have)} packages, every recipe present')
+          PY
+          echo "Publishing the packages of run $run_id, built from $built" >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign with this run's key
         env:
           CONTAINER: docker
-        run: wolfi/scripts/build.sh --all
+        run: wolfi/scripts/build.sh --resign
       - uses: $/.github/actions/install-oras
       - uses: sigstore/cosign-installer@v4.1.4
       - name: Push and sign the repository image

@@ -21,8 +21,11 @@ def workflow() -> dict:
 
 def test_verify_only_skips_build_and_publish():
     jobs = workflow()["jobs"]
-    for name in ("build", "publish"):
-        assert jobs[name]["if"] == "inputs.verify_run_id == ''", name
+    assert jobs["build"]["if"] == "inputs.verify_run_id == ''"
+    # publish also carries the default-branch term (#1174).
+    assert jobs["publish"]["if"] == (
+        "inputs.verify_run_id == '' && github.ref == 'refs/heads/main'"
+    )
 
 
 def test_verify_runs_after_a_publish_or_for_an_earlier_run():

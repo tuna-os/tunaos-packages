@@ -5,10 +5,18 @@ package:
   version: "2.62.2"
   # Replaces Wolfi's at-spi2-core 2.62.2 (epoch 0), which deletes the systemd user units;
   # gnome-shell activates at-spi-dbus-bus.service.
-  epoch: 1
+  epoch: 2
   description: Protocol definitions and daemon for D-Bus at-spi
   copyright:
     - license: LGPL-2.1-or-later
+  dependencies:
+    runtime:
+      # Atspi-2.0.typelib includes DBus-1.0, and Wolfi ships DBus-1.0.typelib only in
+      # gobject-introspection-dev. Without it gnome-shell (GDM's greeter on wolffish:tuna) stopped
+      # at "Requiring Atspi, version 2.0: Typelib file for namespace 'DBus', version '1.0' not
+      # found" (tunaOS#5476). The typelib cannot move into a package of ours: it would conflict
+      # with gobject-introspection-dev wherever both are installed.
+      - gobject-introspection-dev
 
 environment:
   contents:
@@ -91,3 +99,7 @@ test:
           if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
         done
         [ $bad = 0 ]
+    - name: the Atspi typelib's DBus dependency is installed with it
+      runs: |
+        test -f /usr/lib/girepository-1.0/Atspi-2.0.typelib
+        test -f /usr/lib/girepository-1.0/DBus-1.0.typelib

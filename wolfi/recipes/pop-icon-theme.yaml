@@ -1,0 +1,57 @@
+# pop-icon-theme: Wolfi has no Pop icon theme. The COSMIC icon theme (cosmic-icons) inherits
+# Pop, and tunaos.toml installs it with COSMIC (tunaOS#5354). Version as Alpine
+# (aports testing/pop-icon-theme). The cursors split into pop-cursor-theme, as Alpine does.
+package:
+  name: pop-icon-theme
+  version: "3.5.1"
+  epoch: 0
+  description: System76 Pop icon theme
+  copyright:
+    - license: CC-BY-SA-4.0
+  dependencies:
+    runtime:
+      - hicolor-icon-theme
+
+environment:
+  contents:
+    packages:
+      - busybox
+      - meson
+      - ninja-build
+      - python3
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/pop-os/icon-theme/archive/refs/tags/v${{package.version}}.tar.gz
+      expected-sha256: 92e73f252e5e9c8a1124623a7d421410ef43c798a4a992955e6eb4f666f5c8a0
+
+  - uses: meson/configure
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+subpackages:
+  - name: pop-cursor-theme
+    description: System76 Pop cursor theme
+    pipeline:
+      - runs: |
+          mkdir -p "${{targets.subpkgdir}}"/usr/share/icons/Pop
+          mv "${{targets.destdir}}"/usr/share/icons/Pop/cursors "${{targets.subpkgdir}}"/usr/share/icons/Pop/
+    test:
+      environment:
+        contents:
+          packages:
+            - busybox
+      pipeline:
+        - runs: test -d /usr/share/icons/Pop/cursors
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -f /usr/share/icons/Pop/index.theme

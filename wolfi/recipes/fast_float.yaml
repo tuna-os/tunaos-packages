@@ -1,0 +1,51 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/fast_float.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: fast_float
+  version: 8.3.3
+  epoch: 0
+  description: Fast implementation of the C++ from_chars functions for float and double types
+  copyright:
+    - license: Apache-2.0 OR MIT OR BSL-1.0
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - ninja
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/fastfloat/fast_float/archive/v${{package.version}}/fast_float-${{package.version}}.tar.gz
+      expected-sha256: 4dd695f051893c8218faf2ed9871fa4a4990aa6aee2d3190ed7bfa2e83092245
+
+  # Tests would fetch doctest and supplemental test files over the network.
+  - uses: cmake/configure
+    with:
+      opts: -DFASTFLOAT_TEST=OFF -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:fast_float '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

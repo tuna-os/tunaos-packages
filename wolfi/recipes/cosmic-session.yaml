@@ -1,0 +1,63 @@
+# cosmic-session: Wolfi has no COSMIC (tunaOS#5354). COSMIC epoch 1.12.0 from pop-os/cosmic-session.
+# Build as Alpine (aports community/cosmic-session) and Arch do: `cargo fetch --locked` pulls the
+# crates that Cargo.lock pins by checksum, then the build runs --frozen (offline) and the
+# upstream justfile installs.
+package:
+  name: cosmic-session
+  version: "1.12.0"
+  epoch: 0
+  description: Session manager for the COSMIC desktop
+  copyright:
+    - license: GPL-3.0-only
+  dependencies:
+    runtime:
+      - dbus
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - coreutils
+      - findutils
+      - git
+      - just
+      - pkgconf
+      - rust-${{vars.rust-version}}
+      - util-linux
+      - wayland-protocols
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/pop-os/cosmic-session
+      tag: epoch-${{package.version}}
+      expected-commit: 3eaaa04844de1f5d8b1327471fd6fa8dd6cc3444
+
+  - name: Fetch crates
+    runs: |
+      # Cargo.lock pins every crate by checksum. The build below runs --frozen (offline).
+      cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      export VERGEN_GIT_SHA=${{package.version}}-3eaaa04
+      just orca=/usr/bin/orca build-release --frozen
+      just rootdir="${{targets.destdir}}" install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/cosmic-session
+        test -x /usr/bin/start-cosmic
+        test -f /usr/share/wayland-sessions/cosmic.desktop

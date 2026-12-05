@@ -1,0 +1,58 @@
+# cosmic-randr: Wolfi has no COSMIC (tunaOS#5354). COSMIC epoch 1.12.0 from pop-os/cosmic-randr.
+# Build as Alpine (aports community/cosmic-randr) and Arch do: `cargo fetch --locked` pulls the
+# crates that Cargo.lock pins by checksum, then the build runs --frozen (offline) and the
+# upstream justfile installs.
+package:
+  name: cosmic-randr
+  version: "1.12.0"
+  epoch: 0
+  description: Display configuration tool for the COSMIC compositor
+  copyright:
+    - license: MPL-2.0
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - coreutils
+      - findutils
+      - git
+      - just
+      - pkgconf
+      - rust-${{vars.rust-version}}
+      - util-linux
+      - wayland-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/pop-os/cosmic-randr
+      tag: epoch-${{package.version}}
+      expected-commit: 51d8089a5d3c32470a54621ede580e499cd1e93e
+
+  - name: Fetch crates
+    runs: |
+      # Cargo.lock pins every crate by checksum. The build below runs --frozen (offline).
+      cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      export VERGEN_GIT_SHA=${{package.version}}-51d8089
+      just build-release --frozen
+      just rootdir="${{targets.destdir}}" install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        cosmic-randr --help >/dev/null

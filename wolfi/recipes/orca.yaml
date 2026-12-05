@@ -1,0 +1,89 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/orca.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block, and py3-dasbus named by its recipe
+# name in the build environment.
+# Orca, GNOME's screen reader: Settings' Accessibility > Screen Reader, and Super+Alt+S, started
+# orca.service, which was not there. It speaks through speech-dispatcher and espeak-ng and reads
+# applications through pyatspi. Braille (brltty, liblouis) is not built: neither is in Wolfi, and
+# speech is what a person turning the screen reader on gets first. MathCAT needs cargo at build.
+package:
+  name: orca
+  version: "51.1"
+  epoch: 0
+  description: Screen reader for individuals who are blind or visually impaired
+  copyright:
+    - license: LGPL-2.1-or-later
+  dependencies:
+    runtime:
+      - at-spi2-core
+      - gtk-3
+      - py3.13-dasbus
+      - py3.13-gobject3
+      - py3.13-psutil
+      - py3.13-pyatspi
+      - python-3.13
+      - speech-dispatcher
+
+environment:
+  contents:
+    packages:
+      - at-spi2-core-dev
+      - build-base
+      - busybox
+      - gettext
+      - glib-gir
+      - gobject-introspection-dev
+      - gtk-3
+      - itstool
+      - meson
+      - ninja
+      - pkgconf
+      # py3-dasbus by its recipe name: order.py orders by package names, not provides, so
+      # py3.13-dasbus alone let orca build before py3-dasbus.
+      - py3-dasbus
+      - py3.13-gobject3
+      - py3.13-gobject3-dev
+      - pyatspi
+      - python-3.13
+      - speech-dispatcher
+      - systemd-dev
+
+vars:
+  series: "51"
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/orca/${{vars.series}}/orca-${{package.version}}.tar.xz
+      expected-sha256: 22829394474e9fde7fdd46b03a98c9a98eb595106b21fb71afdbe2f82436077b
+
+  - uses: meson/configure
+    with:
+      opts: -Dmathcat=false -Dspiel=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+subpackages:
+  - name: orca-lang
+    pipeline:
+      - uses: split/locales
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:orca '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]
