@@ -1,0 +1,155 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/bluez.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: epoch 3, above Wolfi's current one, a test block.
+# Wolfi's bluez, with systemd. Wolfi builds it --disable-systemd: no bluetooth.service and no
+# org.bluez D-Bus activation file, so nothing could start bluetoothd - not bluetooth.target, not
+# the bus - and the desktop had no Bluetooth (Intel's AX201, common in PCs, has it). Wolfi's test
+# blocks are dropped (their pipelines are Wolfi CI's); the rest is Wolfi's recipe as it is.
+# Generated from https://git.alpinelinux.org/aports/plain/main/bluez/APKBUILD
+package:
+  name: bluez
+  version: "5.88"
+  # Replaces Wolfi's bluez 5.88 (epoch 0), whose recipe Wolfi's index carries before GitHub does:
+  # see the header.
+  epoch: 3
+  description: Tools for the Bluetooth protocol stack
+  copyright:
+    - license: GPL-2.0 AND LGPL-2.1 AND BSD-2-Clause AND MIT
+  resources:
+    cpu: "1"
+    memory: 5Gi
+  test-resources:
+    cpu: "1"
+    memory: 1Gi
+
+vars:
+  python-version: "3.13"
+
+environment:
+  # libical 4.x split the versit/vCard (vobject) API into a separate
+  # libicalvcal library; bluez obexd needs it linked explicitly since
+  # pkg-config libical no longer pulls it in (PKG_CHECK_MODULES ICAL).
+  environment:
+    ICAL_CFLAGS: "-I/usr/include"
+    ICAL_LIBS: "-lical -licalvcal"
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - dbus
+      - dbus-dev
+      - ell-dev
+      - glib-dev
+      - glibc-2.44-dev
+      - icu-dev
+      - json-c-dev
+      - libical-dev
+      - linux-headers
+      - pkgconf-dev
+      - py${{vars.python-version}}-docutils-bin
+      - py${{vars.python-version}}-pygments-bin
+      - python-${{vars.python-version}}
+      - readline-dev
+      - systemd-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/bluez/bluez
+      tag: ${{package.version}}
+      expected-commit: 34b6f8e0e998728ce9e8e64e280d9d390c511804
+
+  - uses: autoconf/configure
+    with:
+      opts: |
+        --enable-systemd \
+        --with-systemdsystemunitdir=/usr/lib/systemd/system \
+        --with-systemduserunitdir=/usr/lib/systemd/user \
+        --enable-external-ell \
+        --enable-library \
+        --enable-deprecated \
+        --enable-hid2hci \
+        --enable-mesh \
+        --enable-sixaxis \
+        --with-dbusconfdir=/usr/share
+
+  - uses: autoconf/make
+
+  - runs: |
+      make DESTDIR="${{targets.destdir}}" install install-pluginLTLIBRARIES
+      install -Dm755 test/simple-agent "${{targets.destdir}}"/usr/bin/bluez-simple-agent
+      install -Dm755 tools/btmgmt -t "${{targets.destdir}}"/usr/bin/
+      # gatttool, deprecated since 5.x, is gone in 5.88 (attrib/ removed): bluetoothctl's gatt
+      # menu does what it did.
+
+      install -Dm644 obexd/src/org.bluez.obex.service \
+        "${{targets.destdir}}"/usr/share/dbus-1/services/org.bluez.obex.service
+
+      # Upstream b1fd409 makes /etc/bluetooth 0755 in the unit too (pulling the patch in needs
+      # autoreconf): with the directory 0755 and the unit's 0555, systemd warns at every start.
+      # Fixes: https://github.com/wolfi-dev/os/issues/31026
+      chmod 0755 "${{targets.destdir}}"/etc/bluetooth
+      sed -i 's/^ConfigurationDirectoryMode=0555$/ConfigurationDirectoryMode=0755/' \
+        "${{targets.destdir}}"/usr/lib/systemd/system/bluetooth.service
+      grep -qx 'ConfigurationDirectoryMode=0755' "${{targets.destdir}}"/usr/lib/systemd/system/bluetooth.service
+
+  - name: remove libtool .la files
+    runs: find "${{targets.destdir}}" -name '*.la' -delete
+
+  - uses: strip
+
+subpackages:
+  - name: bluez-dbg
+    pipeline:
+      - uses: split/debug
+  - name: bluez-doc
+    pipeline:
+      - uses: split/manpages
+    description: bluez manpages
+  - name: bluez-btmgmt
+    pipeline:
+      - runs: |
+          mkdir -p ${{targets.subpkgdir}}/usr/bin
+          mv ${{targets.destdir}}/usr/bin/btmgmt ${{targets.subpkgdir}}/usr/bin
+  - name: bluez-btmon
+    pipeline:
+      - runs: |
+          mkdir -p ${{targets.subpkgdir}}/usr/bin
+          mv ${{targets.destdir}}/usr/bin/btmon ${{targets.subpkgdir}}/usr/bin
+  - name: bluez-cups
+    pipeline:
+      - runs: |
+          mkdir -p ${{targets.subpkgdir}}/usr/lib
+          mv ${{targets.destdir}}/usr/lib/cups ${{targets.subpkgdir}}/usr/lib
+  - name: bluez-meshctl
+    pipeline:
+      - runs: |
+          mkdir -p ${{targets.subpkgdir}}/usr/bin
+          mv ${{targets.destdir}}/usr/bin/meshctl ${{targets.subpkgdir}}/usr/bin
+  - name: bluez-dev
+    pipeline:
+      - uses: split/dev
+    description: bluez dev
+update:
+  enabled: true
+  github:
+    identifier: bluez/bluez
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:bluez '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

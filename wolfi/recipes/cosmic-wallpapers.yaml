@@ -1,0 +1,35 @@
+# cosmic-wallpapers: Wolfi has none (tunaOS#5354). COSMIC epoch 1.12.0 from
+# pop-os/cosmic-wallpapers. The images are Git LFS objects, which a git checkout leaves as
+# pointers, so this fetches the release archive: GitHub includes the LFS files in it.
+package:
+  name: cosmic-wallpapers
+  version: "1.12.0"
+  epoch: 0
+  description: Wallpapers for the COSMIC desktop
+  copyright:
+    - license: CC-BY-SA-4.0
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/pop-os/cosmic-wallpapers/archive/refs/tags/epoch-${{package.version}}.tar.gz
+      expected-sha256: 3d871f1561ed9e1f2239c770a3aefb1c5399eaf2afcb6a7faf756c2f8cf3ea69
+
+  - runs: make install prefix=/usr DESTDIR="${{targets.destdir}}"
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        # A real JPEG, not an LFS pointer.
+        f=/usr/share/backgrounds/cosmic/A_stormy_stellar_nursery_esa_379309.jpg
+        test "$(stat -c %s "$f")" -gt 1000000

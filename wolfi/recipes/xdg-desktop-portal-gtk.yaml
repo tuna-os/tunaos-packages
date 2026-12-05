@@ -1,0 +1,65 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/xdg-desktop-portal-gtk.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: xdg-desktop-portal-gtk
+  version: 1.15.3
+  epoch: 0
+  description: GTK implementation of xdg-desktop-portal
+  copyright:
+    - license: LGPL-2.1-or-later
+  dependencies:
+    runtime:
+      - gsettings-desktop-schemas
+      - xdg-desktop-portal
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - dbus-dev
+      - fontconfig-dev
+      - gettext
+      - glib-dev
+      - gsettings-desktop-schemas-dev
+      - gtk-3-dev
+      - meson
+      - ninja
+      - xdg-desktop-portal
+      - xdg-desktop-portal-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/flatpak/xdg-desktop-portal-gtk/releases/download/${{package.version}}/xdg-desktop-portal-gtk-${{package.version}}.tar.xz
+      expected-sha256: 47a3743d2419a8601e691db37e85bb5fac5ae4b26842177065cd5f22ada23b37
+
+  # wallpaper off: it needs gnome-desktop-3 (our gnome-desktop builds without the legacy GTK3 library); xdg-desktop-portal-gnome serves the Wallpaper portal.
+  - uses: meson/configure
+    with:
+      opts: -Dwallpaper=disabled -Dsettings=enabled -Dappchooser=enabled -Dlockdown=enabled -Ddbus-service-dir=/usr/share/dbus-1/services -Dsystemd-user-unit-dir=/usr/lib/systemd/user
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:xdg-desktop-portal-gtk '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

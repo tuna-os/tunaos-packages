@@ -1,0 +1,95 @@
+# cosmic-comp: Wolfi has no COSMIC (tunaOS#5354). COSMIC epoch 1.12.0 from pop-os/cosmic-comp.
+# Build as Alpine (aports community/cosmic-comp) and Arch do: `cargo fetch --locked` pulls the
+# crates that Cargo.lock pins by checksum, then the build runs --frozen (offline) and the
+# upstream justfile installs.
+#
+# cosmic-comp's libdisplay-info-sys 0.3 accepts libdisplay-info < 0.4 only, and the GNOME stack
+# ships 0.4 (mutter). So this recipe builds libdisplay-info 0.3.0 as a static library inside
+# the build tree and links it in; nothing of it is installed.
+package:
+  name: cosmic-comp
+  version: "1.12.0"
+  epoch: 0
+  description: Wayland compositor for the COSMIC desktop
+  copyright:
+    - license: GPL-3.0-only
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - coreutils
+      - findutils
+      - fontconfig-dev
+      - freetype-dev
+      - git
+      - hwdata-dev
+      - hwdata-pnp
+      - just
+      - libdrm-dev
+      - libglvnd-dev
+      - libinput-dev
+      - libseat-dev
+      - libudev-dev
+      - libxkbcommon-dev
+      - mesa-dev
+      - mesa-gbm
+      - meson
+      - ninja-build
+      - pixman-dev
+      - pkgconf
+      - python3
+      - rust-${{vars.rust-version}}
+      - systemd-dev
+      - util-linux
+      - wayland-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/pop-os/cosmic-comp
+      tag: epoch-${{package.version}}
+      expected-commit: 0681eaf68324d2afd8cac175d1e10a22b7d34cdf
+
+  - name: libdisplay-info 0.3.0 (static, build tree only)
+    uses: git-checkout
+    with:
+      repository: https://gitlab.freedesktop.org/emersion/libdisplay-info.git
+      tag: 0.3.0
+      expected-commit: 47a5590e9c4eb35d67651b8c05a55f1a48259329
+      destination: libdisplay-info
+
+  - runs: |
+      cd libdisplay-info
+      meson setup build --prefix="$PWD/../.di" --libdir=lib --default-library=static --buildtype=release
+      meson compile -C build
+      meson install -C build
+
+  - name: Fetch crates
+    runs: |
+      # Cargo.lock pins every crate by checksum. The build below runs --frozen (offline).
+      cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      export VERGEN_GIT_SHA=${{package.version}}-0681eaf
+      export PKG_CONFIG_PATH="$PWD/.di/lib/pkgconfig"
+      just build-release --frozen
+      just rootdir="${{targets.destdir}}" install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/cosmic-comp
+        test -f /usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/defaults
