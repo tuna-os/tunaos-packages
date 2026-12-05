@@ -775,9 +775,94 @@
         }
       },
       "measured_at": "2026-11-30T17:14:50+00:00"
+    },
+    {
+      "counts": {
+        "debian/amd64": {
+          "built": 6,
+          "needed": 51
+        },
+        "debian/arm64": {
+          "built": 6,
+          "needed": 51
+        },
+        "el10/aarch64": {
+          "built": 44,
+          "needed": 100
+        },
+        "el10/x86_64": {
+          "built": 117,
+          "needed": 27
+        },
+        "eln/aarch64": {
+          "built": 2,
+          "needed": 36
+        },
+        "eln/x86_64": {
+          "built": 2,
+          "needed": 36
+        },
+        "fedora/x86_64": {
+          "built": 4,
+          "needed": 0
+        },
+        "gentoo/amd64": {
+          "built": 1,
+          "needed": 0
+        },
+        "hummingbird/aarch64": {
+          "built": 617,
+          "needed": 64
+        },
+        "hummingbird/x86_64": {
+          "built": 639,
+          "needed": 42
+        },
+        "noble/amd64": {
+          "built": 2,
+          "needed": 0
+        },
+        "noble/arm64": {
+          "built": 2,
+          "needed": 0
+        },
+        "opensuse-tumbleweed/aarch64": {
+          "built": 11,
+          "needed": 9
+        },
+        "opensuse-tumbleweed/x86_64": {
+          "built": 11,
+          "needed": 9
+        },
+        "rawhide/aarch64": {
+          "built": 1,
+          "needed": 0
+        },
+        "rawhide/x86_64": {
+          "built": 1,
+          "needed": 0
+        },
+        "trixie/amd64": {
+          "built": 1,
+          "needed": 0
+        },
+        "trixie/arm64": {
+          "built": 1,
+          "needed": 0
+        },
+        "ubuntu/amd64": {
+          "built": 6,
+          "needed": 51
+        },
+        "ubuntu/arm64": {
+          "built": 6,
+          "needed": 51
+        }
+      },
+      "measured_at": "2026-12-03T05:51:32+00:00"
     }
   ],
-  "measured_at": "2026-12-03T05:51:32+00:00",
+  "measured_at": "2026-12-05T14:35:49+00:00",
   "reproducibility": {
     "by_coordinate": {
       "tideforge/pkg.tar.zst/x86_64": {
@@ -3101,15 +3186,26 @@
           "cosmic-panel",
           "cosmic-randr",
           "cpptrace-devel",
+          "elementary-default-settings",
+          "gala",
+          "io.elementary.bluetooth-daemon",
+          "io.elementary.settings",
+          "io.elementary.settings-daemon",
+          "io.elementary.stylesheet",
+          "io.elementary.tasks",
+          "io.elementary.terminal",
+          "maya-calendar",
+          "pantheon-files",
+          "pantheon-photos",
           "pop-icon-theme",
           "tuna-desktop"
         ],
-        "catalog_entries": 57,
+        "catalog_entries": 68,
         "indexes": [
           {
             "baseurl": "https://repo.tunaos.org/tideforge/ubuntu/",
-            "package_names": 17,
-            "packages_gz_sha256": "b6542c2e4bee20d13f94a354e4e04f061499e3a6064c1706c27b56275ab422b9"
+            "package_names": 62,
+            "packages_gz_sha256": "ad5b7533847b26e898028af550ddaece79faa92dacb92c6d0c14ec32ffdec2d8"
           }
         ],
         "needed": [
@@ -3172,15 +3268,26 @@
           "cosmic-panel",
           "cosmic-randr",
           "cpptrace-devel",
+          "elementary-default-settings",
+          "gala",
+          "io.elementary.bluetooth-daemon",
+          "io.elementary.settings",
+          "io.elementary.settings-daemon",
+          "io.elementary.stylesheet",
+          "io.elementary.tasks",
+          "io.elementary.terminal",
+          "maya-calendar",
+          "pantheon-files",
+          "pantheon-photos",
           "pop-icon-theme",
           "tuna-desktop"
         ],
-        "catalog_entries": 57,
+        "catalog_entries": 68,
         "indexes": [
           {
             "baseurl": "https://repo.tunaos.org/tideforge/ubuntu/",
-            "package_names": 17,
-            "packages_gz_sha256": "b6542c2e4bee20d13f94a354e4e04f061499e3a6064c1706c27b56275ab422b9"
+            "package_names": 62,
+            "packages_gz_sha256": "ad5b7533847b26e898028af550ddaece79faa92dacb92c6d0c14ec32ffdec2d8"
           }
         ],
         "needed": [
@@ -3250,7 +3357,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 47
+          "days": 50
         }
       },
       "debian/arm64": {
@@ -3262,7 +3369,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 47
+          "days": 50
         }
       },
       "el10/aarch64": {
@@ -3274,7 +3381,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 47
+          "days": 50
         }
       },
       "el10/x86_64": {
@@ -3286,7 +3393,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "eln/aarch64": {
@@ -3298,7 +3405,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "eln/x86_64": {
@@ -3310,7 +3417,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "fedora/x86_64": {
@@ -3322,7 +3429,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 47
+          "days": 50
         }
       },
       "gentoo/amd64": {
@@ -3334,31 +3441,31 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "hummingbird/aarch64": {
         "built_delta": 0,
-        "needed_delta": 4,
+        "needed_delta": 0,
         "new": false,
         "newly_built": [],
         "regressed": [],
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "hummingbird/x86_64": {
         "built_delta": 0,
-        "needed_delta": 4,
+        "needed_delta": 0,
         "new": false,
         "newly_built": [],
         "regressed": [],
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "noble/amd64": {
@@ -3370,7 +3477,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "noble/arm64": {
@@ -3382,7 +3489,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "opensuse-tumbleweed/aarch64": {
@@ -3394,7 +3501,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 47
+          "days": 50
         }
       },
       "opensuse-tumbleweed/x86_64": {
@@ -3406,7 +3513,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 47
+          "days": 50
         }
       },
       "rawhide/aarch64": {
@@ -3418,7 +3525,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "rawhide/x86_64": {
@@ -3430,7 +3537,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "trixie/amd64": {
@@ -3442,7 +3549,7 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "trixie/arm64": {
@@ -3454,35 +3561,53 @@
         "retired": [],
         "stalled": {
           "at_least": false,
-          "days": 14
+          "days": 17
         }
       },
       "ubuntu/amd64": {
-        "built_delta": 0,
+        "built_delta": 11,
         "needed_delta": 0,
         "new": false,
-        "newly_built": [],
+        "newly_built": [
+          "elementary-default-settings",
+          "gala",
+          "io.elementary.bluetooth-daemon",
+          "io.elementary.settings",
+          "io.elementary.settings-daemon",
+          "io.elementary.stylesheet",
+          "io.elementary.tasks",
+          "io.elementary.terminal",
+          "maya-calendar",
+          "pantheon-files",
+          "pantheon-photos"
+        ],
         "regressed": [],
         "retired": [],
-        "stalled": {
-          "at_least": false,
-          "days": 47
-        }
+        "stalled": null
       },
       "ubuntu/arm64": {
-        "built_delta": 0,
+        "built_delta": 11,
         "needed_delta": 0,
         "new": false,
-        "newly_built": [],
+        "newly_built": [
+          "elementary-default-settings",
+          "gala",
+          "io.elementary.bluetooth-daemon",
+          "io.elementary.settings",
+          "io.elementary.settings-daemon",
+          "io.elementary.stylesheet",
+          "io.elementary.tasks",
+          "io.elementary.terminal",
+          "maya-calendar",
+          "pantheon-files",
+          "pantheon-photos"
+        ],
         "regressed": [],
         "retired": [],
-        "stalled": {
-          "at_least": false,
-          "days": 47
-        }
+        "stalled": null
       }
     },
-    "since": "2026-11-30T17:14:50+00:00",
+    "since": "2026-12-03T05:51:32+00:00",
     "staleness_days": 2
   },
   "unmeasured_targets": {
