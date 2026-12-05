@@ -30,10 +30,11 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.settings-daemon-deb-packaging-3d5fc2b07520.tar.gz
-      # resolute renamed libgdk-pixbuf2.0-dev to libgdk-pixbuf-2.0-dev.
+      # resolute renamed libgdk-pixbuf2.0-dev, and systemd.pc (data/meson.build)
+      # is in systemd-dev, which no other build dependency pulls in there.
       patches:
-        - path: packages/io.elementary.settings-daemon/patches/0001-build-depend-on-the-renamed-gdk-pixbuf-dev.patch
-          sha256: f42b48642a4b0c65375c1e5ae6121434633bcaa5d1a047e2edc8d03008cb8378
+        - path: packages/io.elementary.settings-daemon/patches/0001-build-depend-on-resolute-package-names.patch
+          sha256: 3091ebb3e685526912f0c2cb15af8e9632325ef1494fd4e22f6dadad5c4fd760
 files:
   common:
     - usr/share/doc/io.elementary.settings-daemon/copyright
