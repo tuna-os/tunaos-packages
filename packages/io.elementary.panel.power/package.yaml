@@ -1,0 +1,42 @@
+schema: 1
+name: io.elementary.panel.power
+version: "8.0.2+git20261128.7fa58e0"
+release: tuna1
+summary: Pantheon power indicator
+description: >-
+  The wingpanel power indicator.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.2 tag
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9
+# (main 9eda202). Main's newest commit is a translation update. Switch back to
+# a tag when upstream releases one that builds on resolute.
+source:
+  url: https://github.com/elementary/wingpanel-indicator-power/archive/7fa58e05fa26afb6074d579abbd47c1f2910115c.tar.gz
+  sha256: da4694f8fd45805503f1a26e5c3d2921617eeedbf00132672b07541a642929ac
+  filename: io.elementary.panel.power-8.0.2+git20261128.7fa58e0.tar.gz
+  directory: panel-power-7fa58e05fa26afb6074d579abbd47c1f2910115c
+# Upstream's deb-packaging head, which tracks main. Its changelog names 8.0.2.
+sources:
+  - url: https://github.com/elementary/wingpanel-indicator-power/archive/156e8d87750980d2cbcba873e2a90ff2807c25e1.tar.gz
+    sha256: 4aaac94de7ef2071d2e722d27c6c6a3d7e95878591eb0d28837b02305ab24db9
+    filename: io.elementary.panel.power-deb-packaging-156e8d877509.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.panel.power-deb-packaging-156e8d877509.tar.gz
+      snapshot: {base: "8.0.2", commit: 7fa58e05fa26afb6074d579abbd47c1f2910115c, date: "20261128"}
+files:
+  common:
+    - usr/share/doc/io.elementary.panel.power/copyright
+verify:
+  install_name: io.elementary.panel.power
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.power)" = 8.0.2+git20261128.7fa58e0+tuna1
+    && dpkg -L io.elementary.panel.power | grep -q -F '/usr/share/doc/io.elementary.panel.power'
+targets: [ubuntu]

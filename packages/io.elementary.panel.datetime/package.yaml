@@ -1,0 +1,42 @@
+schema: 1
+name: io.elementary.panel.datetime
+version: "2.4.2+git20261128.d3351cc"
+release: tuna1
+summary: Pantheon datetime indicator
+description: >-
+  The wingpanel datetime indicator.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# Snapshot of elementary's main (owner decision, tunaOS#5433): the 2.4.2 tag
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9
+# (main 9eda202). Main's newest commit is a translation update. Switch back to
+# a tag when upstream releases one that builds on resolute.
+source:
+  url: https://github.com/elementary/wingpanel-indicator-datetime/archive/d3351cc382c960ac71cc876149fcba583fd37d38.tar.gz
+  sha256: 97bd1b15ab4f29444a4ec683b8d90f7ae39de47ede60b808185ea35a7ca63d48
+  filename: io.elementary.panel.datetime-2.4.2+git20261128.d3351cc.tar.gz
+  directory: panel-datetime-d3351cc382c960ac71cc876149fcba583fd37d38
+# Upstream's deb-packaging head, which tracks main. Its changelog names 2.4.2.
+sources:
+  - url: https://github.com/elementary/wingpanel-indicator-datetime/archive/31d7aebc890e5f2b3cb2c55dc0b557873ab25e79.tar.gz
+    sha256: e00423207f98c4620a5d05a6ca232925312fc0e74e2e4a79ed1169a3272fa89c
+    filename: io.elementary.panel.datetime-deb-packaging-31d7aebc890e.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.panel.datetime-deb-packaging-31d7aebc890e.tar.gz
+      snapshot: {base: "2.4.2", commit: d3351cc382c960ac71cc876149fcba583fd37d38, date: "20261128"}
+files:
+  common:
+    - usr/share/doc/io.elementary.panel.datetime/copyright
+verify:
+  install_name: io.elementary.panel.datetime
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.datetime)" = 2.4.2+git20261128.d3351cc+tuna1
+    && dpkg -L io.elementary.panel.datetime | grep -q -F '/usr/share/doc/io.elementary.panel.datetime'
+targets: [ubuntu]

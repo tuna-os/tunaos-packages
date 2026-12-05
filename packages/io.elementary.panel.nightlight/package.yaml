@@ -1,0 +1,42 @@
+schema: 1
+name: io.elementary.panel.nightlight
+version: "2.1.3+git20261128.5456351"
+release: tuna1
+summary: Pantheon nightlight indicator
+description: >-
+  The wingpanel nightlight indicator.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-2.0-or-later
+# Snapshot of elementary's main (owner decision, tunaOS#5433): the 2.1.3 tag
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9
+# (main 9eda202). Main's newest commit is a translation update. Switch back to
+# a tag when upstream releases one that builds on resolute.
+source:
+  url: https://github.com/elementary/wingpanel-indicator-nightlight/archive/5456351eae8f3f97ab0ab9f5a3353969ad4d41a9.tar.gz
+  sha256: 8460033c5466b591fa448087eff6c67a5dd99e410ece2a6967689abb1a09ce75
+  filename: io.elementary.panel.nightlight-2.1.3+git20261128.5456351.tar.gz
+  directory: panel-nightlight-5456351eae8f3f97ab0ab9f5a3353969ad4d41a9
+# Upstream's deb-packaging head, which tracks main. Its changelog names 2.1.3.
+sources:
+  - url: https://github.com/elementary/wingpanel-indicator-nightlight/archive/3381efdc209aca0a25b203076347e381bb0a23ad.tar.gz
+    sha256: fff956d8fff950635084faf28dc3e418196988cf34c2ed59e136978cdd1d72f1
+    filename: io.elementary.panel.nightlight-deb-packaging-3381efdc209a.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.panel.nightlight-deb-packaging-3381efdc209a.tar.gz
+      snapshot: {base: "2.1.3", commit: 5456351eae8f3f97ab0ab9f5a3353969ad4d41a9, date: "20261128"}
+files:
+  common:
+    - usr/share/doc/io.elementary.panel.nightlight/copyright
+verify:
+  install_name: io.elementary.panel.nightlight
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.nightlight)" = 2.1.3+git20261128.5456351+tuna1
+    && dpkg -L io.elementary.panel.nightlight | grep -q -F '/usr/share/doc/io.elementary.panel.nightlight'
+targets: [ubuntu]
