@@ -1,0 +1,51 @@
+# libdmtx: Data Matrix barcodes. kf6-prison requires it (tunaOS#5355). Wolfi does not have it.
+package:
+  name: libdmtx
+  version: "0.7.8"
+  epoch: 0
+  description: Library for reading and writing Data Matrix barcodes
+  copyright:
+    - license: BSD-2-Clause
+
+environment:
+  contents:
+    packages:
+      - autoconf
+      - automake
+      - build-base
+      - busybox
+      - libtool
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/dmtx/libdmtx/archive/refs/tags/v${{package.version}}.tar.gz
+      expected-sha256: 2394bf1d1d693a5a4ca3cfcc1bb28a4d878bdb831ea9ca8f3d5c995d274bdc39
+
+  - runs: ./autogen.sh
+
+  - uses: autoconf/configure
+    with:
+      opts: --disable-static
+
+  - uses: autoconf/make
+
+  - uses: autoconf/make-install
+
+  - uses: strip
+
+subpackages:
+  - name: libdmtx-dev
+    pipeline:
+      - uses: split/dev
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -f /usr/lib/libdmtx.so.0
