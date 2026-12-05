@@ -78,15 +78,21 @@ package without an error.
 builds the changed recipes, every recipe that needs them and the in-repo recipes they build on,
 in order, with a throwaway key. A change to `wolfi/scripts/` or the workflow builds every
 recipe. Until `wolfi-publish.yml` has published a repository, the job starts from the packages
-of main's last green run of the workflow (its `wolfi-packages-x86_64` artifact) and builds
-only the changed recipes and their dependents. `build.sh` signs those seed packages again
-with the run's key (`SEEDED=1`). The RPM, catalog and prose workflows of this repository do not run for `wolfi/`. Then it
+of the newest finished main run of the workflow that left a `wolfi-packages-x86_64` artifact,
+and builds only the changed recipes and their dependents. That run can be green or red. In CI a
+recipe that fails loses only its own packages and the run goes on (`KEEP_GOING=1`), so a red
+run keeps every package that built and passed its test. `build.sh` signs those seed packages again
+with the run's key (`SEEDED=1`). It starts no new recipe after 255 minutes (`BUDGET_MINUTES`), so
+a long run fails before the job timeout and still uploads what it built. The RPM, catalog and prose workflows of this repository do not run for `wolfi/`. Then it
 installs every package it built into `wolfi-base`, so a missing runtime dependency fails the
 check. It publishes nothing.
 
 ## Publish
 
-`.github/workflows/wolfi-publish.yml` builds every recipe and pushes the repository to
+`.github/workflows/wolfi-publish.yml` takes the packages of the newest green push run of
+`Wolfi recipes` on main. It publishes that run's commit, not main's HEAD: main can be ahead, and
+the job summary names the run and the commit. Each recipe at that commit must have a package in
+the run, or the publish stops. It signs the packages again with its own key, and pushes the repository to
 `ghcr.io/tuna-os/tunaos-packages:wolfi-x86_64` as an OCI image, with `oras`. This is the shape of
 [projectbluefin/utah-packages](https://github.com/projectbluefin/utah-packages). The image holds
 the repository under `/repository`, with the public key `tunaos-wolfi.rsa.pub` next to

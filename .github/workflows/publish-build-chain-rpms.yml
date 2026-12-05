@@ -274,6 +274,29 @@ jobs:
       # 2026-10-24, seven weeks after the root moved, because this skip said
       # they existed. The installability checker names them; withholding them
       # here is what makes the wave rebuild them in the right root.
+      # The ORAS lane reads what it serves from its own seed image, not from
+      # the R2 prefix frozen at 2026-11-14: the served-NVR skip, the
+      # installability exceptions and the buildroot's [tunaos-hummingbird]
+      # (mock/hummingbird-ci.cfg) all use it, so legs accumulate.
+      - name: Materialise the cell's ORAS seed image
+        if: steps.verdict.outputs.hit != 'true' && inputs.distribution == 'oras'
+        env:
+          SEEDS: ${{ inputs.oras_seeds }}
+          MATRIX_ID: ${{ matrix.id }}
+          ARCH: ${{ matrix.architecture }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          seed=$(jq -er --arg cell "$MATRIX_ID" '.[$cell] | select(type == "string")' <<< "$SEEDS")
+          [[ "$seed" =~ ^sha256:[a-f0-9]{64}$ ]]
+          pip install -q -r requirements-publish.txt
+          python3 scripts/materialize-consumed-repo.py \
+            --ref "oci://ghcr.io/${OWNER,,}/tunaos-packages@${seed}" \
+            --arch "$ARCH" --out /tmp/tunaos-root --cache-dir /tmp/oci-cache-tunaos
+          {
+            echo "TUNAOS_REPO_DIR=/tmp/tunaos-root"
+            echo "SERVED_INDEX=file:///tmp/tunaos-root/repository/"
+          } >> "$GITHUB_ENV"
       - name: List what the published index already serves
         if: steps.verdict.outputs.hit != 'true'
         env:
@@ -286,13 +309,15 @@ jobs:
           except=()
           if [[ "$TARGET" == hummingbird ]]; then
             pip install -q -r requirements-publish.txt
+            published=()
+            [[ -n "${SERVED_INDEX:-}" ]] && published=(--published-index "$SERVED_INDEX")
             python3 scripts/check-hummingbird-installability.py --arch "$ARCH" \
-              --print-rebuild-names > /tmp/rebuild-names-"${MATRIX_ID}".txt
+              "${published[@]}" --print-rebuild-names > /tmp/rebuild-names-"${MATRIX_ID}".txt
             echo "served but uninstallable, to rebuild: $(wc -l < /tmp/rebuild-names-"${MATRIX_ID}".txt)"
             except=(--except-names /tmp/rebuild-names-"${MATRIX_ID}".txt)
           fi
           python3 scripts/list-served-nvrs.py \
-            "https://repo.tunaos.org/${R2_PATH}/" "${except[@]}" \
+            "${SERVED_INDEX:-https://repo.tunaos.org/${R2_PATH}/}" "${except[@]}" \
             > /tmp/served-nvrs-"${MATRIX_ID}".txt
           echo "served NVRs for ${MATRIX_ID}: $(wc -l < /tmp/served-nvrs-"${MATRIX_ID}".txt)"
       # Hummingbird's mock config resolves utah-shipped BuildRequires (gtk4,
@@ -484,7 +509,7 @@ jobs:
     # red: one failed package must not hold the other built packages hostage,
     # or the chain can never accumulate across legs (#544). cancelled() still
     # aborts -- a torn-down run must not race a fresh one for the bucket.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     strategy:
       # Serial: every cell talks to the same bucket and rclone config.
@@ -527,9 +552,7 @@ jobs:
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
         run: |
           set -euo pipefail
-          echo "%_signature gpg" > ~/.rpmmacros
-          echo "%_gpg_name ${STEPS_IMPORT_GPG_OUTPUTS_KEYID}" >> ~/.rpmmacros
-          echo "%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} %{__plaintext_filename}" >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
           mkdir -p ~/.config/rclone
           umask 077
           cat > ~/.config/rclone/rclone.conf << EOF
@@ -817,7 +840,10 @@ jobs:
   publish-oras:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'oras' }}
-    runs-on: ubuntu-latest
+    # Pinned: the ORAS lane's signing and native verification were written
+    # against rpm 4.18; ubuntu-latest moved to 26.04 / rpm 6.0.1 under it
+    # (run 47061767077). Move deliberately, with a proof run.
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
       contents: read
@@ -890,9 +916,7 @@ jobs:
         env:
           KEY_ID: ${{ steps.key.outputs.keyid }}
         run: |
-          echo '%_signature gpg' > ~/.rpmmacros
-          echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
-          echo '%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u "%{_gpg_name}" -sbo %{__signature_filename} %{__plaintext_filename}' >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "$KEY_ID"
       - name: Publish and verify the immutable ORAS repository
         id: publish
         run: bash scripts/publish-oras-rpm.sh
@@ -916,7 +940,10 @@ jobs:
   bootstrap-oras:
     needs: plan
     if: ${{ needs.plan.result == 'success' && inputs.distribution == 'oras-bootstrap' }}
-    runs-on: ubuntu-latest
+    # Pinned: the ORAS lane's signing and native verification were written
+    # against rpm 4.18; ubuntu-latest moved to 26.04 / rpm 6.0.1 under it
+    # (run 47061767077). Move deliberately, with a proof run.
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
       contents: read
@@ -996,9 +1023,7 @@ jobs:
         env:
           KEY_ID: ${{ steps.key.outputs.keyid }}
         run: |
-          echo '%_signature gpg' > ~/.rpmmacros
-          echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
-          echo '%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u "%{_gpg_name}" -sbo %{__signature_filename} %{__plaintext_filename}' >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "$KEY_ID"
       - name: Bootstrap the signed ORAS seed
         id: bootstrap
         run: bash scripts/bootstrap-oras-rpm-seed.sh

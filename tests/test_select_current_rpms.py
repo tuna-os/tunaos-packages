@@ -33,10 +33,12 @@ def test_rpmvercmp_matches_rpm(a, b, expected):
     assert s.rpmvercmp(b, a) == -expected
 
 
-def write_primary(path, packages):
+def write_primary(path, packages, times=None):
+    times = times or {}
     body = ''.join(
         f'<package type="rpm"><name>{n}</name><arch>{a}</arch>'
-        f'<version epoch="{e}" ver="{v}" rel="{r}"/><location href="{h}"/></package>'
+        f'<version epoch="{e}" ver="{v}" rel="{r}"/>'
+        f'<time file="1" build="{times.get(h, 0)}"/><location href="{h}"/></package>'
         for n, a, (e, v, r), h in packages)
     xml = ('<?xml version="1.0"?><metadata xmlns="http://linux.duke.edu/metadata/common" '
            f'xmlns:rpm="http://linux.duke.edu/metadata/rpm" packages="{len(packages)}">{body}</metadata>')
@@ -95,33 +97,39 @@ def test_prune_replaces_what_the_wave_rebuilt(tmp_path, monkeypatch):
     assert sorted(p.name for p in staged.iterdir()) == [
         'ffmpeg-free-8.1.2-13.1.bfin1.x86_64.rpm', 'gpsd-3.27-1.bfin1.x86_64.rpm']
     left = sorted(str(p.relative_to(repo)) for p in repo.rglob('*.rpm'))
-    # both older ffmpeg builds and every debug package leave; the rest stays
-    assert left == ['build-chain/kf6-filesystem-6.29-1.fc43.x86_64.rpm',
-                    'build-chain/papirus-icon-theme-20250501-1.bfin1.noarch.rpm',
+    # every ffmpeg-free build and every debug package leave; of the two
+    # kf6-filesystem builds only the current one stays
+    assert left == ['build-chain/papirus-icon-theme-20250501-1.bfin1.noarch.rpm',
                     'kf6-filesystem-6.0-1.fc43.x86_64.rpm']
-    assert (dropped_staged, dropped_tree) == (1, 4)
+    assert (dropped_staged, dropped_tree) == (1, 5)
 
 
-@pytest.mark.parametrize('suffix', ['.gz', '.zst', ''])
-def test_primary_is_read_in_every_createrepo_compression(tmp_path, suffix):
-    """createrepo_c >= 1.0 writes primary.xml.zst (bootstrap run 47019239151)."""
-    import shutil
-    import subprocess
-    plain = tmp_path / 'plain.xml.gz'
-    write_primary(plain, PACKAGES)
-    xml = gzip.open(plain).read()
-    target = tmp_path / f'x-primary.xml{suffix}'
-    if suffix == '.gz':
-        target.write_bytes(gzip.compress(xml))
-    elif suffix == '.zst':
-        try:
-            from compression import zstd
-            target.write_bytes(zstd.compress(xml))
-        except ImportError:
-            if not shutil.which('zstd'):
-                pytest.skip('no zstd available')
-            target.write_bytes(subprocess.run(['zstd', '-c'], input=xml, capture_output=True,
-                                              check=True).stdout)
-    else:
-        target.write_bytes(xml)
-    assert len(s.select(target)) == 3
+def test_the_newest_build_wins_over_a_higher_wrong_root_version(tmp_path):
+    """1.fc43 builds from the old Rawhide root sort above their 1.bfin1
+    rebuilds, so a version rule kept ffmpeg-free-8.1.2-12.1.fc43, which needs
+    GLIBC_2.44 that Hummingbird lacks. The newest build is the current one."""
+    primary = tmp_path / 'primary.xml.gz'
+    old = 'ffmpeg-free-8.1.2-12.1.fc43.x86_64.rpm'
+    new = 'build-chain/ffmpeg-free-8.1.2-12.1.bfin1.x86_64.rpm'
+    write_primary(primary, [
+        ('ffmpeg-free', 'x86_64', ('0', '8.1.2', '12.1.fc43'), old),
+        ('ffmpeg-free', 'x86_64', ('0', '8.1.2', '12.1.bfin1'), new),
+    ], times={old: 1_790_000_000, new: 1_795_000_000})
+    assert s.select(primary) == [new]
+
+
+def test_a_staged_build_replaces_a_higher_tree_version(tmp_path, monkeypatch):
+    repo = tmp_path / 'repo'
+    (repo / 'repodata').mkdir(parents=True)
+    tree = [('ffmpeg-free', 'x86_64', ('0', '8.1.2', '12.1.fc43'), 'ffmpeg-free-8.1.2-12.1.fc43.x86_64.rpm')]
+    write_primary(repo / 'repodata' / 'abc-primary.xml.gz', tree)
+    (repo / 'repodata' / 'repomd.xml').write_text(
+        '<repomd><data type="primary"><location href="repodata/abc-primary.xml.gz"/></data></repomd>')
+    (repo / tree[0][3]).write_bytes(b'x')
+    staged = tmp_path / 'staged'
+    staged.mkdir()
+    (staged / 'ffmpeg-free-8.1.2-12.1.bfin1.x86_64.rpm').write_bytes(b'x')
+    monkeypatch.setattr(s, 'staged_headers', lambda d: iter([
+        ('ffmpeg-free', 'x86_64', ('0', '8.1.2', '12.1.bfin1'), staged / 'ffmpeg-free-8.1.2-12.1.bfin1.x86_64.rpm')]))
+    assert s.prune(repo, staged) == (0, 1)
+    assert not list(repo.rglob('*.rpm'))

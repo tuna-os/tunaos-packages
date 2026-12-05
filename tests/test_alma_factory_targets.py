@@ -33,8 +33,8 @@ planner = load_module('alma_factory_planner', 'scripts/plan-package-factory.py')
 publisher = load_module('alma_rpm_publisher', 'scripts/plan-rpm-publish.py')
 FACTORY = yaml.safe_load((ROOT / 'manifests/package-factory.yaml').read_text())
 PINS = {
-    ('alma10', 'x86_64'): '51d5589de16b26f7145a20e2eba45aa2030fa12a2f9782b04fe5a4e8e6dc7912',
-    ('alma10', 'aarch64'): 'f65410c601aa3b514801aecf8d10eeefaa5b6a56248279b96e4085f1861b7d64',
+    ('alma10', 'x86_64'): 'fe654a75366863eecbfaafb176f6cdc99a6157bf1963d856346ad7be21d87333',
+    ('alma10', 'aarch64'): 'b010919b54b90d0de6809a2455c545e4d5bb39a89707d225229a1b382d3ae3d1',
     ('alma10-kitten', 'x86_64'): 'a85da6343aca56df44ae45493a78bda56d4055d6e2d4c950ba81c7e25b25491a',
     ('alma10-kitten', 'aarch64'): 'ea0cc0a1592d6ee73727e9efe5628094d0e4e12a762e26bce966592ad5d1ef6c',
 }

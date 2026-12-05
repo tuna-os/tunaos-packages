@@ -1,0 +1,76 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/tinysparql.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: tinysparql
+  version: 3.12.0
+  epoch: 0
+  description: Low-footprint RDF triple store with a SPARQL 1.1 interface
+  copyright:
+    - license: GPL-2.0-or-later AND LGPL-2.1-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - dbus-dev
+      - glib-dev
+      - glib-gir
+      - gobject-introspection-dev
+      - icu-dev
+      - json-glib-dev
+      - libsoup3-dev
+      - libxml2-dev
+      - meson
+      - ninja
+      - python-3.13
+      - sqlite-dev
+      - systemd-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/tinysparql/${{vars.series}}/tinysparql-${{package.version}}.tar.xz
+      expected-sha256: 40e3e3ae9811ae07a94ac7dfe8259f218679ebb1c9bc98d7ab345b2405926b57
+
+  # stemmer off: libstemmer is not in Wolfi. avahi off: DNS-SD for HTTP endpoints is not needed on the desktop.
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=enabled -Dvapi=disabled -Ddocs=false -Dman=false -Dtests=false -Dstemmer=disabled -Davahi=disabled -Dunicode_support=icu -Dbash_completion=false -Dsystemd_user_services=true
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+vars:
+  series: "3.12"
+
+subpackages:
+  - name: tinysparql-dev
+    pipeline:
+      - uses: split/dev
+
+  - name: tinysparql-lang
+    pipeline:
+      - uses: split/locales
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:tinysparql '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

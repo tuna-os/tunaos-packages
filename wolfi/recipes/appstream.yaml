@@ -1,5 +1,6 @@
 # Derived from Construct (https://github.com/Construct-Linux/os), recipes/appstream.yaml at
-# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block; the tarball comes from
+# snapshot.debian.org.
 package:
   name: appstream
   version: 1.0.6
@@ -31,9 +32,12 @@ environment:
 
 # 1.0.x: 1.1 and later need libfyaml, which Wolfi does not ship; 1.0 parses YAML with libyaml.
 pipeline:
+  # www.freedesktop.org, the upstream release host, failed TLS on 2026-12-03 (expired
+  # certificate). snapshot.debian.org keeps the identical tarball (Debian's .orig.tar.xz,
+  # same sha256) under its SHA-1, permanently.
   - uses: fetch
     with:
-      uri: https://www.freedesktop.org/software/appstream/releases/AppStream-${{package.version}}.tar.xz
+      uri: https://snapshot.debian.org/file/d5c17a1aa59a57eb47b79edfe28ce618954b7c14/appstream_${{package.version}}.orig.tar.xz
       expected-sha256: db4439db6a33de3ca1041473501610844ddf1b72ae23016c05242c681c380b4d
       # The tarball's entries start with ./AppStream-<version>/.
       strip-components: 2

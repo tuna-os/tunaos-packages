@@ -1,0 +1,65 @@
+# cosmic-workspaces: Wolfi has no COSMIC (tunaOS#5354). COSMIC epoch 1.12.0 from pop-os/cosmic-workspaces-epoch.
+# Build as Alpine (aports community/cosmic-workspaces) and Arch do: `cargo fetch --locked` pulls the
+# crates that Cargo.lock pins by checksum, then the build runs --frozen (offline) and the
+# upstream justfile installs.
+# This repository installs with make, not just.
+package:
+  name: cosmic-workspaces
+  version: "1.12.0"
+  epoch: 0
+  description: Workspaces overview for the COSMIC desktop
+  copyright:
+    - license: GPL-3.0-only
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - coreutils
+      - findutils
+      - git
+      - just
+      - libinput-dev
+      - libudev-dev
+      - libxkbcommon-dev
+      - mesa-dev
+      - mesa-gbm
+      - pkgconf
+      - rust-${{vars.rust-version}}
+      - util-linux
+      - wayland-dev
+      - wayland-protocols
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/pop-os/cosmic-workspaces-epoch
+      tag: epoch-${{package.version}}
+      expected-commit: f244ea6da0ce17076579d69a6379071c677f3fa7
+
+  - name: Fetch crates
+    runs: |
+      # Cargo.lock pins every crate by checksum. The build below runs --frozen (offline).
+      cargo fetch --locked
+
+  - runs: |
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      export VERGEN_GIT_SHA=${{package.version}}-f244ea6
+      cargo build --release --frozen --bin cosmic-workspaces
+      make install prefix=/usr DESTDIR="${{targets.destdir}}"
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/cosmic-workspaces

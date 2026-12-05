@@ -1,0 +1,72 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/glib-networking.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: glib-networking
+  version: 2.90.1
+  epoch: 0
+  description: Networking support for GLib (TLS backend and proxy resolvers)
+  copyright:
+    - license: LGPL-2.0-or-later
+  dependencies:
+    runtime:
+      - ca-certificates-bundle
+      - gsettings-desktop-schemas
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - glib-dev
+      - gnutls-dev
+      - gsettings-desktop-schemas-dev
+      - libgcrypt-dev
+      - libproxy-dev
+      - meson
+      - ninja
+      - p11-kit-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/glib-networking/${{vars.series}}/glib-networking-${{package.version}}.tar.xz
+      expected-sha256: ea95636590098355a05e3027579dba1a9a950b05e456b2488ea03d82e4b6c18a
+
+  # GnuTLS is the upstream default backend; OpenSSL would duplicate it. libproxy covers
+  # environment proxies, so the separate environment backend is off.
+  - uses: meson/configure
+    with:
+      opts: -Dgnutls=enabled -Dopenssl=disabled -Dlibproxy=enabled -Dgnome_proxy=enabled -Denvironment_proxy=disabled -Dtests=false -Dinstalled_tests=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+vars:
+  series: "2.90"
+
+subpackages:
+  - name: glib-networking-lang
+    pipeline:
+      - uses: split/locales
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:glib-networking '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]

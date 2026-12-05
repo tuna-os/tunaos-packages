@@ -1,0 +1,76 @@
+# Derived from Construct (https://github.com/Construct-Linux/os), recipes/gnome-bluetooth.yaml at
+# 4e60b54c265620e2fa62dfffbbbc263477f6bcd6, Apache-2.0. See NOTICE. Changed: a test block.
+package:
+  name: gnome-bluetooth
+  version: 47.2
+  epoch: 1
+  description: The GNOME Bluetooth subsystem
+  copyright:
+    - license: GPL-2.0-or-later AND LGPL-2.1-or-later
+  dependencies:
+    runtime:
+      - bluez
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - glib-dev
+      - glib-gir
+      - gobject-introspection-dev
+      - gsound-dev
+      - gtk-4-dev
+      - libadwaita-dev
+      - libnotify-dev
+      - libudev-dev
+      - meson
+      # meson.build probes python3 for dbusmock unconditionally
+      - python3
+      - ninja
+      - upower-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/gnome-bluetooth/${{vars.series}}/gnome-bluetooth-${{package.version}}.tar.xz
+      expected-sha256: 41f20e6d6176b72590af63552b232d83f2fffdd77ecfaa5eaf32c5a4a86fad64
+
+  # gnome-shell loads GnomeBluetooth through gjs, so introspection stays on.
+  # sendto: Settings' Bluetooth panel sends files through bluetooth-sendto and bluez's obexd.
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=true -Dsendto=true -Dgtk_doc=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+vars:
+  series: "47"
+
+subpackages:
+  - name: gnome-bluetooth-dev
+    pipeline:
+      - uses: split/dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - posix-libc-utils
+  pipeline:
+    - name: ships files, and its programs and libraries find their libraries
+      runs: |
+        files=$(awk -v p=P:gnome-bluetooth '/^P:/{on=($0==p)} on&&/^F:/{d=substr($0,3)} on&&/^R:/{print "/" d "/" substr($0,3)}' /lib/apk/db/installed)
+        [ -n "$files" ]
+        bad=0
+        for f in $files; do
+          [ -f "$f" ] && [ ! -L "$f" ] || continue
+          head -c4 "$f" | grep -q ELF || continue
+          if ldd "$f" 2>&1 | grep 'not found'; then echo "unresolved: $f"; bad=1; fi
+        done
+        [ $bad = 0 ]
