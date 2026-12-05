@@ -122,6 +122,7 @@ jobs:
           BUILD_TIER: ${{ github.event.inputs.tier || '' }}
           BUILD_PACKAGES: ${{ github.event.inputs.packages || '' }}
           BUILD_JOBS: ${{ github.event.inputs.jobs || '' }}
+          BUILD_RESULTS_FILE: ${{ github.workspace }}/build-results.jsonl
         run: |
           ARGS=(
             --backend podman
@@ -177,3 +178,12 @@ jobs:
           name: rpm-builds
           path: ${{ env.LOCAL_REPO }}/
           retention-days: 7
+
+      - name: Upload build results
+        uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: build-results
+          path: ${{ github.workspace }}/build-results.jsonl
+          retention-days: 30
+          if-no-files-found: ignore
