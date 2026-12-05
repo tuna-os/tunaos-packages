@@ -627,3 +627,52 @@ def test_collection_cache_hits_still_authenticate_signature_and_bind_bytes(
     if failure == 'restricted-profile':
         assert 'restricted-execution' in result['phaseSeconds']
         assert (tmp_path / 'output/native-elf-1.json').is_file()
+
+
+@pytest.mark.parametrize('arch', ['x86_64_v2', 'aarch64'])
+def test_a_superseded_minor_is_accepted_from_the_vault(arch):
+    """10.2 left repo.almalinux.org when 10.3 shipped; the vault keeps it."""
+    url = f'https://vault.almalinux.org/10.2/BaseOS/{arch}/os/'
+    assert collector.repository_url(url) == url
+    collector.validate_download_url(url + 'repodata/repomd.xml')
+
+
+@pytest.mark.parametrize('url', [
+    'https://vault.almalinux.org/almalinux/10.2/BaseOS/x86_64_v2/os/',
+    'https://vault.almalinux.org/10/BaseOS/x86_64_v2/os/',
+    'https://vault.example/10.2/BaseOS/x86_64_v2/os/',
+    'http://vault.almalinux.org/10.2/BaseOS/x86_64_v2/os/',
+])
+def test_the_vault_is_accepted_only_by_minor_over_https(url):
+    with pytest.raises(collector.CollectionError):
+        collector.repository_url(url)
+
+
+@pytest.mark.parametrize(('urls', 'expected'), [
+    (['https://repo.almalinux.org/almalinux/10.2/BaseOS/x86_64_v2/os/'],
+     'https://repo.almalinux.org/almalinux/10.2/'),
+    (['https://vault.almalinux.org/10.2/BaseOS/x86_64_v2/os/',
+      'https://vault.almalinux.org/10.2/AppStream/x86_64_v2/os/'],
+     'https://vault.almalinux.org/10.2/'),
+])
+def test_repositories_bind_to_the_consumer_minor_or_its_vault(urls, expected):
+    assert collector.bind_release_repository(
+        'https://repo.almalinux.org/almalinux/10.2/', urls) == expected
+
+
+@pytest.mark.parametrize('urls', [
+    ['https://vault.almalinux.org/10.3/BaseOS/x86_64_v2/os/'],
+    ['https://repo.almalinux.org/almalinux/10.2/BaseOS/x86_64_v2/os/',
+     'https://vault.almalinux.org/10.2/AppStream/x86_64_v2/os/'],
+    [],
+])
+def test_a_vault_of_another_minor_or_a_mixed_binding_is_refused(urls):
+    with pytest.raises(collector.CollectionError, match='repository-release-mismatch'):
+        collector.bind_release_repository('https://repo.almalinux.org/almalinux/10.2/', urls)
+
+
+def test_kitten_has_no_vault_alternative():
+    with pytest.raises(collector.CollectionError):
+        collector.bind_release_repository(
+            'https://kitten.repo.almalinux.org/10-kitten/',
+            ['https://vault.almalinux.org/10-kitten/BaseOS/x86_64_v2/os/'])
