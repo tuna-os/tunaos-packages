@@ -53,9 +53,19 @@
         "reproducible": 0,
         "sampled": 1
       }
+    },
+    {
+      "measured_at": "2026-11-30T20:28:24+00:00",
+      "summary": {
+        "divergent": 0,
+        "quarantined": 1,
+        "reproducibility_rate": 100.0,
+        "reproducible": 1,
+        "sampled": 1
+      }
     }
   ],
-  "measured_at": "2026-11-30T20:28:24+00:00",
+  "measured_at": "2026-12-06T16:37:54+00:00",
   "quarantined": [
     {
       "architecture": "amd64",
@@ -78,7 +88,7 @@
   ],
   "results": [
     {
-      "action_key": "sha256:77fce9ad197d7ef1bc9110b8908189db9b4b1cab632c42abae2f128dbbe9e838",
+      "action_key": "sha256:d2c44c941a0d0734363f252b549d8a30585267d5b5b60dd92c9f20cb36db20be",
       "architecture": "x86_64",
       "cell_id": "tideforge-wayland-protocols-arch-x86_64",
       "engine": "tideforge",
