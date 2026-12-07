@@ -66,5 +66,27 @@ test:
     contents:
       packages:
         - busybox
+        # The platform plugins (offscreen included) are in qt6-qtbase-x11. The qml tool makes a
+        # QGuiApplication before it reads its arguments, so with no plugin and no display even
+        # "qml --version" aborted (exit 134, run 47869345790).
+        - qt6-qtbase-x11
   pipeline:
-    - runs: test -f /usr/lib/libQt6Quick.so.6 && test -d /usr/lib/qt6/qml/QtQuick/Controls && /usr/lib/qt6/bin/qml --version
+    - name: QtQuick and Controls are installed
+      runs: |
+        test -f /usr/lib/libQt6Quick.so.6
+        test -d /usr/lib/qt6/qml/QtQuick/Controls
+    - name: The QML engine runs a document that imports QtQuick (V4 with the GCC 16 patch)
+      runs: |
+        cat > t.qml <<'QML'
+        import QtQuick
+        QtObject {
+            property int answer: [1, 2, 3].reduce((a, b) => a + b, 0) * 7
+            Component.onCompleted: {
+                console.log("QML_OK " + answer)
+                Qt.quit()
+            }
+        }
+        QML
+        QT_QPA_PLATFORM=offscreen timeout 60 /usr/lib/qt6/bin/qml t.qml > out.txt 2>&1 || { cat out.txt; exit 1; }
+        cat out.txt
+        grep -q 'QML_OK 42' out.txt
