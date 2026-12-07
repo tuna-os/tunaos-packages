@@ -100,12 +100,14 @@ test:
         test -f /usr/lib/sysusers.d/greetd.conf
         # What the post-install scriptlet runs (apko, which builds this test environment, runs no
         # scriptlets): it makes the greeter account (tunaOS#5352).
-        # In CI's test environment systemd-sysusers made the account, exited 1 and left greeter
-        # out of video (run 47918143294). Seed the shadow files a full system has, then require
-        # a clean run and the membership greetd and cage need for DRM. On a failure, run it
-        # again with debug output.
-        [ -e /etc/shadow ] || install -m 0000 /dev/null /etc/shadow
-        [ -e /etc/gshadow ] || install -m 0000 /dev/null /etc/gshadow
+        # CI's test container runs without CAP_DAC_OVERRIDE, so root cannot open a mode-0000
+        # file: systemd-sysusers made the account, then "Failed to open /etc/gshadow: Permission
+        # denied", exit 1, and greeter was not in video (runs 47918143294, 47924089779). Give
+        # the shadow files mode 0600, then require a clean run and the membership greetd and
+        # cage need for DRM. On a failure, run it again with debug output.
+        [ -e /etc/shadow ] || : > /etc/shadow
+        [ -e /etc/gshadow ] || : > /etc/gshadow
+        chmod 0600 /etc/shadow /etc/gshadow
         if ! systemd-sysusers /usr/lib/sysusers.d/greetd.conf; then
           SYSTEMD_LOG_LEVEL=debug systemd-sysusers /usr/lib/sysusers.d/greetd.conf || true
           ls -l /etc/passwd /etc/group /etc/shadow /etc/gshadow
