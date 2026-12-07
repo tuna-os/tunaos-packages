@@ -155,6 +155,11 @@ subpackages:
         # missing in the qt6 module builds: qt6-qtlocation built nothing and qt6-qtmultimedia
         # stopped on "non-existent target Qt6::GuiPrivate" (run 47841495177).
         - libglvnd-dev
+        # Qt6GuiPrivate finds XKB, and Qt6WaylandClient finds Wayland (measured with the r50
+        # packages in wolfi-base: "Qt6GuiPrivate could not be found because dependency XKB could
+        # not be found", then the same for Wayland; run 47848556468).
+        - libxkbcommon-dev
+        - wayland-dev
     test:
       environment:
         contents:
@@ -177,11 +182,11 @@ subpackages:
           runs: |
             test -f /usr/include/vulkan/vulkan.h
             test -f /usr/include/vulkan/vulkan_core.h
-        - name: CMake finds Qt6 Gui and OpenGL from qt6-qtbase-dev alone (run 47841495177)
+        - name: CMake finds the Qt6 modules and private modules from qt6-qtbase-dev alone (runs 47841495177, 47848556468)
           runs: |
             mkdir -p gui && cd gui
             printf '%s\n' 'cmake_minimum_required(VERSION 3.21)' 'project(t CXX)' \
-              'find_package(Qt6 REQUIRED COMPONENTS Gui GuiPrivate OpenGL Widgets)' > CMakeLists.txt
+              'find_package(Qt6 REQUIRED COMPONENTS Core CorePrivate Gui GuiPrivate OpenGL OpenGLPrivate OpenGLWidgets Widgets WidgetsPrivate DBus Network NetworkPrivate Sql Xml Concurrent PrintSupport WaylandClient WaylandClientPrivate WaylandGlobalPrivate)' > CMakeLists.txt
             cmake -G Ninja -S . -B b
 
   # Wolfi's split, kept so no Wolfi qt6-qtbase-x11 gets mixed with this build. Despite the name it
