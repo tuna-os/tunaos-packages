@@ -43,9 +43,28 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # The CMake targets in Qt6LinguistTools point at lconvert, lrelease and lupdate in this
+        # package: without it qt6-qttranslations stopped on "The imported target Qt6::lconvert
+        # references the file /usr/lib/qt6/bin/lconvert but this file does not exist" (run 47848556468).
+        - qt6-qttools
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
-
+    test:
+      environment:
+        contents:
+          packages:
+            - build-base
+            - busybox
+            - cmake
+            - qt6-qtbase-x11
+            - samurai
+      pipeline:
+        - name: CMake finds LinguistTools (the binaries it points at) and UiTools from the -dev package alone
+          runs: |
+            mkdir -p lt && cd lt
+            printf '%s\n' 'cmake_minimum_required(VERSION 3.21)' 'project(t CXX)' \
+              'find_package(Qt6 REQUIRED COMPONENTS LinguistTools UiTools UiPlugin)' > CMakeLists.txt
+            cmake -G Ninja -S . -B b
 
 update:
   enabled: false
