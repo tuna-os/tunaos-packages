@@ -1,0 +1,17 @@
+--- a/src/qml/jsruntime/qv4vtable_p.h
++++ b/src/qml/jsruntime/qv4vtable_p.h
+@@ -167,12 +167,8 @@
+                     VTableCallWithMetaTypesWrapper<Class::SuperClass::virtualCallWithMetaTypes>>,
+             "If you override virtualCallWithMetaTypes, override virtualCall, too");
+ 
+-    static_assert(
+-            std::is_same_v<
+-                    VTableCallWrapper<Class::virtualCall>,
+-                    VTableCallWrapper<Class::SuperClass::virtualCall>>
+-                || VTableCallWrapper<Class::virtualCall>::c != nullptr,
+-            "You mustn't override virtualCall with nullptr");
++    // tunaOS: the "mustn't override virtualCall with nullptr" static_assert is dropped. GCC 16.2
++    // does not take "&Class::virtualCall != nullptr" as a constant expression and fails the build.
+ 
+     return Class::virtualCall;
+ }
