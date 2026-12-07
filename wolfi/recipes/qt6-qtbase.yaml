@@ -18,7 +18,7 @@
 package:
   name: qt6-qtbase
   version: "6.12.1"
-  epoch: 50
+  epoch: 51
   description: Qt6 base module (desktop build with fontconfig, Wayland and Vulkan)
   copyright:
     - license: LGPL-3.0-or-later
@@ -150,12 +150,22 @@ subpackages:
         # vulkan-headers has no C headers (they are in vulkan-headers-dev): qt6-qtwayland's
         # vulkan-server plugin then failed with "'VK_SUCCESS' was not declared" (run 47559441738).
         - vulkan-headers-dev
+        # Qt6GuiConfig.cmake finds OpenGL (WrapOpenGL: GL/gl.h, libOpenGL.so). Without the GL
+        # development files, Qt6::Gui and every module on it (Quick, ShaderTools, Svg) were
+        # missing in the qt6 module builds: qt6-qtlocation built nothing and qt6-qtmultimedia
+        # stopped on "non-existent target Qt6::GuiPrivate" (run 47841495177).
+        - libglvnd-dev
     test:
       environment:
         contents:
           packages:
+            - build-base
             - busybox
+            - cmake
             - pkgconf
+            # libQt6Gui and libQt6Widgets, which the CMake targets point at.
+            - qt6-qtbase-x11
+            - samurai
       pipeline:
         - runs: |
             pkg-config --modversion Qt6Core Qt6Gui Qt6Widgets Qt6WaylandClient
@@ -167,6 +177,12 @@ subpackages:
           runs: |
             test -f /usr/include/vulkan/vulkan.h
             test -f /usr/include/vulkan/vulkan_core.h
+        - name: CMake finds Qt6 Gui and OpenGL from qt6-qtbase-dev alone (run 47841495177)
+          runs: |
+            mkdir -p gui && cd gui
+            printf '%s\n' 'cmake_minimum_required(VERSION 3.21)' 'project(t CXX)' \
+              'find_package(Qt6 REQUIRED COMPONENTS Gui GuiPrivate OpenGL Widgets)' > CMakeLists.txt
+            cmake -G Ninja -S . -B b
 
   # Wolfi's split, kept so no Wolfi qt6-qtbase-x11 gets mixed with this build. Despite the name it
   # holds QtGui, QtWidgets and every platform plugin, Wayland included.

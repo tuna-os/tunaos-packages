@@ -56,4 +56,7 @@ test:
       packages:
         - busybox
   pipeline:
-    - runs: /usr/lib/qt6/bin/lrelease -version && test -f /usr/lib/libQt6UiTools.so.6
+    # Not libQt6UiTools.so: Qt 6 builds UiTools as a static library, in the -dev package.
+    - runs: |
+        /usr/lib/qt6/bin/lrelease -version
+        /usr/lib/qt6/bin/lupdate -version
