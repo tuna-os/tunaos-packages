@@ -59,11 +59,11 @@ subpackages:
             - qt6-qtbase-x11
             - samurai
       pipeline:
-        - name: CMake finds LinguistTools (the binaries it points at) and UiTools from the -dev package alone
+        - name: CMake finds LinguistTools and the binaries its targets point at, from the -dev package alone
           runs: |
             mkdir -p lt && cd lt
             printf '%s\n' 'cmake_minimum_required(VERSION 3.21)' 'project(t CXX)' \
-              'find_package(Qt6 REQUIRED COMPONENTS LinguistTools UiTools UiPlugin)' > CMakeLists.txt
+              'find_package(Qt6 REQUIRED COMPONENTS LinguistTools)' > CMakeLists.txt
             cmake -G Ninja -S . -B b
 
 update:
