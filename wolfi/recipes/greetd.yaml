@@ -25,12 +25,12 @@ package:
     post-install: |
       #!/bin/sh
       if command -v systemd-sysusers >/dev/null 2>&1; then
-        systemd-sysusers /usr/lib/sysusers.d/greetd.conf
+        systemd-sysusers /usr/lib/sysusers.d/greetd.conf || true
       fi
     post-upgrade: |
       #!/bin/sh
       if command -v systemd-sysusers >/dev/null 2>&1; then
-        systemd-sysusers /usr/lib/sysusers.d/greetd.conf
+        systemd-sysusers /usr/lib/sysusers.d/greetd.conf || true
       fi
 
 vars:
@@ -102,6 +102,10 @@ test:
         # scriptlets): it makes the greeter account (tunaOS#5352). The video membership is
         # checked in the entry: the bare test environment's /etc/group differs between runners
         # (run 47906485037); in wolfi-base apk gives video:x:27:greeter,root.
-        systemd-sysusers /usr/lib/sysusers.d/greetd.conf
+        # In CI's test environment systemd-sysusers made the account and still exited non-zero
+        # (run 47912323693), so report its status and test the result.
+        rc=0; systemd-sysusers /usr/lib/sysusers.d/greetd.conf || rc=$?
+        echo "systemd-sysusers exited $rc"
+        grep -E '^(greeter|video):' /etc/group || true
         grep -q "^greeter:" /etc/passwd
         grep -qx 'm greeter video' /usr/lib/sysusers.d/greetd.conf
