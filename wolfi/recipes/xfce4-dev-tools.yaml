@@ -1,0 +1,48 @@
+# xfce4-dev-tools: Wolfi has no XFCE. Every XFCE meson build calls xdt-gen-visibility from it.
+# Version and source follow tuna-os/brussels elements/xfce-linux/xfce4-dev-tools.bst (XFCE 4.21).
+package:
+  name: xfce4-dev-tools
+  version: "4.21.3"
+  epoch: 0
+  description: Xfce development tools (xdt-gen-visibility, xdt-csource, xdt-autogen, m4 macros)
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - python3
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - glib-dev
+      - libxslt
+      - meson
+      - ninja-build
+      - python3
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfce4-dev-tools/4.21/xfce4-dev-tools-${{package.version}}.tar.xz
+      expected-sha256: e3137493ed47e36a4a177843e9043c7959eaf412e50600de4ab62d3454f50902
+
+  - uses: meson/configure
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - python3
+  pipeline:
+    - runs: |
+        xdt-gen-visibility --help 2>&1 | grep -qi usage
+        test -x /usr/bin/xdt-csource

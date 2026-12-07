@@ -1,0 +1,46 @@
+schema: 1
+name: io.elementary.panel.sound
+version: "8.0.3+git20260828.8377fd5"
+release: tuna1
+summary: Pantheon sound indicator
+description: >-
+  The wingpanel sound indicator.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.3 tag
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
+# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
+# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
+# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
+# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
+# back to a tag when upstream releases one that builds on resolute.
+source:
+  url: https://github.com/elementary/wingpanel-indicator-sound/archive/8377fd57b3e1e0d15626a020ff3492d0e63dc9c7.tar.gz
+  sha256: 8601ad656cd46b500d9da022fb64a6f687349a3965690d9421eea904d5865d12
+  filename: io.elementary.panel.sound-8.0.3+git20260828.8377fd5.tar.gz
+  directory: panel-sound-8377fd57b3e1e0d15626a020ff3492d0e63dc9c7
+# Upstream's packaging of the same era: the newest deb-packaging commit on or
+# before 2026-09-02. It names libwingpanel-9-dev and 8.0.3.
+sources:
+  - url: https://github.com/elementary/wingpanel-indicator-sound/archive/9fac78662dccafaedfc507f434e3fa14b3c1129f.tar.gz
+    sha256: 03c2e818efd16b8e25753d64bd9879c92e956554cb75d29510deb7baf721285a
+    filename: io.elementary.panel.sound-deb-packaging-9fac78662dcc.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.panel.sound-deb-packaging-9fac78662dcc.tar.gz
+      snapshot: {base: "8.0.3", commit: 8377fd57b3e1e0d15626a020ff3492d0e63dc9c7, date: "20260828"}
+files:
+  common:
+    - usr/share/doc/io.elementary.panel.sound/copyright
+verify:
+  install_name: io.elementary.panel.sound
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.sound)" = 8.0.3+git20260828.8377fd5+tuna1
+    && dpkg -L io.elementary.panel.sound | grep -q -F '/usr/share/doc/io.elementary.panel.sound'
+targets: [ubuntu]

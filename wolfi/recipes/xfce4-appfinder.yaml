@@ -1,0 +1,49 @@
+# xfce4-appfinder: Wolfi has no XFCE. The XFCE application finder and run dialog (Alt+F2).
+# Version follows tuna-os/brussels elements/xfce-linux/xfce4-appfinder.bst.
+package:
+  name: xfce4-appfinder
+  version: "4.21.1"
+  epoch: 0
+  description: Application finder for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - garcon-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - xfce4-dev-tools
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfce4-appfinder/4.21/xfce4-appfinder-${{package.version}}.tar.xz
+      expected-sha256: 62fba13ec05066e73200f5a34c2fa1e7a1a7c4dbefffbaf29af9e9e97bb4a7c9
+
+  - uses: meson/configure
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfce4-appfinder
+        test -f /usr/share/applications/xfce4-appfinder.desktop

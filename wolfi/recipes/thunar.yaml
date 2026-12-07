@@ -1,0 +1,85 @@
+# thunar: Wolfi has no XFCE. The XFCE file manager, with libthunarx for its plugins.
+# Version follows tuna-os/brussels elements/xfce-linux/thunar.bst. Changes for Wolfi:
+# - The man page is not built: docs/ runs xsltproc on the DocBook manpages stylesheet, which
+#   Wolfi does not ship (no docbook-xsl). The recipe drops subdir('docs') from meson.build.
+# - X11 and the session-management client are off (wolffish's XFCE runs on xfwl4).
+# - gexiv2 (image properties) and vte (the embedded terminal) are off: Wolfi lacks them.
+package:
+  name: thunar
+  version: "4.21.7"
+  epoch: 0
+  description: File manager for Xfce
+  copyright:
+    - license: GPL-2.0-or-later AND LGPL-2.0-or-later
+  dependencies:
+    runtime:
+      - tumbler
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - exo-dev
+      - gdk-pixbuf-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - libcanberra-dev
+      - libgudev-dev
+      - libnotify-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - libxslt
+      - meson
+      - ninja-build
+      - pango-dev
+      - pcre2-dev
+      - polkit-dev
+      - xfce4-dev-tools
+      - xfce4-panel-dev
+      - xfce4-session-dev
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/thunar/4.21/thunar-${{package.version}}.tar.xz
+      expected-sha256: fcb196b2f89cbcb8a3f5130fa9a1a11bc49d66a6403bc91aff7676648d95d51f
+
+  - runs: sed -i "/^subdir('docs')/d" meson.build
+
+  - uses: meson/configure
+    with:
+      opts: >-
+        -Dintrospection=false -Dgtk-doc=false -Dtests=false
+        -Dx11=disabled -Dsession-management=enabled
+        -Dgudev=enabled -Dlibcanberra=enabled -Dgexiv2=disabled -Dterminal=disabled
+        -Dlibnotify=enabled -Dpolkit=enabled -Dpcre2=enabled
+        -Dthunar-apr=enabled -Dthunar-sbr=enabled -Dthunar-tpa=enabled -Dthunar-wallpaper=enabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: thunar-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - thunar
+        - gtk-3-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/thunar
+        test -e /usr/lib/libthunarx-3.so.0
+        test -f /usr/share/applications/thunar.desktop

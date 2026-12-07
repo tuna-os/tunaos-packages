@@ -1,0 +1,64 @@
+# ModemManager: mobile broadband modems. kf6-modemmanager-qt requires it, and plasma-nm requires
+# that (tunaOS#5355). Wolfi does not have it. MBIM, QMI and QRTR are off: Wolfi has none of
+# libmbim, libqmi or libqrtr-glib, and the image has no WWAN modem to drive yet.
+package:
+  name: modemmanager
+  version: "1.24.2"
+  epoch: 0
+  description: Mobile broadband modem management service
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - dbus-dev
+      - gettext-dev
+      - glib-dev
+      - libgudev-dev
+      - meson
+      - polkit-dev
+      - python-3.13
+      - systemd-dev
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://gitlab.freedesktop.org/mobile-broadband/ModemManager.git
+      tag: ${{package.version}}
+      expected-commit: f2b9ab1ad78d322f32134a444b5b54c6e8160e19
+
+  - uses: meson/configure
+    with:
+      opts: --sbindir=bin -Dmbim=false -Dqmi=false -Dqrtr=false -Dintrospection=false -Dvapi=false -Dman=false -Dgtk_doc=false -Dtests=false -Dbash_completion=false -Dpolkit=permissive -Dsystemdsystemunitdir=/usr/lib/systemd/system -Dudevdir=/usr/lib/udev -Ddbus_policy_dir=/usr/share/dbus-1/system.d
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: modemmanager-dev
+    pipeline:
+      - uses: split/dev
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        ModemManager --version
+        test -f /usr/lib/systemd/system/ModemManager.service
+    - name: The daemon is in /usr/bin (usrmerge) and the unit starts it from there
+      runs: |
+        # Not "test ! -e /usr/sbin/ModemManager": Wolfi's /usr/sbin is a symlink to bin (main run 47553950005).
+        test -x /usr/bin/ModemManager
+        grep -q '^ExecStart=/usr/bin/ModemManager' /usr/lib/systemd/system/ModemManager.service

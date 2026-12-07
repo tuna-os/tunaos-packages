@@ -1,0 +1,72 @@
+# tumbler: Wolfi has no XFCE. The thumbnail D-Bus service thunar and xfdesktop call.
+# Version follows tuna-os/brussels elements/xfce-linux/tumbler.bst. Thumbnailers whose libraries
+# Wolfi has: pixbuf, JPEG, fonts, PDF (poppler), covers (curl) and the desktop-file thumbnailer.
+# Off for lack of a Wolfi library: ffmpegthumbnailer, gepub, libgsf (ODF), libopenraw, and
+# GStreamer (Wolfi has no gst-plugins-base).
+package:
+  name: tumbler
+  version: "4.21.1"
+  epoch: 0
+  description: D-Bus thumbnailing service for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - curl-dev
+      - freetype-dev
+      - gdk-pixbuf-dev
+      - gettext-dev
+      - glib-dev
+      - libjpeg-turbo-dev
+      - libpng-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - poppler-glib
+      - poppler-dev
+      - xfce4-dev-tools
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/tumbler/4.21/tumbler-${{package.version}}.tar.xz
+      expected-sha256: 0f499f79a2a7ee49726a433584dd8a680d514101b72bd1b003360611ce1dc244
+
+  - uses: meson/configure
+    with:
+      opts: >-
+        -Dgtk-doc=false
+        -Dpixbuf-thumbnailer=enabled -Djpeg-thumbnailer=enabled -Dfont-thumbnailer=enabled
+        -Dpoppler-thumbnailer=enabled -Dcover-thumbnailer=enabled -Ddesktop-thumbnailer=enabled
+        -Dxdg-cache=enabled
+        -Dffmpeg-thumbnailer=disabled -Dgepub-thumbnailer=disabled -Dodf-thumbnailer=disabled
+        -Draw-thumbnailer=disabled -Dgst-thumbnailer=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: tumbler-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - tumbler
+        - glib-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/lib/tumbler-1/tumblerd
+        test -e /usr/lib/tumbler-1/plugins/tumbler-pixbuf-thumbnailer.so

@@ -1,0 +1,46 @@
+schema: 1
+name: io.elementary.panel.notifications
+version: "7.1.1+git20260827.ec79297"
+release: tuna1
+summary: Pantheon notifications indicator
+description: >-
+  The wingpanel notifications indicator.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: LGPL-2.1-or-later
+# Snapshot of elementary's main (owner decision, tunaOS#5433): the 7.1.1 tag
+# builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
+# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
+# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
+# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
+# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
+# back to a tag when upstream releases one that builds on resolute.
+source:
+  url: https://github.com/elementary/wingpanel-indicator-notifications/archive/ec792973247144362d41db5bf7f0e95deb7e0e58.tar.gz
+  sha256: ee654ae850737f220ea03199f85bcb373ccbcbcc45db77cab19e05aaee3e9951
+  filename: io.elementary.panel.notifications-7.1.1+git20260827.ec79297.tar.gz
+  directory: panel-notifications-ec792973247144362d41db5bf7f0e95deb7e0e58
+# Upstream's packaging of the same era: the newest deb-packaging commit on or
+# before 2026-09-02. It names libwingpanel-9-dev and 7.1.1.
+sources:
+  - url: https://github.com/elementary/wingpanel-indicator-notifications/archive/9d40a856bbd3fa42e81c24685f487d794e4c6bc6.tar.gz
+    sha256: 503346d6efbdd1b59852e5320ec8c841a9978e34c109b2d3e843eb48f76182d9
+    filename: io.elementary.panel.notifications-deb-packaging-9d40a856bbd3.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.panel.notifications-deb-packaging-9d40a856bbd3.tar.gz
+      snapshot: {base: "7.1.1", commit: ec792973247144362d41db5bf7f0e95deb7e0e58, date: "20260827"}
+files:
+  common:
+    - usr/share/doc/io.elementary.panel.notifications/copyright
+verify:
+  install_name: io.elementary.panel.notifications
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.notifications)" = 7.1.1+git20260827.ec79297+tuna1
+    && dpkg -L io.elementary.panel.notifications | grep -q -F '/usr/share/doc/io.elementary.panel.notifications'
+targets: [ubuntu]
