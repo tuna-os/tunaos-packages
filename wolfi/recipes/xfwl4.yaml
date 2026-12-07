@@ -1,0 +1,116 @@
+# xfwl4: Wolfi has no XFCE. The XFCE Wayland compositor (Rust, Smithay). wolffish's XFCE is
+# Wayland-only on xfwl4, as on tunaOS EL10 and in tuna-os/brussels.
+# Version and features follow tuna-os/brussels elements/xfce-linux/xfwl4.bst (udev backend, EGL,
+# Xwayland, system gettext); the release tarball already carries xfce-wayland-protocols.
+# Runtime: xfwm4 for the window themes it will not start without; Xwayland (the xwayland recipe)
+# comes in through the desktop's apk table.
+#
+# The libdisplay-info-sys 0.3 crate accepts libdisplay-info < 0.4 only, and the libdisplay-info
+# recipe (the GNOME stack, for mutter) ships 0.4. So, as recipes/cosmic-comp.yaml does, this
+# recipe builds libdisplay-info 0.3.0 as a static library in the build tree and links it in;
+# nothing of it is installed.
+package:
+  name: xfwl4
+  version: "4.21.1"
+  epoch: 0
+  description: Wayland compositor for the Xfce desktop environment
+  copyright:
+    - license: GPL-2.0-or-later
+  dependencies:
+    runtime:
+      - xfce4-session
+      - xfwm4
+
+vars:
+  rust-version: "1.97"
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - clang
+      - gettext
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - git
+      - hwdata-dev
+      - hwdata-pnp
+      - libdrm-dev
+      - libinput-dev
+      - libseat-dev
+      - libxfce4ui-dev
+      - libxkbcommon-dev
+      - libglvnd-dev
+      - mesa-dev
+      # libgbm.so (the link -lgbm needs) is in mesa-gbm, not mesa-dev.
+      - mesa-gbm
+      - meson
+      - ninja-build
+      - pixman-dev
+      - python3
+      - rust-${{vars.rust-version}}
+      - systemd-dev
+      - wayland-dev
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfwl4/4.21/xfwl4-${{package.version}}.tar.xz
+      expected-sha256: fee9a4777009bdbee160fd9e247d99060a26ef933e942303f7689d19cf6441ff
+
+  - name: libdisplay-info 0.3.0 (static, build tree only)
+    uses: git-checkout
+    with:
+      repository: https://gitlab.freedesktop.org/emersion/libdisplay-info.git
+      tag: 0.3.0
+      expected-commit: 47a5590e9c4eb35d67651b8c05a55f1a48259329
+      destination: libdisplay-info
+
+  - runs: |
+      cd libdisplay-info
+      meson setup build --prefix="$PWD/../.di" --libdir=lib --default-library=static --buildtype=release
+      meson compile -C build
+      meson install -C build
+
+  - name: Fetch crates
+    runs: |
+      # Cargo.lock pins every crate by checksum.
+      cargo fetch --locked --manifest-path Cargo.toml
+
+  # cargo directly, as tuna-os/brussels does, with the features of upstream's meson options
+  # backends=udev, egl, xwayland and use-system-gettext. Through meson, the cargo build script of
+  # libdisplay-info-sys did not see PKG_CONFIG_PATH, and buildtype=plain gave a debug build.
+  - runs: |
+      export PKG_CONFIG_PATH="$PWD/.di/lib/pkgconfig" CARGO_INCREMENTAL=0 CARGO_PROFILE_RELEASE_DEBUG=0
+      export PREFIX=/usr BINDIR=/usr/bin DATADIR=/usr/share PKGDATADIR=/usr/share/xfce4/xfwl4 LOCALEDIR=/usr/share/locale
+      cargo build --release --frozen --no-default-features -F udev -F egl -F xwayland -F gettext-system
+
+  - runs: |
+      d="${{targets.destdir}}"
+      install -Dm755 target/release/xfwl4 "$d"/usr/bin/xfwl4
+      install -Dm644 resources/defaults "$d"/usr/share/xfce4/xfwl4/defaults
+      # Upstream's session entry, as meson installs it, less the translations i18n.merge_file adds.
+      install -Dm644 resources/xfwl4.desktop.in "$d"/usr/share/wayland-sessions/xfwl4.desktop
+      for po in po/*.po; do
+        [ -e "$po" ] || continue
+        l=$(basename "$po" .po)
+        install -d "$d"/usr/share/locale/"$l"/LC_MESSAGES
+        msgfmt -o "$d"/usr/share/locale/"$l"/LC_MESSAGES/xfwl4.mo "$po"
+      done
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfwl4
+        grep -q '^Exec=xfwl4' /usr/share/wayland-sessions/xfwl4.desktop
+        test -f /usr/share/xfce4/xfwl4/defaults

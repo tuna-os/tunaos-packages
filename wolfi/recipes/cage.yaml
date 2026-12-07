@@ -1,0 +1,46 @@
+# cage: Wolfi lacks it. tunaOS runs the gtkgreet login screen as `cage -s -- gtkgreet`
+# (build_scripts/desktop/greetd-gtkgreet.sh) on the xfce and niri desktops.
+package:
+  name: cage
+  version: "0.3.1"
+  epoch: 0
+  description: Wayland kiosk compositor
+  copyright:
+    - license: MIT
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - libxkbcommon-dev
+      - meson
+      - ninja-build
+      - scdoc
+      - wayland-dev
+      - wayland-protocols-dev
+      - wlroots-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/cage-kiosk/cage/releases/download/v${{package.version}}/cage-${{package.version}}.tar.gz
+      expected-sha256: edafc173b6f56a3e1564933e272a54aaa9fe158d330e6a415d57b44ab880fe2b
+
+  - uses: meson/configure
+    with:
+      opts: -Dman-pages=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -x /usr/bin/cage
