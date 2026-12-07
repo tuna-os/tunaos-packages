@@ -99,7 +99,9 @@ test:
         test -f /usr/lib/systemd/system/greetd.service
         test -f /usr/lib/sysusers.d/greetd.conf
         # What the post-install scriptlet runs (apko, which builds this test environment, runs no
-        # scriptlets): it makes the greeter account, in group video (tunaOS#5352).
+        # scriptlets): it makes the greeter account (tunaOS#5352). The video membership is
+        # checked in the entry: the bare test environment's /etc/group differs between runners
+        # (run 47906485037); in wolfi-base apk gives video:x:27:greeter,root.
         systemd-sysusers /usr/lib/sysusers.d/greetd.conf
         grep -q "^greeter:" /etc/passwd
-        grep -E "^video:" /etc/group | grep -qw greeter
+        grep -qx 'm greeter video' /usr/lib/sysusers.d/greetd.conf
