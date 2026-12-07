@@ -70,6 +70,7 @@ test:
         # QGuiApplication before it reads its arguments, so with no plugin and no display even
         # "qml --version" aborted (exit 134, run 47869345790).
         - qt6-qtbase-x11
+        - posix-libc-utils
   pipeline:
     - name: QtQuick and Controls are installed
       runs: |
@@ -87,6 +88,15 @@ test:
             }
         }
         QML
-        QT_QPA_PLATFORM=offscreen timeout 60 /usr/lib/qt6/bin/qml t.qml > out.txt 2>&1 || { cat out.txt; exit 1; }
+        # QT_FORCE_STDERR_LOGGING: this qtbase is built with journald logging, and with stderr not a
+        # terminal every Qt message (console.log and QML errors included) went to a journal the test
+        # pod does not have, so run 47896764931 failed with no output at all.
+        rc=0
+        QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 60 /usr/lib/qt6/bin/qml t.qml > out.txt 2>&1 || rc=$?
         cat out.txt
-        grep -q 'QML_OK 42' out.txt
+        if [ "$rc" != 0 ] || ! grep -q 'QML_OK 42' out.txt; then
+          echo "qml exited $rc"
+          ls -l /usr/lib/qt6/qml/QtQuick/qmldir /usr/lib/qt6/qml/QtQuick/libqtquick2plugin.so || true
+          ldd /usr/lib/qt6/qml/QtQuick/libqtquick2plugin.so /usr/lib/libQt6Quick.so.6 | grep 'not found' || true
+          exit 1
+        fi
