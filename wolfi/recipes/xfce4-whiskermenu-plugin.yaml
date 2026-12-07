@@ -1,0 +1,53 @@
+# xfce4-whiskermenu-plugin: Wolfi has no XFCE. The searchable application menu for the XFCE panel
+# (optional in tunaOS's xfce package list). gtk-layer-shell is on for Wayland. The AccountsService
+# user picture is off: it needs the accountsservice recipe's -dev package.
+package:
+  name: xfce4-whiskermenu-plugin
+  version: "2.10.1"
+  epoch: 0
+  description: Alternate application launcher for the Xfce panel
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - exo-dev
+      - garcon-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - gtk-layer-shell-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - xfce4-dev-tools
+      - xfce4-panel-dev
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/panel-plugins/xfce4-whiskermenu-plugin/2.10/xfce4-whiskermenu-plugin-${{package.version}}.tar.xz
+      expected-sha256: 8b5a777a5d9df1f1c39b109ba8b2d045cb2cc02c41a9a297aa00dcb2a4520530
+
+  - uses: meson/configure
+    with:
+      opts: -Dgtk-layer-shell=enabled -Daccountsservice=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -e /usr/lib/xfce4/panel/plugins/libwhiskermenu.so

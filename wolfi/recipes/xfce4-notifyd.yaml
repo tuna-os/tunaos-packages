@@ -1,0 +1,57 @@
+# xfce4-notifyd: Wolfi has no XFCE. The XFCE notification daemon and its panel plugin.
+# Version follows tuna-os/brussels elements/xfce-linux/xfce4-notifyd.bst (Wayland on). X11 is off
+# (wolffish's XFCE runs on xfwl4). Notification sounds use the libcanberra recipe.
+package:
+  name: xfce4-notifyd
+  version: "0.9.7"
+  epoch: 0
+  description: Notification daemon for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - gtk-layer-shell-dev
+      - libcanberra-dev
+      - libnotify-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - sqlite-dev
+      - systemd-dev
+      - xfce4-dev-tools
+      - xfce4-panel-dev
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/apps/xfce4-notifyd/0.9/xfce4-notifyd-${{package.version}}.tar.bz2
+      expected-sha256: 170d18fd5f40cce823ffc7ae3d7e21644007c3f45808ab4835f0401d21b3516a
+
+  - uses: meson/configure
+    with:
+      opts: -Dwayland=enabled -Dx11=disabled -Dsound=enabled -Dsystemd=enabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/lib/xfce4/notifyd/xfce4-notifyd
+        test -x /usr/bin/xfce4-notifyd-config

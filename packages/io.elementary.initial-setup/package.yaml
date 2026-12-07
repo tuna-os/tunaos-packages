@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.initial-setup
+version: "8.0.1"
+release: tuna1
+summary: Pantheon initial setup
+description: >-
+  Creates the first account. The greeter starts it when the disk has no user.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+license: GPL-3.0-or-later
+# elementary's release tag 8.0.1. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/initial-setup/archive/refs/tags/8.0.1.tar.gz
+  sha256: c380bafb4415ff0b04b892f3a3eb74c9c4c629c650debceaae553ed2f71b458d
+  filename: io.elementary.initial-setup-8.0.1.tar.gz
+  directory: initial-setup-8.0.1
+# Upstream's packaging for 8.0.1: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/initial-setup/archive/eb7423dad83d29cea869e08de93c62214cb2e88b.tar.gz
+    sha256: 758966a0e18670cef20a7ee8b5048c777e40daf77a3445f1bd2c45f5ddd77718
+    filename: io.elementary.initial-setup-deb-packaging-eb7423dad83d.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.initial-setup-deb-packaging-eb7423dad83d.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.initial-setup/copyright
+verify:
+  install_name: io.elementary.initial-setup
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.initial-setup)" = 8.0.1+tuna1
+    && dpkg -L io.elementary.initial-setup | grep -q -F '/usr/share/doc/io.elementary.initial-setup'
+targets: [ubuntu]

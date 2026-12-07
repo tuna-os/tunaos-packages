@@ -1,0 +1,59 @@
+# libwnck3: Wolfi lacks it. xfwm4 requires libwnck-3.0 at configure time (xfwl4 needs xfwm4's
+# themes and settings dialogs). Version and flags follow tuna-os/brussels
+# elements/xfce-linux/libwnck.bst: no introspection, startup-notification or tools.
+package:
+  name: libwnck3
+  version: "43.3"
+  epoch: 0
+  description: Window Navigator Construction Kit (GTK3)
+  copyright:
+    - license: LGPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - libx11-dev
+      - libxi-dev
+      - meson
+      - ninja-build
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.gnome.org/sources/libwnck/43/libwnck-${{package.version}}.tar.xz
+      expected-sha256: 6af8ac41a8f067ade1d3caaed254a83423b5f61ad3f7a460fcacbac2e192bdf7
+
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=disabled -Dstartup_notification=disabled -Dinstall_tools=false -Dgtk_doc=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: libwnck3-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - cairo-dev
+        - gtk-3-dev
+        - libwnck3
+        - libx11-dev
+        - pango-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -e /usr/lib/libwnck-3.so.0
