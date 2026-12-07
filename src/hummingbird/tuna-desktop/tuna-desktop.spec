@@ -15,10 +15,10 @@
 %global debug_package %{nil}
 # The upstream tag minus its v. RPM's Version writes the prerelease `-` as `~`
 # so it sorts before the final release.
-%global upstream_version 1.0.0-beta.3
+%global upstream_version 1.0.0-beta.4
 
 Name:           tuna-desktop
-Version:        1.0.0~beta.3
+Version:        1.0.0~beta.4
 Release:        1%{?dist}
 Summary:        Tuna Desktop: GNOME-style Wayland desktop session in Rust (v1 beta)
 License:        GPL-3.0-or-later
@@ -44,6 +44,8 @@ BuildRequires:  pkgconfig(gdk-pixbuf-2.0)
 BuildRequires:  pkgconfig(gtk4) >= 4.14
 BuildRequires:  pkgconfig(gtk4-layer-shell-0) >= 1.1
 BuildRequires:  pkgconfig(libadwaita-1)
+BuildRequires:  pkgconfig(gweather4)
+BuildRequires:  pkgconfig(gtk4-x11)
 BuildRequires:  pkgconfig(libdrm)
 BuildRequires:  pkgconfig(libinput)
 BuildRequires:  pkgconfig(libsecret-1)
@@ -78,6 +80,9 @@ Requires:       libadwaita
 Requires:       libdrm
 Requires:       libinput
 Requires:       libsecret
+Requires:       libX11
+Requires:       libXfixes
+Requires:       libXi
 Requires:       libxkbcommon
 Requires:       libxkbcommon-x11
 Requires:       mesa-libEGL
@@ -88,6 +93,8 @@ Requires:       systemd-libs
 Requires:       libwayland-client
 Requires:       libwayland-server
 Requires:       pam
+# Interpreter of the shipped tuna-geoclue-agent-policy (upstream PKGBUILD).
+Requires:       python3
 # The former name (tuna-os/tuna-desktop#505), as on every other target.
 Provides:       roost
 
@@ -95,9 +102,12 @@ Provides:       roost
 Tuna Desktop (formerly Roost) is a Smithay-based Wayland desktop that aims
 at GNOME 51 parity: a supervised compositor with a GNOME-style GTK shell,
 optional scrollable tiling and an IBus bridge; login is through GDM. This
-package ships the six session binaries, the wayland-sessions entry, the
-lock-screen PAM service, the session target, the Lockdown portal backend, the
-image-build GeoClue agent policy helper and a private cursor fallback, plus
+package ships the eight session binaries (with the X11 frames client and the
+GDM login screen, tuna-greeter, installed inactive), the wayland-sessions
+entry, the lock-screen PAM services, the session target, the inactive greeter
+and Initial Setup units, the shell's GSettings schema, the Lockdown portal
+backend, the image-build GeoClue agent policy helper and a private cursor
+fallback, plus
 the retained session and PAM bridge for the former `roost` name.
 
 %prep
@@ -122,10 +132,10 @@ export TUNA_VERSION=v%{upstream_version}
 # loses its symbols at the Rust link; fat LTO objects keep real code beside it.
 export CFLAGS="${CFLAGS:-} -ffat-lto-objects"
 export CARGO_HOME="$PWD/.cargo-home"
-cargo build --release --locked --offline -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk
+cargo build --release --locked --offline -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk -p tuna-x11-frames -p tuna-greeter
 
 %install
-for b in compositor session shell-host shell-gtk ibus-bridge wallpaper-svg; do
+for b in compositor session shell-host shell-gtk ibus-bridge wallpaper-svg x11-frames greeter; do
     install -Dm0755 target/release/tuna-$b %{buildroot}%{_bindir}/tuna-$b
 done
 # Private GNOME 51 scalable cursor fallback.
@@ -140,8 +150,18 @@ install -Dm0644 packaging/marlin/tuna-portals.conf %{buildroot}%{_datadir}/xdg-d
 install -Dm0755 packaging/marlin/tuna-geoclue-agent-policy %{buildroot}%{_libexecdir}/tuna-geoclue-agent-policy
 install -Dm0644 share/wayland-sessions/tuna.desktop %{buildroot}%{_datadir}/wayland-sessions/tuna.desktop
 install -Dm0644 share/systemd/user/tuna-session.target %{buildroot}%{_prefix}/lib/systemd/user/tuna-session.target
-# Lock-screen PAM service (tuna-desktop#62): the compositor's unlock.
+# The GDM login screen (tuna-desktop#1164) and GNOME Initial Setup without
+# GNOME Shell (#1430), installed inactive: an image opts in (docs/greeter.md).
+install -Dm0644 share/systemd/user/tuna-greeter.service %{buildroot}%{_prefix}/lib/systemd/user/tuna-greeter.service
+install -Dm0644 share/greeter/gnome-login.session.conf %{buildroot}%{_datadir}/tuna-desktop/greeter/gnome-login.session.conf
+install -Dm0644 share/systemd/user/tuna-initial-setup.service %{buildroot}%{_prefix}/lib/systemd/user/tuna-initial-setup.service
+install -Dm0644 share/initial-setup/gnome-initial-setup.conf %{buildroot}%{_datadir}/tuna-desktop/initial-setup/gnome-initial-setup.conf
+# The shell's own settings (org.tuna.shell.blur); glib2's file trigger compiles them.
+install -Dm0644 share/glib-2.0/schemas/org.tuna.shell.gschema.xml %{buildroot}%{_datadir}/glib-2.0/schemas/org.tuna.shell.gschema.xml
+# Lock-screen PAM services (tuna-desktop#62): the compositor's unlock and
+# its fingerprint unlock (pam_fprintd).
 install -Dm0644 share/pam.d/tuna-lock %{buildroot}%{_sysconfdir}/pam.d/tuna-lock
+install -Dm0644 share/pam.d/tuna-lock-fingerprint %{buildroot}%{_sysconfdir}/pam.d/tuna-lock-fingerprint
 # Retained legacy bridge (tuna-desktop#780): the hidden roost.desktop keeps a
 # session GDM remembers as "roost" starting Tuna Desktop, and roost-lock
 # serves a session started before the upgrade. The roost-* binary links went
@@ -154,7 +174,7 @@ install -Dm0644 share/compat/pam.d/roost-lock %{buildroot}%{_sysconfdir}/pam.d/r
 # The recipe's verify smoke, against the built tree: every binary reports
 # the upstream tag minus its v, and the session entries launch the
 # supervisor.
-for b in compositor session shell-host shell-gtk ibus-bridge wallpaper-svg; do
+for b in compositor session shell-host shell-gtk ibus-bridge wallpaper-svg x11-frames greeter; do
     v="$(%{buildroot}%{_bindir}/tuna-$b --version)"
     test "${v##* }" = "%{upstream_version}" || { echo "tuna-$b --version reports '$v'" >&2; exit 1; }
 done
@@ -173,17 +193,30 @@ grep -qx 'NoDisplay=true' %{buildroot}%{_datadir}/wayland-sessions/roost.desktop
 %{_bindir}/tuna-shell-gtk
 %{_bindir}/tuna-ibus-bridge
 %{_bindir}/tuna-wallpaper-svg
+%{_bindir}/tuna-x11-frames
+%{_bindir}/tuna-greeter
 %{_datadir}/tuna-desktop/icons
+%{_datadir}/tuna-desktop/greeter/gnome-login.session.conf
+%{_datadir}/tuna-desktop/initial-setup/gnome-initial-setup.conf
+%{_datadir}/glib-2.0/schemas/org.tuna.shell.gschema.xml
 %{_datadir}/xdg-desktop-portal/portals/tuna.portal
 %{_datadir}/xdg-desktop-portal/tuna-portals.conf
 %{_libexecdir}/tuna-geoclue-agent-policy
 %{_datadir}/wayland-sessions/tuna.desktop
 %{_datadir}/wayland-sessions/roost.desktop
 %{_prefix}/lib/systemd/user/tuna-session.target
+%{_prefix}/lib/systemd/user/tuna-greeter.service
+%{_prefix}/lib/systemd/user/tuna-initial-setup.service
 %config(noreplace) %{_sysconfdir}/pam.d/tuna-lock
+%config(noreplace) %{_sysconfdir}/pam.d/tuna-lock-fingerprint
 %config(noreplace) %{_sysconfdir}/pam.d/roost-lock
 
 %changelog
+* Sat Dec 05 2026 TunaOS Package Factory <packages@tunaos.org> - 1.0.0~beta.4-1
+- Tuna Desktop v1.0.0-beta.4 for Hummingbird; ships tuna-x11-frames, the
+  inactive GDM login screen (tuna-greeter) and Initial Setup units, the
+  org.tuna.shell schema and the tuna-lock-fingerprint PAM service, as
+  upstream's PKGBUILD does
 * Sat Nov 14 2026 TunaOS Package Factory <packages@tunaos.org> - 1.0.0~beta.3-1
 - Tuna Desktop v1.0.0-beta.3 for Hummingbird; ships the GeoClue agent policy
   helper /usr/libexec/tuna-geoclue-agent-policy as upstream's PKGBUILD does

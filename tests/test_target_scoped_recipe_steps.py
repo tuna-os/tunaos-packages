@@ -75,7 +75,7 @@ def test_noble_uses_the_versioned_toolchain_and_the_factory_layer_shell():
     # No private copy: noble has no system gtk4-layer-shell to shadow.
     for rendered in (build, noble["debian/tideforge-install.sh"]):
         assert "gtk4-layer-shell-build" not in rendered and "patchelf" not in rendered
-    assert noble["debian/changelog"].startswith("tuna-desktop (1.0.0~beta.3-1) noble;")
+    assert noble["debian/changelog"].startswith("tuna-desktop (1.0.0~beta.4-1) noble;")
 
 
 def test_ubuntu_noble_publishes_and_verifies_tuna_desktop():
