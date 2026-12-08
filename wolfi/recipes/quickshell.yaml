@@ -20,7 +20,8 @@ environment:
     packages:
       - build-base
       - busybox
-      - cli11
+      # CLI11Config.cmake is in cli11-dev; Wolfi's cli11 package is empty.
+      - cli11-dev
       - cmake
       - glib-dev
       - jemalloc-dev
