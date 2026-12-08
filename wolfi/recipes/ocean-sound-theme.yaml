@@ -23,7 +23,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/ocean-sound-theme-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/ocean-sound-theme-${{package.version}}.tar.xz
       expected-sha256: a2751f8f9140de381422751d3407f812e1e7221800f227d05604337061ded63b
 
   - uses: cmake/configure

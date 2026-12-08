@@ -28,7 +28,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/cxx-rust-cssparser/cxx-rust-cssparser-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/cxx-rust-cssparser/cxx-rust-cssparser-${{package.version}}.tar.xz
       expected-sha256: c88f883f67d132240f7ef5c8b8fe4f743a79c448b98ac88f2be3b68264840358
 
   - uses: cmake/configure

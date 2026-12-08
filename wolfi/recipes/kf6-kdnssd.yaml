@@ -26,7 +26,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kdnssd-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kdnssd-${{package.version}}.tar.xz
       expected-sha256: 60f8de14e4a6026c5e843355a180dadd038d6efe41eb9c9a2444971915466b41
 
   - uses: cmake/configure

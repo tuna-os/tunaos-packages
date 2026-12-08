@@ -45,7 +45,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/plasma-pa-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/plasma-pa-${{package.version}}.tar.xz
       expected-sha256: cef2bde2578c11c77fddeab47adb9c1328329aefda5c0974f0aeaab36d5a4ba5
 
   - uses: cmake/configure

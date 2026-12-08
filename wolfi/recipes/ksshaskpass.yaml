@@ -31,7 +31,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/ksshaskpass-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/ksshaskpass-${{package.version}}.tar.xz
       expected-sha256: f5b166a115db5b7a526e2cd810941e6bd72e8697b23c57c487a05258dee52a6f
 
   - uses: cmake/configure

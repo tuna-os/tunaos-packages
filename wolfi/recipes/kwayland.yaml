@@ -30,7 +30,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/kwayland-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/kwayland-${{package.version}}.tar.xz
       expected-sha256: fa2a755774a1682bfb7f3ace23fbfe277b1295518d6c02a90aca75da2382abab
 
   - uses: cmake/configure

@@ -32,7 +32,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kirigami-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kirigami-${{package.version}}.tar.xz
       expected-sha256: 1cb13ef3ad1885726c383bcd1a35c494db3e9c2cf87b49398ea34d63129cf6d7
 
   - uses: cmake/configure

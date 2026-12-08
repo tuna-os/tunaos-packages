@@ -37,7 +37,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/kirigami-addons/kirigami-addons-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/kirigami-addons/kirigami-addons-${{package.version}}.tar.xz
       expected-sha256: 124b01267acf603c3afd9fb9599a33fee7a28d65756890163e9593a3932084dd
 
   - uses: cmake/configure

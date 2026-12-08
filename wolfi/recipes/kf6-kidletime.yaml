@@ -31,7 +31,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kidletime-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kidletime-${{package.version}}.tar.xz
       expected-sha256: a7b53ff5a5f80bf8b8869b377de11594c9e5bccf84064c96efd6bab16974c1be
 
   - uses: cmake/configure

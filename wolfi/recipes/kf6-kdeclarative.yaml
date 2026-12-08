@@ -33,7 +33,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kdeclarative-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kdeclarative-${{package.version}}.tar.xz
       expected-sha256: 9e187056b3e1d49ecde29b30e4a4f5f2633639b622dd596369eac86c45c7f167
 
   - uses: cmake/configure

@@ -27,7 +27,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/modemmanager-qt-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/modemmanager-qt-${{package.version}}.tar.xz
       expected-sha256: b2be9d84fb6035d79c642c1f6b8196d3f04e673ea61e11deea8bf04213b0fe87
 
   - uses: cmake/configure

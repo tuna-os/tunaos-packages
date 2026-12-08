@@ -33,7 +33,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kiconthemes-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kiconthemes-${{package.version}}.tar.xz
       expected-sha256: 1bd4fe3246af5527c136afc650703e5231b8b2de32ca1eac48fa310adece8db8
 
   - uses: cmake/configure

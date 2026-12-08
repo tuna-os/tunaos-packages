@@ -28,7 +28,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/libkscreen-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/libkscreen-${{package.version}}.tar.xz
       expected-sha256: e30322e2260f2d261aac6e52ed2178a6d252e193aa644f94d68819e3ba46e613
 
   - uses: cmake/configure

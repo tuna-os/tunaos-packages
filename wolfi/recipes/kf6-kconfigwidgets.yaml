@@ -33,7 +33,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kconfigwidgets-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kconfigwidgets-${{package.version}}.tar.xz
       expected-sha256: 9d7f60aec2c8153e944d0916852942abb7a28459146b1383f3c540e49dd3da8d
 
   - uses: cmake/configure

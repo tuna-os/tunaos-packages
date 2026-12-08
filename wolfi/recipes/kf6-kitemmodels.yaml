@@ -27,7 +27,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kitemmodels-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kitemmodels-${{package.version}}.tar.xz
       expected-sha256: 3a280dbdfc0733ffc9607897109b70b57af89c81dfca534ab92efb948eab3179
 
   - uses: cmake/configure

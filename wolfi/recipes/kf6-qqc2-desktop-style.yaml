@@ -33,7 +33,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/qqc2-desktop-style-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/qqc2-desktop-style-${{package.version}}.tar.xz
       expected-sha256: 57269c662c25d0ccea96e128a54bc57c3abe0b6b97ef586ea1195c147afc3a38
 
   - uses: cmake/configure

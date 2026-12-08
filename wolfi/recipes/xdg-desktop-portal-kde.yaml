@@ -50,7 +50,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/xdg-desktop-portal-kde-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/xdg-desktop-portal-kde-${{package.version}}.tar.xz
       expected-sha256: e3eb79c27aee104ae8e69bca5f1e1e0265b32803051b1947d7352b412f4e23d4
 
   - uses: cmake/configure

@@ -26,7 +26,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kplotting-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kplotting-${{package.version}}.tar.xz
       expected-sha256: cc4ef616f4ef7384f7652771998447644789c0f99c507bca81d318443b54c31c
 
   - uses: cmake/configure

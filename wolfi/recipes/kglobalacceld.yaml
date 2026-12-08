@@ -32,7 +32,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/kglobalacceld-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/kglobalacceld-${{package.version}}.tar.xz
       expected-sha256: da2fe2a661c4e113ccdb9bdd322a9097f1827909f8fc79d8e879dea817846e57
 
   - uses: cmake/configure

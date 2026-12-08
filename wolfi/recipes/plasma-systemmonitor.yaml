@@ -42,7 +42,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/plasma-systemmonitor-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/plasma-systemmonitor-${{package.version}}.tar.xz
       expected-sha256: 754807bb2b8a365b9362d1a2af1d3acba96b97be3cd78073830118da7e795541
 
   - uses: cmake/configure

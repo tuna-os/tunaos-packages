@@ -50,7 +50,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/powerdevil-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/powerdevil-${{package.version}}.tar.xz
       expected-sha256: a36bac1adc9819a93b8a5dcdb89e9b377c89af95be52012c4c4345a80addb224
 
   - uses: cmake/configure

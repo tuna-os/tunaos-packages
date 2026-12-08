@@ -39,7 +39,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/kscreen-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/kscreen-${{package.version}}.tar.xz
       expected-sha256: faf7c05ad5bcdb74413bd2a5d9918fb9ca3398bf79aea39a10880994d4406bec
 
   - uses: cmake/configure

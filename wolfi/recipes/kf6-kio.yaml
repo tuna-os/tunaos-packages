@@ -49,7 +49,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kio-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kio-${{package.version}}.tar.xz
       expected-sha256: d16d302a3db7a140703082f0a9a7c7127a5bff795c497f2ae7f8cbb53b100b59
 
   - uses: cmake/configure

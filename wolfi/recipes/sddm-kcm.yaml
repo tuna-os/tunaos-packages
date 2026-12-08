@@ -35,7 +35,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/sddm-kcm-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/sddm-kcm-${{package.version}}.tar.xz
       expected-sha256: 6245c24ae9ff88c06f3b13e2ef6ec62d0fbe07b93a181bb2a5c8c4409ca44d13
 
   - uses: cmake/configure

@@ -38,7 +38,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/release-service/${{package.version}}/src/ksystemlog-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/release-service/${{package.version}}/src/ksystemlog-${{package.version}}.tar.xz
       expected-sha256: bcae616d7a69a8cc1e090aef1af062d3531d770bc603395f5fbbfbaeae295eda
 
   - uses: cmake/configure

@@ -35,7 +35,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/flatpak-kcm-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/flatpak-kcm-${{package.version}}.tar.xz
       expected-sha256: 062d85f0ba7a6b0d63ea3dd08d6ce98f00ebbb4b210c52f30a7662dc66bc56c5
 
   - uses: cmake/configure

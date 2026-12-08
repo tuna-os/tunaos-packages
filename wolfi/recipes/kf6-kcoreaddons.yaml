@@ -30,7 +30,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kcoreaddons-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kcoreaddons-${{package.version}}.tar.xz
       expected-sha256: f7373a77afae97099de4359fba13987b46618ccb952f94ddc11c9d31277fe651
 
   - uses: cmake/configure

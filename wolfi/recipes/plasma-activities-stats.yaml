@@ -30,7 +30,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/plasma-activities-stats-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/plasma-activities-stats-${{package.version}}.tar.xz
       expected-sha256: 3b5b8f8e2812bfb8144fcb4fc00a4180b24586760e8d58b619a9daf3a4bbb594
 
   - uses: cmake/configure

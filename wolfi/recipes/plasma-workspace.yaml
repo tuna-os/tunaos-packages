@@ -124,7 +124,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/plasma-workspace-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/plasma-workspace-${{package.version}}.tar.xz
       expected-sha256: 3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918
 
   - uses: cmake/configure

@@ -27,7 +27,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/syndication-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/syndication-${{package.version}}.tar.xz
       expected-sha256: a1fc7e412e56ed9e457edd8c7295865007f89ea082c829245667f5321babfdf0
 
   - uses: cmake/configure

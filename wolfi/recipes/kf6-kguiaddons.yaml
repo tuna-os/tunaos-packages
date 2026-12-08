@@ -31,7 +31,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kguiaddons-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kguiaddons-${{package.version}}.tar.xz
       expected-sha256: ea1bf879d181e498d1786451234a0e58827f35cfb4c667661412cd551741e81a
 
   - uses: cmake/configure

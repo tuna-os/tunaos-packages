@@ -33,7 +33,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/qqc2-breeze-style-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/qqc2-breeze-style-${{package.version}}.tar.xz
       expected-sha256: a98c73fd3b958110c092a69094d87992bcb72a420d14ad778993d5727c0cdfd4
 
   - uses: cmake/configure

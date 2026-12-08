@@ -30,7 +30,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/kwallet-pam-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/kwallet-pam-${{package.version}}.tar.xz
       expected-sha256: bcbb0ae9a6c2b28f79d8b33a656d411d042cf8436046bb0e66779f0695ea8210
 
   - uses: cmake/configure

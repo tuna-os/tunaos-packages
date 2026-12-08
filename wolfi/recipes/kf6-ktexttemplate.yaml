@@ -27,7 +27,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/ktexttemplate-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/ktexttemplate-${{package.version}}.tar.xz
       expected-sha256: 074a1616a41600b358e20c40cab16113906c2394600a4fdc62a22696cc3d4156
 
   - uses: cmake/configure

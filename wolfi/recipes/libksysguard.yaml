@@ -41,7 +41,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/libksysguard-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/libksysguard-${{package.version}}.tar.xz
       expected-sha256: 3e74b305d1b6a649ccd1184d6c9222cc7f4365c1d01b0369114573b9b761fbea
 
   - uses: cmake/configure

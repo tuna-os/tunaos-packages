@@ -32,7 +32,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/knotifyconfig-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/knotifyconfig-${{package.version}}.tar.xz
       expected-sha256: 708e19857b4ac7ccf82541319d2a3bac30c1b451e79e4b0c71e6f58bc1b5307a
 
   - uses: cmake/configure

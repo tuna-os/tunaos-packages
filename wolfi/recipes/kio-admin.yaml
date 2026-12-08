@@ -29,7 +29,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/release-service/${{package.version}}/src/kio-admin-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/release-service/${{package.version}}/src/kio-admin-${{package.version}}.tar.xz
       expected-sha256: eda947b2a5cad3e90e30ea5b2b5480fe5a754f0ebcfc59c44cb4c21a15c2ac43
 
   - uses: cmake/configure

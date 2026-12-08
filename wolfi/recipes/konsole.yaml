@@ -53,7 +53,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/release-service/${{package.version}}/src/konsole-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/release-service/${{package.version}}/src/konsole-${{package.version}}.tar.xz
       expected-sha256: 3189d1d048300fbe0628eab001b8ea11bfd6fe4fb6c0bbabc7c5aa0461dad430
 
   - uses: cmake/configure

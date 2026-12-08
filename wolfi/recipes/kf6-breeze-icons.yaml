@@ -26,7 +26,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/breeze-icons-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/breeze-icons-${{package.version}}.tar.xz
       expected-sha256: 3e14087f180ece104dbf9cb23f2c7140759b9dd7c35d8d9defdfcfdee538628f
 
   - uses: cmake/configure

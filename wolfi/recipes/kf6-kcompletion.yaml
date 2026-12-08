@@ -29,7 +29,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kcompletion-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kcompletion-${{package.version}}.tar.xz
       expected-sha256: 1ec8c0f952af1b18b07c30265610c220acadf429ef1a16558d2c64679b93dcc7
 
   - uses: cmake/configure

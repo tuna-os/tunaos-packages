@@ -39,7 +39,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/kde-gtk-config-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/kde-gtk-config-${{package.version}}.tar.xz
       expected-sha256: 99a6068dded808cf3daccdb2204086ede978024b6083c465f123100f2858260c
 
   - uses: cmake/configure

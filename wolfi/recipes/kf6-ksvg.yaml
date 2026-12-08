@@ -34,7 +34,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/ksvg-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/ksvg-${{package.version}}.tar.xz
       expected-sha256: 8299498d46373a84811d29415f9e5a115f491bd7b5fa11c1648fc36ca9374ad6
 
   - uses: cmake/configure

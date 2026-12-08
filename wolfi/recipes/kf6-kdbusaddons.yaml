@@ -26,7 +26,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kdbusaddons-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kdbusaddons-${{package.version}}.tar.xz
       expected-sha256: 84dd9e0775ccff18eb751f6a86ea909bf9eb4a95596baef097684b6646e33764
 
   - uses: cmake/configure

@@ -35,7 +35,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kxmlgui-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kxmlgui-${{package.version}}.tar.xz
       expected-sha256: 3b9be65d4f30e372bc9b77321da5a31dec9fe997a946a6a8a03b64377856ab38
 
   - uses: cmake/configure

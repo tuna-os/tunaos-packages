@@ -34,7 +34,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/frameworkintegration-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/frameworkintegration-${{package.version}}.tar.xz
       expected-sha256: 874e13434e808cb0b2081af0f993e09236d0c3e44a6ae37d4fe724ee7547a912
 
   - uses: cmake/configure

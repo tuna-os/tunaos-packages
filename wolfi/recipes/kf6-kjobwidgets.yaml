@@ -29,7 +29,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kjobwidgets-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kjobwidgets-${{package.version}}.tar.xz
       expected-sha256: 98eaee2846181b82b357067db00ac65e3bcf02c11322bb636aa6021a6eb65dd2
 
   - uses: cmake/configure

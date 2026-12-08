@@ -38,7 +38,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/breeze-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/breeze-${{package.version}}.tar.xz
       expected-sha256: ebda867fc134719273291839ae05ea1e678989b5c822d724549d59612be907c5
 
   - uses: cmake/configure

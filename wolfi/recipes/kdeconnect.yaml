@@ -61,7 +61,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/release-service/${{package.version}}/src/kdeconnect-kde-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/release-service/${{package.version}}/src/kdeconnect-kde-${{package.version}}.tar.xz
       expected-sha256: f554a190cc15039f12af14b1f4ccdb3754a308327623a750bc3f4f59b59239fd
 
   - uses: cmake/configure

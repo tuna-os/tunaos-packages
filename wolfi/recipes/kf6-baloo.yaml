@@ -37,7 +37,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/baloo-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/baloo-${{package.version}}.tar.xz
       expected-sha256: 305c0e41dab070cac27d2e9530a81aab95157dd76c1c00ffe87d1ad08734dad7
 
   - uses: cmake/configure

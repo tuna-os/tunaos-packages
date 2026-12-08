@@ -35,7 +35,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/kactivitymanagerd-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/kactivitymanagerd-${{package.version}}.tar.xz
       expected-sha256: 42c4a8da0068870c16a06cfc4396e3162859317815d7129df98fd4efd35ed88c
 
   - uses: cmake/configure

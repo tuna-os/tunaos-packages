@@ -38,7 +38,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/ktexteditor-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/ktexteditor-${{package.version}}.tar.xz
       expected-sha256: 13d906ecac31158eb68a6d6315a64948a3e79282d6c9316e82fc38c86640d084
 
   - uses: cmake/configure

@@ -32,7 +32,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/milou-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/milou-${{package.version}}.tar.xz
       expected-sha256: 92234f562f60a3020689ed23304efd9946fa0e44de5606c83051b5f5b76e0f17
 
   - uses: cmake/configure

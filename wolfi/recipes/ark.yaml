@@ -42,7 +42,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/release-service/${{package.version}}/src/ark-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/release-service/${{package.version}}/src/ark-${{package.version}}.tar.xz
       expected-sha256: 97063f4f714ceb76ce02b9ed806c3177216b3a39f6ddd05980d2dbb3f8c7ca7a
 
   - uses: cmake/configure

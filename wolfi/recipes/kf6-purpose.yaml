@@ -34,7 +34,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/purpose-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/purpose-${{package.version}}.tar.xz
       expected-sha256: 607b7cb63730a97d447454b17713b73ba7d237aa033b5580e247cc753dbf35e1
 
   - uses: cmake/configure

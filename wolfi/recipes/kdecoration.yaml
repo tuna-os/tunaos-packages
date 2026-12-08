@@ -27,7 +27,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/kdecoration-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/kdecoration-${{package.version}}.tar.xz
       expected-sha256: 1130a11becef73675e45e63896519e09c55519db724dc38134398ce0f149927a
 
   - uses: cmake/configure

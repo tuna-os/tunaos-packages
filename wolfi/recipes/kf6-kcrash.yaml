@@ -28,7 +28,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kcrash-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kcrash-${{package.version}}.tar.xz
       expected-sha256: fe627df1797fa92a24e53a7f33de07111c7556070028d39f258035a0c3bdb5df
 
   - uses: cmake/configure

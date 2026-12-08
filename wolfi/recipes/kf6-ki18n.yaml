@@ -28,7 +28,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/ki18n-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/ki18n-${{package.version}}.tar.xz
       expected-sha256: b574b381e7510cf3b14d6a16f6ed5670220f10df7f2494c21a579d20ca1d017f
 
   - uses: cmake/configure

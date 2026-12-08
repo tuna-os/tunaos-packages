@@ -29,7 +29,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/sonnet-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/sonnet-${{package.version}}.tar.xz
       expected-sha256: cae2686b18f41bde6494f353e1dccc5f045e9748b63175a9ff539b3bc93466f1
 
   - uses: cmake/configure

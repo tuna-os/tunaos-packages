@@ -34,7 +34,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/frameworks/6.32/kdoctools-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/frameworks/6.32/kdoctools-${{package.version}}.tar.xz
       expected-sha256: 431b6cb8c419576ed86d38a2488db35c26b720abf7b6f9bc2cfd28056229a10d
 
   - uses: cmake/configure

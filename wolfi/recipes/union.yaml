@@ -39,7 +39,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/union-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/union-${{package.version}}.tar.xz
       expected-sha256: 4a6df78894c1d6b6591316e291a69bf2451d6d3059e632a52e99921c1ba2f615
 
   - uses: cmake/configure

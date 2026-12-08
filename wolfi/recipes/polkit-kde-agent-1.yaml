@@ -35,7 +35,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/polkit-kde-agent-1-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/polkit-kde-agent-1-${{package.version}}.tar.xz
       expected-sha256: c0a36d7864ce08d8e34f11c910c933afb1f0374e7add85dc6bf1852c1d9277a1
 
   - uses: cmake/configure

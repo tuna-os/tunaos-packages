@@ -42,7 +42,7 @@ environment:
 pipeline:
   - uses: fetch
     with:
-      uri: https://download.kde.org/stable/plasma/${{package.version}}/bluedevil-${{package.version}}.tar.xz
+      uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/bluedevil-${{package.version}}.tar.xz
       expected-sha256: f8c62e6cb25c35b6b0fafb9bd555347742d9966b570ffd7cfe2c15f57280b967
 
   - uses: cmake/configure
