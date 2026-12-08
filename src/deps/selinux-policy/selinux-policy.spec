@@ -5,7 +5,7 @@
 
 # github repo with selinux-policy sources
 %global giturl https://github.com/fedora-selinux/selinux-policy
-%global commit 2f55041dfeda22498d1696510de1ac60eb4fb9a1
+%global commit 97ecf45200ee5d5d76ea0ab161c5dcb07700c331
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
 
 %define distro redhat
