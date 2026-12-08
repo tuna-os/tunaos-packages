@@ -20,6 +20,11 @@ environment:
       - qt6-qtbase-dev
       - qt6-qtdeclarative-dev
       - samurai
+      # Designer links WrapZSTD::WrapZSTD (Qt's zstd resource compression; "the target was not
+      # found", run 47924646310). Wolfi's zstd CMake config names libzstd.a, which only
+      # zstd-static ships, as in qt6-qtbase.
+      - zstd-dev
+      - zstd-static
 
 pipeline:
   - uses: fetch
@@ -43,9 +48,28 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # The CMake targets in Qt6LinguistTools point at lconvert, lrelease and lupdate in this
+        # package: without it qt6-qttranslations stopped on "The imported target Qt6::lconvert
+        # references the file /usr/lib/qt6/bin/lconvert but this file does not exist" (run 47848556468).
+        - qt6-qttools
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
-
+    test:
+      environment:
+        contents:
+          packages:
+            - build-base
+            - busybox
+            - cmake
+            - qt6-qtbase-x11
+            - samurai
+      pipeline:
+        - name: CMake finds LinguistTools and the binaries its targets point at, from the -dev package alone
+          runs: |
+            mkdir -p lt && cd lt
+            printf '%s\n' 'cmake_minimum_required(VERSION 3.21)' 'project(t CXX)' \
+              'find_package(Qt6 REQUIRED COMPONENTS LinguistTools)' > CMakeLists.txt
+            cmake -G Ninja -S . -B b
 
 update:
   enabled: false
@@ -56,4 +80,7 @@ test:
       packages:
         - busybox
   pipeline:
-    - runs: /usr/lib/qt6/bin/lrelease -version && test -f /usr/lib/libQt6UiTools.so.6
+    # Not libQt6UiTools.so: Qt 6 builds UiTools as a static library, in the -dev package.
+    - runs: |
+        /usr/lib/qt6/bin/lrelease -version
+        /usr/lib/qt6/bin/lupdate -version

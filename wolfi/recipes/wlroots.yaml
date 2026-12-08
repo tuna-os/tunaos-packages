@@ -1,0 +1,75 @@
+# wlroots: Wolfi lacks it. cage 0.3 (the kiosk compositor that runs gtkgreet on the login screen
+# of wolffish's xfce and niri) builds on wlroots 0.20.
+# Kept small for that job: GLES2 renderer only, no X11 backend, no Xwayland, no examples.
+# libliftoff and color management are off (Wolfi lacks libliftoff; cage does not need either).
+package:
+  name: wlroots
+  version: "0.20.2"
+  epoch: 0
+  description: Modular Wayland compositor library
+  copyright:
+    - license: MIT
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - hwdata-dev
+      - hwdata-pnp
+      - libdisplay-info-dev
+      - libdrm-dev
+      - libinput-dev
+      - libseat-dev
+      - libxkbcommon-dev
+      - libglvnd-dev
+      - mesa-dev
+      # libgbm.so (the link -lgbm needs) is in mesa-gbm, not mesa-dev.
+      - mesa-gbm
+      - meson
+      - ninja-build
+      - pixman-dev
+      - systemd-dev
+      - wayland-dev
+      - wayland-protocols-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/${{package.version}}/downloads/wlroots-${{package.version}}.tar.gz
+      expected-sha256: 80c567d2ed4efb2cfa6b077f22c7a710d9c78ba4e185a75e8694001114af0733
+
+  - uses: meson/configure
+    with:
+      opts: >-
+        -Dexamples=false -Dxwayland=disabled -Dxcb-errors=disabled
+        -Drenderers=gles2 -Dbackends=drm,libinput -Dallocators=gbm
+        -Dsession=enabled -Dlibliftoff=disabled -Dcolor-management=disabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: wlroots-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - wlroots
+        - libdrm-dev
+        - libinput-dev
+        - libseat-dev
+        - libxkbcommon-dev
+        - pixman-dev
+        - wayland-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -e /usr/lib/libwlroots-0.20.so

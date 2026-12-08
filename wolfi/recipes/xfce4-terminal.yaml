@@ -1,0 +1,55 @@
+# xfce4-terminal: Wolfi has no XFCE. The XFCE terminal emulator (GTK3, on vte-gtk3).
+# Version and flags follow tuna-os/brussels elements/xfce-linux/xfce4-terminal.bst (Wayland and
+# gtk-layer-shell on, for the drop-down mode). X11 and the man page are off (Wolfi has no
+# DocBook stylesheets).
+package:
+  name: xfce4-terminal
+  version: "1.2.0"
+  epoch: 0
+  description: Terminal emulator for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - gtk-layer-shell-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - pcre2-dev
+      - vte-gtk3-dev
+      - xfce4-dev-tools
+      - xfconf-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/apps/xfce4-terminal/1.2/xfce4-terminal-${{package.version}}.tar.xz
+      expected-sha256: 6874c7b975cc3dc3bd636d57ffec723de7458202defe65377593d3a7e0734b94
+
+  - uses: meson/configure
+    with:
+      opts: -Dwayland=enabled -Dgtk-layer-shell=enabled -Dx11=disabled -Dlibutempter=disabled -Ddoc=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfce4-terminal
+        test -f /usr/share/applications/xfce4-terminal.desktop
