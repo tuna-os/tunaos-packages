@@ -35,7 +35,7 @@ pipeline:
 
   - uses: cmake/configure
     with:
-      opts: -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DCMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON -DQT6=ON -DBUILD_TESTS=OFF -DBUILD_TOOLS=ON -DBUILD_PLUGINS=ossl;logger;softstore
+      opts: -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DCMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON -DQT6=ON -DBUILD_TESTS=OFF -DBUILD_TOOLS=ON -DBUILD_PLUGINS="ossl;logger;softstore"
 
   - uses: cmake/build
 
@@ -73,3 +73,10 @@ test:
           if ldd "/$f" | grep "not found"; then echo "unresolved: /$f"; bad=1; fi
         done
         exit $bad
+    # The plugin list is quoted in the configure opts: unquoted, the shell split it at the
+    # semicolons and ran "softstore" (exit 127, run 48180735590).
+    - name: The OpenSSL, logger and softstore crypto plugins are installed
+      runs: |
+        for p in ossl logger softstore; do
+          find /usr/lib -path "*/crypto/libqca-$p.so" | grep -q . || { echo "missing plugin: libqca-$p.so"; exit 1; }
+        done
