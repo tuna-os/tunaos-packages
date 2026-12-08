@@ -20,6 +20,11 @@ environment:
       - qt6-qtbase-dev
       - qt6-qtdeclarative-dev
       - samurai
+      # Designer links WrapZSTD::WrapZSTD (Qt's zstd resource compression; "the target was not
+      # found", run 47924646310). Wolfi's zstd CMake config names libzstd.a, which only
+      # zstd-static ships, as in qt6-qtbase.
+      - zstd-dev
+      - zstd-static
 
 pipeline:
   - uses: fetch

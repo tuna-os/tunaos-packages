@@ -19,6 +19,11 @@ environment:
       - cmake
       - ffmpeg-8.1-dev
       - libva-dev
+      # The FFmpeg plugin's X11 screen capture includes Xlib.h, XShm.h and Xrandr.h
+      # ("X11/extensions/XShm.h: No such file or directory", run 47924646310).
+      - libx11-dev
+      - libxext-dev
+      - libxrandr-dev
       - mesa-dev
       - pipewire-dev
       - pulseaudio-dev
