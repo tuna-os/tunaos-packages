@@ -33,6 +33,15 @@ pipeline:
       uri: https://cdn.download.kde.org/stable/qca/${{package.version}}/qca-${{package.version}}.tar.xz
       expected-sha256: d4a2b3aa0272d73ea0c4cd2140960177fa34ddc2030e59a48ecfb80c757572c3
 
+  # Wolfi's OpenSSL is built with OPENSSL_NO_WHIRLPOOL, so evp.h hides EVP_whirlpool(). qca-ossl
+  # guards it with OBJ_whirlpool, an OID that is always defined, and failed to compile
+  # ("'EVP_whirlpool' was not declared", run 48186599511). The patch adds the OPENSSL_NO_ check;
+  # the plugin then does not offer whirlpool, and keeps every other algorithm. MD2 is already
+  # guarded by a configure check (HAVE_OPENSSL_MD2).
+  - uses: patch
+    with:
+      patches: qca/openssl-no-whirlpool.patch
+
   - uses: cmake/configure
     with:
       opts: -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DCMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON -DQT6=ON -DBUILD_TESTS=OFF -DBUILD_TOOLS=ON -DBUILD_PLUGINS="ossl;logger;softstore"
@@ -73,3 +82,10 @@ test:
           if ldd "/$f" | grep "not found"; then echo "unresolved: /$f"; bad=1; fi
         done
         exit $bad
+    # The plugin list is quoted in the configure opts: unquoted, the shell split it at the
+    # semicolons and ran "softstore" (exit 127, run 48180735590).
+    - name: The OpenSSL, logger and softstore crypto plugins are installed
+      runs: |
+        for p in ossl logger softstore; do
+          find /usr/lib -path "*/crypto/libqca-$p.so" | grep -q . || { echo "missing plugin: libqca-$p.so"; exit 1; }
+        done
