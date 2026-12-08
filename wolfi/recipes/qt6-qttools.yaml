@@ -1,0 +1,86 @@
+# Qt 6.12.1 qttools for KDE Plasma on wolffish (tunaOS#5355). Wolfi ships only qtbase. Same version as
+# qt6-qtbase (Qt modules use private API and must match it), and Wolfi's install layout.
+package:
+  name: qt6-qttools
+  version: "6.12.1"
+  epoch: 0
+  description: Qt6 tools (Linguist, Designer, UiTools)
+  copyright:
+    - license: LGPL-3.0-or-later
+  resources:
+    cpu: 16
+    memory: 16Gi
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - qt6-qtbase-dev
+      - qt6-qtdeclarative-dev
+      - samurai
+      # Designer links WrapZSTD::WrapZSTD (Qt's zstd resource compression; "the target was not
+      # found", run 47924646310). Wolfi's zstd CMake config names libzstd.a, which only
+      # zstd-static ships, as in qt6-qtbase.
+      - zstd-dev
+      - zstd-static
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.qt.io/official_releases/qt/6.12/${{package.version}}/submodules/qttools-everywhere-src-${{package.version}}.tar.xz
+      expected-sha256: 0d3d1a7eba32d1477f36211fb527c2c75f60cb10f3ddc41fdb804fd94147b640
+
+  - uses: cmake/configure
+    with:
+      opts: -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DQT_FEATURE_clang=OFF -DQT_FEATURE_qdoc=OFF -DQT_FEATURE_assistant=OFF
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: qt6-qttools-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        # The CMake targets in Qt6LinguistTools point at lconvert, lrelease and lupdate in this
+        # package: without it qt6-qttranslations stopped on "The imported target Qt6::lconvert
+        # references the file /usr/lib/qt6/bin/lconvert but this file does not exist" (run 47848556468).
+        - qt6-qttools
+        - qt6-qtbase-dev
+        - qt6-qtdeclarative-dev
+    test:
+      environment:
+        contents:
+          packages:
+            - build-base
+            - busybox
+            - cmake
+            - qt6-qtbase-x11
+            - samurai
+      pipeline:
+        - name: CMake finds LinguistTools and the binaries its targets point at, from the -dev package alone
+          runs: |
+            mkdir -p lt && cd lt
+            printf '%s\n' 'cmake_minimum_required(VERSION 3.21)' 'project(t CXX)' \
+              'find_package(Qt6 REQUIRED COMPONENTS LinguistTools)' > CMakeLists.txt
+            cmake -G Ninja -S . -B b
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    # Not libQt6UiTools.so: Qt 6 builds UiTools as a static library, in the -dev package.
+    - runs: |
+        /usr/lib/qt6/bin/lrelease -version
+        /usr/lib/qt6/bin/lupdate -version

@@ -1,0 +1,61 @@
+# Qt 6.12.1 qtconnectivity for KDE Plasma on wolffish (tunaOS#5355). Wolfi ships only qtbase. Same version as
+# qt6-qtbase (Qt modules use private API and must match it), and Wolfi's install layout.
+package:
+  name: qt6-qtconnectivity
+  version: "6.12.1"
+  epoch: 0
+  description: Qt6 Bluetooth and NFC
+  copyright:
+    - license: LGPL-3.0-or-later
+  resources:
+    cpu: 16
+    memory: 16Gi
+
+environment:
+  contents:
+    packages:
+      - bluez-dev
+      - build-base
+      - busybox
+      - cmake
+      - qt6-qtbase-dev
+      - qt6-qtdeclarative-dev
+      - samurai
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.qt.io/official_releases/qt/6.12/${{package.version}}/submodules/qtconnectivity-everywhere-src-${{package.version}}.tar.xz
+      expected-sha256: e0319d2f365bc128b45b051ac9de54240279d26188256bb9b1e89d3a99f3be62
+
+  - uses: cmake/configure
+    with:
+      opts: -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: qt6-qtconnectivity-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - qt6-qtbase-dev
+        - qt6-qtdeclarative-dev
+        - bluez-dev
+
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -f /usr/lib/libQt6Bluetooth.so.6
