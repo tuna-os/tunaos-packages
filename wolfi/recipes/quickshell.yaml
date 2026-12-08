@@ -49,6 +49,15 @@ pipeline:
       uri: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v${{package.version}}.tar.gz
       expected-sha256: 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7
 
+  # GCC 16 does not take "&Class::member != 0" as a constant expression, so
+  # "if constexpr (updatedPtr != nullptr)" in src/dbus/properties.hpp stopped the build
+  # (MprisPlayer::onPlaybackStatusUpdated, tunaos-packages run 48183211627). updatedPtr is nullptr
+  # or a member function pointer; the patch tests its type. Upstream (quickshell-mirror) has not
+  # changed the file since 2025-11. As recipes/qt6-qtdeclarative.yaml does for the same rule.
+  - uses: patch
+    with:
+      patches: quickshell/gcc16-member-pointer-constexpr.patch
+
   - uses: cmake/configure
     with:
       opts: >-
