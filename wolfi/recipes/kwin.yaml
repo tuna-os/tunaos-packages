@@ -109,6 +109,8 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # Its CMake targets can name plugins in kwin (qqc2-breeze-style, #1221).
+        - kwin
         - breeze-dev
         - extra-cmake-modules
         - gettext-dev

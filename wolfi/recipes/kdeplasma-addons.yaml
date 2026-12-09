@@ -72,6 +72,8 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # Its CMake targets can name plugins in kdeplasma-addons (qqc2-breeze-style, #1221).
+        - kdeplasma-addons
         - extra-cmake-modules
         - gettext-dev
         - icu-dev

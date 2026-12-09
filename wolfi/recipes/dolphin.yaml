@@ -68,6 +68,8 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # Its CMake targets can name plugins in dolphin (qqc2-breeze-style, #1221).
+        - dolphin
         - extra-cmake-modules
         - gettext-dev
         - kf6-baloo-dev

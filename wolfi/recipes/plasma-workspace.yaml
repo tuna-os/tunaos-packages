@@ -145,6 +145,8 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # Its CMake targets can name plugins in plasma-workspace (qqc2-breeze-style, #1221).
+        - plasma-workspace
         - accountsservice-dev
         - dbus-dev
         - extra-cmake-modules

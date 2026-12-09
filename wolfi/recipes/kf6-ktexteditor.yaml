@@ -57,6 +57,8 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # Its CMake targets can name plugins in kf6-ktexteditor (qqc2-breeze-style, #1221).
+        - kf6-ktexteditor
         - extra-cmake-modules
         - gettext-dev
         - kf6-karchive-dev

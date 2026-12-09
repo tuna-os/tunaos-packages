@@ -60,6 +60,8 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # Its CMake targets can name plugins in plasma5support (qqc2-breeze-style, #1221).
+        - plasma5support
         - extra-cmake-modules
         - gettext-dev
         - kf6-kconfig-dev

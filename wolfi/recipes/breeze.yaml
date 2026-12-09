@@ -57,6 +57,8 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # Its CMake targets can name plugins in breeze (qqc2-breeze-style, #1221).
+        - breeze
         - extra-cmake-modules
         - gettext-dev
         - kdecoration-dev

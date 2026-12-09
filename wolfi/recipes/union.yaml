@@ -58,6 +58,8 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # Its CMake targets can name plugins in union (qqc2-breeze-style, #1221).
+        - union
         - cxx-rust-cssparser-dev
         - extra-cmake-modules
         - gettext-dev
