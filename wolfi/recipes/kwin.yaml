@@ -84,7 +84,7 @@ environment:
       - systemd-dev
       - vulkan-loader-dev
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
       - xwayland
 
 pipeline:

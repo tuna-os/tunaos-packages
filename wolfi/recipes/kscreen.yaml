@@ -34,7 +34,7 @@ environment:
       - qt6-qtdeclarative-dev
       - qt6-qttools-dev
       - samurai
-      - wayland-protocols
+      - wayland-protocols-dev
 
 pipeline:
   - uses: fetch
