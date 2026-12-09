@@ -52,6 +52,9 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # QQC2BreezeStyleTargets.cmake references the Kirigami platform plugin
+        # org.kde.breeze.so, which the main package ships (run 48353085792).
+        - qqc2-breeze-style
         - extra-cmake-modules
         - gettext-dev
         - kf6-kcolorscheme-dev
