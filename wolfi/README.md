@@ -75,11 +75,20 @@ package without an error.
 ## CI
 
 `.github/workflows/wolfi-recipes.yml` runs on each pull request that changes `wolfi/`. It
-builds the changed recipes, every recipe that needs them and the in-repo recipes they build on,
-in order, with a throwaway key. A change to `wolfi/scripts/` or the workflow builds every
-recipe. Until `wolfi-publish.yml` has published a repository, the job starts from the packages
-of the newest finished main run of the workflow that left a `wolfi-packages-x86_64` artifact,
-and builds only the changed recipes and their dependents. That run can be green or red. In CI a
+builds in order, with a throwaway key. Until `wolfi-publish.yml` has published a repository, the
+job starts from a seed: the packages of the newest finished main run of the workflow that left a
+`wolfi-packages-x86_64` artifact. That run can be green or red. What the job builds:
+
+| Change | With a seed | Without a seed |
+|---|---|---|
+| Recipes in `wolfi/recipes/` only | The changed recipes and every recipe that needs them | The same, and the in-repo recipes they build on |
+| `wolfi/scripts/` or the workflow | The changed recipes and `dracut`, a short recipe that runs the scripts end to end | Every recipe |
+| `wolfi/NOTICE` or Markdown in `wolfi/` only | Nothing | Nothing |
+
+With a seed, the job also builds each recipe that has no package in the seed, so that each main
+run leaves a complete set. With a seed, a script change does not test every recipe with the new
+script. To test a recipe with a changed script on your machine, run
+`wolfi/scripts/build.sh --changed wolfi/recipes/<name>.yaml`. In CI a
 recipe that fails loses only its own packages and the run goes on (`KEEP_GOING=1`), so a red
 run keeps every package that built and passed its test. `build.sh` signs those seed packages again
 with the run's key (`SEEDED=1`). It starts no new recipe after 255 minutes (`BUDGET_MINUTES`), so
