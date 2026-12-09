@@ -36,7 +36,14 @@ on:
         required: false
         default: r2
         type: choice
-        options: [r2, oras]
+        options: [r2, oras, oras-bootstrap]
+      bootstrap_run:
+        # oras-bootstrap only: the run whose publish-rpm-<cell> artifact is the
+        # staged wave the one-time seed carries (scripts/bootstrap-oras-rpm-seed.sh).
+        description: "oras-bootstrap only: run ID whose built RPMs the seed carries"
+        required: false
+        default: ""
+        type: string
       oras_seeds:
         description: 'JSON map of selected cell IDs to current sha256 digests; no empty bootstrap'
         required: false
@@ -111,6 +118,8 @@ jobs:
 
   build:
     needs: plan
+    # The bootstrap builds nothing; it seeds from a finished run's artifact.
+    if: ${{ inputs.distribution != 'oras-bootstrap' }}
     permissions:
       contents: read
       packages: write
@@ -265,6 +274,29 @@ jobs:
       # 2026-10-24, seven weeks after the root moved, because this skip said
       # they existed. The installability checker names them; withholding them
       # here is what makes the wave rebuild them in the right root.
+      # The ORAS lane reads what it serves from its own seed image, not from
+      # the R2 prefix frozen at 2026-11-14: the served-NVR skip, the
+      # installability exceptions and the buildroot's [tunaos-hummingbird]
+      # (mock/hummingbird-ci.cfg) all use it, so legs accumulate.
+      - name: Materialise the cell's ORAS seed image
+        if: steps.verdict.outputs.hit != 'true' && inputs.distribution == 'oras'
+        env:
+          SEEDS: ${{ inputs.oras_seeds }}
+          MATRIX_ID: ${{ matrix.id }}
+          ARCH: ${{ matrix.architecture }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          seed=$(jq -er --arg cell "$MATRIX_ID" '.[$cell] | select(type == "string")' <<< "$SEEDS")
+          [[ "$seed" =~ ^sha256:[a-f0-9]{64}$ ]]
+          pip install -q -r requirements-publish.txt
+          python3 scripts/materialize-consumed-repo.py \
+            --ref "oci://ghcr.io/${OWNER,,}/tunaos-packages@${seed}" \
+            --arch "$ARCH" --out /tmp/tunaos-root --cache-dir /tmp/oci-cache-tunaos
+          {
+            echo "TUNAOS_REPO_DIR=/tmp/tunaos-root"
+            echo "SERVED_INDEX=file:///tmp/tunaos-root/repository/"
+          } >> "$GITHUB_ENV"
       - name: List what the published index already serves
         if: steps.verdict.outputs.hit != 'true'
         env:
@@ -276,14 +308,16 @@ jobs:
           set -euo pipefail
           except=()
           if [[ "$TARGET" == hummingbird ]]; then
-            pip install -q pyyaml zstandard
+            pip install -q -r requirements-publish.txt
+            published=()
+            [[ -n "${SERVED_INDEX:-}" ]] && published=(--published-index "$SERVED_INDEX")
             python3 scripts/check-hummingbird-installability.py --arch "$ARCH" \
-              --print-rebuild-names > /tmp/rebuild-names-"${MATRIX_ID}".txt
+              "${published[@]}" --print-rebuild-names > /tmp/rebuild-names-"${MATRIX_ID}".txt
             echo "served but uninstallable, to rebuild: $(wc -l < /tmp/rebuild-names-"${MATRIX_ID}".txt)"
             except=(--except-names /tmp/rebuild-names-"${MATRIX_ID}".txt)
           fi
           python3 scripts/list-served-nvrs.py \
-            "https://repo.tunaos.org/${R2_PATH}/" "${except[@]}" \
+            "${SERVED_INDEX:-https://repo.tunaos.org/${R2_PATH}/}" "${except[@]}" \
             > /tmp/served-nvrs-"${MATRIX_ID}".txt
           echo "served NVRs for ${MATRIX_ID}: $(wc -l < /tmp/served-nvrs-"${MATRIX_ID}".txt)"
       # Hummingbird's mock config resolves utah-shipped BuildRequires (gtk4,
@@ -298,7 +332,7 @@ jobs:
           ALLOW_EMPTY: ${{ matrix.architecture == 'aarch64' }}
         run: |
           set -euo pipefail
-          pip install -q pyyaml
+          pip install -q -r requirements-publish.txt
           pin=$(python3 -c 'import yaml; print(yaml.safe_load(open("manifests/package-factory.yaml"))["targets"]["hummingbird"]["gap_measurement"]["consumed_indexes"][0]["index"])')
           echo "utah pin: $pin arch: $UTAH_ARCH"
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
@@ -329,6 +363,14 @@ jobs:
           TIERS: ${{ inputs.tiers }}
           UTAH_REPO_DIR: ${{ startsWith(matrix.mock_config, 'hummingbird') && '/tmp/utah-root' || '' }}
         if: steps.verdict.outputs.hit != 'true'
+        # The step, not only the job, has a ceiling. CHAIN_BUDGET_SECONDS
+        # stops dispatching, but the in-flight packages still drain, and in
+        # run 46895998535 that drain ran the step to 5h44m: the job hit its
+        # 360-minute cap while ORAS staging ran, and neither artifact upload
+        # below started. Seventy-four built packages were lost. A step that
+        # hits its own timeout fails, and the always() uploads still run in
+        # the minutes the job has left.
+        timeout-minutes: ${{ inputs.runner != 'runs-on' && 315 || 615 }}
         run: bash scripts/run-package-factory-cell.sh
       # Fail fast on an empty wave. When every queued package was already
       # served -- run 38901123271 dispatched tiers=local-00, which queued
@@ -357,42 +399,6 @@ jobs:
             exit 1
           fi
           echo "cell '${MATRIX_ID}' banked $count RPM(s)"
-      # Stage whatever this leg banked in ORAS, so an independent one-off
-      # dispatch (built to fill a single missing package, say) doesn't have
-      # to become the one process serialized on the R2 bucket to be useful
-      # -- the publish job's own "pull-all" step picks this up before its
-      # normal sync. See scripts/oras-stage-artifacts.py's module docstring
-      # for why concurrent pushes here are safe where concurrent `rclone
-      # sync`s are not.
-      #
-      # always(), same reasoning as the partial-chain upload below: a leg
-      # that built 40 of 50 packages before its budget ran out banked 40
-      # real, already-verified RPMs, and staging them must not depend on
-      # the leg's own overall outcome.
-      - name: Install oras
-        if: always()
-        run: |
-          set -euo pipefail
-          arch="${{ matrix.architecture == 'aarch64' && 'arm64' || 'amd64' }}"
-          version=1.3.4
-          curl -fsSLO "https://github.com/oras-project/oras/releases/download/v${version}/oras_${version}_linux_${arch}.tar.gz"
-          case "$arch" in
-            amd64) echo "f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454  oras_${version}_linux_${arch}.tar.gz" | sha256sum -c ;;
-            arm64) echo "15702c6e3a4a56a8bd8ac5c17efdbcab56d9bada661ccbcf017f5b10c1d89399  oras_${version}_linux_${arch}.tar.gz" | sha256sum -c ;;
-          esac
-          sudo tar -xzf "oras_${version}_linux_${arch}.tar.gz" -C /usr/local/bin oras
-          rm "oras_${version}_linux_${arch}.tar.gz"
-      - name: Log in to ghcr.io for ORAS
-        if: always()
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-      - name: Stage banked RPMs in ORAS
-        if: always()
-        env:
-          BUILD_CHAIN_ORAS_PUSH: "1"
-          MATRIX_ID: ${{ matrix.id }}
-        run: python3 scripts/oras-stage-artifacts.py push ".factory/${MATRIX_ID}/artifacts"
       # always(): the wave is every RPM the chain banked, and a chain that
       # failed ONE package out of 674 still banked the rest. Without it this
       # upload skips on any build failure, the publish job starves, and the
@@ -450,6 +456,46 @@ jobs:
             .factory/${{ matrix.id }}/action-key.txt
           if-no-files-found: warn
 
+      # Stage whatever this leg banked in ORAS, so an independent one-off
+      # dispatch (built to fill a single missing package, say) doesn't have
+      # to become the one process serialized on the R2 bucket to be useful
+      # -- the publish job's own "pull-all" step picks this up before its
+      # normal sync. See scripts/oras-stage-artifacts.py's module docstring
+      # for why concurrent pushes here are safe where concurrent `rclone
+      # sync`s are not.
+      #
+      # After both uploads (run 46895998535): the publish job reads the
+      # artifact, so the artifact goes first, and this push of every RPM
+      # (debuginfo included) uses whatever time the job has left.
+      #
+      # always(), same reasoning as the partial-chain upload above: a leg
+      # that built 40 of 50 packages before its budget ran out banked 40
+      # real, already-verified RPMs, and staging them must not depend on
+      # the leg's own overall outcome.
+      - name: Install oras
+        if: always()
+        run: |
+          set -euo pipefail
+          arch="${{ matrix.architecture == 'aarch64' && 'arm64' || 'amd64' }}"
+          version=1.3.4
+          curl -fsSLO "https://github.com/oras-project/oras/releases/download/v${version}/oras_${version}_linux_${arch}.tar.gz"
+          case "$arch" in
+            amd64) echo "f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454  oras_${version}_linux_${arch}.tar.gz" | sha256sum -c ;;
+            arm64) echo "15702c6e3a4a56a8bd8ac5c17efdbcab56d9bada661ccbcf017f5b10c1d89399  oras_${version}_linux_${arch}.tar.gz" | sha256sum -c ;;
+          esac
+          sudo tar -xzf "oras_${version}_linux_${arch}.tar.gz" -C /usr/local/bin oras
+          rm "oras_${version}_linux_${arch}.tar.gz"
+      - name: Log in to ghcr.io for ORAS
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+      - name: Stage banked RPMs in ORAS
+        if: always()
+        env:
+          BUILD_CHAIN_ORAS_PUSH: "1"
+          MATRIX_ID: ${{ matrix.id }}
+        run: python3 scripts/oras-stage-artifacts.py push ".factory/${MATRIX_ID}/artifacts"
   publish:
     needs: [plan, build]
     permissions:
@@ -463,7 +509,7 @@ jobs:
     # red: one failed package must not hold the other built packages hostage,
     # or the chain can never accumulate across legs (#544). cancelled() still
     # aborts -- a torn-down run must not race a fresh one for the bucket.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution != 'oras' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     strategy:
       # Serial: every cell talks to the same bucket and rclone config.
@@ -506,9 +552,7 @@ jobs:
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
         run: |
           set -euo pipefail
-          echo "%_signature gpg" > ~/.rpmmacros
-          echo "%_gpg_name ${STEPS_IMPORT_GPG_OUTPUTS_KEYID}" >> ~/.rpmmacros
-          echo "%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} %{__plaintext_filename}" >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
           mkdir -p ~/.config/rclone
           umask 077
           cat > ~/.config/rclone/rclone.conf << EOF
@@ -608,7 +652,7 @@ jobs:
       - name: Plan withdrawn-package excludes
         run: |
           set -euo pipefail
-          pip install -q pyyaml
+          pip install -q -r requirements-publish.txt
           python3 scripts/plan-withdrawn-excludes.py \
             --target "${MATRIX_TARGET}" --out /tmp/withdrawn-excludes.txt
         env:
@@ -639,7 +683,7 @@ jobs:
         if: ${{ matrix.target == 'hummingbird' }}
         run: |
           set -euo pipefail
-          pip install -q pyyaml zstandard
+          pip install -q -r requirements-publish.txt
           python3 scripts/check-hummingbird-installability.py \
             --arch "${MATRIX_ARCHITECTURE}" \
             --published-index "file://${PWD}/repo" \
@@ -698,11 +742,13 @@ jobs:
           mkdir -p "${DOCKER_CONFIG}"
           echo "${GITHUB_TOKEN}" | podman login ghcr.io -u "${GITHUB_ACTOR}" \
             --password-stdin --authfile "${DOCKER_CONFIG}/config.json"
-          # FROM scratch, one layer: repo/ at /repository. Not `podman build`
-          # with COPY: that keeps three copies of the tree on one disk (repo/,
-          # the container layer, the commit blob in /var/tmp), and the 32 GB
-          # hummingbird prefix filled the 145 GB runner (run 43641087208;
-          # /mnt is the same disk there). The script writes the layer once.
+          # FROM scratch, repo/ at /repository in two layers: repodata alone
+          # first, then the whole tree (utah-packages' layer contract). Not
+          # `podman build` with COPY: that keeps three copies of the tree on
+          # one disk (repo/, the container layer, the commit blob in
+          # /var/tmp), and the 32 GB hummingbird prefix filled the 145 GB
+          # runner (run 43641087208; /mnt is the same disk there). The
+          # script writes each layer once.
           bash scripts/publish-repo-oci-image.sh repo "${image}:${TAG}" \
             "${DOCKER_CONFIG}/config.json" /tmp/digest "${RUNNER_TEMP}/repo-oci"
           digest=$(cat /tmp/digest)
@@ -727,7 +773,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Install cosign
         if: ${{ !inputs.dry_run }}
-        uses: sigstore/cosign-installer@v4.1.3
+        uses: sigstore/cosign-installer@v4.1.4
       - name: Sign the published image
         if: ${{ !inputs.dry_run }}
         env:
@@ -769,7 +815,7 @@ jobs:
   # rather than being quietly mis-verified against a URL that 404s.
   verify:
     needs: [plan, publish]
-    if: ${{ !inputs.dry_run && inputs.distribution != 'oras' }}
+    if: ${{ !inputs.dry_run && inputs.distribution == 'r2' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -794,7 +840,10 @@ jobs:
   publish-oras:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'oras' }}
-    runs-on: ubuntu-latest
+    # Pinned: the ORAS lane's signing and native verification were written
+    # against rpm 4.18; ubuntu-latest moved to 26.04 / rpm 6.0.1 under it
+    # (run 47061767077). Move deliberately, with a proof run.
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
       contents: read
@@ -845,7 +894,7 @@ jobs:
           printf '[storage]\ndriver = "overlay"\ngraphroot = "%s/containers"\nrunroot = "%s/podman-run"\n' "$work" "$RUNNER_TEMP" > "$RUNNER_TEMP/storage.conf"
           echo "CONTAINERS_STORAGE_CONF=$RUNNER_TEMP/storage.conf" >> "$GITHUB_ENV"
       - uses: $/.github/actions/install-oras
-      - uses: sigstore/cosign-installer@v4.1.3
+      - uses: sigstore/cosign-installer@v4.1.4
       - name: Registry authentication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -867,9 +916,7 @@ jobs:
         env:
           KEY_ID: ${{ steps.key.outputs.keyid }}
         run: |
-          echo '%_signature gpg' > ~/.rpmmacros
-          echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
-          echo '%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u "%{_gpg_name}" -sbo %{__signature_filename} %{__plaintext_filename}' >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "$KEY_ID"
       - name: Publish and verify the immutable ORAS repository
         id: publish
         run: bash scripts/publish-oras-rpm.sh
@@ -882,4 +929,125 @@ jobs:
             publication-receipt.json
             candidate.digest
             seed-signature.json
+          if-no-files-found: warn
+
+  # The one-time ORAS seed of an admitted cell that has no image yet
+  # (scripts/bootstrap-oras-rpm-seed.sh). Owner direction 2026-12-02: "we
+  # publish to ghcr oras not r2", following projectbluefin/utah-packages; the
+  # current R2 tree plus one finished build seed the first image, and the
+  # publish-oras lane takes over from its digest. It runs in this workflow so
+  # the seed's cosign identity is the one publish-oras-rpm.sh verifies.
+  bootstrap-oras:
+    needs: plan
+    if: ${{ needs.plan.result == 'success' && inputs.distribution == 'oras-bootstrap' }}
+    # Pinned: the ORAS lane's signing and native verification were written
+    # against rpm 4.18; ubuntu-latest moved to 26.04 / rpm 6.0.1 under it
+    # (run 47061767077). Move deliberately, with a proof run.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      actions: read
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      CELL: ${{ matrix.id }}
+      ARCH: ${{ matrix.architecture }}
+      BUILD_MANIFEST: ${{ matrix.manifest }}
+      SOURCE_URL: https://repo.tunaos.org/${{ matrix.r2_path }}/
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.15'
+      - run: python3 -m pip install -r requirements-ci.txt -r requirements-publish.txt
+      - name: Require explicit production admission and a source run
+        env:
+          ENABLED: ${{ vars.ORAS_PRODUCTION_ENABLED }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          BOOTSTRAP_RUN: ${{ inputs.bootstrap_run }}
+        run: |
+          set -euo pipefail
+          test "$ENABLED" = true
+          test "$GITHUB_REF" = refs/heads/main
+          test "$DRY_RUN" = false
+          [[ "$BOOTSTRAP_RUN" =~ ^[0-9]+$ ]]
+      - name: Install tooling and reserve scratch filesystem
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo docker image prune -af >/dev/null
+          sudo apt-get update -q
+          sudo apt-get install -y -q createrepo-c rpm gpg gpgconf
+          work="$RUNNER_TEMP/oras-bootstrap"
+          if [ -d /mnt ]; then work=/mnt/oras-bootstrap; fi
+          sudo install -d -o "$(id -u)" -g "$(id -g)" "$work"
+          echo "ORAS_WORKDIR=$work" >> "$GITHUB_ENV"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/.docker" >> "$GITHUB_ENV"
+      - uses: $/.github/actions/install-oras
+      - uses: sigstore/cosign-installer@v4.1.4
+      - name: Registry authentication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: publish-rpm-${{ matrix.id }}
+          path: staged
+          run-id: ${{ inputs.bootstrap_run }}
+          github-token: ${{ github.token }}
+      - name: Plan withdrawn-package excludes
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python3 scripts/plan-withdrawn-excludes.py \
+            --target "${MATRIX_TARGET}" --out "$RUNNER_TEMP/withdrawn-excludes.txt"
+          echo "EXCLUDE_FILE=$RUNNER_TEMP/withdrawn-excludes.txt" >> "$GITHUB_ENV"
+      - name: Import native signing key
+        id: key
+        uses: crazy-max/ghaction-import-gpg@v7.0.0
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Configure native signing
+        env:
+          KEY_ID: ${{ steps.key.outputs.keyid }}
+        run: |
+          bash scripts/configure-rpm-signing.sh "$KEY_ID"
+      - name: Bootstrap the signed ORAS seed
+        id: bootstrap
+        run: bash scripts/bootstrap-oras-rpm-seed.sh
+      - name: Report the seed digest
+        env:
+          REF: ${{ steps.bootstrap.outputs.ref }}
+          DIGEST: ${{ steps.bootstrap.outputs.digest }}
+        run: |
+          {
+            echo "### ORAS seed for ${CELL}"
+            echo
+            echo '```'
+            echo "${REF}"
+            echo '```'
+            echo
+            echo "Dispatch the incremental lane with distribution=oras and"
+            echo "oras_seeds={\"${CELL}\":\"${DIGEST}\"}."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: oras-bootstrap-receipt-${{ matrix.id }}
+          path: |
+            publication-receipt.json
+            candidate.digest
+            source/select.txt
           if-no-files-found: warn

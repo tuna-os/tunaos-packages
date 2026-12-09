@@ -335,6 +335,8 @@ tiers:
         distgit: opus
       - path: src/hummingbird/orc
         distgit: orc
+      - path: src/hummingbird/papirus-icon-theme
+        distgit: papirus-icon-theme
       - path: src/hummingbird/pciutils
         distgit: pciutils
       - path: src/hummingbird/pcsc-lite
@@ -938,6 +940,8 @@ tiers:
         distgit: poly2tri
       - path: src/hummingbird/pop-launcher
         distgit: pop-launcher
+      - path: src/hummingbird/qca
+        distgit: qca
       - path: src/hummingbird/qcoro
         distgit: qcoro
       - path: src/hummingbird/qt6-qtlocation
@@ -1000,6 +1004,8 @@ tiers:
         distgit: gnome-system-monitor
       - path: src/hummingbird/gpsd
         distgit: gpsd
+      - path: src/hummingbird/granite
+        distgit: granite
       - path: src/hummingbird/gspell
         distgit: gspell
       - path: src/hummingbird/gssdp
@@ -1426,3 +1432,4 @@ tiers:
   - name: local-00
     packages:
       - path: src/hummingbird/tuna-desktop
+      - path: src/xfce-wayland/xfwl4

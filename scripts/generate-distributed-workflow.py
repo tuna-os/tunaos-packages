@@ -264,8 +264,9 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
     # Final Publish Job
     jobs['publish'] = {
         'needs': prev_consolidate_job,
-        # Sign and publish whatever the run did build.
-        'if': '${{ !cancelled() }}',
+        # Sign and publish whatever the run did build, and only from main: a
+        # manual run on a branch must not sign or sync that branch's build.
+        'if': "${{ !cancelled() && github.ref == 'refs/heads/main' }}",
         'runs-on': 'ubuntu-latest',
         'steps': [
             {'name': 'Checkout', 'uses': 'actions/checkout@v7'},
@@ -276,7 +277,7 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
                 {'name': 'Download final repo', 'uses': 'actions/download-artifact@v8', 'with': {'name': prev_tier_repo, 'path': 'local-repo'}},
             ]),
             {'name': 'Import GPG key', 'id': 'import-gpg', 'uses': 'crazy-max/ghaction-import-gpg@v7', 'with': {'gpg_private_key': '${{ secrets.GPG_PRIVATE_KEY }}', 'passphrase': '${{ secrets.GPG_PASSPHRASE }}', 'git_committer_name': 'RPM Builder', 'git_committer_email': 'rpm-signing@tunaos.org'}},
-            {'name': 'Configure RPM macros', 'run': 'echo "%_signature gpg" > ~/.rpmmacros\necho "%_gpg_name ${{ steps.import-gpg.outputs.keyid }}" >> ~/.rpmmacros\necho "%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u \\"%{_gpg_name}\\" -sbo %{__signature_filename} %{__plaintext_filename}" >> ~/.rpmmacros\n'},
+            {'name': 'Configure RPM macros', 'run': 'bash scripts/configure-rpm-signing.sh "${{ steps.import-gpg.outputs.keyid }}"\n'},
             {'name': 'Sign RPMs', 'run': 'find local-repo -name "*.rpm" -exec rpmsign --addsign {} \\;\ncreaterepo_c --update local-repo\n'},
             # The upload below is `rclone sync`, which makes the served prefix
             # MATCH local-repo. A publisher that re-indexes without signing

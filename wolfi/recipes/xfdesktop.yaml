@@ -1,0 +1,61 @@
+# xfdesktop: Wolfi has no XFCE. The XFCE desktop: wallpaper, desktop icons and the root menu.
+# Version follows tuna-os/brussels elements/xfce-linux/xfdesktop.bst. video-backdrop is off as
+# there (it needs GStreamer's GTK sink), and X11 is off (wolffish's XFCE runs on xfwl4).
+package:
+  name: xfdesktop
+  version: "4.21.1"
+  epoch: 0
+  description: Desktop manager for Xfce
+  copyright:
+    - license: GPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - exo-dev
+      - garcon-dev
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - gtk-layer-shell-dev
+      - libnotify-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - libxfce4windowing-dev
+      - meson
+      - ninja-build
+      - thunar-dev
+      - xfce4-dev-tools
+      - xfce4-session-dev
+      - xfconf-dev
+      - yaml-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/xfdesktop/4.21/xfdesktop-${{package.version}}.tar.xz
+      expected-sha256: a1b798d045c8b188af49503e2b015632b460cd179e1893cb3d2eec93eb59a33f
+
+  - uses: meson/configure
+    with:
+      opts: >-
+        -Dwayland=enabled -Dx11=disabled -Dvideo-backdrop=false -Dtests=false
+        -Ddesktop-menu=enabled -Dthunarx=enabled -Dnotifications=enabled
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -x /usr/bin/xfdesktop
+        test -x /usr/bin/xfdesktop-settings

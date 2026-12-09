@@ -1,0 +1,102 @@
+# Qt 6.12.1 qtdeclarative for KDE Plasma on wolffish (tunaOS#5355). Wolfi ships only qtbase. Same version as
+# qt6-qtbase (Qt modules use private API and must match it), and Wolfi's install layout.
+package:
+  name: qt6-qtdeclarative
+  version: "6.12.1"
+  epoch: 0
+  description: Qt6 QML and Qt Quick
+  copyright:
+    - license: LGPL-3.0-or-later
+  resources:
+    cpu: 16
+    memory: 16Gi
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - python-3.13
+      - qt6-qtbase-dev
+      - qt6-qtshadertools-dev
+      - qt6-qtsvg-dev
+      - samurai
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://download.qt.io/official_releases/qt/6.12/${{package.version}}/submodules/qtdeclarative-everywhere-src-${{package.version}}.tar.xz
+      expected-sha256: 91853e52d7ba958bfd85ea46b5efcf4a3b28b02e7bcd0e7c97a7b797ed6d1ecc
+
+  # GCC 16.2 (Wolfi's) stops on a static_assert in qv4vtable_p.h: it does not take
+  # "&Class::virtualCall != nullptr" as a constant expression (QQmlXMLHttpRequestCtor, run
+  # 47550310027). The assert only guards against a Qt developer mistake; the 6.12 branch has the
+  # same code, so the patch drops it.
+  - uses: patch
+    with:
+      patches: qt6-qtdeclarative/gcc16-vtable-static-assert.patch
+
+  - uses: cmake/configure
+    with:
+      opts: -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DQT_FEATURE_qml_jit=ON
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: qt6-qtdeclarative-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - qt6-qtbase-dev
+        - qt6-qtshadertools-dev
+        - qt6-qtsvg-dev
+
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        # The platform plugins (offscreen included) are in qt6-qtbase-x11. The qml tool makes a
+        # QGuiApplication before it reads its arguments, so with no plugin and no display even
+        # "qml --version" aborted (exit 134, run 47869345790).
+        - qt6-qtbase-x11
+        - posix-libc-utils
+  pipeline:
+    - name: QtQuick and Controls are installed
+      runs: |
+        test -f /usr/lib/libQt6Quick.so.6
+        test -d /usr/lib/qt6/qml/QtQuick/Controls
+    - name: The QML engine runs a document that imports QtQuick (V4 with the GCC 16 patch)
+      runs: |
+        cat > t.qml <<'QML'
+        import QtQuick
+        QtObject {
+            property int answer: [1, 2, 3].reduce((a, b) => a + b, 0) * 7
+            Component.onCompleted: {
+                console.log("QML_OK " + answer)
+                Qt.quit()
+            }
+        }
+        QML
+        # QT_FORCE_STDERR_LOGGING: this qtbase is built with journald logging, and with stderr not a
+        # terminal every Qt message (console.log and QML errors included) went to a journal the test
+        # pod does not have, so run 47896764931 failed with no output at all.
+        rc=0
+        QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 60 /usr/lib/qt6/bin/qml t.qml > out.txt 2>&1 || rc=$?
+        cat out.txt
+        if [ "$rc" != 0 ] || ! grep -q 'QML_OK 42' out.txt; then
+          echo "qml exited $rc"
+          ls -l /usr/lib/qt6/qml/QtQuick/qmldir /usr/lib/qt6/qml/QtQuick/libqtquick2plugin.so || true
+          ldd /usr/lib/qt6/qml/QtQuick/libqtquick2plugin.so /usr/lib/libQt6Quick.so.6 | grep 'not found' || true
+          exit 1
+        fi

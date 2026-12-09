@@ -2480,6 +2480,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: elementary-default-settings
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/elementary-default-settings
+    upstream:
+      version: 8.1.1
+      source: https://github.com/elementary/default-settings/archive/refs/tags/8.1.1.tar.gz
+      sha256: cdfc8f21bd30544853f4af48ccf68f56b1271efcba8f34ea103665c8b593192e
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: enchant2
     family: hummingbird-desktops
     packaging:
@@ -2898,6 +2912,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: gala
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/gala
+    upstream:
+      version: 8.6.2
+      source: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
+      sha256: 3d2234b91ccba0c9676f8a9d8cb186956f9e934578c16dd0f5375a0423ef8bed
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: game-music-emu
     family: hummingbird-desktops
     packaging:
@@ -3903,6 +3931,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: granite
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: granite
+    upstream:
+      distgit: granite
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: graphene
     family: hummingbird-desktops
     packaging:
@@ -4839,6 +4880,328 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: io.elementary.applications-menu
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.applications-menu
+    upstream:
+      version: 8.0.4+git20260813.6729fcd
+      source: https://github.com/elementary/applications-menu/archive/6729fcd2f8efa8688742221fb2fe9350d52ee946.tar.gz
+      sha256: c0ca976cb4393ccb060bbd88dc37115bb5e9fddfa4f27810a87f83fa5a9d7fdb
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.bluetooth-daemon
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.bluetooth-daemon
+    upstream:
+      version: 1.1.0
+      source: https://github.com/elementary/bluetooth-daemon/archive/refs/tags/1.1.0.tar.gz
+      sha256: d9884ecd92821747f278940b903910ab2e7bcdcbcc364570b19a514149c73906
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.dock
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.dock
+    upstream:
+      version: 8.3.3
+      source: https://github.com/elementary/dock/archive/refs/tags/8.3.3.tar.gz
+      sha256: e397d49110a91ef352e17c78b423aa966b8b12ea67c60765eea540abcd8c5cd5
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.greeter
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.greeter
+    upstream:
+      version: 8.1.2+git20261122.824e755
+      source: https://github.com/elementary/greeter/archive/824e7553d29a7437df18888f64446b86725e7728.tar.gz
+      sha256: 6010ec52f0c696f933efb7a9974e42ee0cf1d0d9820378f872aa03466887ddbc
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.initial-setup
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.initial-setup
+    upstream:
+      version: 8.0.1
+      source: https://github.com/elementary/initial-setup/archive/refs/tags/8.0.1.tar.gz
+      sha256: c380bafb4415ff0b04b892f3a3eb74c9c4c629c650debceaae553ed2f71b458d
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.notifications
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.notifications
+    upstream:
+      version: 8.1.2
+      source: https://github.com/elementary/notifications/archive/refs/tags/8.1.2.tar.gz
+      sha256: 8d837736ba545e51e2bf4694020c5c7d948fead98d55835d2bfc9d82cffadd59
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.bluetooth
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.bluetooth
+    upstream:
+      version: 8.0.0+git20260822.daedfc2
+      source: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/daedfc2df36eb2476b3570a79cec12096425c156.tar.gz
+      sha256: aa6625c5ddf7204909932d2327efa2c20df580ea6d7c536348804dad93053cd5
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.datetime
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.datetime
+    upstream:
+      version: 2.4.2+git20260830.b29dd1d
+      source: https://github.com/elementary/wingpanel-indicator-datetime/archive/b29dd1d1e738996b8cf941db1b2904043d365034.tar.gz
+      sha256: 1fbbbdd5305df9553540da3f9872a9c16d9ef0213d560d8ec2db940f5299bea7
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.keyboard
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.keyboard
+    upstream:
+      version: 2.4.2+git20260629.a1c6bed
+      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f.tar.gz
+      sha256: b200c155e6bb21de16faeaef4e5b62cd7295b4b2c8c04b31d817d832dea4b70f
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.network
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.network
+    upstream:
+      version: 8.0.1+git20260828.82cdad0
+      source: https://github.com/elementary/wingpanel-indicator-network/archive/82cdad09cd8f19adbe0097f8c4de8b4bd8f6b4cd.tar.gz
+      sha256: 57649b7e7857f3c11fd764bf548bbce786ae09beaa2049939145135f3f9e0c85
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.nightlight
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.nightlight
+    upstream:
+      version: 2.1.3+git20260822.f226c2e
+      source: https://github.com/elementary/wingpanel-indicator-nightlight/archive/f226c2e6f7b1a1d39018101e515c61af69260ebd.tar.gz
+      sha256: afed96b8559db6647ebc64fd977a69dfc669b21e49887502986fde041e90cff2
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.notifications
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.notifications
+    upstream:
+      version: 7.1.1+git20260827.ec79297
+      source: https://github.com/elementary/wingpanel-indicator-notifications/archive/ec792973247144362d41db5bf7f0e95deb7e0e58.tar.gz
+      sha256: ee654ae850737f220ea03199f85bcb373ccbcbcc45db77cab19e05aaee3e9951
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.power
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.power
+    upstream:
+      version: 8.0.2+git20260830.f8baf7a
+      source: https://github.com/elementary/wingpanel-indicator-power/archive/f8baf7a1d35d1a18a271dd752acbcbf23657ae8a.tar.gz
+      sha256: 7f5bf978d9c13f356af0003bfe2d41edd569c4c5a22bef057fb0698fbde38cb7
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.sound
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.sound
+    upstream:
+      version: 8.0.3+git20260828.8377fd5
+      source: https://github.com/elementary/wingpanel-indicator-sound/archive/8377fd57b3e1e0d15626a020ff3492d0e63dc9c7.tar.gz
+      sha256: 8601ad656cd46b500d9da022fb64a6f687349a3965690d9421eea904d5865d12
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.portals
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.portals
+    upstream:
+      version: 8.2.0
+      source: https://github.com/elementary/portals/archive/refs/tags/8.2.0.tar.gz
+      sha256: dd53105b93ae41e90ccdfe032366dc63ac245ac6dcda2479408033b732506223
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.quick-settings
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.quick-settings
+    upstream:
+      version: 1.4.0+git20260901.34d4538
+      source: https://github.com/elementary/quick-settings/archive/34d4538176b751dc4fe2266e7cd646d26b927a46.tar.gz
+      sha256: a453382efff635bcb3b5439fab31e3259d4ec8efac814d109f739fddbf72abe7
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.session-settings
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.session-settings
+    upstream:
+      version: 9.0.0~git20261119.467f5c5
+      source: https://github.com/elementary/session-settings/archive/467f5c56e3c74d3974a038635cde2b7a6bb16872.tar.gz
+      sha256: 577a24bdbe84657824768aeedac0fce09ac78eaf6dffadd700d9394c9d20fbeb
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings
+    upstream:
+      version: 8.0.3
+      source: https://github.com/elementary/switchboard/archive/refs/tags/8.0.3.tar.gz
+      sha256: cc41024b918cfcd0bd89b3c72e079ff12804cebefbaf34d5adb84191531ee7d1
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings-daemon
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings-daemon
+    upstream:
+      version: 8.5.0
+      source: https://github.com/elementary/settings-daemon/archive/refs/tags/8.5.0.tar.gz
+      sha256: 6cff7ab2842f264e0f0b42093789de895fb28c0043a90f0fcaa2af84076ade03
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.stylesheet
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.stylesheet
+    upstream:
+      version: 8.2.2
+      source: https://github.com/elementary/stylesheet/archive/refs/tags/8.2.2.tar.gz
+      sha256: b5f016c9e7c528d18bb1fa7a405bc294af336a9d967574a66eb22e5fffb89aa9
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.tasks
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.tasks
+    upstream:
+      version: 6.3.3+git20261203.629fc1b
+      source: https://github.com/elementary/tasks/archive/629fc1b0faa4eea0646520e906fd76bfe4fb0bcf.tar.gz
+      sha256: 8680f66d6aa4527e53564b7a4a2b291610e50aa8d9b54dd6e3b364a0b20f1258
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.terminal
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.terminal
+    upstream:
+      version: 8.1.0
+      source: https://github.com/elementary/terminal/archive/refs/tags/8.1.0.tar.gz
+      sha256: 2fc908bf9c89e21443e0f343dfe8f779027a912672c75422e9128be527f34217
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.wingpanel
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.wingpanel
+    upstream:
+      version: 8.0.4+git20260902.9eda202
+      source: https://github.com/elementary/wingpanel/archive/9eda202f268adb70e89376063974a3f7895e095c.tar.gz
+      sha256: cd3851828811722b4c02db912cc5ce303b897f15f9423b15dd1d0571e0d34451
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: iso-codes
     family: hummingbird-desktops
     packaging:
@@ -8607,6 +8970,20 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: maya-calendar
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/maya-calendar
+    upstream:
+      version: 8.0.2+git20261203.ddad824
+      source: https://github.com/elementary/calendar/archive/ddad82448624e8846e19a44320962c535e7a55f1.tar.gz
+      sha256: 68d29393c8cd50c383e26469cdc84f4b846dee9b14cc3f766fb0cdc5610fb804
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: mesa
     family: hummingbird-desktops
     packaging:
@@ -9433,6 +9810,75 @@ packages:
         distgit: pangomm2.48
     upstream:
       distgit: pangomm2.48
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: pantheon-agent-polkit
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/pantheon-agent-polkit
+    upstream:
+      version: 8.1.0
+      source: https://github.com/elementary/pantheon-agent-polkit/archive/refs/tags/8.1.0.tar.gz
+      sha256: 367cddbdccd3ba45ee22b375c21a2f5010f25a72dfe7ec051956618ce81ea601
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: pantheon-files
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/pantheon-files
+    upstream:
+      version: 7.3.3
+      source: https://github.com/elementary/files/archive/refs/tags/7.3.3.tar.gz
+      sha256: 4a3f1c531fb595545a8b05691b22d132fb62c3067b835c37905529f1b7ea3471
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: pantheon-photos
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/pantheon-photos
+    upstream:
+      version: 8.0.2
+      source: https://github.com/elementary/photos/archive/refs/tags/8.0.2.tar.gz
+      sha256: a9108a9ac135076fadb526c23c2277ba7a69a4bbf3eeaa9d2ba041504e5c1799
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: pantheon-wayland-1
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/pantheon-wayland-1
+    upstream:
+      version: 1.1.0
+      source: https://github.com/elementary/pantheon-wayland/archive/refs/tags/1.1.0.tar.gz
+      sha256: 337a9f167b05a0202c230b72fcb0aac637deae6c8ff70420b49b4aa7670dc59d
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: papirus-icon-theme
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: papirus-icon-theme
+    upstream:
+      distgit: papirus-icon-theme
     targets:
       - hummingbird
     membership: runtime
@@ -10786,6 +11232,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: qca
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: qca
+    upstream:
+      distgit: qca
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: qcoro
     family: hummingbird-desktops
     packaging:
@@ -12088,7 +12547,7 @@ packages:
       rpm:
         native: src/hummingbird/tuna-desktop
     upstream:
-      version: 1.0.0~beta.3
+      version: 1.0.0~beta.4
       source: '%{url}/archive/refs/tags/v%{upstream_version}.tar.gz#/tuna-desktop-%{upstream_version}.tar.gz'
       spec: src/hummingbird/tuna-desktop/tuna-desktop.spec
     targets:
@@ -12109,9 +12568,9 @@ packages:
       gpkg:
         tideforge: packages/tuna-desktop
     upstream:
-      version: 1.0.0~beta.3
-      source: https://github.com/tuna-os/tuna-desktop/archive/refs/tags/v1.0.0-beta.3.tar.gz
-      sha256: 5861959ead54ca434f0e60513a3999f4e1c6464bc14d3454a0eba14b6ee6f9bf
+      version: 1.0.0~beta.4
+      source: https://github.com/tuna-os/tuna-desktop/archive/refs/tags/v1.0.0-beta.4.tar.gz
+      sha256: 596dcc1e5ab57196317c6c625d78b8d15ce78548c9ba531fdf0a14c4e516d9f6
     targets:
       - arch
       - debian
@@ -13499,6 +13958,21 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-xfce.yml
+      - manifests/package-builds.yaml
+  - name: xfwl4
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfwl4
+    upstream:
+      version: 4.21.0
+      source: https://gitlab.xfce.org/xfce/xfwl4/-/archive/%{commit}/xfwl4-%{commit}.tar.gz
+      spec: src/xfce-wayland/xfwl4/xfwl4.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: xfwl4
     family: queue-xfce

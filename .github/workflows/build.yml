@@ -30,6 +30,7 @@ env:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -77,9 +78,7 @@ jobs:
 
       - name: Configure RPM macros
         run: |
-          echo "%_signature gpg" > ~/.rpmmacros
-          echo "%_gpg_name ${STEPS_IMPORT_GPG_OUTPUTS_KEYID}" >> ~/.rpmmacros
-          echo "%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --use-agent --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} %{__plaintext_filename}" >> ~/.rpmmacros
+          bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
         env:
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
 
@@ -124,6 +123,7 @@ jobs:
           BUILD_TIER: ${{ github.event.inputs.tier || '' }}
           BUILD_PACKAGES: ${{ github.event.inputs.packages || '' }}
           BUILD_JOBS: ${{ github.event.inputs.jobs || '' }}
+          BUILD_RESULTS_FILE: ${{ github.workspace }}/build-results.jsonl
         run: |
           ARGS=(
             --backend podman
@@ -179,3 +179,12 @@ jobs:
           name: rpm-builds
           path: ${{ env.LOCAL_REPO }}/
           retention-days: 7
+
+      - name: Upload build results
+        uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: build-results
+          path: ${{ github.workspace }}/build-results.jsonl
+          retention-days: 30
+          if-no-files-found: ignore

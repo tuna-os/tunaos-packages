@@ -1,0 +1,49 @@
+# zxing-cpp: barcode reader and writer. kf6-prison requires it (tunaOS#5355). Wolfi does not
+# have it.
+package:
+  name: zxing-cpp
+  version: "3.2.0"
+  epoch: 0
+  description: C++ library for reading and writing barcodes
+  copyright:
+    - license: Apache-2.0
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - samurai
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/zxing-cpp/zxing-cpp/releases/download/v${{package.version}}/zxing-cpp-${{package.version}}.tar.gz
+      expected-sha256: eacc2495f452be751d9dd453f4d6cccd0e9a40131e002bcf54d2580ce5c19ad8
+
+  - uses: cmake/configure
+    with:
+      opts: -DZXING_EXAMPLES=OFF -DZXING_BLACKBOX_TESTS=OFF -DZXING_UNIT_TESTS=OFF -DZXING_PYTHON_MODULE=OFF -DZXING_DEPENDENCIES=LOCAL
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: zxing-cpp-dev
+    pipeline:
+      - uses: split/dev
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: ls /usr/lib/libZXing.so.*

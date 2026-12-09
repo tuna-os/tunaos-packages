@@ -1,0 +1,110 @@
+name: Wolfi repository publish
+
+# Publishes the packages that main's own Wolfi recipes run built and tested, and pushes the
+# apk repository to
+# ghcr.io/tuna-os/tunaos-packages:wolfi-x86_64 as a COPY-compatible OCI image, with oras
+# (scripts/oras_distribution.py, the transport the RPM families use). Never R2.
+#
+# The repository is signed with a key this run makes; its public half ships inside the
+# image as repository/tunaos-wolfi.rsa.pub. tunaOS pins the image by digest in
+# image-versions.yaml, and that pin is what makes the key trusted, as for
+# gnome50-el10-x86_64. The image digest is also cosign-signed by this workflow.
+#
+# workflow_dispatch only: a publish needs the owner's OK (tunaOS AGENTS.md, program rules).
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: wolfi-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  actions: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install tools
+        run: python3 -m pip install --quiet pyyaml
+      # Not a rebuild: the kernel alone takes about three hours on a hosted runner (run
+      # 47040056100), and every recipe together does not fit this job. A green push run of
+      # wolfi-recipes.yml built and tested every package (each main run starts from the one
+      # before), so this publishes those bytes, signed again with this run's key. The run must be
+      # the newest green push run on main. Its commit, not HEAD, is what is published, and the
+      # completeness check reads that commit's recipes: main moves several times an hour while
+      # the desktop recipes land, so a run for HEAD exactly is rarely finished. A recipe with no
+      # package stops the publish.
+      - name: Take the packages main's run built for this commit
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          read -r run_id built < <(gh run list -R "$REPO" -w wolfi-recipes.yml -b main -e push -s success -L 1 --json databaseId,headSha -q '.[]|"\(.databaseId) \(.headSha)"')
+          [[ -n ${run_id:-} ]] || { echo "::error::no green wolfi-recipes.yml push run on main"; exit 1; }
+          git merge-base --is-ancestor "$built" "$SHA" || { echo "::error::$built is not on main"; exit 1; }
+          echo "Run $run_id built $built (main HEAD is $SHA)"
+          # The recipes of the commit that was built, for the completeness check below.
+          rm -rf wolfi/recipes
+          git archive "$built" wolfi/recipes | tar -x
+          gh run download "$run_id" -R "$REPO" -n wolfi-packages-x86_64 -D "$RUNNER_TEMP/main"
+          mkdir -p wolfi/packages
+          cp -a "$RUNNER_TEMP/main/packages/x86_64" wolfi/packages/
+          python3 - <<'PY'
+          import pathlib, sys, yaml
+          have = {p.name for p in pathlib.Path('wolfi/packages/x86_64').glob('*.apk')}
+          missing = []
+          for r in sorted(pathlib.Path('wolfi/recipes').glob('*.yaml')):
+              pkg = yaml.safe_load(r.read_text())['package']
+              apk = f"{pkg['name']}-{pkg['version']}-r{pkg.get('epoch', 0)}.apk"
+              if apk not in have:
+                  missing.append(apk)
+          if missing:
+              sys.exit('recipes with no package in the run: ' + ' '.join(missing))
+          print(f'{len(have)} packages, every recipe present')
+          PY
+          echo "Publishing the packages of run $run_id, built from $built" >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign with this run's key
+        env:
+          CONTAINER: docker
+        run: wolfi/scripts/build.sh --resign
+      - uses: $/.github/actions/install-oras
+      - uses: sigstore/cosign-installer@v4.1.4
+      - name: Push and sign the repository image
+        id: publish
+        run: |
+          set -euo pipefail
+          sudo chown -R "$(id -u):$(id -g)" wolfi
+          repo="$RUNNER_TEMP/repo"
+          mkdir -p "$repo"
+          cp -a wolfi/packages/x86_64 "$repo/"
+          cp wolfi/tunaos-wolfi.rsa.pub "$repo/"
+          test -s "$repo/x86_64/APKINDEX.tar.gz"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tunaos-packages"
+          tag=wolfi-x86_64
+          python3 scripts/oras_distribution.py prepare --repository "$repo" \
+            --layout "$RUNNER_TEMP/layout" --format apk --target wolfi --architecture x86_64 > digest
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # OCI image media types keep COPY --from compatibility. Never push a generic artifact.
+          oras cp --from-oci-layout "$RUNNER_TEMP/layout:repository" "${image}:${tag}"
+          ref="${image}@$(cat digest)"
+          cosign sign --yes "$ref"
+          # Fetch by the computed digest, never the tag: proves the pushed bytes match.
+          python3 scripts/oras_distribution.py pull --reference "$ref" \
+            --destination "$RUNNER_TEMP/roundtrip" --format apk --target wolfi --architecture x86_64 \
+            --identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/wolfi-publish.yml@refs/heads/main"
+          diff -qr "$repo" "$RUNNER_TEMP/roundtrip"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Pin this in tunaOS image-versions.yaml: $ref" >> "$GITHUB_STEP_SUMMARY"

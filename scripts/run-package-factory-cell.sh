@@ -136,7 +136,9 @@ case ${FORMAT:?} in
           rpmbuild -ba --define "_topdir /work/rpmbuild" /work/rpmbuild/SPECS/*.spec
         '
     elif [[ $target == alma10 || $target == alma10-kitten ]]; then
-      docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+      # A fixed hostname keeps the random container id out of the RPM BUILDHOST
+      # header, which would otherwise differ on every rebuild.
+      docker run --rm --hostname tunaos-build --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env ARCHITECTURE="$ARCHITECTURE" --env BUILD_IMAGE="$image" \
         --env PUBLISHED_INDEX="$published_index" \
         --volume "$PWD:/factory:ro" --volume "$PWD/scripts:/scripts:ro" \
@@ -243,7 +245,9 @@ case ${FORMAT:?} in
 import sys
 import yaml
 recipe = yaml.safe_load(open(sys.argv[1]))
-print("1" if "native_source" in recipe.get("outputs", {}).get("deb", {}) else "0")
+deb = recipe.get("outputs", {}).get("deb", {})
+# 1: Ubuntu archive quilt source; upstream: upstream's own 3.0 (native) tree.
+print("1" if "native_source" in deb else "upstream" if "upstream_packaging" in deb else "0")
 PY
 )"
     docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
@@ -345,16 +349,23 @@ PY
           cp ../*.dsc ../*.orig.tar.xz ../*.debian.tar.xz \
             ../*.changes ../*.buildinfo /work/artifacts/source/
           cp -a ../original-source/. /work/artifacts/source/
+        elif [ "$NATIVE_DEB_SOURCE" = upstream ]; then
+          # A 3.0 (native) source is one tarball; a 3.0 (quilt) one adds the
+          # orig (the release-tag archive) and a debian tarball.
+          dpkg-buildpackage -us -uc -S -sa
+          mkdir -p /work/artifacts/source
+          cp ../*.dsc ../*.tar.* ../*.changes ../*.buildinfo /work/artifacts/source/
+          cp -a ../original-source/. /work/artifacts/source/
         fi
         dpkg-buildpackage -us -uc -b
         mkdir -p /work/artifacts
         cp ../*.deb /work/artifacts/
-        if [ "$NATIVE_DEB_SOURCE" = 1 ]; then
+        if [ "$NATIVE_DEB_SOURCE" = 1 ] || [ "$NATIVE_DEB_SOURCE" = upstream ]; then
           cp ../*.changes ../*.buildinfo /work/artifacts/source/
         fi
       '
     cp "$root"/artifacts/*.deb "$out/artifacts/"
-    if [[ $native_deb_source == 1 ]]; then
+    if [[ $native_deb_source == 1 || $native_deb_source == upstream ]]; then
       cp -a "$root/artifacts/source" "$out/artifacts/"
     fi
     ;;

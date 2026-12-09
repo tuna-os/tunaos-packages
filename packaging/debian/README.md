@@ -148,3 +148,122 @@ A higher version of Ubuntu does not by itself prove that this behavioral gap
 has closed.
 Retire the owned patch when the native source supplies the correction.
 Do not keep a runtime shim or force an unrelated backport.
+
+## Upstream packaging at a release tag
+
+Some upstream projects keep their own `debian/` directory.
+elementary keeps it on a `deb-packaging` branch of each repository.
+Pantheon uses this shape on grouper (tunaOS#5433).
+Use `outputs.deb.upstream_packaging` to rebuild that packaging:
+
+```yaml
+version: "8.6.2"
+release: tuna1
+source:
+  url: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
+sources:
+  - url: https://github.com/elementary/gala/archive/<full commit>.tar.gz
+    filename: gala-deb-packaging-<commit>.tar.gz
+    destination: .
+    strip_components: 1
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: gala-deb-packaging-<commit>.tar.gz
+targets: [ubuntu]
+```
+
+The validator enforces these rules:
+
+- The primary source is the release-tag archive of `version`.
+- The only auxiliary source is a packaging commit from the same GitHub repository.
+  Pin a full commit, not a branch name.
+- Pick the newest packaging commit whose changelog names the release.
+  A newer commit can depend on source changes after the tag.
+- `release` is `tunaN`. The Debian version is `<version>+tunaN` for a native tree.
+  It is `<version>-0tunaN` for a quilt tree.
+- Only the `ubuntu` target (`resolute`) accepts this shape now.
+- With no `debian/source/format` file, declare `format: "1.0"`.
+
+### Snapshots when no tag builds
+
+Some elementary tags cannot build on resolute.
+Resolute ships mutter 50 (`libmutter-18`).
+The greeter 8.1.2 and wingpanel 8.0.4 tags support mutter 49 at most.
+Upstream added mutter 50 support on `main` only.
+Other tags need packages that resolute removed, such as libchamplain-0.12.
+For these, the owner decided to pin an upstream `main` commit (tunaOS#5433).
+
+Add `snapshot` to `upstream_packaging`:
+
+```yaml
+version: "8.0.4+git20261128.3011d7d"
+source:
+  url: https://github.com/elementary/wingpanel/archive/<full main commit>.tar.gz
+outputs:
+  deb:
+    upstream_packaging:
+      snapshot: {base: "8.0.4", commit: <full main commit>, date: "20261128"}
+```
+
+- `version` is `<base>+git<date>.<first 7 characters of the commit>`.
+  A later tag, such as 8.0.5, sorts above it.
+- `base` is the last tag. The packaging changelog must name it.
+- Sometimes the packaging already names a release that upstream did not tag yet.
+  Then set `unreleased: true` and use `<base>~git<date>.<commit>`.
+  The tilde makes that release sort above the snapshot when upstream tags it.
+- Pin the packaging branch head, because it tracks `main`.
+  A tag build uses the release commit of the packaging instead.
+- When upstream releases a tag that builds, change the recipe back to the tag.
+
+Use upstream's packages as they are.
+Do not replace the Pantheon greeter with another greeter.
+
+Assembly stops if the release archive already contains `debian/`.
+It also stops if `debian/control` names another source, or if the source format differs.
+It also stops if the first entry in the changelog names another release.
+
+Assembly then makes only these changes to the upstream `debian/` tree:
+
+- It adds one changelog entry.
+- It applies the patches of the recipe, if the recipe has them (see below).
+- It writes `TunaOS Package Factory <packages@tunaos.org>` as `Maintainer` in `debian/control`.
+  The upstream maintainer moves to `XSBC-Original-Maintainer`.
+  Assembly stops if `debian/control` does not name exactly one `Maintainer`.
+
+A quilt build uses the release-tag archive as its orig tarball.
+The cell builds the source package and then the binaries.
+It keeps both archives under `original-source/` as evidence.
+
+### Patches for upstream packaging
+
+Sometimes the upstream `debian/` tree is not correct for the target.
+For example, `gala.postinst` runs `gsettings`, but the upstream `Depends` field does not name `libglib2.0-bin`.
+A minimal install then fails with `gsettings: not found`.
+To correct it, add `patches` to `upstream_packaging`:
+
+```yaml
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: gala-deb-packaging-<commit>.tar.gz
+      patches:
+        - path: packages/gala/patches/0001-depend-on-libglib2.0-bin-for-postinst.patch
+          sha256: <SHA-256 of the patch file>
+```
+
+The validator and assembly enforce these rules:
+
+- Each entry has only `path` and `sha256`.
+- The patch is a `.patch` file in `packages/<name>/patches/`.
+- The SHA-256 value must agree with the file.
+- The patch can change only files in `debian/`. Do not patch the upstream source.
+- The patch must apply with `patch -p1` from the root of the extracted source.
+
+A recipe can only use build dependencies from the target archive or a published index.
+Verify installs the package from its own build and the published index only.
+So publish the packages that other recipes build against or depend on first.

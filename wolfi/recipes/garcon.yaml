@@ -1,0 +1,60 @@
+# garcon: Wolfi has no XFCE. The freedesktop.org menu library the XFCE panel, appfinder and
+# settings manager read applications from.
+# Version follows tuna-os/brussels elements/xfce-linux/garcon.bst (XFCE 4.21).
+package:
+  name: garcon
+  version: "4.21.0"
+  epoch: 0
+  description: Freedesktop.org compliant menu library for Xfce
+  copyright:
+    - license: LGPL-2.0-or-later
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - gettext-dev
+      - glib-dev
+      - gtk-3-dev
+      - libxfce4ui-dev
+      - libxfce4util-dev
+      - meson
+      - ninja-build
+      - xfce4-dev-tools
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://archive.xfce.org/src/xfce/garcon/4.21/garcon-${{package.version}}.tar.xz
+      expected-sha256: 3acc3f6b81059199f4e6646da7b6ca39edf84ea90dd3ff87088ffca6aa108269
+
+  - uses: meson/configure
+    with:
+      opts: -Dintrospection=false -Dgtk-doc=false -Dtests=false
+
+  - uses: meson/compile
+
+  - uses: meson/install
+
+  - uses: strip
+
+subpackages:
+  - name: garcon-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - garcon
+        - libxfce4ui-dev
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: |
+        test -e /usr/lib/libgarcon-1.so.0
+        test -e /usr/lib/libgarcon-gtk3-1.so.0
+        test -f /etc/xdg/menus/xfce-applications.menu

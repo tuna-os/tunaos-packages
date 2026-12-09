@@ -189,7 +189,7 @@ def native_project(tmp_path_factory):
     project = tmp_path_factory.mktemp("native-deb")
     scripts = project / "scripts"
     scripts.mkdir()
-    for name in ("tideforge.py", "tideforge_cache.py", "factory_contract.py",
+    for name in ("tideforge.py", "tideforge_cache.py", "factory_contract.py", "artifact_contract.py",
                  "assemble-deb-source-tree.py"):
         shutil.copyfile(ROOT / "scripts" / name, scripts / name)
     (project / "manifests").mkdir()
@@ -441,3 +441,168 @@ def test_native_rejects_invalid_version_before_extraction(native_case, field, va
     assert result.returncode != 0
     assert "native source" in result.stderr
     assert not (root / "source").exists()
+
+
+# ── upstream packaging: a release-tag archive plus upstream's own debian/ ──
+
+UPSTREAM_COMMIT = "d" * 40
+
+
+def _tree(files):
+    import io
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for name, payload in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(payload)
+            tar.addfile(info, io.BytesIO(payload))
+    return buf.getvalue()
+
+
+def _upstream_case(tmp_path, *, source_format="3.0 (native)", tag_files=None, packaging=None):
+    """Assemble a hello-tuna upstream-packaging recipe; return (result, root)."""
+    tag = _tree(tag_files or {"hello-tuna-1.2.3/meson.build": b"project('hello-tuna')\n"})
+    packaging = packaging or {
+        "debian/control": b"Source: hello-tuna\nMaintainer: U <u@example.invalid>\n\n"
+                          b"Package: hello-tuna\nArchitecture: any\n",
+        "debian/changelog": b"hello-tuna (1.2.3) noble; urgency=medium\n\n  * Release\n\n"
+                            b" -- U <u@example.invalid>  Thu, 01 Jan 2026 00:00:00 +0000\n",
+        "debian/source/format": source_format.encode() + b"\n",
+        "debian/rules": b"#!/usr/bin/make -f\n%:\n\tdh $@\n",
+    }
+    tree = _tree({f"hello-tuna-{UPSTREAM_COMMIT}/{name}": blob for name, blob in packaging.items()})
+    home = tmp_path / "home"
+    cache = home / ".cache/tideforge/sources"
+    for blob in (tag, tree):
+        _seed_cache(cache, hashlib.sha256(blob).hexdigest(), blob)
+    recipe = {
+        "schema": 1, "name": "hello-tuna", "version": "1.2.3", "release": "tuna1",
+        "summary": "Hello Tuna", "description": "A test package.", "license": "MIT",
+        "source": {"url": "https://github.com/elementary/hello-tuna/archive/refs/tags/1.2.3.tar.gz",
+                   "sha256": hashlib.sha256(tag).hexdigest(), "directory": "hello-tuna-1.2.3"},
+        "sources": [{"url": f"https://github.com/elementary/hello-tuna/archive/{UPSTREAM_COMMIT}.tar.gz",
+                     "sha256": hashlib.sha256(tree).hexdigest(), "filename": "hello-tuna-debian.tar.gz",
+                     "destination": ".", "strip_components": 1}],
+        "build_system": "meson",
+        "outputs": {"deb": {"upstream_packaging": {
+            "suite": "resolute", "format": source_format, "debian_tree": "hello-tuna-debian.tar.gz"}}},
+        "files": {"common": ["usr/bin/hello-tuna"]},
+        "targets": ["ubuntu"],
+    }
+    recipe_path = tmp_path / "recipe.yaml"
+    recipe_path.write_text(yaml.safe_dump(recipe))
+    root = tmp_path / "root"
+    root.mkdir()
+    env = dict(os.environ, HOME=str(home))
+    _checked([sys.executable, str(ROOT / "scripts/tideforge.py"), "render", str(recipe_path),
+              "--target", "ubuntu", "--output", str(root / "rendered")], cwd=ROOT, env=env)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(recipe_path), str(root), "ubuntu"],
+        cwd=ROOT, env=env, capture_output=True, text=True,
+    )
+    return result, root
+
+
+@pytest.mark.parametrize("source_format, version, orig", [
+    ("3.0 (native)", "1.2.3+tuna1", False),
+    ("3.0 (quilt)", "1.2.3-0tuna1", True),
+])
+def test_upstream_packaging_keeps_upstream_debian_and_adds_one_entry(
+    tmp_path, source_format, version, orig
+):
+    result, root = _upstream_case(tmp_path, source_format=source_format)
+    assert result.returncode == 0, result.stderr
+    source = root / "source/hello-tuna-1.2.3"
+    assert (source / "debian/rules").read_text() == "#!/usr/bin/make -f\n%:\n\tdh $@\n"
+    changelog = (source / "debian/changelog").read_text()
+    assert changelog.startswith(f"hello-tuna ({version}) resolute;")
+    assert "hello-tuna (1.2.3) noble;" in changelog
+    assert sorted(p.name for p in (root / "source/original-source").iterdir()) == [
+        "1.2.3.tar.gz", "hello-tuna-debian.tar.gz"]
+    assert (root / "source/hello-tuna_1.2.3.orig.tar.gz").exists() is orig
+
+
+@pytest.mark.parametrize("defect, message", [
+    ("tag-has-debian", "already carries debian/"),
+    ("source-name", "names source 'other'"),
+    ("format", "is not the declared 3.0 (native)"),
+    ("other-release", "does not package this release"),
+])
+def test_upstream_packaging_refuses_a_tree_that_is_not_this_release(tmp_path, defect, message):
+    kwargs = {}
+    packaging = {
+        "debian/control": b"Source: hello-tuna\n",
+        "debian/changelog": b"hello-tuna (1.2.3) noble; urgency=medium\n",
+        "debian/source/format": b"3.0 (native)\n",
+    }
+    if defect == "tag-has-debian":
+        kwargs["tag_files"] = {"hello-tuna-1.2.3/debian/control": b"Source: hello-tuna\n"}
+    elif defect == "source-name":
+        packaging["debian/control"] = b"Source: other\n"
+    elif defect == "format":
+        packaging["debian/source/format"] = b"3.0 (quilt)\n"
+    elif defect == "other-release":
+        packaging["debian/changelog"] = b"hello-tuna (1.2.2) noble; urgency=medium\n"
+    result, _ = _upstream_case(tmp_path, packaging=packaging, **kwargs)
+    assert result.returncode != 0
+    assert message in result.stderr
+
+
+def test_upstream_packaging_names_the_factory_and_keeps_upstream_maintainer(tmp_path):
+    """resolute's dpkg-source refuses "elementary, Inc." (the comma splits it)."""
+    packaging = {
+        "debian/control": b"Source: hello-tuna\nMaintainer: elementary, Inc. <builds@elementary.io>\n"
+                          b"\nPackage: hello-tuna\nArchitecture: any\n",
+        "debian/changelog": b"hello-tuna (1.2.3) noble; urgency=medium\n",
+        "debian/source/format": b"3.0 (native)\n",
+    }
+    result, root = _upstream_case(tmp_path, packaging=packaging)
+    assert result.returncode == 0, result.stderr
+    control = (root / "source/hello-tuna-1.2.3/debian/control").read_text()
+    assert control.splitlines()[:3] == [
+        "Source: hello-tuna",
+        "Maintainer: TunaOS Package Factory <packages@tunaos.org>",
+        "XSBC-Original-Maintainer: elementary, Inc. <builds@elementary.io>",
+    ]
+    assert control.endswith("\nPackage: hello-tuna\nArchitecture: any\n")
+
+
+def _patched_case(tmp_path, monkeypatch, patch_text):
+    """An upstream case whose recipe carries one packaging patch under ROOT."""
+    patch = ROOT / "packages/hello-tuna/patches/0001-test.patch"
+    patch.parent.mkdir(parents=True, exist_ok=True)
+    patch.write_text(patch_text)
+    try:
+        original = yaml.safe_dump
+        digest = hashlib.sha256(patch.read_bytes()).hexdigest()
+
+        def dump(data, *args, **kwargs):
+            data["outputs"]["deb"]["upstream_packaging"]["patches"] = [
+                {"path": "packages/hello-tuna/patches/0001-test.patch", "sha256": digest}]
+            return original(data, *args, **kwargs)
+        monkeypatch.setattr(yaml, "safe_dump", dump)
+        packaging = {
+            "debian/control": b"Source: hello-tuna\nMaintainer: U <u@example.invalid>\n\n"
+                              b"Package: hello-tuna\nDepends: a\n",
+            "debian/changelog": b"hello-tuna (1.2.3) noble; urgency=medium\n",
+            "debian/source/format": b"3.0 (native)\n",
+        }
+        return _upstream_case(tmp_path, packaging=packaging)
+    finally:
+        shutil.rmtree(ROOT / "packages/hello-tuna")
+
+
+def test_an_upstream_packaging_patch_applies_to_debian(tmp_path, monkeypatch):
+    result, root = _patched_case(tmp_path, monkeypatch, (
+        "--- a/debian/control\n+++ b/debian/control\n@@ -4 +4 @@\n"
+        "-Depends: a\n+Depends: a, libglib2.0-bin\n"))
+    assert result.returncode == 0, result.stderr
+    assert "Depends: a, libglib2.0-bin" in (root / "source/hello-tuna-1.2.3/debian/control").read_text()
+
+
+def test_an_upstream_packaging_patch_may_not_touch_the_source(tmp_path, monkeypatch):
+    result, _ = _patched_case(tmp_path, monkeypatch, (
+        "--- a/meson.build\n+++ b/meson.build\n@@ -1 +1 @@\n"
+        "-project('hello-tuna')\n+project('changed')\n"))
+    assert result.returncode != 0
+    assert "may only touch debian/" in result.stderr

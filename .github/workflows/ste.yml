@@ -28,6 +28,8 @@ on:
       - '**.mdx'
       - .ste-budget
       - .github/workflows/ste.yml
+      # wolfi/ prose is checked by hand against STE; its pull requests must not wait on this.
+      - '!wolfi/**'
   push:
     branches: [main]
     paths:
@@ -35,6 +37,8 @@ on:
       - '**.mdx'
       - .ste-budget
       - .github/workflows/ste.yml
+      # wolfi/ prose is checked by hand against STE; its pull requests must not wait on this.
+      - '!wolfi/**'
   workflow_dispatch:
 
 concurrency:

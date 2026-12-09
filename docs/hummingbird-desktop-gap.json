@@ -158,6 +158,7 @@
           "openjph",
           "opus",
           "orc",
+          "papirus-icon-theme",
           "pciutils",
           "pcsc-lite",
           "pixman",
@@ -479,6 +480,7 @@
           "openxr",
           "poly2tri",
           "pop-launcher",
+          "qca",
           "qcoro",
           "qt6-qtlocation",
           "qt6-qtwayland",
@@ -516,6 +518,7 @@
           "gnome-icon-theme",
           "gnome-system-monitor",
           "gpsd",
+          "granite",
           "gspell",
           "gssdp",
           "gstreamer1-plugins-base",
@@ -3507,6 +3510,8 @@
         "pugixml",
         "pulseaudio-libs",
         "qaccessibilityclient-qt6",
+        "qca-qt6",
+        "qca-qt6-ossl",
         "qcoro-qt6",
         "qqc2-breeze-style",
         "qrencode-libs",
@@ -3618,7 +3623,7 @@
           "ffmpeg"
         ]
       ],
-      "closure_binary_packages": 426,
+      "closure_binary_packages": 428,
       "roots": [
         "plasma-desktop",
         "plasma-workspace",
@@ -3632,7 +3637,9 @@
         "plasma-discover",
         "qt6-qtwayland",
         "ksshaskpass",
-        "ksystemlog"
+        "ksystemlog",
+        "qca-qt6",
+        "qca-qt6-ossl"
       ],
       "roots_absent_from_reference": [],
       "roots_already_in_target": [],
@@ -3649,7 +3656,9 @@
         "plasma-discover",
         "qt6-qtwayland",
         "ksshaskpass",
-        "ksystemlog"
+        "ksystemlog",
+        "qca-qt6",
+        "qca-qt6-ossl"
       ],
       "source_packages_to_build": [
         "7zip",
@@ -3924,6 +3933,7 @@
         "pugixml",
         "pulseaudio",
         "qaccessibilityclient",
+        "qca",
         "qcoro",
         "qqc2-breeze-style",
         "qrencode",
@@ -4253,6 +4263,7 @@
             "libsoup3",
             "openxr",
             "poly2tri",
+            "qca",
             "qcoro",
             "qt6-qtlocation",
             "qt6-qtwayland",
@@ -4522,6 +4533,7 @@
         "gnome-keyring-pam",
         "gobject-introspection",
         "gpsd-libs",
+        "granite",
         "graphene",
         "greetd",
         "gsm",
@@ -4680,6 +4692,7 @@
         "osinfo-db-tools",
         "pangomm",
         "pangomm2.48",
+        "papirus-icon-theme",
         "pavucontrol",
         "pixman",
         "playerctl",
@@ -4779,7 +4792,7 @@
           "mesa"
         ]
       ],
-      "closure_binary_packages": 299,
+      "closure_binary_packages": 301,
       "roots": [
         "niri",
         "quickshell",
@@ -4806,7 +4819,9 @@
         "pavucontrol",
         "gnome-keyring",
         "gnome-keyring-pam",
-        "nautilus"
+        "nautilus",
+        "granite",
+        "papirus-icon-theme"
       ],
       "roots_absent_from_reference": [
         "dms-greeter"
@@ -4839,7 +4854,9 @@
         "pavucontrol",
         "gnome-keyring",
         "gnome-keyring-pam",
-        "nautilus"
+        "nautilus",
+        "granite",
+        "papirus-icon-theme"
       ],
       "source_packages_to_build": [
         "DankMaterialShell",
@@ -4888,6 +4905,7 @@
         "gnome-keyring",
         "gobject-introspection",
         "gpsd",
+        "granite",
         "graphene",
         "greetd",
         "gsm",
@@ -5016,6 +5034,7 @@
         "osinfo-db-tools",
         "pangomm",
         "pangomm2.48",
+        "papirus-icon-theme",
         "pavucontrol",
         "pixman",
         "playerctl",
@@ -5168,6 +5187,7 @@
             "opencore-amr",
             "opus",
             "orc",
+            "papirus-icon-theme",
             "pixman",
             "pugixml",
             "pycairo",
@@ -5331,6 +5351,7 @@
             "blueman",
             "gcr3",
             "gpsd",
+            "granite",
             "gstreamer1-plugins-base",
             "gtk-layer-shell",
             "gtkmm3.0",

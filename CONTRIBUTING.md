@@ -39,17 +39,23 @@ Useful pipeline references:
   packages
 - [Upstream parity register](docs/UPSTREAM_PARITY.md) — source and behavior
   differences that need explicit records
-- [Withdrawing a shadowed package](docs/WITHDRAWN-PACKAGES.md) — removing a
-  served build from a target's index without deleting it, when upstream
-  ships a newer one
+- [Withdraw a shadowed package](docs/WITHDRAWN-PACKAGES.md) — hide a served
+  build in a target's index. Keep the file. Do this when upstream ships a
+  newer build.
 
 `AGENTS.md` contains additional GNOME 49/50 conventions. Its scope note lists
 the package families it does and does not cover.
 
 ## Choose the correct package layout
 
-Do not create a generic source directory or tarball unless the package spec
-needs one. Existing packages use one of these layouts:
+Do not add source tarballs to the repository. Fetch sources at build time from a
+pinned URL with a sha256 checksum. The test suite fails when a tracked file
+under `src/` is larger than 5 MB (`scripts/check_src_blob_size.py`). We did not
+rewrite history; 11 old tarballs (163 MB) stay in it
+([#654](https://github.com/tuna-os/tunaos-packages/issues/654)).
+
+Do not create a generic source directory unless the package spec needs one.
+Existing packages use one of these layouts:
 
 | Path | Use |
 | --- | --- |
@@ -58,6 +64,7 @@ needs one. Existing packages use one of these layouts:
 | `packaging/<format>/` | Shared format-specific packaging and helpers |
 | `build-order*.yml` | Native build dependency order |
 | `manifests/` | Factory catalog, dependency trees, target queues, and build contracts |
+| `wolfi/recipes/<name>.yaml` | Melange recipe for an apk package of the Wolfi-based `wolffish` variant. Read [wolfi/README.md](wolfi/README.md) first |
 
 Start from a nearby package in the same family. If adding a package-factory
 recipe, use `packages/_template/package.yaml` and declare only targets the

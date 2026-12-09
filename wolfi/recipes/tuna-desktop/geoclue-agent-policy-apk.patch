@@ -1,0 +1,55 @@
+--- a/packaging/marlin/tuna-geoclue-agent-policy
++++ b/packaging/marlin/tuna-geoclue-agent-policy
+@@ -6,6 +6,7 @@
+ retains its normal precedence. Refuse changed administrator-owned inputs.
+ This is an image construction step, never a session/runtime authorization fix.
+ """
++import base64
+ import configparser
+ import hashlib
+ import json
+@@ -21,6 +22,8 @@
+ DIRECTORY = MAIN.parent / 'conf.d'
+ OUTPUT = DIRECTORY / '00-tuna-desktop-agent.conf'
+ RECEIPT = Path('/usr/share/tuna-desktop/geoclue-agent-policy.json')
++# Wolfi keeps the apk database in /usr/lib/apk (/lib is a link to usr/lib).
++APK_DATABASES = ('/usr/lib/apk/db/installed', '/lib/apk/db/installed')
+ 
+ 
+ def immutable(path):
+@@ -116,6 +119,35 @@
+             raise RuntimeError('GeoClue main policy native package owner is ambiguous')
+         package = packages[0]
+         backend = 'portage'
++    elif any(Path(path).is_file() for path in APK_DATABASES):
++        # apk (Wolfi): the installed database records each file's digest as
++        # Z:Q1<base64 SHA-1>, under its F: directory and R: name.
++        database_path = next(Path(path) for path in APK_DATABASES if Path(path).is_file())
++        directory, name = str(MAIN.parent).lstrip('/'), MAIN.name
++        packages = []
++        current, version, folder, matched = None, None, None, False
++        for line in immutable(database_path).decode().splitlines():
++            key, _, value = line.partition(':')
++            if not line:
++                current, version, folder, matched = None, None, None, False
++            elif key == 'P':
++                current = value
++            elif key == 'V':
++                version = value
++            elif key == 'F':
++                folder, matched = value, False
++            elif key == 'R':
++                matched = folder == directory and value == name
++            elif key == 'Z' and matched:
++                if not value.startswith('Q1'):
++                    raise RuntimeError('original GeoClue package digest is not SHA-1')
++                original.append(base64.b64decode(value[2:], validate=True).hex())
++                packages.append(f'{current} {version}')
++                matched = False
++        if len(packages) != 1:
++            raise RuntimeError('GeoClue main policy native package owner is ambiguous')
++        package = packages[0]
++        backend = 'apk'
+     else:
+         raise RuntimeError('supported original native package database unavailable')
+     algorithms = {32: 'md5', 40: 'sha1', 64: 'sha256', 128: 'sha512'}

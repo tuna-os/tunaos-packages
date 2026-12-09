@@ -1,0 +1,77 @@
+# bootc: Wolfi has no bootc. It links libostree (ostree-ext) even for the composefs backend,
+# so it builds against recipes/ostree.yaml (Wolfi has no ostree either).
+# SELinux is off: Wolfi ships libselinux but no policy, so nothing would label against it.
+#
+# No `rhel9` feature: that is composefs-rs's loop-device fallback for kernels without
+# file-backed EROFS (< 6.12). Kernel 7.3 takes the EROFS source as an fd and refuses a loop
+# device there ("erofs: source is unsupported", tunaOS#5345 spike blocker 7), and the hosted
+# runners that install wolffish run kernel 7.0.
+package:
+  name: bootc
+  version: "1.17.5"
+  epoch: 0
+  description: Boot and upgrade via container images
+  copyright:
+    - license: Apache-2.0 OR MIT
+  dependencies:
+    # What bootc runs (Command::new in its sources) that Wolfi splits out of util-linux or
+    # leaves out of its base (tunaOS#5345 spike blockers 2 and 4).
+    runtime:
+      - blkid
+      - diffutils
+      - dosfstools
+      - e2fsprogs
+      - findmnt
+      - gnutar
+      - losetup
+      - lsblk
+      - ostree
+      - podman
+      - setpriv
+      - sfdisk
+      - skopeo
+      - util-linux
+      - wipefs
+
+environment:
+  contents:
+    packages:
+      - bash
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      # make install computes a relative path with GNU realpath; busybox has no --relative-to.
+      - coreutils
+      - glib-dev
+      - openssl-dev
+      - ostree
+      - ostree-dev
+      - pkgconf
+      - rust-1.97
+      - zstd-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/bootc-dev/bootc/archive/refs/tags/v${{package.version}}.tar.gz
+      expected-sha256: 94a85e7ade0f0be59e2755b8a32a302c8ac37d9af384ad7d2d9b401015857702
+
+  - runs: |
+      # No debuginfo: the release profile carries it, and the build tree is 3-4G with it.
+      export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0
+      make install DISABLE_DOCS=1 prefix=/usr DESTDIR="${{targets.destdir}}" \
+        CARGO_OPTIONS='--no-default-features --features install-to-disk'
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        # melange's test pod needs a shell; the package under test brings nothing else.
+        - busybox
+  pipeline:
+    - runs: |
+        bootc --version 2>&1 | grep -F "${{package.version}}"
+        test -x /usr/lib/bootc/initramfs-setup
+        test -f /usr/lib/dracut/modules.d/51bootc/module-setup.sh
