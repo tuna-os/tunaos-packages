@@ -55,6 +55,7 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-kconfig-dev
         - kf6-kconfigwidgets-dev
         - kf6-kcoreaddons-dev

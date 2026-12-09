@@ -68,7 +68,9 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        - acl-dev
         - extra-cmake-modules
+        - gettext-dev
         - kf6-karchive-dev
         - kf6-kbookmarks-dev
         - kf6-kcolorscheme-dev
@@ -88,8 +90,11 @@ subpackages:
         - kf6-kwidgetsaddons-dev
         - kf6-kwindowsystem-dev
         - kf6-solid-dev
+        - libxml2-dev
+        - libxslt-dev
         - qt6-qtbase-dev
         - qt6-qttools-dev
+        - util-linux-dev
     test:
       # Every CMake package this -dev ships must configure in a clean pod: a config whose
       # find_dependency() names a package the -dev does not pull in breaks the next tier only

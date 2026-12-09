@@ -56,6 +56,7 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-attica-dev
         - kf6-karchive-dev
         - kf6-kconfig-dev

@@ -49,9 +49,12 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        - boost-dev
         - extra-cmake-modules
+        - gettext-dev
         - kf6-kconfig-dev
         - kf6-kcoreaddons-dev
+        - plasma-activities-dev
         - qt6-qtbase-dev
         - qt6-qttools-dev
     test:

@@ -48,7 +48,9 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-kconfig-dev
+        - libcanberra-dev
         - qt6-qtbase-dev
         - qt6-qttools-dev
     test:

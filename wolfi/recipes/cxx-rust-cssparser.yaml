@@ -48,6 +48,7 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - qt6-qtbase-dev
         - qt6-qttools-dev
     test:

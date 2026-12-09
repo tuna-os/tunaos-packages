@@ -51,7 +51,9 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        - attr-dev
         - extra-cmake-modules
+        - gettext-dev
         - kf6-karchive-dev
         - kf6-kcodecs-dev
         - kf6-kconfig-dev
