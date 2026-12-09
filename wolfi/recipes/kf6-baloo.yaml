@@ -57,6 +57,7 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-kconfig-dev
         - kf6-kcoreaddons-dev
         - kf6-kcrash-dev
@@ -66,6 +67,7 @@ subpackages:
         - kf6-kidletime-dev
         - kf6-kio-dev
         - kf6-solid-dev
+        - lmdb-dev
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
         - qt6-qttools-dev

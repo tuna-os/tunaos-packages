@@ -69,6 +69,7 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-baloo-dev
         - kf6-kbookmarks-dev
         - kf6-kcmutils-dev

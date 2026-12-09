@@ -61,6 +61,7 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-kconfig-dev
         - kf6-kcoreaddons-dev
         - kf6-kguiaddons-dev
@@ -73,6 +74,8 @@ subpackages:
         - kf6-kunitconversion-dev
         - kf6-networkmanager-qt-dev
         - kf6-solid-dev
+        - libksysguard-dev
+        - plasma-activities-dev
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
         - qt6-qttools-dev

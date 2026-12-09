@@ -73,6 +73,8 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
+        - icu-dev
         - kf6-kauth-dev
         - kf6-kcmutils-dev
         - kf6-kconfig-dev
@@ -94,6 +96,8 @@ subpackages:
         - kf6-kunitconversion-dev
         - kf6-kxmlgui-dev
         - kf6-sonnet-dev
+        - kirigami-addons-dev
+        - libplasma-dev
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
         - qt6-qttools-dev

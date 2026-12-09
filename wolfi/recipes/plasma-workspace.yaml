@@ -145,7 +145,13 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        - accountsservice-dev
+        - dbus-dev
         - extra-cmake-modules
+        - fontconfig-dev
+        - freetype-dev
+        - gettext-dev
+        - icu-dev
         - kf6-baloo-dev
         - kf6-karchive-dev
         - kf6-kauth-dev
@@ -179,6 +185,25 @@ subpackages:
         - kf6-kwallet-dev
         - kf6-networkmanager-qt-dev
         - kf6-prison-dev
+        - kirigami-addons-dev
+        - knighttime-dev
+        - kscreenlocker-dev
+        - kwayland-dev
+        - kwin-dev
+        - layer-shell-qt-dev
+        - libcanberra-dev
+        - libkscreen-dev
+        - libksysguard-dev
+        - libplasma-dev
+        - libqalculate-dev
+        - libx11-dev
+        - libxcb-dev
+        - libxkbcommon-dev
+        - pipewire-dev
+        - plasma-activities-dev
+        - plasma-activities-stats-dev
+        - polkit-qt-1-dev
+        - qcoro-dev
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
         - qt6-qtlocation-dev
@@ -187,6 +212,10 @@ subpackages:
         - qt6-qtsvg-dev
         - qt6-qttools-dev
         - qt6-qtwayland-dev
+        - systemd-dev
+        - union-dev
+        - wayland-dev
+        - zlib-dev
     test:
       # Every CMake package this -dev ships must configure in a clean pod: a config whose
       # find_dependency() names a package the -dev does not pull in breaks the next tier only

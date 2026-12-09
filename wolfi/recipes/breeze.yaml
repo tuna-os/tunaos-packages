@@ -58,6 +58,8 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
+        - kdecoration-dev
         - kf6-frameworkintegration-dev
         - kf6-kcmutils-dev
         - kf6-kcolorscheme-dev

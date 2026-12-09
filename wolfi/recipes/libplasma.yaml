@@ -67,6 +67,7 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-kcolorscheme-dev
         - kf6-kconfig-dev
         - kf6-kcoreaddons-dev
@@ -81,10 +82,13 @@ subpackages:
         - kf6-kpackage-dev
         - kf6-ksvg-dev
         - kf6-kwindowsystem-dev
+        - plasma-activities-dev
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
         - qt6-qtsvg-dev
         - qt6-qttools-dev
+        - wayland-dev
+        - wayland-protocols-dev
     test:
       # Every CMake package this -dev ships must configure in a clean pod: a config whose
       # find_dependency() names a package the -dev does not pull in breaks the next tier only

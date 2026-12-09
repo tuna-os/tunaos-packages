@@ -109,7 +109,10 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        - breeze-dev
         - extra-cmake-modules
+        - gettext-dev
+        - kdecoration-dev
         - kf6-kauth-dev
         - kf6-kcmutils-dev
         - kf6-kcolorscheme-dev
@@ -132,11 +135,37 @@ subpackages:
         - kf6-kwidgetsaddons-dev
         - kf6-kwindowsystem-dev
         - kf6-kxmlgui-dev
+        - kglobalacceld-dev
+        - knighttime-dev
+        - kpipewire-dev
+        - kscreenlocker-dev
+        - kwayland-dev
+        - lcms2-dev
+        - libcanberra-dev
+        - libcap-dev
+        - libdisplay-info-dev
+        - libdrm-dev
+        - libei-dev
+        - libepoxy-dev
+        - libevdev-dev
+        - libinput-dev
+        - libplasma-dev
+        - libx11-dev
+        - libxcb-dev
+        - libxcvt-dev
+        - libxkbcommon-dev
+        - mesa-dev
+        - pipewire-dev
+        - plasma-activities-dev
         - qt6-qt5compat-dev
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
         - qt6-qtsvg-dev
         - qt6-qttools-dev
+        - systemd-dev
+        - vulkan-loader-dev
+        - wayland-dev
+        - wayland-protocols-dev
     test:
       # Every CMake package this -dev ships must configure in a clean pod: a config whose
       # find_dependency() names a package the -dev does not pull in breaks the next tier only
