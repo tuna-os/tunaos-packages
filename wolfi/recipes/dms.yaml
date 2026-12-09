@@ -79,7 +79,11 @@ subpackages:
         # Tests run as root, and dms exits as root ("This program should not be run as root")
         # except for its read-only subcommands: help, completion, system (cmd/dms/utils.go).
         # `dms --help` is not one of them, so the test failed with exit 1 (run 48198823588).
-        - runs: dms help 2>&1 | grep -qi dms
+        # Not "dms help | grep -q": grep -q exits at the first match, dms gets SIGPIPE, and the
+        # pipeline fails with 141 under pipefail (run 48208701771).
+        - runs: |
+            out=$(dms help 2>&1)
+            echo "$out" | grep -i dms >/dev/null
 
 test:
   environment:
