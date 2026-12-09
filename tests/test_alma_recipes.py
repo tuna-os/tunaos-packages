@@ -25,6 +25,11 @@ RECIPES = [(path, yaml.safe_load((ROOT / path).read_text())) for path in TRACKED
 # but no Alma build of it is qualified: the Alma recipe chain must keep failing
 # closed for it (tests/test_alma_recipe_chain.py), so it is not mirrored.
 ALMA_UNQUALIFIED = {'packages/tuna-desktop/package.yaml'}
+# Alma 10 and Kitten have no published package index, so the clean-install
+# verify cannot resolve sibling runtime deps (dms needs quickshell, etc.).
+# These DMS packages are deliberately limited to targets that have an index.
+ALMA_UNQUALIFIED |= {'packages/' + n + '/package.yaml'
+                     for n in ('dms', 'dms-cli', 'dms-greeter', 'iio-niri')}
 EL10 = [(path, recipe) for path, recipe in RECIPES
         if 'el10' in recipe.get('targets', []) and path not in ALMA_UNQUALIFIED]
 RUST193_CONSUMERS = {
@@ -37,7 +42,7 @@ RUST193_CONSUMERS = {
 
 
 def test_tracked_el10_coverage_is_complete():
-    assert len(EL10) == 55
+    assert len(EL10) == 51
     assert 'packages/rwd/package.yaml' not in TRACKED
     for path, recipe in EL10:
         for target in ('alma10', 'alma10-kitten'):
