@@ -76,7 +76,10 @@ subpackages:
           packages:
             - busybox
       pipeline:
-        - runs: dms --help 2>&1 | grep -qi dms
+        # Tests run as root, and dms exits as root ("This program should not be run as root")
+        # except for its read-only subcommands: help, completion, system (cmd/dms/utils.go).
+        # `dms --help` is not one of them, so the test failed with exit 1 (run 48198823588).
+        - runs: dms help 2>&1 | grep -qi dms
 
 test:
   environment:
