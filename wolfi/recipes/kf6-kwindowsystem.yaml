@@ -26,8 +26,11 @@ environment:
       - qt6-qtbase-dev
       - qt6-qtdeclarative-dev
       - qt6-qttools-dev
+      - qt6-qtwayland-dev
       - samurai
-      - wayland-protocols
+      - wayland-protocols-dev
+      - xcb-util-keysyms-dev
+      - xcb-util-wm-dev
 
 pipeline:
   - uses: fetch
