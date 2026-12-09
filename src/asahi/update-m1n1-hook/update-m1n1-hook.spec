@@ -11,7 +11,10 @@ License:        MIT
 URL:            https://github.com/tuna-os/tunaos-packages
 Source0:        60-update-m1n1.install
 BuildArch:      noarch
-Requires:       update-m1n1
+# Weak on purpose: the plugin no-ops when /usr/sbin/update-m1n1 is absent, and
+# the clean-install verify runs on a stock CentOS image that cannot see the
+# Hyperscale packages-asahi repo, so a hard Requires made it unresolvable.
+Recommends:     update-m1n1
 Requires:       systemd-udev
 
 %description
