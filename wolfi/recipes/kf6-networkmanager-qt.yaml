@@ -49,6 +49,10 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # KF6NetworkManagerQtConfig.cmake runs pkg_search_module(libnm) and (gio-2.0)
+        # ("None of the required 'libnm>=1.4.0' found" in the -dev test, run 48299923985).
+        - glib-dev
+        - networkmanager-dev
         - extra-cmake-modules
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
