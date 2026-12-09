@@ -17,6 +17,8 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - glib-dev
+      - networkmanager-dev
       - pkgconf
       - posix-libc-utils
       - python-3.13

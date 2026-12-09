@@ -24,9 +24,10 @@ environment:
       - python-3.13
       - qt6-qtbase-dev
       - qt6-qttools-dev
+      - qt6-qtwayland-dev
       - samurai
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
 
 pipeline:
   - uses: fetch
