@@ -41,6 +41,29 @@ def test_recipe_name_matches_file():
         assert yaml.safe_load(p.read_text())['package']['name'] == p.stem
 
 
+def test_kde_sources_come_from_the_cdn():
+    # download.kde.org redirects to a random mirror; mirrors.mit.edu timed out for qca and
+    # pulseaudio-qt (tunaos-packages#1211, run 48183228465). cdn.download.kde.org serves the
+    # same files (same sha256) itself.
+    bad = [p.name for p in (ROOT / 'recipes').glob('*.yaml') if '//download.kde.org/' in p.read_text()]
+    assert not bad, f'use https://cdn.download.kde.org/ in: {bad}'
+
+
+def test_configure_opts_have_no_unquoted_semicolon():
+    # The opts go to a shell: an unquoted -DLIST=a;b;c ends the command at the first ';'
+    # (qca ran "softstore", exit 127, tunaos-packages#1211, run 48180735590).
+    import re
+
+    import yaml
+    bad = []
+    for p in (ROOT / 'recipes').glob('*.yaml'):
+        for step in yaml.safe_load(p.read_text()).get('pipeline') or []:
+            opts = str((step.get('with') or {}).get('opts') or '')
+            if re.search(r'''=[^\s"']*;''', opts):
+                bad.append(p.name)
+    assert not bad, f'quote the semicolon list in: {bad}'
+
+
 @pytest.fixture
 def repo(tmp_path):
     r = tmp_path / 'repo'
