@@ -56,8 +56,15 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - ffmpeg-8.1-dev
+        - gettext-dev
         - kf6-kcoreaddons-dev
         - kf6-ki18n-dev
+        - libdrm-dev
+        - libepoxy-dev
+        - libva-dev
+        - mesa-dev
+        - pipewire-dev
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
         - qt6-qttools-dev

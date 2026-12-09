@@ -49,6 +49,7 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-kconfig-dev
         - kf6-kguiaddons-dev
         - kf6-ki18n-dev

@@ -53,6 +53,7 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-breeze-icons-dev
         - kf6-karchive-dev
         - kf6-kcolorscheme-dev

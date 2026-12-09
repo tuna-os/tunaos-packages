@@ -53,10 +53,12 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-kcolorscheme-dev
         - kf6-kconfig-dev
         - kf6-kiconthemes-dev
         - kf6-kirigami-dev
+        - libx11-dev
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
         - qt6-qttools-dev

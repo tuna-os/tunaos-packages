@@ -19,6 +19,7 @@ environment:
       - gettext-dev
       - libx11-dev
       - libxcb-dev
+      - libxfixes-dev
       - libxkbcommon-dev
       - plasma-wayland-protocols
       - posix-libc-utils

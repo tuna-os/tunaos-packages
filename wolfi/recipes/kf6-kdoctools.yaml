@@ -56,8 +56,11 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
         - kf6-karchive-dev
         - kf6-ki18n-dev
+        - libxml2-dev
+        - libxslt-dev
         - qt6-qtbase-dev
         - qt6-qttools-dev
     test:

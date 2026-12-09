@@ -51,9 +51,13 @@ subpackages:
     dependencies:
       runtime:
         - extra-cmake-modules
+        - gettext-dev
+        - libxkbcommon-dev
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
         - qt6-qttools-dev
+        - wayland-dev
+        - wayland-protocols-dev
     test:
       # Every CMake package this -dev ships must configure in a clean pod: a config whose
       # find_dependency() names a package the -dev does not pull in breaks the next tier only
