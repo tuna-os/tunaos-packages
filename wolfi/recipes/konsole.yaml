@@ -56,6 +56,12 @@ pipeline:
       uri: https://cdn.download.kde.org/stable/release-service/${{package.version}}/src/konsole-${{package.version}}.tar.xz
       expected-sha256: 3189d1d048300fbe0628eab001b8ea11bfd6fe4fb6c0bbabc7c5aa0461dad430
 
+  # From tuna-os/tromso elements/kde/plasma/konsole.bst (konsole/0001-fix-dbus-qlist-double-introspection.patch): qdbuscpp2xml does not see the QList<double> metatype, writes empty signatures for
+  # getSplitProportions()/resizeSplits(), and qdbusxml2cpp then fails to parse them.
+  - uses: patch
+    with:
+      patches: konsole/0001-fix-dbus-qlist-double-introspection.patch
+
   - uses: cmake/configure
     with:
       opts: -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DCMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON -DWITH_KAPSULE=OFF
