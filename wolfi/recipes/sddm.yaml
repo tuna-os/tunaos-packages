@@ -15,6 +15,22 @@ package:
       - qt6-qtdeclarative
       - qt6-qtsvg
       - qt6-qt5compat
+  # SDDM runs its greeter as the sddm account (sysusers.d/sddm.conf). Wolfi runs no
+  # systemd-sysusers at install, so apply the entry here, as greetd.yaml does: tunaOS builds the
+  # image without booting it (wolffish:xfce stopped on a missing greeter account, tunaOS
+  # build-wolffish run 47890637345). Without systemd-sysusers, systemd-sysusers.service makes the
+  # account at boot.
+  scriptlets:
+    post-install: |
+      #!/bin/sh
+      if command -v systemd-sysusers >/dev/null 2>&1; then
+        systemd-sysusers /usr/lib/sysusers.d/sddm.conf || true
+      fi
+    post-upgrade: |
+      #!/bin/sh
+      if command -v systemd-sysusers >/dev/null 2>&1; then
+        systemd-sysusers /usr/lib/sysusers.d/sddm.conf || true
+      fi
 
 environment:
   contents:
@@ -95,7 +111,13 @@ test:
       packages:
         - busybox
         - posix-libc-utils
+        # systemd-sysusers, which the post-install scriptlet runs.
+        - systemd
   pipeline:
+    - name: The greeter account exists after install (Wolfi runs no sysusers at install)
+      runs: |
+        test -f /usr/lib/sysusers.d/sddm.conf
+        getent passwd sddm
     - runs: |
         sddm --version
         test -f /usr/lib/systemd/system/sddm.service
