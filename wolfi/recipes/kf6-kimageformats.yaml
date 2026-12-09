@@ -9,6 +9,10 @@ package:
   copyright:
     - license: LGPL-2.1-or-later
 
+# No libheif-dev: the HEIF plugin is off by default (KIMAGEFORMATS_HEIF), tuna-os/tromso
+# elements/kde/frameworks/kimageformats.bst builds without it, and in Wolfi it pulls glycin-2,
+# still built against libjxl 0.12, which conflicts with libjxl-dev 0.13 (runs 48353085792,
+# 48382271432; measured with apk add --simulate in the pinned wolfi-base).
 environment:
   contents:
     packages:
@@ -19,7 +23,6 @@ environment:
       - gettext-dev
       - kf6-karchive-dev
       - libavif-dev
-      - libheif-dev
       - libjxl-dev
       - openexr-dev
       - posix-libc-utils
@@ -54,7 +57,6 @@ subpackages:
         - gettext-dev
         - kf6-karchive-dev
         - libavif-dev
-        - libheif-dev
         - libjxl-dev
         - openexr-dev
         - qt6-qtbase-dev
