@@ -53,6 +53,7 @@ def test_configure_opts_have_no_unquoted_semicolon():
     # The opts go to a shell: an unquoted -DLIST=a;b;c ends the command at the first ';'
     # (qca ran "softstore", exit 127, tunaos-packages#1211, run 48180735590).
     import re
+
     import yaml
     bad = []
     for p in (ROOT / 'recipes').glob('*.yaml'):
