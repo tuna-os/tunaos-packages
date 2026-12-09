@@ -19,14 +19,17 @@ environment:
       - gettext-dev
       - libx11-dev
       - libxcb-dev
+      - libxext-dev
+      - libxscrnsaver-dev
       - plasma-wayland-protocols
       - posix-libc-utils
       - python-3.13
       - qt6-qtbase-dev
       - qt6-qttools-dev
+      - qt6-qtwayland-dev
       - samurai
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
 
 pipeline:
   - uses: fetch

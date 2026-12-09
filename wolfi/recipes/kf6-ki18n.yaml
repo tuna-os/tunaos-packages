@@ -47,6 +47,10 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # KF6I18nMacros.cmake: find_package(Gettext REQUIRED) and find_program(python3)
+        # ("Could NOT find Gettext (missing: GETTEXT_MSGMERGE_EXECUTABLE", run 48216125948).
+        - gettext
+        - python-3.13
         - extra-cmake-modules
         - qt6-qtbase-dev
         - qt6-qtdeclarative-dev
