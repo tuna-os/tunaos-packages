@@ -25,7 +25,7 @@ environment:
       - qt6-qttools-dev
       - samurai
       - wayland-dev
-      - wayland-protocols
+      - wayland-protocols-dev
 
 pipeline:
   - uses: fetch
