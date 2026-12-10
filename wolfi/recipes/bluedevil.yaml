@@ -17,24 +17,41 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kf6-bluez-qt
       - kf6-bluez-qt-dev
+      - kf6-kcmutils
       - kf6-kcmutils-dev
+      - kf6-kcoreaddons
       - kf6-kcoreaddons-dev
+      - kf6-kdbusaddons
       - kf6-kdbusaddons-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-kirigami
       - kf6-kirigami-dev
+      - kf6-kjobwidgets
       - kf6-kjobwidgets-dev
+      - kf6-knotifications
       - kf6-knotifications-dev
+      - kf6-kservice
       - kf6-kservice-dev
+      - kf6-ksvg
       - kf6-ksvg-dev
+      - kf6-kwidgetsaddons
       - kf6-kwidgetsaddons-dev
+      - kf6-kwindowsystem
       - kf6-kwindowsystem-dev
+      - libplasma
       - libplasma-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtdeclarative
       - qt6-qtdeclarative-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
       - shared-mime-info

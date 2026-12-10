@@ -17,18 +17,26 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kf6-kcoreaddons
       - kf6-kcoreaddons-dev
+      - kf6-kcrash
       - kf6-kcrash-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-networkmanager-qt
       - kf6-networkmanager-qt-dev
+      - kf6-solid
       - kf6-solid-dev
       - libcap-dev
+      - libksysguard
       - libksysguard-dev
       - libnl3-dev
       - lm-sensors-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
       - systemd-dev

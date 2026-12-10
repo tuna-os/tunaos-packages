@@ -18,26 +18,47 @@ environment:
       - extra-cmake-modules
       - gettext-dev
       - icu-dev
+      - kf6-kbookmarks
       - kf6-kbookmarks-dev
+      - kf6-kconfig
       - kf6-kconfig-dev
+      - kf6-kconfigwidgets
       - kf6-kconfigwidgets-dev
+      - kf6-kcoreaddons
       - kf6-kcoreaddons-dev
+      - kf6-kcrash
       - kf6-kcrash-dev
+      - kf6-kdbusaddons
       - kf6-kdbusaddons-dev
+      - kf6-kglobalaccel
       - kf6-kglobalaccel-dev
+      - kf6-kguiaddons
       - kf6-kguiaddons-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kiconthemes
       - kf6-kiconthemes-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-knewstuff
       - kf6-knewstuff-dev
+      - kf6-knotifications
       - kf6-knotifications-dev
+      - kf6-knotifyconfig
       - kf6-knotifyconfig-dev
+      - kf6-kparts
       - kf6-kparts-dev
+      - kf6-kpty
       - kf6-kpty-dev
+      - kf6-kservice
       - kf6-kservice-dev
+      - kf6-ktextwidgets
       - kf6-ktextwidgets-dev
+      - kf6-kwidgetsaddons
       - kf6-kwidgetsaddons-dev
+      - kf6-kwindowsystem
       - kf6-kwindowsystem-dev
+      - kf6-kxmlgui
       - kf6-kxmlgui-dev
       - libssh-dev
       - libxkbcommon-dev
@@ -45,8 +66,11 @@ environment:
       - posix-libc-utils
       - python-3.13
       - qcoro-dev
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtmultimedia
       - qt6-qtmultimedia-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
 

@@ -28,6 +28,8 @@ package:
       - breeze-gtk
       - knighttime
 
+# The QML modules CMake checks with ecm_find_qmlmodule() need their main packages in the build
+# environment: a qmldir is not in a -dev package (kf6-kcmutils, kf6-purpose, run 48490300512).
 environment:
   contents:
     packages:
@@ -37,57 +39,99 @@ environment:
       - extra-cmake-modules
       - gettext-dev
       - glib-dev
+      - kf6-attica
       - kf6-attica-dev
+      - kf6-baloo
       - kf6-baloo-dev
+      - kf6-kauth
       - kf6-kauth-dev
+      - kf6-kcmutils
       - kf6-kcmutils-dev
+      - kf6-kcodecs
       - kf6-kcodecs-dev
+      - kf6-kconfig
       - kf6-kconfig-dev
+      - kf6-kcoreaddons
       - kf6-kcoreaddons-dev
+      - kf6-kcrash
       - kf6-kcrash-dev
+      - kf6-kdbusaddons
       - kf6-kdbusaddons-dev
+      - kf6-kded
       - kf6-kded-dev
+      - kf6-kdoctools
       - kf6-kdoctools-dev
+      - kf6-kglobalaccel
       - kf6-kglobalaccel-dev
+      - kf6-kguiaddons
       - kf6-kguiaddons-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kiconthemes
       - kf6-kiconthemes-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-kirigami
       - kf6-kirigami-dev
+      - kf6-kitemmodels
       - kf6-kitemmodels-dev
+      - kf6-knewstuff
       - kf6-knewstuff-dev
+      - kf6-knotifications
       - kf6-knotifications-dev
+      - kf6-knotifyconfig
       - kf6-knotifyconfig-dev
+      - kf6-kpackage
       - kf6-kpackage-dev
+      - kf6-krunner
       - kf6-krunner-dev
+      - kf6-ksvg
       - kf6-ksvg-dev
+      - kf6-kwidgetsaddons
       - kf6-kwidgetsaddons-dev
+      - kf6-kxmlgui
       - kf6-kxmlgui-dev
+      - kf6-qqc2-desktop-style
       - kf6-qqc2-desktop-style-dev
+      - kf6-sonnet
       - kf6-sonnet-dev
+      - kirigami-addons
       - kirigami-addons-dev
+      - kpipewire
       - kscreenlocker-dev
       - kwin-dev
       - libcanberra-dev
+      - libksysguard
       - libksysguard-dev
+      - libplasma
       - libplasma-dev
       - libwacom-dev
       - libx11-dev
       - libxcb-dev
       - libxkbcommon-dev
       - pkgconf
+      - plasma-activities
       - plasma-activities-dev
+      - plasma-activities-stats
       - plasma-activities-stats-dev
+      - plasma-workspace
       - plasma-workspace-dev
+      - plasma5support
       - plasma5support-dev
       - polkit-qt-1-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qt5compat
       - qt6-qt5compat-dev
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtdeclarative
       - qt6-qtdeclarative-dev
+      - qt6-qtshadertools
       - qt6-qtshadertools-dev
+      - qt6-qtsvg
       - qt6-qtsvg-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
       - systemd-dev

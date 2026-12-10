@@ -17,21 +17,35 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kf6-karchive
       - kf6-karchive-dev
+      - kf6-kauth
       - kf6-kauth-dev
+      - kf6-kcolorscheme
       - kf6-kcolorscheme-dev
+      - kf6-kconfig
       - kf6-kconfig-dev
+      - kf6-kguiaddons
       - kf6-kguiaddons-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-kparts
       - kf6-kparts-dev
+      - kf6-sonnet
       - kf6-sonnet-dev
+      - kf6-syntax-highlighting
       - kf6-syntax-highlighting-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtdeclarative
       - qt6-qtdeclarative-dev
+      - qt6-qtspeech
       - qt6-qtspeech-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
 

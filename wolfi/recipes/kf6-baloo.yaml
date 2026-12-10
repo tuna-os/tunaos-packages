@@ -17,20 +17,32 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kf6-kconfig
       - kf6-kconfig-dev
+      - kf6-kcoreaddons
       - kf6-kcoreaddons-dev
+      - kf6-kcrash
       - kf6-kcrash-dev
+      - kf6-kdbusaddons
       - kf6-kdbusaddons-dev
+      - kf6-kfilemetadata
       - kf6-kfilemetadata-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kidletime
       - kf6-kidletime-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-solid
       - kf6-solid-dev
       - lmdb-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtdeclarative
       - qt6-qtdeclarative-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
 

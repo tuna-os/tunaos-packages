@@ -17,20 +17,33 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kf6-kcrash
       - kf6-kcrash-dev
+      - kf6-kdbusaddons
       - kf6-kdbusaddons-dev
+      - kf6-kdoctools
       - kf6-kdoctools-dev
+      - kf6-kglobalaccel
       - kf6-kglobalaccel-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kiconthemes
       - kf6-kiconthemes-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-kitemviews
       - kf6-kitemviews-dev
+      - kf6-kwindowsystem
       - kf6-kwindowsystem-dev
+      - kf6-kxmlgui
       - kf6-kxmlgui-dev
+      - kf6-sonnet
       - kf6-sonnet-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
 

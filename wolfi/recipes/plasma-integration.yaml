@@ -17,22 +17,35 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kf6-kcolorscheme
       - kf6-kcolorscheme-dev
+      - kf6-kconfig
       - kf6-kconfig-dev
+      - kf6-kguiaddons
       - kf6-kguiaddons-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kiconthemes
       - kf6-kiconthemes-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-knotifications
       - kf6-knotifications-dev
+      - kf6-kstatusnotifieritem
       - kf6-kstatusnotifieritem-dev
+      - kf6-kwindowsystem
       - kf6-kwindowsystem-dev
       - libx11-dev
       - libxcb-dev
+      - libxcursor-dev
       - plasma-wayland-protocols
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtdeclarative
       - qt6-qtdeclarative-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
       - wayland-dev

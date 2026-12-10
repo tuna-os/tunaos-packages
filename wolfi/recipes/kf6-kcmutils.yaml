@@ -9,6 +9,8 @@ package:
   copyright:
     - license: LGPL-2.1-or-later
 
+# The QML modules CMake checks with ecm_find_qmlmodule() need their main packages in the build
+# environment: a qmldir is not in a -dev package (kf6-kcmutils, kf6-purpose, run 48490300512).
 environment:
   contents:
     packages:
@@ -17,18 +19,30 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kf6-kconfigwidgets
       - kf6-kconfigwidgets-dev
+      - kf6-kcoreaddons
       - kf6-kcoreaddons-dev
+      - kf6-kguiaddons
       - kf6-kguiaddons-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-kirigami
+      - kf6-kitemviews
       - kf6-kitemviews-dev
+      - kf6-kwidgetsaddons
       - kf6-kwidgetsaddons-dev
+      - kf6-kxmlgui
       - kf6-kxmlgui-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtdeclarative
       - qt6-qtdeclarative-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
 

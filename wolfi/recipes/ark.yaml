@@ -17,24 +17,40 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kf6-breeze-icons
       - kf6-breeze-icons-dev
+      - kf6-kconfig
       - kf6-kconfig-dev
+      - kf6-kcrash
       - kf6-kcrash-dev
+      - kf6-kdbusaddons
       - kf6-kdbusaddons-dev
+      - kf6-kdoctools
       - kf6-kdoctools-dev
+      - kf6-kfilemetadata
       - kf6-kfilemetadata-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kiconthemes
       - kf6-kiconthemes-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-kparts
       - kf6-kparts-dev
+      - kf6-kpty
       - kf6-kpty-dev
+      - kf6-kservice
       - kf6-kservice-dev
+      - kf6-kwidgetsaddons
       - kf6-kwidgetsaddons-dev
+      - kf6-kwindowsystem
       - kf6-kwindowsystem-dev
       - libarchive-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
       - zlib-dev

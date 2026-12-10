@@ -12,6 +12,7 @@ package:
 environment:
   contents:
     packages:
+      - breeze
       - breeze-dev
       - build-base
       - busybox
@@ -20,7 +21,9 @@ environment:
       - gettext-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
       - sassc

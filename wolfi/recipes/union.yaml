@@ -18,20 +18,33 @@ environment:
       - cxx-rust-cssparser-dev
       - extra-cmake-modules
       - gettext-dev
+      - kf6-karchive
       - kf6-karchive-dev
+      - kf6-kcolorscheme
       - kf6-kcolorscheme-dev
+      - kf6-kconfig
       - kf6-kconfig-dev
+      - kf6-kcoreaddons
       - kf6-kcoreaddons-dev
+      - kf6-kguiaddons
       - kf6-kguiaddons-dev
+      - kf6-kiconthemes
       - kf6-kiconthemes-dev
+      - kf6-kirigami
       - kf6-kirigami-dev
+      - libplasma
       - libplasma-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtdeclarative
       - qt6-qtdeclarative-dev
+      - qt6-qtshadertools
       - qt6-qtshadertools-dev
+      - qt6-qtsvg
       - qt6-qtsvg-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
       - zlib-dev

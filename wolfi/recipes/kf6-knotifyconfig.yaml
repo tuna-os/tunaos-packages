@@ -17,15 +17,22 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kf6-kcompletion
       - kf6-kcompletion-dev
+      - kf6-kconfig
       - kf6-kconfig-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kio
       - kf6-kio-dev
       - libcanberra-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtmultimedia
       - qt6-qtmultimedia-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
 

@@ -17,21 +17,35 @@ environment:
       - cmake
       - extra-cmake-modules
       - gettext-dev
+      - kdecoration
       - kdecoration-dev
+      - kf6-frameworkintegration
       - kf6-frameworkintegration-dev
+      - kf6-kcmutils
       - kf6-kcmutils-dev
+      - kf6-kcolorscheme
       - kf6-kcolorscheme-dev
+      - kf6-kconfig
       - kf6-kconfig-dev
+      - kf6-kcoreaddons
       - kf6-kcoreaddons-dev
+      - kf6-kguiaddons
       - kf6-kguiaddons-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kiconthemes
       - kf6-kiconthemes-dev
+      - kf6-kwindowsystem
       - kf6-kwindowsystem-dev
       - posix-libc-utils
       - python-3.13
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtdeclarative
       - qt6-qtdeclarative-dev
+      - qt6-qtsvg
       - qt6-qtsvg-dev
+      - qt6-qttools
       - qt6-qttools-dev
       - samurai
 

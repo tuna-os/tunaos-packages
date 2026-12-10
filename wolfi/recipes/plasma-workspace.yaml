@@ -51,48 +51,88 @@ environment:
       - gettext-dev
       - icu-dev
       - iso-codes
+      - kf6-baloo
       - kf6-baloo-dev
+      - kf6-karchive
       - kf6-karchive-dev
+      - kf6-kauth
       - kf6-kauth-dev
+      - kf6-kcmutils
       - kf6-kcmutils-dev
+      - kf6-kcolorscheme
       - kf6-kcolorscheme-dev
+      - kf6-kcoreaddons
       - kf6-kcoreaddons-dev
+      - kf6-kcrash
       - kf6-kcrash-dev
+      - kf6-kdbusaddons
       - kf6-kdbusaddons-dev
+      - kf6-kdeclarative
       - kf6-kdeclarative-dev
+      - kf6-kded
       - kf6-kded-dev
+      - kf6-kdoctools
       - kf6-kdoctools-dev
+      - kf6-kglobalaccel
       - kf6-kglobalaccel-dev
+      - kf6-kguiaddons
       - kf6-kguiaddons-dev
+      - kf6-kholidays
       - kf6-kholidays-dev
+      - kf6-ki18n
       - kf6-ki18n-dev
+      - kf6-kiconthemes
       - kf6-kiconthemes-dev
+      - kf6-kidletime
       - kf6-kidletime-dev
+      - kf6-kio
       - kf6-kio-dev
+      - kf6-kirigami
       - kf6-kirigami-dev
+      - kf6-kitemmodels
       - kf6-kitemmodels-dev
+      - kf6-knewstuff
       - kf6-knewstuff-dev
+      - kf6-knotifications
       - kf6-knotifications-dev
+      - kf6-kpackage
       - kf6-kpackage-dev
+      - kf6-kparts
       - kf6-kparts-dev
+      - kf6-kquickcharts
       - kf6-kquickcharts-dev
+      - kf6-krunner
       - kf6-krunner-dev
+      - kf6-kstatusnotifieritem
       - kf6-kstatusnotifieritem-dev
+      - kf6-ksvg
       - kf6-ksvg-dev
+      - kf6-ktexteditor
       - kf6-ktexteditor-dev
+      - kf6-ktextwidgets
       - kf6-ktextwidgets-dev
+      - kf6-kwallet
       - kf6-kwallet-dev
+      - kf6-networkmanager-qt
       - kf6-networkmanager-qt-dev
+      - kf6-prison
       - kf6-prison-dev
+      - kirigami-addons
       - kirigami-addons-dev
+      - knighttime
       - knighttime-dev
       - kscreenlocker-dev
+      - kwayland
       - kwayland-dev
       - kwin-dev
+      - layer-shell-qt
       - layer-shell-qt-dev
       - libcanberra-dev
+      - libkscreen
       - libkscreen-dev
+      - libksysguard
       - libksysguard-dev
+      - libplasma
       - libplasma-dev
       - libqalculate-dev
       - libx11-dev
@@ -100,20 +140,30 @@ environment:
       - libxkbcommon-dev
       - pipewire-dev
       - pkgconf
+      - plasma-activities
       - plasma-activities-dev
+      - plasma-activities-stats
       - plasma-activities-stats-dev
       - plasma-wayland-protocols
       - polkit-qt-1-dev
       - posix-libc-utils
       - python-3.13
       - qcoro-dev
+      - qt6-qtbase
       - qt6-qtbase-dev
+      - qt6-qtdeclarative
       - qt6-qtdeclarative-dev
+      - qt6-qtlocation
       - qt6-qtlocation-dev
+      - qt6-qtpositioning
       - qt6-qtpositioning-dev
+      - qt6-qtshadertools
       - qt6-qtshadertools-dev
+      - qt6-qtsvg
       - qt6-qtsvg-dev
+      - qt6-qttools
       - qt6-qttools-dev
+      - qt6-qtwayland
       - qt6-qtwayland-dev
       - samurai
       - systemd-dev
