@@ -30,6 +30,8 @@ package:
 
 # The QML modules CMake checks with ecm_find_qmlmodule() need their main packages in the build
 # environment: a qmldir is not in a -dev package (kf6-kcmutils, kf6-purpose, run 48490300512).
+# As tuna-os/tromso elements/kde/plasma/plasma-desktop.bst: libinput, libpulse, xkbfile, Xcursor, Xi,
+# xcb-util-keysyms and xdg-user-dirs (the input KCMs, plasma-pa integration, Kickoff).
 environment:
   contents:
     packages:
@@ -101,6 +103,7 @@ environment:
       - kscreenlocker-dev
       - kwin-dev
       - libcanberra-dev
+      - libinput-dev
       - libksysguard
       - libksysguard-dev
       - libplasma
@@ -108,7 +111,10 @@ environment:
       - libwacom-dev
       - libx11-dev
       - libxcb-dev
+      - libxcursor-dev
+      - libxi-dev
       - libxkbcommon-dev
+      - libxkbfile-dev
       - pkgconf
       - plasma-activities
       - plasma-activities-dev
@@ -120,6 +126,7 @@ environment:
       - plasma5support-dev
       - polkit-qt-1-dev
       - posix-libc-utils
+      - pulseaudio-dev
       - python-3.13
       - qt6-qt5compat
       - qt6-qt5compat-dev
@@ -137,6 +144,8 @@ environment:
       - systemd-dev
       - wayland-dev
       - wayland-protocols-dev
+      - xcb-util-keysyms-dev
+      - xdg-user-dirs
 
 pipeline:
   - uses: fetch

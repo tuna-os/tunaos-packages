@@ -39,6 +39,10 @@ package:
 
 # xcb-util-cursor-dev, xcb-util-image-dev: "Could NOT find XCB (missing: CURSOR IMAGE)"
 # (run 48546366168).
+# From plasma-workspace 6.8.4's CMakeLists.txt: check_X11_lib(ICE SM X11 Xau Xcursor Xfixes Xft
+# Xrender Xtst), find_package(XCB ... AUX XCB CURSOR RANDR IMAGE) and ICCCM elsewhere, IsoCodes
+# (iso-codes.pc is in iso-codes-dev), libxcrypt and flatpak (run 48570687976: "Could NOT find XCB
+# (missing: ICCCM)").
 environment:
   contents:
     packages:
@@ -48,11 +52,13 @@ environment:
       - cmake
       - dbus-dev
       - extra-cmake-modules
+      - flatpak-dev
       - fontconfig-dev
       - freetype-dev
       - gettext-dev
       - icu-dev
       - iso-codes
+      - iso-codes-dev
       - kf6-baloo
       - kf6-baloo-dev
       - kf6-karchive
@@ -130,6 +136,7 @@ environment:
       - layer-shell-qt
       - layer-shell-qt-dev
       - libcanberra-dev
+      - libice-dev
       - libkscreen
       - libkscreen-dev
       - libksysguard
@@ -137,9 +144,18 @@ environment:
       - libplasma
       - libplasma-dev
       - libqalculate-dev
+      - libsm-dev
       - libx11-dev
+      - libxau-dev
       - libxcb-dev
+      - libxcrypt-dev
+      - libxcursor-dev
+      - libxfixes-dev
+      - libxft-dev
       - libxkbcommon-dev
+      - libxrandr-dev
+      - libxrender-dev
+      - libxtst-dev
       - pipewire-dev
       - pkgconf
       - plasma-activities
@@ -172,7 +188,11 @@ environment:
       - union-dev
       - wayland-dev
       - xcb-util-cursor-dev
+      - xcb-util-dev
       - xcb-util-image-dev
+      - xcb-util-keysyms-dev
+      - xcb-util-renderutil-dev
+      - xcb-util-wm-dev
       - zlib-dev
 
 pipeline:
