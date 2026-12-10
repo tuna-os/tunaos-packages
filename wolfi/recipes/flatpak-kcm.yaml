@@ -9,6 +9,7 @@ package:
   copyright:
     - license: GPL-2.0-or-later
 
+# flatpak-dev: pkg_check_modules(flatpak) ("Package 'flatpak' not found", run 48546366168).
 environment:
   contents:
     packages:
@@ -16,6 +17,7 @@ environment:
       - busybox
       - cmake
       - extra-cmake-modules
+      - flatpak-dev
       - gettext-dev
       - kf6-kcmutils
       - kf6-kcmutils-dev

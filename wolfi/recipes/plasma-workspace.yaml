@@ -37,6 +37,8 @@ package:
       - qt6-qtimageformats
       - kpipewire
 
+# xcb-util-cursor-dev, xcb-util-image-dev: "Could NOT find XCB (missing: CURSOR IMAGE)"
+# (run 48546366168).
 environment:
   contents:
     packages:
@@ -169,6 +171,8 @@ environment:
       - systemd-dev
       - union-dev
       - wayland-dev
+      - xcb-util-cursor-dev
+      - xcb-util-image-dev
       - zlib-dev
 
 pipeline:
@@ -176,6 +180,17 @@ pipeline:
     with:
       uri: https://cdn.download.kde.org/stable/plasma/${{package.version}}/plasma-workspace-${{package.version}}.tar.xz
       expected-sha256: 3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918
+
+  # GCC 16.2 does not take "destruct != nullptr" on a member-function-pointer template parameter
+  # as a constant expression, so QWaylandClientExtensionTemplate (qtbase's
+  # qwaylandclientextension.h) stops the build ("(QtWayland::wp_color_manager_v1::destroy != 0)
+  # is not a constant expression", kscreen and xdg-desktop-portal-kde, run 48546366168). Test the
+  # parameter's type instead, in this build environment's copy of the header. The header is
+  # unchanged in the installed system; the qt6-qtbase fix is tracked separately.
+  - runs: |
+      h=/usr/include/qt6/QtWaylandClient/qwaylandclientextension.h
+      sed -i 's/if constexpr (destruct != nullptr)/if constexpr (!std::is_same_v<decltype(destruct), std::nullptr_t>)/' "$h"
+      ! grep -q 'if constexpr (destruct != nullptr)' "$h"
 
   - uses: cmake/configure
     with:

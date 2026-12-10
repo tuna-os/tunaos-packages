@@ -9,6 +9,8 @@ package:
   copyright:
     - license: GPL-2.0-or-later
 
+# systemd-dev ships libudev.pc, which the hidapi crate needs ("Package 'libudev' not found",
+# run 48546366168).
 environment:
   contents:
     packages:
@@ -75,6 +77,7 @@ environment:
       - qt6-qttools-dev
       - rust
       - samurai
+      - systemd-dev
 
 pipeline:
   - uses: fetch

@@ -9,6 +9,8 @@ package:
   copyright:
     - license: GPL-2.0-or-later
 
+# sassc and pycairo: find_package(Sass REQUIRED) and PythonCairo, "Required to render
+# assets" (run 48546366168).
 environment:
   contents:
     packages:
@@ -20,6 +22,7 @@ environment:
       - extra-cmake-modules
       - gettext-dev
       - posix-libc-utils
+      - py3-cairo
       - python-3.13
       - qt6-qtbase
       - qt6-qtbase-dev

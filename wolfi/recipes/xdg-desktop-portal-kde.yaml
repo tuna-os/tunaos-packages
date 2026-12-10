@@ -78,6 +78,17 @@ pipeline:
     with:
       patches: xdg-desktop-portal-kde/0001-fallback-when-qt-cups-private-header-is-missing.patch
 
+  # GCC 16.2 does not take "destruct != nullptr" on a member-function-pointer template parameter
+  # as a constant expression, so QWaylandClientExtensionTemplate (qtbase's
+  # qwaylandclientextension.h) stops the build ("(QtWayland::wp_color_manager_v1::destroy != 0)
+  # is not a constant expression", kscreen and xdg-desktop-portal-kde, run 48546366168). Test the
+  # parameter's type instead, in this build environment's copy of the header. The header is
+  # unchanged in the installed system; the qt6-qtbase fix is tracked separately.
+  - runs: |
+      h=/usr/include/qt6/QtWaylandClient/qwaylandclientextension.h
+      sed -i 's/if constexpr (destruct != nullptr)/if constexpr (!std::is_same_v<decltype(destruct), std::nullptr_t>)/' "$h"
+      ! grep -q 'if constexpr (destruct != nullptr)' "$h"
+
   - uses: cmake/configure
     with:
       opts: -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DCMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON
