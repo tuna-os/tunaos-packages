@@ -114,12 +114,18 @@ test:
         # systemd-sysusers, which the post-install scriptlet runs.
         - systemd
   pipeline:
-    - name: The greeter account exists after install (Wolfi runs no sysusers at install)
+    # apko builds this test environment: it runs no install scriptlets (getent exited 2, run
+    # 48353085792), and systemd-sysusers cannot run in it either (exit 1, run 48382271432).
+    # The test checks the entry the scriptlet applies; tunaOS checks the account in the built
+    # image, where apk runs the scriptlet (verify-sddm-greeter-account.sh).
+    - name: The sysusers entry declares the greeter account
       runs: |
-        test -f /usr/lib/sysusers.d/sddm.conf
-        getent passwd sddm
+        grep -E '^u[[:space:]]+sddm[[:space:]]' /usr/lib/sysusers.d/sddm.conf
+    # Not "sddm --version": SDDM 0.21 has no such option and starts the daemon, which waited
+    # until the job timed out (run 48413675229, 4.7 h). Check the files and their libraries.
     - runs: |
-        sddm --version
+        test -x /usr/bin/sddm
+        ! ldd /usr/bin/sddm | grep "not found"
         test -f /usr/lib/systemd/system/sddm.service
         grep -q base-auth /etc/pam.d/sddm
         ! ldd /usr/bin/sddm-greeter-qt6 | grep "not found"
