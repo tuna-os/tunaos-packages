@@ -12,6 +12,10 @@ package:
 # libdeflate-static: OpenEXRConfig finds libdeflate, whose CMake targets name
 # /usr/lib/libdeflate.a, which only libdeflate-static ships (run 48413675229; as zstd-static
 # for qt6-qtbase).
+# No JPEG XL for now (-DKIMAGEFORMATS_JXL=OFF, no libjxl-dev): Wolfi's glycin-2 is still built
+# against libjxl 0.12, and a kimageformats linked to libjxl 0.13 cannot be installed next to it
+# ("libjxl-0.13.0-r0 conflicts: libjxl-0.12.0-r3", install step of run 48468720464). Turn it
+# back on when Wolfi rebuilds glycin-2 against libjxl 0.13.
 # No libheif-dev: the HEIF plugin is off by default (KIMAGEFORMATS_HEIF), tuna-os/tromso
 # elements/kde/frameworks/kimageformats.bst builds without it, and in Wolfi it pulls glycin-2,
 # still built against libjxl 0.12, which conflicts with libjxl-dev 0.13 (runs 48353085792,
@@ -27,7 +31,6 @@ environment:
       - kf6-karchive-dev
       - libavif-dev
       - libdeflate-static
-      - libjxl-dev
       - openexr-dev
       - posix-libc-utils
       - python-3.13
@@ -43,7 +46,7 @@ pipeline:
 
   - uses: cmake/configure
     with:
-      opts: -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DCMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON
+      opts: -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DCMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON -DKIMAGEFORMATS_JXL=OFF
 
   - uses: cmake/build
 
@@ -61,7 +64,6 @@ subpackages:
         - gettext-dev
         - kf6-karchive-dev
         - libavif-dev
-        - libjxl-dev
         - openexr-dev
         - qt6-qtbase-dev
         - qt6-qttools-dev
