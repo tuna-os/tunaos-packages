@@ -121,8 +121,11 @@ test:
     - name: The sysusers entry declares the greeter account
       runs: |
         grep -E '^u[[:space:]]+sddm[[:space:]]' /usr/lib/sysusers.d/sddm.conf
+    # Not "sddm --version": SDDM 0.21 has no such option and starts the daemon, which waited
+    # until the job timed out (run 48413675229, 4.7 h). Check the files and their libraries.
     - runs: |
-        sddm --version
+        test -x /usr/bin/sddm
+        ! ldd /usr/bin/sddm | grep "not found"
         test -f /usr/lib/systemd/system/sddm.service
         grep -q base-auth /etc/pam.d/sddm
         ! ldd /usr/bin/sddm-greeter-qt6 | grep "not found"

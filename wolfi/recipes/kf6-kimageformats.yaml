@@ -9,6 +9,9 @@ package:
   copyright:
     - license: LGPL-2.1-or-later
 
+# libdeflate-static: OpenEXRConfig finds libdeflate, whose CMake targets name
+# /usr/lib/libdeflate.a, which only libdeflate-static ships (run 48413675229; as zstd-static
+# for qt6-qtbase).
 # No libheif-dev: the HEIF plugin is off by default (KIMAGEFORMATS_HEIF), tuna-os/tromso
 # elements/kde/frameworks/kimageformats.bst builds without it, and in Wolfi it pulls glycin-2,
 # still built against libjxl 0.12, which conflicts with libjxl-dev 0.13 (runs 48353085792,
@@ -23,6 +26,7 @@ environment:
       - gettext-dev
       - kf6-karchive-dev
       - libavif-dev
+      - libdeflate-static
       - libjxl-dev
       - openexr-dev
       - posix-libc-utils
