@@ -3,10 +3,18 @@
 package:
   name: cage
   version: "0.3.1"
-  epoch: 0
+  epoch: 1
   description: Wayland kiosk compositor
   copyright:
     - license: MIT
+  # wlroots 0.20's library has no version suffix (libwlroots-0.20.so), and melange
+  # makes no so: provide for it, so cage got no dependency on wlroots and was
+  # installed without it: the installed wolffish:niri greeter showed "cage: error
+  # while loading shared libraries: libwlroots-0.20.so" (tunaOS image-installer
+  # run 48614985222). Name it.
+  dependencies:
+    runtime:
+      - wlroots
 
 environment:
   contents:
@@ -43,4 +51,10 @@ test:
       packages:
         - busybox
   pipeline:
-    - runs: test -x /usr/bin/cage
+    - runs: |
+        test -x /usr/bin/cage
+        # The test environment holds cage and its runtime dependencies only: cage
+        # must load its libraries (it exits at once on a missing libwlroots).
+        out=$(cage -h 2>&1 || true)
+        echo "$out"
+        echo "$out" | grep -i usage >/dev/null
