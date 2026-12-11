@@ -31,7 +31,10 @@ pipeline:
 
   - uses: cmake/configure
     with:
-      opts: -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DCMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON -DUSE_QT_VERSION=6 -DQCORO_BUILD_EXAMPLES=OFF -DQCORO_WITH_QTWEBSOCKETS=OFF -DQCORO_WITH_QTWEBENGINE=OFF
+      # Shared libraries: the default static libQCoro6DBus.a is not built with -fPIC, and plasma-nm
+      # could not link it into its plugin ("relocation R_X86_64_PC32 ... can not be used when making a
+      # shared object", run 48546366168).
+      opts: -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DCMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON -DUSE_QT_VERSION=6 -DQCORO_BUILD_EXAMPLES=OFF -DQCORO_WITH_QTWEBSOCKETS=OFF -DQCORO_WITH_QTWEBENGINE=OFF -DBUILD_SHARED_LIBS=ON
 
   - uses: cmake/build
 

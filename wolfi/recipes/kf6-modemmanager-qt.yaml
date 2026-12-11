@@ -46,6 +46,9 @@ subpackages:
       - uses: split/dev
     dependencies:
       runtime:
+        # KF6::ModemManagerQt exports /usr/include/ModemManager (kdeconnect's mmtelephony
+        # plugin: "includes non-existent path", run 48490300512).
+        - modemmanager-dev
         - extra-cmake-modules
         - qt6-qtbase-dev
         - qt6-qttools-dev
