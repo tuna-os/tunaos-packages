@@ -19,8 +19,8 @@ or consumer pins have changed.
 | `.github/workflows/publish-tideforge-arch.yml` | Arch package databases and packages on R2 | Keep live; Pacman is not an OCI client |
 | `.github/workflows/publish-tideforge-gentoo.yml` | Gentoo binary repository and overlay on R2 | Keep live; separate format and consumer validation |
 | `.github/workflows/build.yml`, `build-distributed.yml` | Legacy build/publication paths also reference R2 | Audit triggers and actual usage before retirement |
-| `.github/workflows/package-factory-cell.yml`, `cas-gc.yml` | Build/action cache and CAS operations | Outside this distribution migration; do not disable/delete |
-| `.github/workflows/pages.yml`, `r2-inventory.yml` | Catalog/inventory generation | Read paths also need inventory; Pages is not a substitute RPM origin |
+| `.github/workflows/package-factory-cell.yml` | Action cache and local CAS staging | R2 CAS copy removed; `cas-gc.yml` (R2 CAS report) deleted with it |
+| `.github/workflows/pages.yml` | Catalog generation | Pages is not a substitute RPM origin; `r2-inventory.yml` (read-only bucket listing) deleted |
 
 Utah's `.github/workflows/publish-repository.yml` verifies and materializes
 a prior OCI repository before adding the next wave. Its `/repository`
