@@ -32,6 +32,8 @@ package:
 # environment: a qmldir is not in a -dev package (kf6-kcmutils, kf6-purpose, run 48490300512).
 # As tuna-os/tromso elements/kde/plasma/plasma-desktop.bst: libinput, libpulse, xkbfile, Xcursor, Xi,
 # xcb-util-keysyms and xdg-user-dirs (the input KCMs, plasma-pa integration, Kickoff).
+# xkeyboard-config(-dev): ConfigureChecks.cmake reads xkb_base from xkeyboard-config.pc and checks
+# that the directory exists ("Couldn't find xkb_base", run 48688183634).
 environment:
   contents:
     packages:
@@ -146,6 +148,8 @@ environment:
       - wayland-protocols-dev
       - xcb-util-keysyms-dev
       - xdg-user-dirs
+      - xkeyboard-config
+      - xkeyboard-config-dev
 
 pipeline:
   - uses: fetch
