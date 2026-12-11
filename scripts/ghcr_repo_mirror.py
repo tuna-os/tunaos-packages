@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Push a package repository tree to GHCR as one layer per file, and verify it.
+
+The Worker in workers/repo-proxy.ts serves a GHCR_ROUTES prefix from this
+layout: each layer's org.opencontainers.image.title is the file's path under
+the prefix, and the layer digest is the SHA-256 of the file's bytes. One tag is
+an OCI index of part manifests, so a tree can hold more files than one
+manifest allows.
+
+  push    upload the tree under <repository>:<tag>, print the index digest
+  verify  check that <repository>@<digest> holds exactly the tree's files
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+TITLE = "org.opencontainers.image.title"
+ARTIFACT_TYPE = "application/vnd.tunaos.repo-files.v1"
+FILES_PER_MANIFEST = 4000
+
+
+def tree_files(root: Path) -> dict[str, str]:
+    """Map each regular file's relative path to its sha256 digest."""
+    files: dict[str, str] = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            # A repository alias (an Arch .db link, say) is served as the bytes
+            # it points to, so the Worker needs no link logic.
+            target = path.resolve()
+            if not target.is_file() or root.resolve() not in target.parents:
+                raise SystemExit(f"{path}: link leaves the tree or is not a file")
+        elif not path.is_file():
+            continue
+        rel = path.relative_to(root).as_posix()
+        if rel.startswith("/") or ".." in rel.split("/"):
+            raise SystemExit(f"{rel}: unsafe path")
+        digest = hashlib.sha256()
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        files[rel] = f"sha256:{digest.hexdigest()}"
+    if not files:
+        raise SystemExit(f"{root}: no files; refusing to publish an empty repository")
+    return files
+
+
+def run(*args: str, cwd: Path | None = None) -> str:
+    return subprocess.run(args, cwd=cwd, check=True, text=True, stdout=subprocess.PIPE).stdout
+
+
+def push(root: Path, repository: str, tag: str) -> str:
+    files = tree_files(root)
+    names = list(files)
+    parts = []
+    for start in range(0, len(names), FILES_PER_MANIFEST):
+        index = start // FILES_PER_MANIFEST
+        chunk = names[start:start + FILES_PER_MANIFEST]
+        part = f"ghcr.io/{repository}:{tag}-part-{index}"
+        # oras reads a link's target bytes and names the layer by the link.
+        run("oras", "push", "--artifact-type", ARTIFACT_TYPE, part, *chunk, cwd=root)
+        parts.append(run("oras", "resolve", part).strip())
+    run("oras", "manifest", "index", "create", f"ghcr.io/{repository}:{tag}", *parts)
+    return run("oras", "resolve", f"ghcr.io/{repository}:{tag}").strip()
+
+
+def remote_files(repository: str, digest: str) -> dict[str, str]:
+    top = json.loads(run("oras", "manifest", "fetch", f"ghcr.io/{repository}@{digest}"))
+    manifests = [m["digest"] for m in top.get("manifests", [])] or [digest]
+    files: dict[str, str] = {}
+    for ref in manifests:
+        manifest = top if ref == digest else json.loads(
+            run("oras", "manifest", "fetch", f"ghcr.io/{repository}@{ref}"))
+        for layer in manifest.get("layers", []):
+            title = layer.get("annotations", {}).get(TITLE)
+            if title is None:
+                continue
+            if title in files and files[title] != layer["digest"]:
+                raise SystemExit(f"{title}: named twice with different content")
+            files[title] = layer["digest"]
+    return files
+
+
+def verify(root: Path, repository: str, digest: str) -> None:
+    local = tree_files(root)
+    remote = remote_files(repository, digest)
+    missing = sorted(set(local) - set(remote))
+    extra = sorted(set(remote) - set(local))
+    changed = sorted(n for n in set(local) & set(remote) if local[n] != remote[n])
+    for label, items in (("missing", missing), ("extra", extra), ("changed", changed)):
+        for name in items[:20]:
+            print(f"::error::{label}: {name}", file=sys.stderr)
+    if missing or extra or changed:
+        raise SystemExit(f"{len(missing)} missing, {len(extra)} extra, {len(changed)} changed")
+    print(f"verified {len(local)} files in ghcr.io/{repository}@{digest}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("push")
+    p.add_argument("--tree", type=Path, required=True)
+    p.add_argument("--repository", required=True)
+    p.add_argument("--tag", required=True)
+    v = sub.add_parser("verify")
+    v.add_argument("--tree", type=Path, required=True)
+    v.add_argument("--repository", required=True)
+    v.add_argument("--digest", required=True)
+    args = parser.parse_args()
+    if args.command == "push":
+        print(push(args.tree, args.repository, args.tag))
+    else:
+        verify(args.tree, args.repository, args.digest)
+
+
+if __name__ == "__main__":
+    main()
