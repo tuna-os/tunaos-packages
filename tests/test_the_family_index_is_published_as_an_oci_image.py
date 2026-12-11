@@ -111,12 +111,15 @@ def test_the_digest_is_what_consumers_are_told_to_pin(steps):
 
 def test_a_dry_run_publishes_nothing_in_either_channel(steps):
     for name in (
-        "Sync up",
         "Publish the family index as an OCI image",
         "Install cosign",
         "Sign the published image",
     ):
         assert _step(steps, name).get("if") == "${{ !inputs.dry_run }}", f"{name} runs on a dry run"
+    # The live origin is R2 or GHCR (docs/R2-GHCR-MIGRATION.md); each writer
+    # still needs a real run, and exactly one of them runs.
+    assert _step(steps, "Sync up").get("if") == "${{ !inputs.dry_run && steps.where.outputs.ghcr == '' }}"
+    assert _step(steps, "Push the repo to GHCR").get("if") == "${{ !inputs.dry_run && steps.where.outputs.ghcr != '' }}"
 
 
 def test_the_image_is_signed_by_digest(steps):

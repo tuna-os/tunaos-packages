@@ -533,6 +533,19 @@ jobs:
             /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
           sudo docker image prune -af >/dev/null
           df -h / /mnt 2>/dev/null || df -h /
+      # docs/R2-GHCR-MIGRATION.md, "Serve repo.tunaos.org from GHCR": once
+      # workers/wrangler.toml routes this prefix to a GHCR artifact, that
+      # artifact is the repository. Read it and write it there, never R2,
+      # so the publisher and repo.tunaos.org always agree on one origin.
+      - name: Find where this prefix is served
+        id: where
+        env:
+          MATRIX_R2_PATH: ${{ matrix.r2_path }}
+        run: |
+          set -euo pipefail
+          ghcr=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_R2_PATH")
+          echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
+          echo "${MATRIX_R2_PATH}/ is served from ${ghcr:-R2}"
       - name: Install tooling
         run: |
           sudo apt-get update -q
@@ -564,6 +577,7 @@ jobs:
           endpoint = ${R2_ENDPOINT}
           EOF
       - name: Sync down the existing repo
+        if: steps.where.outputs.ghcr == ''
         env:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           MATRIX_R2_PATH: ${{ matrix.r2_path }}
@@ -619,6 +633,21 @@ jobs:
           echo "f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454  oras_1.3.4_linux_amd64.tar.gz" | sha256sum -c
           sudo tar -xzf oras_1.3.4_linux_amd64.tar.gz -C /usr/local/bin oras
           rm oras_1.3.4_linux_amd64.tar.gz
+      # Fail closed: a routed prefix with no artifact stops the job here,
+      # before anything could publish a tree that lost its old packages.
+      - name: Pull the existing repo from GHCR
+        if: steps.where.outputs.ghcr != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr }}
+        run: |
+          set -euo pipefail
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          python3 scripts/ghcr_repo_mirror.py pull --destination repo \
+            --repository "${GHCR_REF%:*}" --tag "${GHCR_REF##*:}"
+          # Same as the R2 sync-down: the signing step writes repodata afresh.
+          rm -rf repo/repodata
+          echo "pulled $(find repo -name '*.rpm' | wc -l) RPM(s) from ghcr.io/${GHCR_REF}"
       - name: Log in to ghcr.io for ORAS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -697,7 +726,7 @@ jobs:
           MATRIX_ARCHITECTURE: ${{ matrix.architecture }}
           MATRIX_ID: ${{ matrix.id }}
       - name: Sync up
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && steps.where.outputs.ghcr == '' }}
         env:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           MATRIX_R2_PATH: ${{ matrix.r2_path }}
@@ -782,6 +811,23 @@ jobs:
           STEPS_OCI_OUTPUTS_REF: ${{ steps.oci.outputs.ref }}
           STEPS_OCI_OUTPUTS_DIGEST: ${{ steps.oci.outputs.digest }}
         run: cosign sign "${STEPS_OCI_OUTPUTS_REF}@${STEPS_OCI_OUTPUTS_DIGEST}"
+      - name: Push the repo to GHCR
+        if: ${{ !inputs.dry_run && steps.where.outputs.ghcr != '' }}
+        env:
+          COSIGN_YES: "true"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr }}
+        run: |
+          set -euo pipefail
+          repository="${GHCR_REF%:*}"
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          echo "${GITHUB_TOKEN}" | cosign login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          digest=$(python3 scripts/ghcr_repo_mirror.py push --tree repo \
+            --repository "$repository" --tag "${GHCR_REF##*:}")
+          cosign sign "ghcr.io/${repository}@${digest}"
+          python3 scripts/ghcr_repo_mirror.py verify --tree repo \
+            --repository "$repository" --digest "$digest"
+          echo "### repo.tunaos.org origin updated: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"
       - name: Report a dry run honestly
         if: ${{ inputs.dry_run }}
         run: |

@@ -9,6 +9,9 @@ manifest allows.
 
   push    upload the tree under <repository>:<tag>, print the index digest
   verify  check that <repository>@<digest> holds exactly the tree's files
+  pull    download <repository>:<tag> into an empty folder and verify it
+  route   print the <repository>:<tag> that GHCR_ROUTES gives a prefix, or
+          nothing when that prefix is still served from R2
 """
 from __future__ import annotations
 
@@ -17,6 +20,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 TITLE = "org.opencontainers.image.title"
@@ -99,6 +103,29 @@ def verify(root: Path, repository: str, digest: str) -> None:
     print(f"verified {len(local)} files in ghcr.io/{repository}@{digest}")
 
 
+def pull(destination: Path, repository: str, tag: str) -> str:
+    """Download every part of <repository>:<tag> into an empty folder."""
+    destination.mkdir(parents=True, exist_ok=True)
+    if any(destination.iterdir()):
+        raise SystemExit(f"{destination}: not empty; refusing to mix trees")
+    digest = run("oras", "resolve", f"ghcr.io/{repository}:{tag}").strip()
+    top = json.loads(run("oras", "manifest", "fetch", f"ghcr.io/{repository}@{digest}"))
+    for ref in [m["digest"] for m in top.get("manifests", [])] or [digest]:
+        run("oras", "pull", "--output", str(destination), f"ghcr.io/{repository}@{ref}")
+    verify(destination, repository, digest)
+    return digest
+
+
+WRANGLER = Path(__file__).resolve().parents[1] / "workers" / "wrangler.toml"
+
+
+def route(prefix: str, wrangler: Path = WRANGLER) -> str:
+    """The GHCR artifact for this prefix in production, or "" for R2."""
+    routes = json.loads(tomllib.loads(wrangler.read_text())["vars"]["GHCR_ROUTES"])
+    key = prefix.strip("/") + "/"
+    return routes.get(key, "")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -111,11 +138,21 @@ def main() -> None:
     v.add_argument("--tree", type=Path, required=True)
     v.add_argument("--repository", required=True)
     v.add_argument("--digest", required=True)
+    pl = sub.add_parser("pull")
+    pl.add_argument("--destination", type=Path, required=True)
+    pl.add_argument("--repository", required=True)
+    pl.add_argument("--tag", required=True)
+    r = sub.add_parser("route")
+    r.add_argument("--prefix", required=True)
     args = parser.parse_args()
     if args.command == "push":
         print(push(args.tree, args.repository, args.tag))
-    else:
+    elif args.command == "verify":
         verify(args.tree, args.repository, args.digest)
+    elif args.command == "pull":
+        print(pull(args.destination, args.repository, args.tag))
+    else:
+        print(route(args.prefix))
 
 
 if __name__ == "__main__":
