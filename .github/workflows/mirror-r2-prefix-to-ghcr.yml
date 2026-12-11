@@ -116,7 +116,7 @@ jobs:
           # be a 404 once the prefix is served from GHCR.
           rclone check --one-way --s3-no-check-bucket \
             "r2:${R2_BUCKET}/${PREFIX}" /mnt/mirror/tree
-      - uses: ./.github/actions/install-oras
+      - uses: $/.github/actions/install-oras
         if: inputs.mode == 'copy'
       - uses: sigstore/cosign-installer@v4.1.4
         if: inputs.mode == 'copy'
