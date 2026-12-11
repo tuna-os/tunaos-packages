@@ -117,9 +117,9 @@ def test_pull_fetches_every_part_and_verifies(tmp_path, monkeypatch):
     dest = tmp_path / "pulled"
     parts = {"sha256:p0": {"repomd.xml": b"<repomd/>"}, "sha256:p1": {"a.rpm": b"rpm"}}
 
+    monkeypatch.setattr(mirror, "resolve_or_none", lambda repository, tag: "sha256:top")
+
     def fake_run(*args, cwd=None):
-        if args[1] == "resolve":
-            return "sha256:top\n"
         ref = args[-1].split("@", 1)[1]
         if args[1] == "pull":
             for name, data in parts[ref].items():
@@ -161,3 +161,21 @@ def test_served_fails_when_the_origin_serves_other_bytes(monkeypatch):
     origin["https://repo.example/p/a.rpm"] = b"stale r2 bytes"
     with pytest.raises(SystemExit):
         mirror.served("https://repo.example", "p/", "tuna-os/tunaos-repo/x", "current")
+
+
+class _Done:
+    def __init__(self, code, out="", err=""):
+        self.returncode, self.stdout, self.stderr = code, out, err
+
+
+@pytest.mark.parametrize("err", ["Error: ghcr.io/x:current: not found", "Error: name unknown: repository"])
+def test_a_never_published_prefix_is_a_first_publish(tmp_path, monkeypatch, err):
+    monkeypatch.setattr(mirror.subprocess, "run", lambda *a, **k: _Done(1, err=err))
+    assert mirror.pull(tmp_path / "repo", "tuna-os/tunaos-repo/x", "current") == ""
+    assert not any((tmp_path / "repo").iterdir())
+
+
+def test_any_other_resolve_failure_stops_the_publish(tmp_path, monkeypatch):
+    monkeypatch.setattr(mirror.subprocess, "run", lambda *a, **k: _Done(1, err="Error: 503 Service Unavailable"))
+    with pytest.raises(SystemExit):
+        mirror.pull(tmp_path / "repo", "tuna-os/tunaos-repo/x", "current")

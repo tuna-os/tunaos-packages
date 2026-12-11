@@ -270,11 +270,20 @@ describe("GHCR-backed prefixes (GHCR_ROUTES)", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns 500, not R2 content, when GHCR fails", async () => {
+  it("returns 404, not R2 content, before the prefix's first publish", async () => {
     (env as any).R2_BUCKET = makeFakeBucket({
       "repo/gnome50-el10-x86_64/repodata/repomd.xml": { httpEtag: '"stale"', body: "stale" },
     });
     fakeGhcr(repo, {}, {});
+    const res = await run(request("/repo/gnome50-el10-x86_64/repodata/repomd.xml"));
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 500, not R2 content, when GHCR fails", async () => {
+    (env as any).R2_BUCKET = makeFakeBucket({
+      "repo/gnome50-el10-x86_64/repodata/repomd.xml": { httpEtag: '"stale"', body: "stale" },
+    });
+    fakeGhcr(repo, { current: { layers: [layer("repodata/repomd.xml", "sha256:gone", 9)] } }, {});
     const res = await run(request("/repo/gnome50-el10-x86_64/repodata/repomd.xml"));
     expect(res.status).toBe(500);
   });

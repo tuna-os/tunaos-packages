@@ -297,8 +297,11 @@ async function ghcrGet(repository, path, accept) {
   return globalThis.fetch(`${GHCR}/v2/${repository}/${path}`, { headers });
 }
 
-async function ghcrManifest(repository, reference) {
+async function ghcrManifest(repository, reference, { missingOk = false } = {}) {
   const res = await ghcrGet(repository, `manifests/${reference}`, MANIFEST_ACCEPT);
+  if (missingOk && res.status === 404) {
+    return null;
+  }
   if (!res.ok) {
     throw new Error(`GHCR manifest ${repository}:${reference}: HTTP ${res.status}`);
   }
@@ -309,7 +312,12 @@ async function ghcrManifest(repository, reference) {
 // carry more files than one manifest's size limit allows.
 async function ghcrFileMap(repository, tag) {
   return remember(`files:${repository}:${tag}`, MANIFEST_TTL_MS, async () => {
-    const top = await ghcrManifest(repository, tag);
+    // A routed prefix whose first publish has not happened yet serves
+    // nothing (404), like an empty R2 folder; it never falls back to R2.
+    const top = await ghcrManifest(repository, tag, { missingOk: true });
+    if (top === null) {
+      return new Map();
+    }
     const manifests = Array.isArray(top.manifests)
       ? await Promise.all(top.manifests.map((m) => ghcrManifest(repository, m.digest)))
       : [top];
