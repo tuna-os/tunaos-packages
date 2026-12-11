@@ -31,9 +31,14 @@ permissions:
   # Needed to dispatch lint.yml on the bot PR branch.
   actions: write
 
+# A pull request runs in a group of its own, and a newer push to it cancels the
+# older run. Sharing the `factory-status` group let a pull request's run replace a
+# pending main or scheduled run (a group keeps one pending run) and wait
+# behind one in progress. Main, the schedule and a dispatch still share the
+# group and never cancel each other.
 concurrency:
-  group: factory-status
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('factory-status-pr-{0}', github.event.pull_request.number) || 'factory-status' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   regenerate:

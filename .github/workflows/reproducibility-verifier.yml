@@ -33,9 +33,14 @@ on:
 permissions:
   contents: read
 
+# A pull request runs in a group of its own, and a newer push to it cancels the
+# older run. Sharing the `reproducibility-verifier` group let a pull request's run replace a
+# pending main or scheduled run (a group keeps one pending run) and wait
+# behind one in progress. Main, the schedule and a dispatch still share the
+# group and never cancel each other.
 concurrency:
-  group: reproducibility-verifier
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('reproducibility-verifier-pr-{0}', github.event.pull_request.number) || 'reproducibility-verifier' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
