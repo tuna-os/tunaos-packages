@@ -9,7 +9,7 @@
 package:
   name: dms
   version: "2.1.2"
-  epoch: 0
+  epoch: 1
   description: DankMaterialShell, a Material 3 desktop shell for Wayland compositors on Quickshell
   copyright:
     - license: MIT
@@ -51,6 +51,14 @@ pipeline:
       rm -rf "$d"/usr/share/quickshell/dms/.git* "$d"/usr/share/quickshell/dms/distro
       echo "${{package.version}}" > "$d"/usr/share/quickshell/dms/VERSION
       install -Dm644 assets/systemd/dms.service "$d"/usr/lib/systemd/user/dms.service
+      # DMS 2.1 resolves its UI from -c, DMS_SHELL_DIR, a running instance, then the
+      # embedded UI; it no longer looks in /usr/share/quickshell/dms. This dms-cli is
+      # built with distro_binary (no embedded UI), so dms.service exited with "this dms
+      # build has no embedded UI; pass -c <dir> or set DMS_SHELL_DIR" (tunaOS
+      # image-installer run 48690694437). The user manager reads environment.d, so
+      # dms.service and every dms call in the session find the shell installed here.
+      install -d "$d"/usr/lib/environment.d
+      echo "DMS_SHELL_DIR=/usr/share/quickshell/dms" > "$d"/usr/lib/environment.d/60-dms-shell-dir.conf
       for f in dms-open.desktop dev.duxlabs.shell.desktop dev.duxlabs.shell.notepad.desktop; do
         [ -f assets/$f ] && install -Dm644 assets/$f "$d"/usr/share/applications/$f
       done
@@ -95,3 +103,6 @@ test:
         test -f /usr/share/quickshell/dms/shell.qml
         test -d /usr/share/quickshell/dms/DCommon
         test -f /usr/lib/systemd/user/dms.service
+        # The shell dir the user session hands to dms holds the UI.
+        grep -qx 'DMS_SHELL_DIR=/usr/share/quickshell/dms' /usr/lib/environment.d/60-dms-shell-dir.conf
+        test -f "$(sed -n 's/^DMS_SHELL_DIR=//p' /usr/lib/environment.d/60-dms-shell-dir.conf)/shell.qml"
