@@ -7,8 +7,16 @@ compatibility_date = "2024-09-23"
 binding = "R2_BUCKET"
 bucket_name = "bluefin"
 
+# Key prefixes served from public GHCR artifacts instead of R2 (JSON object:
+# "prefix/" -> "owner/repository:tag"). See docs/R2-GHCR-MIGRATION.md.
+[vars]
+GHCR_ROUTES = "{}"
+
 # Dev: dev.repo.tunaos.org → tunaosdev bucket
 [env.dev]
 [[env.dev.r2_buckets]]
 binding = "R2_BUCKET"
 bucket_name = "tunaosdev"
+
+[env.dev.vars]
+GHCR_ROUTES = "{}"

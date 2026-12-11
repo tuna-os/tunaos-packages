@@ -1,15 +1,15 @@
 // Tests for the Cloudflare Worker that serves repo.tunaos.org. Every
 // dnf/zypper/apt client that consumes a TunaOS-published repository routes
 // through this Worker, and deploy-worker.yml ships it straight to production
-// on push to main. No workflow runs this suite yet: run `npm test` in
-// workers/ before pushing a change here.
+// on push to main. The same workflow runs this suite on every pull request
+// that touches workers/, and again before each deploy.
 //
 // It imports the real worker module (not a hand-copied fork) so a change to
 // routing, headers, or the path-decode/rewrite logic is caught here before
 // it reaches repo.tunaos.org.
 import { env, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import { describe, it, expect, beforeEach } from "vitest";
-import worker from "./repo-proxy";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import worker, { clearGhcrMemo, parseGhcrRoutes } from "./repo-proxy";
 
 interface StoredObject {
   httpEtag: string;
@@ -23,6 +23,9 @@ function makeFakeBucket(objects: Record<string, StoredObject>) {
     },
   };
 }
+
+// Captured before any test changes it: the value wrangler.toml deploys.
+const deployedGhcrRoutes = (env as any).GHCR_ROUTES;
 
 function request(path: string, init: RequestInit = {}) {
   return new Request(`https://repo.tunaos.org${path}`, init);
@@ -162,5 +165,128 @@ describe("missing objects", () => {
   it("returns 404 for a key not present in the bucket", async () => {
     const res = await run(request("/repo/10-stream-x86_64/repodata/does-not-exist.xml"));
     expect(res.status).toBe(404);
+  });
+});
+
+// A fake ghcr.io: an anonymous token endpoint, manifests by tag or digest,
+// and blobs by digest. Each test sees only the files it publishes here.
+function fakeGhcr(repository: string, manifests: Record<string, unknown>, blobs: Record<string, string>) {
+  const calls: string[] = [];
+  const fetchStub = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    calls.push(url.pathname);
+    if (url.pathname === "/token") {
+      expect(url.searchParams.get("scope")).toBe(`repository:${repository}:pull`);
+      return Response.json({ token: "anon" });
+    }
+    const auth = new Headers(init?.headers).get("Authorization");
+    if (auth !== "Bearer anon") {
+      return new Response("unauthorized", { status: 401 });
+    }
+    const prefix = `/v2/${repository}/`;
+    if (url.pathname.startsWith(`${prefix}manifests/`)) {
+      const ref = url.pathname.slice(`${prefix}manifests/`.length);
+      return ref in manifests ? Response.json(manifests[ref]) : new Response("no", { status: 404 });
+    }
+    if (url.pathname.startsWith(`${prefix}blobs/`)) {
+      const digest = url.pathname.slice(`${prefix}blobs/`.length);
+      return digest in blobs ? new Response(blobs[digest]) : new Response("no", { status: 404 });
+    }
+    return new Response("unexpected", { status: 500 });
+  });
+  vi.stubGlobal("fetch", fetchStub);
+  return calls;
+}
+
+function layer(title: string, digest: string, size: number) {
+  return {
+    mediaType: "application/vnd.oci.image.layer.v1.tar",
+    digest,
+    size,
+    annotations: { "org.opencontainers.image.title": title },
+  };
+}
+
+describe("GHCR-backed prefixes (GHCR_ROUTES)", () => {
+  const repo = "tuna-os/tunaos-repo/repo-gnome50-el10-x86_64";
+
+  beforeEach(() => {
+    clearGhcrMemo();
+    (env as any).GHCR_ROUTES = JSON.stringify({
+      "repo/gnome50-el10-x86_64/": `${repo}:current`,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    (env as any).GHCR_ROUTES = "{}";
+  });
+
+  it("ships with no GHCR routes, so every path still comes from R2", () => {
+    // wrangler.toml is the deployed value; a non-empty map there moves live
+    // traffic, so that change belongs in its own reviewed PR.
+    expect(parseGhcrRoutes(deployedGhcrRoutes)).toEqual([]);
+  });
+
+  it("serves a file from its GHCR layer, with the digest as ETag", async () => {
+    fakeGhcr(repo, {
+      current: { layers: [layer("repodata/repomd.xml", "sha256:aa", 9), layer("a-1.0-1.el10.x86_64.rpm", "sha256:bb", 3)] },
+    }, { "sha256:aa": "<repomd/>", "sha256:bb": "rpm" });
+    const res = await run(request("/repo/gnome50-el10/x86_64/repodata/repomd.xml"));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("<repomd/>");
+    expect(res.headers.get("ETag")).toBe('"sha256:aa"');
+    expect(res.headers.get("Content-Type")).toBe("application/xml");
+
+    const rpm = await run(request("/repo/gnome50-el10-x86_64/a-1.0-1.el10.x86_64.rpm"));
+    expect(rpm.status).toBe(200);
+    expect(rpm.headers.get("Content-Type")).toBe("application/x-rpm");
+  });
+
+  it("reads every manifest of an index", async () => {
+    fakeGhcr(repo, {
+      current: { manifests: [{ digest: "sha256:m1" }, { digest: "sha256:m2" }] },
+      "sha256:m1": { layers: [layer("repodata/repomd.xml", "sha256:aa", 9)] },
+      "sha256:m2": { layers: [layer("z-2.0-1.el10.x86_64.rpm", "sha256:cc", 3)] },
+    }, { "sha256:aa": "<repomd/>", "sha256:cc": "rpm" });
+    const res = await run(request("/repo/gnome50-el10-x86_64/z-2.0-1.el10.x86_64.rpm"));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("rpm");
+  });
+
+  it("returns 404 for a file the artifact lacks, and never falls back to R2", async () => {
+    (env as any).R2_BUCKET = makeFakeBucket({
+      "repo/gnome50-el10-x86_64/stale-only-in-r2.rpm": { httpEtag: '"stale"', body: "stale" },
+    });
+    fakeGhcr(repo, { current: { layers: [layer("repodata/repomd.xml", "sha256:aa", 9)] } }, { "sha256:aa": "<repomd/>" });
+    const res = await run(request("/repo/gnome50-el10-x86_64/stale-only-in-r2.rpm"));
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 500, not R2 content, when GHCR fails", async () => {
+    (env as any).R2_BUCKET = makeFakeBucket({
+      "repo/gnome50-el10-x86_64/repodata/repomd.xml": { httpEtag: '"stale"', body: "stale" },
+    });
+    fakeGhcr(repo, {}, {});
+    const res = await run(request("/repo/gnome50-el10-x86_64/repodata/repomd.xml"));
+    expect(res.status).toBe(500);
+  });
+
+  it("still serves unrouted prefixes from R2", async () => {
+    const calls = fakeGhcr(repo, {}, {});
+    const res = await run(request("/gnome49/10-stream-x86_64/repodata/repomd.xml"));
+    expect(res.status).toBe(200);
+    expect(calls).toEqual([]);
+  });
+
+  it("uses the longest matching prefix", () => {
+    const routes = parseGhcrRoutes({ "repo/": "tuna-os/a:x", "repo/el10/": "tuna-os/b:y" });
+    expect(routes[0].prefix).toBe("repo/el10/");
+  });
+
+  it("rejects a malformed route instead of guessing", () => {
+    expect(() => parseGhcrRoutes({ "/repo/": "tuna-os/a:x" })).toThrow();
+    expect(() => parseGhcrRoutes({ "repo": "tuna-os/a:x" })).toThrow();
+    expect(() => parseGhcrRoutes({ "repo/": "tuna-os/a" })).toThrow();
   });
 });
