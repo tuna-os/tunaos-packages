@@ -39,6 +39,8 @@ async function run(req: Request) {
 }
 
 beforeEach(() => {
+  // R2 routing tests: no prefix routed to GHCR unless a test says so.
+  (env as any).GHCR_ROUTES = "{}";
   (env as any).R2_BUCKET = makeFakeBucket({
     "public.gpg": { httpEtag: '"gpg"', body: "gpg-key-bytes" },
     "repo/10-stream-x86_64/repodata/repomd.xml": { httpEtag: '"repomd"', body: "<repomd/>" },
@@ -222,10 +224,15 @@ describe("GHCR-backed prefixes (GHCR_ROUTES)", () => {
     (env as any).GHCR_ROUTES = "{}";
   });
 
-  it("ships with no GHCR routes, so every path still comes from R2", () => {
-    // wrangler.toml is the deployed value; a non-empty map there moves live
-    // traffic, so that change belongs in its own reviewed PR.
-    expect(parseGhcrRoutes(deployedGhcrRoutes)).toEqual([]);
+  it("routes only to tunaos-repo artifacts that the copy workflow made", () => {
+    // wrangler.toml is the deployed value: each entry moves live traffic, and
+    // each must name the artifact that mirror-r2-prefix-to-ghcr.yml pushed
+    // and verified for that exact prefix.
+    for (const route of parseGhcrRoutes(deployedGhcrRoutes)) {
+      const name = route.prefix.replace(/\/$/, "").toLowerCase().replaceAll("/", "-");
+      expect(route.repository).toBe(`tuna-os/tunaos-repo/${name}`);
+      expect(route.tag).toBe("current");
+    }
   });
 
   it("serves a file from its GHCR layer, with the digest as ETag", async () => {
