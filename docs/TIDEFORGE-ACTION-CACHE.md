@@ -18,11 +18,13 @@ clean-install, and smoke validation still run on hits.
 
 GitHub Actions cache is an acceleration transport. Workflows restore before
 compilation and save only after all validation; the cache action never saves
-implicitly. R2 uses `actions/sha256/<action-key>.json` as the authoritative
+implicitly. The CAS layout uses `actions/sha256/<action-key>.json` as the
 result index and `blobs/sha256/<artifact-digest>` for immutable content. A
 lease for an action key is at `leases/sha256/<action-key>.json`. Only jobs
-on the protected `main` branch can publish trusted results to R2. They write
-the blobs first and the ActionResult last.
+on the protected `main` branch promote results. They write the blobs first
+and the ActionResult last. The layout is staged on the runner only: the copy
+to an R2 bucket, and the R2 garbage-collection report that read it, were
+removed because nothing restored from that bucket.
 
 ## Authoritative CAS promotion and lease contract
 
@@ -43,15 +45,7 @@ the blobs first and the ActionResult last.
 
 4. **Promotion behind the factory boundary**:
    - Publication reads the ActionResults, verifies the digests and copies the bytes into the repository indexes.
-   - Builds on the protected `main` branch publish the ActionResults and blobs to R2.
-
-## CAS garbage collection
-
-CAS reachability and garbage collection operates as a report-only mark-and-sweep
-subsystem (`scripts/cas_gc.py`, #430 step 5). It marks reachable blobs from retained ActionResults and active repository
-metadata. It applies an age grace period (default 7 days). It records
-tombstones for sweep candidates without deletion of live content. See [CAS-GARBAGE-COLLECTION.md](CAS-GARBAGE-COLLECTION.md)
-for the full specification and tombstone format.
+   - Builds on the protected `main` branch stage the ActionResults and blobs locally; they are no longer copied to R2.
 
 ## Reproducibility verification and quarantine
 

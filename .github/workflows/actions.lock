@@ -44,10 +44,6 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
         - 'peter-evans/create-pull-request@v8.1.3'
-    '.github/workflows/cas-gc.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'actions/setup-python@v7.1.0'
-        - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/chain-band.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -143,7 +139,6 @@ workflows:
         - 'actions/setup-python@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'crazy-max/ghaction-import-gpg@v7.0.0'
-    '.github/workflows/r2-inventory.yml': []
     '.github/workflows/reproducibility-verifier.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
