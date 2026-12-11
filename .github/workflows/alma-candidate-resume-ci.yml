@@ -26,6 +26,12 @@ permissions:
   contents: read
   actions: read
 
+# A newer push to the same pull request supersedes the older run; a dispatch
+# (produce, then resume) is never cancelled.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-pr-{1}', github.workflow, github.event.pull_request.number) || format('{0}-{1}', github.workflow, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   resume-unit-tests:
     if: github.event_name == 'pull_request'
