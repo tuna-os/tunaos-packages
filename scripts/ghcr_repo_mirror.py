@@ -12,6 +12,8 @@ manifest allows.
   pull    download <repository>:<tag> into an empty folder and verify it
   route   print the <repository>:<tag> that GHCR_ROUTES gives a prefix, or
           nothing when that prefix is still served from R2
+  served  download every file of <repository>:<tag> from <base-url>/<prefix>
+          and check its SHA-256, so a routed prefix is proven end to end
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ import json
 import subprocess
 import sys
 import tomllib
+import urllib.request
 from pathlib import Path
 
 TITLE = "org.opencontainers.image.title"
@@ -126,6 +129,31 @@ def route(prefix: str, wrangler: Path = WRANGLER) -> str:
     return routes.get(key, "")
 
 
+def served(base_url: str, prefix: str, repository: str, tag: str) -> None:
+    """Fetch each artifact file over HTTP and compare it with its layer digest."""
+    digest = run("oras", "resolve", f"ghcr.io/{repository}:{tag}").strip()
+    files = remote_files(repository, digest)
+    bad = []
+    for name, want in sorted(files.items()):
+        url = f"{base_url.rstrip('/')}/{prefix.strip('/')}/{name}"
+        request = urllib.request.Request(url, headers={"User-Agent": "tunaos-repo-check"})
+        hasher = hashlib.sha256()
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                for chunk in iter(lambda: response.read(1 << 20), b""):
+                    hasher.update(chunk)
+        except OSError as err:
+            bad.append(f"{url}: {err}")
+            continue
+        if f"sha256:{hasher.hexdigest()}" != want:
+            bad.append(f"{url}: served bytes differ from {want}")
+    for line in bad[:20]:
+        print(f"::error::{line}", file=sys.stderr)
+    if bad:
+        raise SystemExit(f"{len(bad)} of {len(files)} files not served as published")
+    print(f"served {len(files)} files from {base_url} match ghcr.io/{repository}@{digest}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -144,6 +172,11 @@ def main() -> None:
     pl.add_argument("--tag", required=True)
     r = sub.add_parser("route")
     r.add_argument("--prefix", required=True)
+    sv = sub.add_parser("served")
+    sv.add_argument("--base-url", default="https://repo.tunaos.org")
+    sv.add_argument("--prefix", required=True)
+    sv.add_argument("--repository", required=True)
+    sv.add_argument("--tag", required=True)
     args = parser.parse_args()
     if args.command == "push":
         print(push(args.tree, args.repository, args.tag))
@@ -151,6 +184,8 @@ def main() -> None:
         verify(args.tree, args.repository, args.digest)
     elif args.command == "pull":
         print(pull(args.destination, args.repository, args.tag))
+    elif args.command == "served":
+        served(args.base_url, args.prefix, args.repository, args.tag)
     else:
         print(route(args.prefix))
 

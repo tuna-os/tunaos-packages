@@ -143,3 +143,21 @@ def test_route_reads_the_deployed_map(tmp_path):
 
 def test_the_shipped_map_parses():
     assert isinstance(mirror.route("repo/none/"), str)
+
+
+def test_served_fails_when_the_origin_serves_other_bytes(monkeypatch):
+    import io
+
+    layers = {"repodata/repomd.xml": sha(b"<repomd/>"), "a.rpm": sha(b"rpm")}
+
+    def fake_run(*args, cwd=None):
+        if args[1] == "resolve":
+            return "sha256:top\n"
+        return json.dumps({"layers": [{"digest": d, "annotations": {mirror.TITLE: t}} for t, d in layers.items()]})
+    monkeypatch.setattr(mirror, "run", fake_run)
+    origin = {"https://repo.example/p/repodata/repomd.xml": b"<repomd/>", "https://repo.example/p/a.rpm": b"rpm"}
+    monkeypatch.setattr(mirror.urllib.request, "urlopen", lambda req, timeout: io.BytesIO(origin[req.full_url]))
+    mirror.served("https://repo.example", "p/", "tuna-os/tunaos-repo/x", "current")
+    origin["https://repo.example/p/a.rpm"] = b"stale r2 bytes"
+    with pytest.raises(SystemExit):
+        mirror.served("https://repo.example", "p/", "tuna-os/tunaos-repo/x", "current")
