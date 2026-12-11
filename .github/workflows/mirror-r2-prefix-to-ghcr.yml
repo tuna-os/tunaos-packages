@@ -6,19 +6,20 @@ name: Copy a package repository from R2 to GHCR
 # planned. `copy` pushes one prefix to ghcr.io/<owner>/tunaos-repo/<name>
 # with one layer per file, signs it, and checks every path and SHA-256 against
 # the R2 copy. Routing the prefix to GHCR is a separate reviewed change to
-# workers/wrangler.toml.
+# workers/wrangler.toml. `served` then downloads every file of a routed prefix
+# from repo.tunaos.org and checks it against the GHCR copy.
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "list (sizes only) or copy"
+        description: "list (sizes only), copy, or served (check a routed prefix)"
         required: true
         default: list
         type: choice
-        options: [list, copy]
+        options: [list, copy, served]
       prefix:
-        description: "copy: bucket prefix ending in /, such as repo/gnome50-el10-x86_64/"
+        description: "copy and served: bucket prefix ending in /, such as repo/gnome50-el10-x86_64/"
         required: false
         type: string
 
@@ -46,7 +47,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check the prefix
-        if: inputs.mode == 'copy'
+        if: inputs.mode != 'list'
         id: name
         run: |
           set -euo pipefail
@@ -57,6 +58,7 @@ jobs:
           name=$(printf '%s' "${PREFIX%/}" | tr '[:upper:]/' '[:lower:]-')
           echo "name=$name" >> "$GITHUB_OUTPUT"
       - name: Free runner disk and install rclone
+        if: inputs.mode != 'served'
         run: |
           set -euo pipefail
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
@@ -66,6 +68,7 @@ jobs:
           sudo install -d -o "$(id -u)" -g "$(id -g)" /mnt/mirror
           df -h / /mnt
       - name: Configure read access to R2
+        if: inputs.mode != 'served'
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -117,7 +120,7 @@ jobs:
           rclone check --one-way --s3-no-check-bucket \
             "r2:${R2_BUCKET}/${PREFIX}" /mnt/mirror/tree
       - uses: $/.github/actions/install-oras
-        if: inputs.mode == 'copy'
+        if: inputs.mode != 'list'
       - uses: sigstore/cosign-installer@v4.1.4
         if: inputs.mode == 'copy'
       - name: Push, sign and verify the GHCR copy
@@ -145,3 +148,14 @@ jobs:
             echo
             echo "Route it with \`\"${PREFIX}\": \"${repository}:current\"\` in workers/wrangler.toml GHCR_ROUTES."
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check that repo.tunaos.org serves the GHCR copy
+        if: inputs.mode == 'served'
+        run: |
+          set -euo pipefail
+          ref=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$PREFIX")
+          if [[ -z "$ref" ]]; then
+            echo "::error::${PREFIX} is not in GHCR_ROUTES; it is still served from R2"
+            exit 1
+          fi
+          python3 scripts/ghcr_repo_mirror.py served --prefix "$PREFIX" \
+            --repository "${ref%:*}" --tag "${ref##*:}" | tee -a "$GITHUB_STEP_SUMMARY"
