@@ -6,6 +6,7 @@
  * - Request logging
  * - Version-aware path routing
  * - GPG key serving
+ * - R2 or GHCR backing per path prefix (GHCR_ROUTES)
  */
 
 const ALLOWED_ORIGINS = ["*"];
@@ -37,7 +38,7 @@ export default {
 
     // Route: Serve GPG public key or Release.gpg signature
     if (routedPath === "/public.gpg" || routedPath === "/keys/RPM-GPG-KEY-james-rc" || routedPath.endsWith("/Release.gpg")) {
-      return serveFromR2(env, routedPath === "/public.gpg" || routedPath === "/keys/RPM-GPG-KEY-james-rc" ? "public.gpg" : routedPath, {
+      return serveObject(env, routedPath === "/public.gpg" || routedPath === "/keys/RPM-GPG-KEY-james-rc" ? "public.gpg" : routedPath, {
         contentType: "application/pgp-keys",
         addHeaders: {
           "Content-Disposition": "attachment; filename=\"RPM-GPG-KEY-james-rc\"",
@@ -47,7 +48,7 @@ export default {
  
     // Route: Serve Debian/Ubuntu APT Release metadata files (InRelease, Release)
     if (routedPath.endsWith("/InRelease") || routedPath.endsWith("/Release")) {
-      return serveFromR2(env, routedPath, {
+      return serveObject(env, routedPath, {
         contentType: "text/plain",
         cacheable: true,
       });
@@ -55,7 +56,7 @@ export default {
 
     // Route: Serve Debian/Ubuntu APT Packages indices and metadata
     if (routedPath.endsWith("/Packages") || routedPath.endsWith("/Packages.gz") || routedPath.endsWith("/Sources.gz")) {
-      return serveFromR2(env, routedPath, {
+      return serveObject(env, routedPath, {
         contentType: routedPath.endsWith(".gz") ? "application/x-gzip" : "text/plain",
         cacheable: true,
       });
@@ -63,7 +64,7 @@ export default {
 
     // Route: Serve Debian packages
     if (routedPath.endsWith(".deb")) {
-      return serveFromR2(env, routedPath, {
+      return serveObject(env, routedPath, {
         contentType: "application/x-debian-package",
         addHeaders: {
           "Content-Disposition": "attachment",
@@ -73,7 +74,7 @@ export default {
 
     // Route: Serve repomd.xml (metadata)
     if (routedPath.endsWith("repomd.xml")) {
-      return serveFromR2(env, routedPath, {
+      return serveObject(env, routedPath, {
         contentType: "application/xml",
         cacheable: true,
       });
@@ -84,7 +85,7 @@ export default {
         routedPath.includes("-filelists.xml.gz") ||
         routedPath.includes("-other.xml.gz") ||
         routedPath.includes("-comps.xml")) {
-      return serveFromR2(env, routedPath, {
+      return serveObject(env, routedPath, {
         contentType: routedPath.includes("gz") ? "application/x-gzip" : "application/xml",
         cacheable: true,
       });
@@ -92,7 +93,7 @@ export default {
 
     // Route: Serve RPM packages
     if (routedPath.endsWith(".rpm")) {
-      return serveFromR2(env, routedPath, {
+      return serveObject(env, routedPath, {
         contentType: "application/x-rpm",
         addHeaders: {
           "Content-Disposition": "attachment",
@@ -102,14 +103,14 @@ export default {
 
     // Route: Serve module metadata
     if (routedPath.includes("modules.")) {
-      return serveFromR2(env, routedPath, {
+      return serveObject(env, routedPath, {
         contentType: "application/x-yaml",
         cacheable: true,
       });
     }
 
     // Default: try serving directly
-    return serveFromR2(env, routedPath, { cacheable: true });
+    return serveObject(env, routedPath, { cacheable: true });
   },
 };
 
@@ -137,13 +138,13 @@ function transformPath(path) {
   return path;
 }
 
-async function serveFromR2(env, path, options = {}) {
+async function serveObject(env, path, options = {}) {
   const { contentType, cacheable = false, addHeaders = {} } = options;
 
   try {
-    // Strip leading slash — R2 keys don't start with /
+    // Strip leading slash: object keys and artifact paths don't start with /
     const key = path.startsWith("/") ? path.slice(1) : path;
-    const object = await env.R2_BUCKET.get(key);
+    const object = await getObject(env, key);
 
     if (!object) {
       return new Response("Not Found", {
@@ -155,6 +156,9 @@ async function serveFromR2(env, path, options = {}) {
     const headers = new Headers();
     headers.set("Content-Type", contentType || "application/octet-stream");
     headers.set("ETag", object.httpEtag);
+    if (object.size !== undefined) {
+      headers.set("Content-Length", String(object.size));
+    }
 
     // Security headers
     headers.set("X-Content-Type-Options", "nosniff");
@@ -188,6 +192,156 @@ async function serveFromR2(env, path, options = {}) {
       headers: getCorsHeaders(),
     });
   }
+}
+
+// Returns { body, httpEtag, size? } or null. A key under a prefix listed in
+// GHCR_ROUTES comes from that GHCR artifact and never from R2, so a moved
+// repository cannot fall back to stale R2 objects. Every other key still
+// comes from the R2 binding.
+async function getObject(env, key) {
+  const route = findGhcrRoute(env, key);
+  if (route) {
+    return getFromGhcr(route);
+  }
+  if (!env.R2_BUCKET) {
+    return null;
+  }
+  const object = await env.R2_BUCKET.get(key);
+  if (!object) {
+    return null;
+  }
+  return { body: object.body, httpEtag: object.httpEtag };
+}
+
+// GHCR_ROUTES is a JSON object that maps a key prefix ending in "/" to a
+// public GHCR artifact reference, for example
+//   {"repo/gnome50-el10-x86_64/": "tuna-os/tunaos-repo/repo-gnome50-el10-x86_64:current"}
+// The artifact is an OCI manifest, or an index of manifests, with one layer
+// per file named by its org.opencontainers.image.title annotation, which is
+// what `oras push` writes. The longest matching prefix wins.
+export function parseGhcrRoutes(raw) {
+  if (!raw) {
+    return [];
+  }
+  const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+  const routes = [];
+  for (const [prefix, ref] of Object.entries(parsed)) {
+    if (!prefix.endsWith("/") || prefix.startsWith("/")) {
+      throw new Error(`GHCR_ROUTES prefix must end with / and not start with /: ${prefix}`);
+    }
+    const match = /^([a-z0-9][a-z0-9._\/-]*):([A-Za-z0-9_][A-Za-z0-9._-]{0,127})$/.exec(String(ref));
+    if (!match) {
+      throw new Error(`GHCR_ROUTES reference must be <repository>:<tag>: ${ref}`);
+    }
+    routes.push({ prefix, repository: match[1], tag: match[2] });
+  }
+  routes.sort((a, b) => b.prefix.length - a.prefix.length);
+  return routes;
+}
+
+function findGhcrRoute(env, key) {
+  for (const route of parseGhcrRoutes(env.GHCR_ROUTES)) {
+    if (key.startsWith(route.prefix)) {
+      return { ...route, path: key.slice(route.prefix.length) };
+    }
+  }
+  return null;
+}
+
+const GHCR = "https://ghcr.io";
+const MANIFEST_TTL_MS = 60 * 1000;
+const TOKEN_TTL_MS = 4 * 60 * 1000;
+const MANIFEST_ACCEPT = [
+  "application/vnd.oci.image.index.v1+json",
+  "application/vnd.oci.image.manifest.v1+json",
+].join(", ");
+
+// Per-isolate memo, so a publish shows up within MANIFEST_TTL_MS.
+const memo = new Map();
+
+export function clearGhcrMemo() {
+  memo.clear();
+}
+
+async function remember(key, ttlMs, load) {
+  const hit = memo.get(key);
+  if (hit && hit.expires > Date.now()) {
+    return hit.value;
+  }
+  const value = await load();
+  memo.set(key, { value, expires: Date.now() + ttlMs });
+  return value;
+}
+
+async function ghcrToken(repository) {
+  return remember(`token:${repository}`, TOKEN_TTL_MS, async () => {
+    const scope = encodeURIComponent(`repository:${repository}:pull`);
+    const res = await globalThis.fetch(`${GHCR}/token?service=ghcr.io&scope=${scope}`);
+    if (!res.ok) {
+      throw new Error(`GHCR token for ${repository}: HTTP ${res.status}`);
+    }
+    const body = await res.json();
+    if (!body.token) {
+      throw new Error(`GHCR token for ${repository}: no token in response`);
+    }
+    return body.token;
+  });
+}
+
+async function ghcrGet(repository, path, accept) {
+  const token = await ghcrToken(repository);
+  const headers = { Authorization: `Bearer ${token}` };
+  if (accept) {
+    headers.Accept = accept;
+  }
+  return globalThis.fetch(`${GHCR}/v2/${repository}/${path}`, { headers });
+}
+
+async function ghcrManifest(repository, reference) {
+  const res = await ghcrGet(repository, `manifests/${reference}`, MANIFEST_ACCEPT);
+  if (!res.ok) {
+    throw new Error(`GHCR manifest ${repository}:${reference}: HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+// Builds a Map of artifact path -> { digest, size }. An index lets one tag
+// carry more files than one manifest's size limit allows.
+async function ghcrFileMap(repository, tag) {
+  return remember(`files:${repository}:${tag}`, MANIFEST_TTL_MS, async () => {
+    const top = await ghcrManifest(repository, tag);
+    const manifests = Array.isArray(top.manifests)
+      ? await Promise.all(top.manifests.map((m) => ghcrManifest(repository, m.digest)))
+      : [top];
+    const files = new Map();
+    for (const manifest of manifests) {
+      for (const layer of manifest.layers || []) {
+        const title = layer.annotations && layer.annotations["org.opencontainers.image.title"];
+        if (!title) {
+          continue;
+        }
+        const seen = files.get(title);
+        if (seen && seen.digest !== layer.digest) {
+          throw new Error(`GHCR artifact ${repository}:${tag} names ${title} twice with different content`);
+        }
+        files.set(title, { digest: layer.digest, size: layer.size });
+      }
+    }
+    return files;
+  });
+}
+
+async function getFromGhcr(route) {
+  const files = await ghcrFileMap(route.repository, route.tag);
+  const file = files.get(route.path);
+  if (!file) {
+    return null;
+  }
+  const res = await ghcrGet(route.repository, `blobs/${file.digest}`);
+  if (!res.ok) {
+    throw new Error(`GHCR blob ${file.digest} in ${route.repository}: HTTP ${res.status}`);
+  }
+  return { body: res.body, httpEtag: `"${file.digest}"`, size: file.size };
 }
 
 function getCorsHeaders() {

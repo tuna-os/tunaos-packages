@@ -325,3 +325,39 @@ Do not silently break those interfaces or label them build-only.
 Operators must approve either a compatible HTTP origin without R2 or an explicit
 retirement or migration of that interface. This code makes neither choice.
 Existing R2 endpoints stay untouched until that decision and consumer rollout.
+
+## Serve repo.tunaos.org from GHCR
+
+On 2026-12-11 the owner chose to move the package repositories from R2 to GHCR,
+and to keep the R2 folders until that move is complete. The Worker is the
+compatible HTTP origin: URLs, routes and native clients do not change.
+
+`workers/repo-proxy.ts` reads `GHCR_ROUTES`, a JSON object in
+`workers/wrangler.toml`. Each key is a path prefix, such as
+`repo/gnome50-el10-x86_64/`. Each value is a public GHCR artifact, such as
+`tuna-os/tunaos-repo/repo-gnome50-el10-x86_64:current`. The artifact has one
+layer for each file, and the layer's `org.opencontainers.image.title` annotation
+gives the file's path under the prefix. `oras push` writes this layout. An
+index of manifests can hold more files than one manifest.
+
+For a routed prefix, the Worker gets an anonymous pull token, reads the
+manifest, and streams the blob. A file that the artifact does not have returns
+404. A GHCR error returns 500. Neither falls back to R2. Thus, after a
+move, the Worker never serves an old copy from R2. Prefixes that are not in the map still come from
+R2. The map ships empty, so this change alone moves no traffic.
+
+Move one prefix at a time:
+
+1. Stop that prefix's publisher, so the copy cannot miss a new object.
+2. Copy the prefix from R2 into its GHCR artifact. This only reads R2. Sign the
+   artifact, and compare every path and SHA-256 with the R2 listing.
+3. Add the prefix to `GHCR_ROUTES` in a reviewed pull request. After the deploy,
+   install a package through `repo.tunaos.org` with `gpgcheck=1` and
+   `repo_gpgcheck=1`.
+4. Change the publisher to pull its tree from the GHCR artifact. It then pushes
+   the next state there. Give it no R2 credentials.
+5. When no prefix reads R2, remove the `R2_BUCKET` binding. The owner then
+   empties the bucket.
+
+Rollback for one prefix: remove its key from `GHCR_ROUTES`. R2 still holds
+the copy from step 2 until step 5.
