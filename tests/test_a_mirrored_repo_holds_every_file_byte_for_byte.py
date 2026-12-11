@@ -1,0 +1,108 @@
+"""A repository copied from R2 to GHCR must hold exactly the same files.
+
+The Worker serves a moved prefix only from GHCR, so a file the copy dropped or
+changed breaks every client. Falsification: make verify() ignore the `changed`
+list, and test_verify_rejects_a_changed_file passes the corrupted copy.
+"""
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("mirror", ROOT / "scripts/ghcr_repo_mirror.py")
+mirror = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mirror)
+
+
+def sha(data: bytes) -> str:
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+@pytest.fixture
+def tree(tmp_path):
+    root = tmp_path / "repo"
+    (root / "repodata").mkdir(parents=True)
+    (root / "repodata/repomd.xml").write_bytes(b"<repomd/>")
+    (root / "a-1.0-1.el10.x86_64.rpm").write_bytes(b"rpm")
+    return root
+
+
+def test_layer_digest_is_the_files_sha256(tree):
+    assert mirror.tree_files(tree) == {
+        "a-1.0-1.el10.x86_64.rpm": sha(b"rpm"),
+        "repodata/repomd.xml": sha(b"<repomd/>"),
+    }
+
+
+def test_an_empty_tree_is_refused(tmp_path):
+    with pytest.raises(SystemExit):
+        mirror.tree_files(tmp_path)
+
+
+def test_a_link_out_of_the_tree_is_refused(tree, tmp_path):
+    (tmp_path / "secret").write_bytes(b"x")
+    (tree / "escape.db").symlink_to(tmp_path / "secret")
+    with pytest.raises(SystemExit):
+        mirror.tree_files(tree)
+
+
+def test_a_link_inside_the_tree_is_served_as_its_bytes(tree):
+    (tree / "repo.db").symlink_to(tree / "a-1.0-1.el10.x86_64.rpm")
+    assert mirror.tree_files(tree)["repo.db"] == sha(b"rpm")
+
+
+def remote(monkeypatch, layers_by_manifest):
+    def fake_run(*args, cwd=None):
+        ref = args[-1].split("@", 1)[1]
+        if ref == "sha256:top":
+            return json.dumps({"manifests": [{"digest": d} for d in layers_by_manifest]})
+        return json.dumps({"layers": [
+            {"digest": d, "annotations": {mirror.TITLE: t}} for t, d in layers_by_manifest[ref].items()
+        ]})
+    monkeypatch.setattr(mirror, "run", fake_run)
+
+
+def test_verify_accepts_an_exact_copy_split_across_manifests(tree, monkeypatch, capsys):
+    remote(monkeypatch, {
+        "sha256:p0": {"repodata/repomd.xml": sha(b"<repomd/>")},
+        "sha256:p1": {"a-1.0-1.el10.x86_64.rpm": sha(b"rpm")},
+    })
+    mirror.verify(tree, "tuna-os/tunaos-repo/x", "sha256:top")
+    assert "verified 2 files" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("layers", [
+    {"repodata/repomd.xml": sha(b"<repomd/>")},  # missing
+    {"repodata/repomd.xml": sha(b"<repomd/>"), "a-1.0-1.el10.x86_64.rpm": sha(b"rpm"), "x.rpm": sha(b"x")},  # extra
+])
+def test_verify_rejects_a_missing_or_extra_file(tree, monkeypatch, layers):
+    remote(monkeypatch, {"sha256:p0": layers})
+    with pytest.raises(SystemExit):
+        mirror.verify(tree, "tuna-os/tunaos-repo/x", "sha256:top")
+
+
+def test_verify_rejects_a_changed_file(tree, monkeypatch):
+    remote(monkeypatch, {"sha256:p0": {
+        "repodata/repomd.xml": sha(b"<repomd/>"), "a-1.0-1.el10.x86_64.rpm": sha(b"tampered")}})
+    with pytest.raises(SystemExit):
+        mirror.verify(tree, "tuna-os/tunaos-repo/x", "sha256:top")
+
+
+def test_push_splits_parts_and_tags_one_index(tree, monkeypatch):
+    calls = []
+
+    def fake_run(*args, cwd=None):
+        calls.append(args)
+        return "sha256:" + str(len(calls)) + "\n" if args[1] == "resolve" else ""
+    monkeypatch.setattr(mirror, "run", fake_run)
+    monkeypatch.setattr(mirror, "FILES_PER_MANIFEST", 1)
+    digest = mirror.push(tree, "tuna-os/tunaos-repo/x", "current")
+    pushes = [c for c in calls if c[1] == "push"]
+    assert [p[4] for p in pushes] == ["ghcr.io/tuna-os/tunaos-repo/x:current-part-0",
+                                      "ghcr.io/tuna-os/tunaos-repo/x:current-part-1"]
+    index = [c for c in calls if c[1:4] == ("manifest", "index", "create")]
+    assert index and index[0][4] == "ghcr.io/tuna-os/tunaos-repo/x:current"
+    assert digest == "sha256:" + str(len(calls))

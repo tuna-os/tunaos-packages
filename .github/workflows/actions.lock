@@ -81,6 +81,9 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'ibiqlik/action-yamllint@v3.1.1'
         - 'ludeeus/action-shellcheck@2.0.0'
+    '.github/workflows/mirror-r2-prefix-to-ghcr.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'sigstore/cosign-installer@v4.1.4'
     '.github/workflows/package-factory-cell.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/cache@v6.1.0'
