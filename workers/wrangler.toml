@@ -10,7 +10,11 @@ bucket_name = "bluefin"
 # Key prefixes served from public GHCR artifacts instead of R2 (JSON object:
 # "prefix/" -> "owner/repository:tag"). See docs/R2-GHCR-MIGRATION.md.
 [vars]
-GHCR_ROUTES = "{}"
+GHCR_ROUTES = '''
+{
+  "gnome49/10-stream-x86_64/": "tuna-os/tunaos-repo/gnome49-10-stream-x86_64:current"
+}
+'''
 
 # Dev: dev.repo.tunaos.org → tunaosdev bucket
 [env.dev]
