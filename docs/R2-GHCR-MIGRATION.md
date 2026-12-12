@@ -359,7 +359,7 @@ Move one prefix at a time:
 5. When no prefix reads R2, remove the `R2_BUCKET` binding. The owner then
    empties the bucket.
 
-Step 5 is done (2026-12-12): every package prefix is routed, the Worker has
+Step 5 is done (2026-12-12): `GHCR_ROUTES` names every package prefix, the Worker has
 no `R2_BUCKET` binding, and the one-time copy workflow
 (`mirror-r2-prefix-to-ghcr.yml`) is gone. A new prefix starts on GHCR: add its
 route, and its first publish creates the artifact.
