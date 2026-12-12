@@ -106,12 +106,31 @@ def verify(root: Path, repository: str, digest: str) -> None:
     print(f"verified {len(local)} files in ghcr.io/{repository}@{digest}")
 
 
+def resolve_or_none(repository: str, tag: str) -> str | None:
+    """The tag's digest, or None only when the registry says it does not exist."""
+    result = subprocess.run(
+        ("oras", "resolve", f"ghcr.io/{repository}:{tag}"),
+        check=False, text=True, capture_output=True)
+    if result.returncode == 0:
+        return result.stdout.strip()
+    if "not found" in result.stderr or "name unknown" in result.stderr:
+        return None
+    sys.stderr.write(result.stderr)
+    raise SystemExit(f"cannot resolve ghcr.io/{repository}:{tag}")
+
+
 def pull(destination: Path, repository: str, tag: str) -> str:
     """Download every part of <repository>:<tag> into an empty folder."""
     destination.mkdir(parents=True, exist_ok=True)
     if any(destination.iterdir()):
         raise SystemExit(f"{destination}: not empty; refusing to mix trees")
-    digest = run("oras", "resolve", f"ghcr.io/{repository}:{tag}").strip()
+    digest = resolve_or_none(repository, tag)
+    if digest is None:
+        # A routed prefix that was never published: the GHCR twin of the R2
+        # sync-down's "directory not found" first publish. Any other failure
+        # to resolve still stops the job.
+        print(f"no ghcr.io/{repository}:{tag} yet; first publish", file=sys.stderr)
+        return ""
     top = json.loads(run("oras", "manifest", "fetch", f"ghcr.io/{repository}@{digest}"))
     for ref in [m["digest"] for m in top.get("manifests", [])] or [digest]:
         run("oras", "pull", "--output", str(destination), f"ghcr.io/{repository}@{ref}")
