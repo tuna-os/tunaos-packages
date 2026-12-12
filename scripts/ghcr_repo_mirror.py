@@ -22,6 +22,7 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -169,9 +170,10 @@ def route(prefix: str, wrangler: Path = WRANGLER) -> str:
     """The GHCR artifact for this prefix in production, or "" for R2."""
     routes = json.loads(tomllib.loads(wrangler.read_text())["vars"]["GHCR_ROUTES"])
     key = prefix.strip("/")
-    # A bare file name at the bucket root (public.gpg) is its own key; every
-    # other prefix is a folder, keyed with its trailing slash.
-    if "/" in key or key + "/" in routes:
+    # A file name at the bucket root (public.gpg) is its own key, as in
+    # workers/repo-proxy.ts; every other prefix is a folder, keyed with its
+    # trailing slash.
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+", key):
         key += "/"
     return routes.get(key, "")
 

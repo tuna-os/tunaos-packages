@@ -254,6 +254,7 @@ describe("GHCR-backed prefixes (GHCR_ROUTES)", () => {
   it("refuses a key that is neither a root file nor a folder", () => {
     expect(() => parseGhcrRoutes({ "a/b.gpg": "tuna-os/tunaos-repo/root:current" })).toThrow();
     expect(() => parseGhcrRoutes({ "": "tuna-os/tunaos-repo/root:current" })).toThrow();
+    expect(() => parseGhcrRoutes({ "repo": "tuna-os/tunaos-repo/root:current" })).toThrow();
   });
 
   it("serves a file from its GHCR layer, with the digest as ETag", async () => {
