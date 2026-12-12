@@ -2097,6 +2097,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2121,6 +2122,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2222,6 +2224,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2246,6 +2249,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2282,6 +2286,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2301,11 +2306,10 @@ packages:
       source: https://github.com/AvengeMedia/DankMaterialShell/releases/download/v1.5.2/dms-qml.tar.gz
       sha256: a504d4684aed1fde07bc3cad3ea1ba417331bfd43cb97420133082ae70da1478
     targets:
-      - alma10
-      - alma10-kitten
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2329,6 +2333,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2348,11 +2353,10 @@ packages:
       source: https://github.com/duxlabs-dev/dux-shell/archive/74896fb87cb9e4bb866dbabcfd754e3e649ad0c7.tar.gz
       sha256: 2ef271bf89cee85efa469eaa1aba4ffc89334554d8f6b89eba6dbd806126d7c2
     targets:
-      - alma10
-      - alma10-kitten
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2376,6 +2380,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2395,11 +2400,10 @@ packages:
       source: https://github.com/AvengeMedia/DankMaterialShell/releases/download/v1.5.2/dms-qml.tar.gz
       sha256: a504d4684aed1fde07bc3cad3ea1ba417331bfd43cb97420133082ae70da1478
     targets:
-      - alma10
-      - alma10-kitten
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -3980,6 +3984,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -4004,6 +4009,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -4718,8 +4724,14 @@ packages:
     packaging:
       rpm:
         implementation: native-spec
+        tideforge: packages/iio-niri
+    upstream:
+      version: 2.3.1
+      source: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.1.tar.gz
+      sha256: b30cb1934a9a0a8e1be3b0f89e37349b6b3f7f87d25a2a526d92dabf4a5a22b1
     targets:
       - el10
+      - eln
     membership: runtime
     referenced_by:
       - manifests/target-queues/niri.yaml
@@ -4737,11 +4749,10 @@ packages:
       source: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.1.tar.gz
       sha256: b30cb1934a9a0a8e1be3b0f89e37349b6b3f7f87d25a2a526d92dabf4a5a22b1
     targets:
-      - alma10
-      - alma10-kitten
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -9389,6 +9400,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -9413,6 +9425,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -11554,6 +11567,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -11578,6 +11592,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
