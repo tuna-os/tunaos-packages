@@ -729,6 +729,7 @@ jobs:
           IMAGE: ghcr.io/${{ github.repository_owner }}/tunaos-packages
           TAG: ${{ matrix.id }}
           R2_PATH: ${{ matrix.r2_path }}
+          REPO_ARCH: ${{ matrix.architecture }}
         run: |
           set -euo pipefail
           image=$(echo "${IMAGE}" | tr '[:upper:]' '[:lower:]')

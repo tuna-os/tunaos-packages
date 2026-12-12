@@ -59,6 +59,10 @@ USER_AGENT = "tunaos-package-factory"
 urlopen = urllib.request.urlopen
 
 
+class MissingArchError(SystemExit):
+    """The OCI reference exists, but carries no manifest for the requested arch."""
+
+
 def parse_ref(ref: str) -> tuple[str, str, str]:
     match = REF.match(ref)
     if not match:
@@ -92,8 +96,8 @@ def manifest_for(host: str, path: str, digest: str, arch: str, token: str | None
     url = f"https://{host}/v2/{path}/manifests/{digest}"
     with _get(url, {"Accept": ACCEPT, **_auth(token)}) as r:
         doc = json.load(r)
+    wanted = PLATFORM.get(arch, arch)
     if doc.get("mediaType") in INDEX_TYPES or "manifests" in doc:
-        wanted = PLATFORM.get(arch, arch)
         chosen = None
         for entry in doc.get("manifests", []):
             platform = entry.get("platform") or {}
@@ -101,12 +105,21 @@ def manifest_for(host: str, path: str, digest: str, arch: str, token: str | None
                 chosen = entry
                 break
         if chosen is None:
-            raise SystemExit(f"{host}/{path}@{digest}: no {wanted} manifest in the index")
+            raise MissingArchError(f"{host}/{path}@{digest}: no {wanted} manifest in the index")
         with _get(f"https://{host}/v2/{path}/manifests/{chosen['digest']}",
                   {"Accept": ACCEPT, **_auth(token)}) as r:
             doc = json.load(r)
     if "layers" not in doc:
         raise SystemExit(f"{host}/{path}@{digest}: manifest has no layers")
+    config_desc = doc.get("config")
+    if isinstance(config_desc, dict) and config_desc.get("digest"):
+        with _get(f"https://{host}/v2/{path}/blobs/{config_desc['digest']}", _auth(token)) as r:
+            config = json.load(r)
+        config_arch = config.get("architecture")
+        if config_arch and config_arch != wanted:
+            raise MissingArchError(
+                f"{host}/{path}@{digest}: manifest is for {config_arch}, not {wanted}"
+            )
     return doc
 
 
