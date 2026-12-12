@@ -13,6 +13,7 @@ real step scripts under bash with stub rclone/createrepo_c binaries.
 
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -59,11 +60,15 @@ def _run(script, tmp_path, rclone_rc=0):
         '#!/bin/sh\nfor d; do :; done\nmkdir -p "$d/repodata" && : > "$d/repodata/repomd.xml"\n')
     for f in bindir.iterdir():
         f.chmod(0o755)
-    # Step scripts call repo-store.sh by its path in the checkout.
-    for name in (".github", "scripts", "workers"):
-        link = tmp_path / name
-        if not link.exists():
-            link.symlink_to(REPO / name)
+    # Step scripts call repo-store.sh by its path in the checkout. These
+    # tests are about the R2 sync-down, so the checkout routes no prefix:
+    # repo-store.sh then runs rclone, the stub that fails on demand.
+    if not (tmp_path / ".github").exists():
+        (tmp_path / ".github").symlink_to(REPO / ".github")
+        (tmp_path / "scripts").mkdir()
+        shutil.copy(REPO / "scripts/ghcr_repo_mirror.py", tmp_path / "scripts")
+        (tmp_path / "workers").mkdir()
+        (tmp_path / "workers/wrangler.toml").write_text("[vars]\nGHCR_ROUTES = '{}'\n")
     env = {
         "PATH": f"{bindir}:{os.path.dirname(sys.executable)}:/usr/bin:/bin",
         "HOME": str(tmp_path),
@@ -74,8 +79,8 @@ def _run(script, tmp_path, rclone_rc=0):
                           cwd=tmp_path, env=env, capture_output=True, text=True)
 
 
-# The seed reads through .github/scripts/repo-store.sh, which still runs
-# rclone for a prefix that GHCR_ROUTES does not name (repo/10-* today).
+# The seed reads through .github/scripts/repo-store.sh, which runs rclone for
+# a prefix that GHCR_ROUTES does not name.
 SEED_STEP = "Seed local repo from the published repo"
 
 SEEDS = [
