@@ -136,16 +136,20 @@ def decompress(name: str, data: bytes) -> bytes:
     return data
 
 
+_OCI_MODULE = None
+
+
 def _oci():
     """scripts/oci_repository.py, loaded by path: scripts/ is not a package,
     and every consumer of this engine loads IT by path too."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(
-        "oci_repository", pathlib.Path(__file__).resolve().parent / "oci_repository.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    global _OCI_MODULE
+    if _OCI_MODULE is None:
+        spec = importlib.util.spec_from_file_location(
+            "oci_repository", pathlib.Path(__file__).resolve().parent / "oci_repository.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _OCI_MODULE = module
+    return _OCI_MODULE
 
 
 def primary_of(baseurl: str, cache: pathlib.Path, arch: str = "x86_64") -> tuple[bytes, dict]:
@@ -726,12 +730,19 @@ def consumed_indexes(measurement: dict | None, arch: str, cache: pathlib.Path) -
     Each entry is {id, index[, note]} where `index` is an https:// rpm-md
     baseurl or an oci://…@sha256:… reference; `$arch` is substituted. Returns
     one dict per entry with its provenance, binary count, capabilities, and
-    capability EVRs for the caller to fold in.
+    capability EVRs for the caller to fold in. An OCI repository that publishes
+    no manifest for `arch` (e.g. x86_64-only utah-packages on aarch64) is
+    skipped rather than polluting `arch` with foreign-arch binaries.
     """
+    missing_arch = getattr(_oci(), "MissingArchError", ())
     out = []
     for spec in (measurement or {}).get("consumed_indexes") or []:
         url = spec["index"].replace("$arch", arch).replace("$basearch", arch)
-        blob, provenance = primary_of(url, cache, arch)
+        try:
+            blob, provenance = primary_of(url, cache, arch)
+        except missing_arch as exc:
+            print(f"consumed     {spec['id']}: skipped for {arch} ({exc})", file=sys.stderr)
+            continue
         index = parse_primary(blob)
         out.append({
             "id": spec["id"],

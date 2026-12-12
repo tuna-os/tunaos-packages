@@ -277,3 +277,13 @@ bootstrap:
     packages:
       - path: src/hummingbird/python-pytest-asyncio
         distgit: python-pytest-asyncio
+  # utah-packages ships malcontent on x86_64 only, so the x86_64 gap
+  # measurement treats libmalcontent-0.so.0 as already had and omits malcontent
+  # from the generated layers. On aarch64 utah-packages is absent, yet
+  # layer-05's flatpak BuildRequires pkgconfig(malcontent-0) and links
+  # libmalcontent-0.so.0 (tunaos-packages#1252). Building the reviewed spec
+  # here before layer-05 keeps flatpak installable on aarch64 without
+  # regenerating the build order against Rawhide drift.
+  - name: bootstrap-05
+    packages:
+      - path: src/deps/malcontent

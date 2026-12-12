@@ -211,3 +211,36 @@ def test_an_index_without_repodata_is_refused(tmp_path):
     )
     assert result.returncode != 0
     assert "repomd.xml is missing" in result.stderr
+
+
+def test_oci_image_records_target_arch_not_runner_arch(tmp_path):
+    import json
+    import os
+    import subprocess
+
+    repo = tmp_path / "repo"
+    (repo / "repodata").mkdir(parents=True)
+    (repo / "repodata" / "repomd.xml").write_text("<repomd/>", encoding="utf-8")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    fake = bindir / "skopeo"
+    fake.write_text('#!/bin/sh\nprintf sha256:fake > "$5"\n', encoding="utf-8")
+    fake.chmod(0o755)
+    layout = tmp_path / "layout"
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "REPO_ARCH": "aarch64"}
+    subprocess.run(
+        ["bash", str(ROOT / "scripts" / "publish-repo-oci-image.sh"), str(repo),
+         "ghcr.io/example/x:t", str(tmp_path / "auth.json"), str(tmp_path / "digest"),
+         str(layout)],
+        check=True, env=env,
+    )
+    blobs = layout / "blobs" / "sha256"
+    index = json.loads((layout / "index.json").read_text(encoding="utf-8"))
+    manifest = json.loads((blobs / index["manifests"][0]["digest"][7:]).read_text(encoding="utf-8"))
+    config = json.loads((blobs / manifest["config"]["digest"][7:]).read_text(encoding="utf-8"))
+    assert config["architecture"] == "arm64"
+
+
+def test_publish_workflow_passes_matrix_arch_to_oci_image(steps):
+    oci = _step(steps, "Publish the family index as an OCI image")
+    assert oci["env"].get("REPO_ARCH") == "${{ matrix.architecture }}"

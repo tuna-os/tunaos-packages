@@ -8951,6 +8951,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: malcontent
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/deps/malcontent
+    upstream:
+      version: 0.14.0
+      source: https://tecnocode.co.uk/downloads/%{name}/%{name}-%{version}.tar.xz
+      spec: src/deps/malcontent/malcontent.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: maya-calendar
     family: tideforge
     packaging:
