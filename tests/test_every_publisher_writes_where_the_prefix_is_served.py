@@ -1,0 +1,111 @@
+"""The hummingbird fanout publisher reads and writes a prefix where the Worker
+serves it.
+
+repo.tunaos.org serves a prefix in workers/wrangler.toml's GHCR_ROUTES from
+GHCR and never from R2. A publisher that still used rclone there would write
+to a bucket nobody reads. Worse, it could sync down a stale R2 copy and push it
+over the live one. The build-chain and Tideforge publishers follow the map in
+their own steps (see
+test_tideforge_publishers_follow_ghcr_routes.py). The fanout publisher goes
+through .github/scripts/repo-store.sh, which asks the same map.
+
+Falsification: point fanout-publish-one.sh's sync-up back at
+`rclone sync ... r2:` and test_no_publisher_syncs_r2_directly fails; make
+repo-store.sh ignore the route and test_a_routed_prefix_never_reaches_rclone
+fails.
+"""
+import importlib.util
+import json
+import os
+import subprocess
+import tomllib
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+STORE = ROOT / ".github/scripts/repo-store.sh"
+spec = importlib.util.spec_from_file_location("mirror", ROOT / "scripts/ghcr_repo_mirror.py")
+mirror = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mirror)
+
+PUBLISHERS = [".github/scripts/fanout-publish-one.sh"]
+
+
+@pytest.mark.parametrize("path", PUBLISHERS)
+def test_no_publisher_syncs_r2_directly(path):
+    text = (ROOT / path).read_text()
+    assert "repo-store.sh down" in text and "repo-store.sh up" in text
+    assert 'r2:${R2_BUCKET}' not in text
+
+
+def test_the_fanout_publisher_can_write_ghcr():
+    path = ".github/workflows/build-chain-fanout.yml"
+    text = (ROOT / path).read_text()
+    for needed in ("packages: write", "id-token: write", "install-oras",
+                   "cosign-installer", "GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"):
+        assert needed in text, f"{path} lacks {needed}"
+
+
+def test_converge_grants_the_fanout_publisher_its_permissions():
+    text = (ROOT / ".github/workflows/converge.yml").read_text()
+    waves = text.count("uses: $/.github/workflows/build-chain-fanout.yml")
+    assert waves and text.count("      packages: write\n") >= waves
+
+
+@pytest.mark.parametrize("pattern,rel,hit", [
+    ("repodata/**", "repodata/repomd.xml", True),
+    ("repodata/**", "a.rpm", False),
+    ("*.db*", "tunaos.db.tar.gz", True),
+    ("*.db*", "x86_64/tunaos.db", True),
+    ("*.files*", "tunaos.files", True),
+    ("*.db*", "tunaos-1.0-1-x86_64.pkg.tar.zst", False),
+])
+def test_excludes_read_like_rclone(pattern, rel, hit):
+    assert mirror.excluded(rel, (pattern,)) is hit
+
+
+def test_a_pulled_tree_drops_what_the_sync_down_excluded(tmp_path):
+    (tmp_path / "repodata").mkdir()
+    (tmp_path / "repodata/repomd.xml").write_text("x")
+    (tmp_path / "a.rpm").write_text("x")
+    mirror.drop_excluded(tmp_path, ("repodata/**",))
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.rpm"]
+
+
+def fake_bin(tmp_path):
+    """rclone and oras stubs that log their arguments."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "calls"
+    for tool in ("rclone", "oras", "cosign"):
+        script = bin_dir / tool
+        script.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{log}"\nexit 1\n')
+        script.chmod(0o755)
+    return bin_dir, log
+
+
+def store(tmp_path, *args):
+    bin_dir, log = fake_bin(tmp_path)
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "R2_BUCKET": "bluefin"}
+    result = subprocess.run(["bash", str(STORE), *args], env=env, cwd=ROOT,
+                            capture_output=True, text=True)
+    return result, (log.read_text() if log.exists() else "")
+
+
+def test_an_unrouted_prefix_still_syncs_r2(tmp_path):
+    _, calls = store(tmp_path, "down", "pacman/arch", str(tmp_path / "repo"),
+                     "--exclude", "*.db*")
+    assert calls.strip() == f"rclone sync r2:bluefin/pacman/arch/ {tmp_path / 'repo'} --exclude *.db*"
+
+
+def test_a_routed_prefix_never_reaches_rclone(tmp_path):
+    routes = mirror.route.__defaults__[0]
+    deployed = json.loads(tomllib.loads(routes.read_text())["vars"]["GHCR_ROUTES"])
+    if not deployed:
+        pytest.skip("no prefix is routed yet")
+    prefix = next(iter(deployed)).rstrip("/")
+    result, calls = store(tmp_path, "down", prefix, str(tmp_path / "repo"))
+    assert "rclone" not in calls
+    assert f"oras resolve ghcr.io/{deployed[prefix + '/']}" in calls
+    assert result.returncode != 0  # the stub oras fails, and that stops the job

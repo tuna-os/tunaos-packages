@@ -317,6 +317,13 @@ jobs:
   publish:
     needs: [plan, band4-x86, band4-arm]
     if: ${{ !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      # repo-store.sh writes a GHCR-routed prefix: packages: write for the
+      # push, id-token: write for cosign's keyless signature. converge.yml's
+      # wave jobs grant the same, since a called workflow gets no more.
+      packages: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
@@ -360,6 +367,10 @@ jobs:
           secret_access_key = ${R2_SECRET_ACCESS_KEY}
           endpoint = ${R2_ENDPOINT}
           EOF
+      # A prefix routed in workers/wrangler.toml lives in GHCR; repo-store.sh
+      # reads and writes it with oras and signs it with cosign.
+      - uses: $/.github/actions/install-oras
+      - uses: sigstore/cosign-installer@v4.1.4
       - name: Fetch the x86_64 wave
         uses: actions/download-artifact@v8.0.2
         with:
@@ -374,6 +385,7 @@ jobs:
         env:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_PATH: hummingbird/20251124-x86_64
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STAGED: staged-x86_64
           DRY_RUN: ${{ inputs.dry_run }}
           # manifests/withdrawn-packages.yaml's hummingbird entries (#525):
@@ -385,6 +397,7 @@ jobs:
         env:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_PATH: hummingbird/20251124-aarch64
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STAGED: staged-aarch64
           DRY_RUN: ${{ inputs.dry_run }}
           TARGET: hummingbird
