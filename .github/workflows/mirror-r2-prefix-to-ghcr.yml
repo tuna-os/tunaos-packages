@@ -57,6 +57,26 @@ jobs:
           [[ "/$PREFIX" != *"/./"* && "/$PREFIX" != *"/../"* ]]
           name=$(printf '%s' "${PREFIX%/}" | tr '[:upper:]/' '[:lower:]-')
           echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: Refuse to copy over a prefix the site already serves from GHCR
+        if: inputs.mode == 'copy'
+        env:
+          NAME: ${{ steps.name.outputs.name }}
+        run: |
+          set -euo pipefail
+          # Once workers/wrangler.toml routes a prefix, its GHCR artifact is
+          # the live repository and the publishers write there. A copy from
+          # R2 would replace it with the older R2 tree.
+          repository="${GITHUB_REPOSITORY_OWNER,,}/tunaos-repo/${NAME}"
+          served=$(python3 - "$repository" <<'PY'
+          import json, sys, tomllib
+          routes = json.loads(tomllib.load(open("workers/wrangler.toml", "rb"))["vars"]["GHCR_ROUTES"])
+          print(" ".join(k for k, v in routes.items() if v.rsplit(":", 1)[0] == sys.argv[1]))
+          PY
+          )
+          if [ -n "$served" ]; then
+            echo "::error::ghcr.io/${repository} is live for ${served}; a copy from R2 would overwrite it"
+            exit 1
+          fi
       - name: Free runner disk and install rclone
         if: inputs.mode != 'served'
         run: |
