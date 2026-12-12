@@ -34,7 +34,7 @@ on:
         required: false
         default: "8"
       dry_run:
-        description: "Build and index but do not sync to R2"
+        description: "Build and index but do not publish"
         type: boolean
         required: false
         default: false
@@ -64,14 +64,6 @@ on:
       GPG_PRIVATE_KEY:
         required: false
       GPG_PASSPHRASE:
-        required: false
-      R2_ACCESS_KEY_ID:
-        required: false
-      R2_SECRET_ACCESS_KEY:
-        required: false
-      R2_ENDPOINT:
-        required: false
-      R2_BUCKET:
         required: false
 
 permissions:
@@ -341,34 +333,21 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q createrepo-c rpm gpg gpgconf
-          rclone_installer=$(mktemp) && curl -fsSL -o "$rclone_installer" https://rclone.org/install.sh && sudo bash "$rclone_installer" && rm -f "$rclone_installer"
       - name: Import GPG key
         id: import-gpg
         uses: crazy-max/ghaction-import-gpg@v7.0.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
-      - name: Configure rpmsign and rclone
+      - name: Configure rpmsign
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
         run: |
           set -euo pipefail
           bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
-          mkdir -p ~/.config/rclone
-          umask 077
-          cat > ~/.config/rclone/rclone.conf << EOF
-          [r2]
-          type = s3
-          provider = Cloudflare
-          access_key_id = ${R2_ACCESS_KEY_ID}
-          secret_access_key = ${R2_SECRET_ACCESS_KEY}
-          endpoint = ${R2_ENDPOINT}
-          EOF
-      # A prefix routed in workers/wrangler.toml lives in GHCR; repo-store.sh
-      # reads and writes it with oras and signs it with cosign.
+      # Every package prefix is routed in workers/wrangler.toml and lives in
+      # GHCR; repo-store.sh reads and writes it with oras and signs it with
+      # cosign.
       - uses: $/.github/actions/install-oras
       - uses: sigstore/cosign-installer@v4.1.4
       - name: Fetch the x86_64 wave
@@ -383,8 +362,7 @@ jobs:
           path: staged-aarch64
       - name: Publish hummingbird-x86_64
         env:
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_PATH: hummingbird/20251124-x86_64
+          REPO_PREFIX: hummingbird/20251124-x86_64
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STAGED: staged-x86_64
           DRY_RUN: ${{ inputs.dry_run }}
@@ -395,8 +373,7 @@ jobs:
         run: bash .github/scripts/fanout-publish-one.sh
       - name: Publish hummingbird-aarch64
         env:
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_PATH: hummingbird/20251124-aarch64
+          REPO_PREFIX: hummingbird/20251124-aarch64
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STAGED: staged-aarch64
           DRY_RUN: ${{ inputs.dry_run }}

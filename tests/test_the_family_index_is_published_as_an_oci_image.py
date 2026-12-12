@@ -89,8 +89,8 @@ def test_the_layer_is_written_once_not_through_container_storage(steps):
     script = (ROOT / "scripts" / "publish-repo-oci-image.sh").read_text(encoding="utf-8")
     assert 'skopeo copy --authfile "${authfile}" --digestfile "${digestfile}"' in script
     assert "application/vnd.oci.image.layer.v1.tar" in script
-    assert _index(steps, "Sync up") < _index(steps, "Publish the family index as an OCI image"), (
-        "publish the image after the R2 sync-up, so digest and https name one index"
+    assert _index(steps, "Push the repo to GHCR") < _index(steps, "Publish the family index as an OCI image"), (
+        "publish the image after the served prefix is pushed, so digest and https name one index"
     )
 
 
@@ -116,10 +116,9 @@ def test_a_dry_run_publishes_nothing_in_either_channel(steps):
         "Sign the published image",
     ):
         assert _step(steps, name).get("if") == "${{ !inputs.dry_run }}", f"{name} runs on a dry run"
-    # The live origin is R2 or GHCR (docs/R2-GHCR-MIGRATION.md); each writer
-    # still needs a real run, and exactly one of them runs.
-    assert _step(steps, "Sync up").get("if") == "${{ !inputs.dry_run && steps.where.outputs.ghcr == '' }}"
-    assert _step(steps, "Push the repo to GHCR").get("if") == "${{ !inputs.dry_run && steps.where.outputs.ghcr != '' }}"
+    # The live origin is GHCR (docs/R2-GHCR-MIGRATION.md); its writer still
+    # needs a real run.
+    assert _step(steps, "Push the repo to GHCR").get("if") == "${{ !inputs.dry_run }}"
 
 
 def test_the_image_is_signed_by_digest(steps):
