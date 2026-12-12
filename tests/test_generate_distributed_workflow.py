@@ -152,7 +152,7 @@ def test_generate_workflow_custom_name(tmp_path):
 
 
 def test_generate_workflow_custom_r2_path(tmp_path):
-    """Test that custom R2 path is reflected in the publish job."""
+    """Test that a custom prefix is reflected in the publish job."""
     manifest_path = tmp_path / 'build-order.yml'
     output_path = tmp_path / 'output.yml'
     custom_r2 = 'gnome49/10-stream-x86_64'
@@ -165,8 +165,11 @@ def test_generate_workflow_custom_r2_path(tmp_path):
     with open(output_path) as f:
         workflow = yaml.safe_load(f)
 
-    # The env section should reference the R2 bucket
-    assert workflow['env']['R2_BUCKET'] == 'bluefin'
+    publish = next(s for s in workflow['jobs']['publish']['steps']
+                   if s.get('name') == 'Publish the repository')
+    assert f'repo-store.sh up local-repo/ {custom_r2}' in publish['run']
+    # Publishing goes through repo-store.sh to GHCR; no job needs the bucket.
+    assert 'R2_BUCKET' not in workflow['env']
 
 
 def test_generate_workflow_is_parseable_yaml(tmp_path):

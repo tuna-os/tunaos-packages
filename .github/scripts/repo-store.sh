@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
 # Read and write one repo.tunaos.org prefix wherever the Worker serves it from.
 #
-# A prefix in workers/wrangler.toml's GHCR_ROUTES lives in GHCR, as the
-# one-layer-per-file artifact scripts/ghcr_repo_mirror.py writes; every other
-# prefix still lives in the R2 bucket. Publishers call this script instead of
-# rclone, so routing a prefix moves its writes and its reads together.
+# Every package prefix lives in GHCR, as the one-layer-per-file artifact
+# scripts/ghcr_repo_mirror.py writes, at the reference workers/wrangler.toml's
+# GHCR_ROUTES names for it. Publishers call this script so the Worker's routes
+# decide where they read and write: the publisher and repo.tunaos.org always
+# agree on one origin.
+#
+# A prefix with no route fails closed. Publishers no longer write to the R2
+# bucket at all; add the route in workers/wrangler.toml before publishing a
+# new prefix (and copy any existing R2 tree first with
+# mirror-r2-prefix-to-ghcr.yml).
 #
 #   repo-store.sh down PREFIX DIR [--exclude GLOB]...
 #       Fill DIR with what is published under PREFIX. Exit 3 means nothing is
-#       published there yet (rclone's "directory not found"), the first
-#       publish every caller already handles. Any other failure is non-zero.
+#       published there yet, the first publish every caller already handles.
+#       Any other failure is non-zero.
 #   repo-store.sh up DIR PREFIX
-#       Replace what is published under PREFIX with exactly DIR. In GHCR this
-#       pushes, signs with cosign and verifies every file.
+#       Replace what is published under PREFIX with exactly DIR: push, sign
+#       with cosign and verify every file.
 #
-# R2 needs the "r2" rclone remote and R2_BUCKET. GHCR needs oras and cosign on
-# PATH, GITHUB_TOKEN with packages: write, and id-token: write for cosign.
+# Needs oras and cosign on PATH, GITHUB_TOKEN with packages: write, and
+# id-token: write for cosign.
 set -euo pipefail
 
 mode=${1:?down or up}
@@ -33,10 +39,8 @@ prefix=${prefix%/}
 ref=$(mirror route --prefix "$prefix")
 
 if [ -z "$ref" ]; then
-  case "$mode" in
-    down) exec rclone sync "r2:${R2_BUCKET:?}/${prefix}/" "$dir" "$@" ;;
-    up) exec rclone sync "$dir" "r2:${R2_BUCKET:?}/${prefix}/" ;;
-  esac
+  echo "::error::${prefix} is not in GHCR_ROUTES; add a route in workers/wrangler.toml before publishing" >&2
+  exit 2
 fi
 
 repository=${ref%:*}

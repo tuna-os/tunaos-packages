@@ -1,4 +1,4 @@
-# Publish Tideforge-built Arch packages to the R2-backed pacman repository.
+# Publish Tideforge-built Arch packages to the pacman repository at repo.tunaos.org.
 #
 # The pkg.tar.zst half of what publish-tideforge-rpms.yml does for RPMs and
 # publish-tideforge-debs.yml for debs. Arch was the last format with no
@@ -7,7 +7,8 @@
 # smoke-tested and then unreachable, with docs/FACTORY-STATUS.md reporting the
 # target as "no published_index declared".
 #
-# A flat pacman repository at r2:bluefin/pacman/arch/<arch>/, served as
+# A flat pacman repository at pacman/arch/<arch>/, stored in GHCR at the
+# reference workers/wrangler.toml's GHCR_ROUTES names and served as
 # https://repo.tunaos.org/pacman/arch/<arch>/.
 #
 # Dispatch-only. Publishing is a deliberate act, not a side effect of a merge;
@@ -29,15 +30,12 @@ on:
         default: ''
         required: false
 
-env:
-  R2_BUCKET: bluefin
-
 permissions:
   contents: read
 
 concurrency:
-  # SHARED with the other publishers: they all rclone sync into the same
-  # bucket, and sync makes the destination match the source, so two running at
+  # SHARED with the other publishers: each replaces a served prefix with its
+  # local tree, so the destination matches the source, and two running at
   # once can delete each other's packages (#124 / INCIDENT-repo-wipe-gnome).
   group: publish-rpms
   cancel-in-progress: false
@@ -129,17 +127,20 @@ jobs:
       id-token: write
     runs-on: ${{ matrix.runner }}
     strategy:
-      # Serial: the arches talk to the same bucket and rclone config.
+      # Serial: one writer at a time, like every other publisher.
       max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.publish_matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # docs/R2-GHCR-MIGRATION.md: once workers/wrangler.toml routes this
-      # prefix to a GHCR artifact, that artifact is the repository. Read it
-      # and write it there, never R2, so the publisher and repo.tunaos.org
-      # always agree on one origin. Unrouted prefixes keep the R2 path.
+      # docs/R2-GHCR-MIGRATION.md: workers/wrangler.toml routes every package
+      # prefix to a GHCR artifact, and that artifact is the repository. Read
+      # it and write it there, so the publisher and repo.tunaos.org always
+      # agree on one origin. A prefix with no route fails closed.
+      #
+      # repo-add ships in Arch's `pacman` package and does NOT exist on
+      # ubuntu-latest, so indexing happens inside the Arch container below.
       - name: Find where this prefix is served
         id: where
         env:
@@ -147,83 +148,24 @@ jobs:
         run: |
           set -euo pipefail
           ghcr=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_SRC")
+          if [ -z "$ghcr" ]; then
+            echo "::error::${MATRIX_SRC} is not in GHCR_ROUTES; add a route in workers/wrangler.toml before publishing"
+            exit 1
+          fi
           echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
-          echo "${MATRIX_SRC}/ is served from ${ghcr:-R2}"
-      - name: Install tooling
-        # Only rclone on the host. repo-add ships in Arch's `pacman` package
-        # and does NOT exist on ubuntu-latest, so indexing happens inside the
-        # Arch container below rather than here.
-        run: rclone_installer=$(mktemp) && curl -fsSL -o "$rclone_installer" https://rclone.org/install.sh && sudo bash "$rclone_installer" && rm -f "$rclone_installer"
+          echo "${MATRIX_SRC}/ is served from ghcr.io/${ghcr}"
       - name: Pull the Arch image, retrying transient registry failures
         env:
           MATRIX_IMAGE: ${{ matrix.image }}
         run: scripts/pull-container-image.sh "${MATRIX_IMAGE}"
-      - name: Configure rclone for R2
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.config/rclone
-          umask 077
-          cat > ~/.config/rclone/rclone.conf << EOF
-          [r2]
-          type = s3
-          provider = Cloudflare
-          access_key_id = ${R2_ACCESS_KEY_ID}
-          secret_access_key = ${R2_SECRET_ACCESS_KEY}
-          endpoint = ${R2_ENDPOINT}
-          EOF
       - uses: $/.github/actions/install-oras
-        if: steps.where.outputs.ghcr != ''
       - uses: sigstore/cosign-installer@v4.1.4
-        if: steps.where.outputs.ghcr != ''
-      - name: Sync down the existing repository
-        if: steps.where.outputs.ghcr == ''
-        env:
-          MATRIX_SRC: ${{ matrix.src }}
-          MATRIX_REPO_NAME: ${{ matrix.repo_name }}
-        run: |
-          set -euo pipefail
-          mkdir -p repo
-          # The db is regenerated from the full package set below, so it is
-          # excluded here rather than round-tripped.
-          # NOT `|| true`. The sync-up later in this job makes the bucket MATCH
-          # repo/, so any object that failed to come down here is DELETED from
-          # the bucket there. Swallowing a partial sync-down is precisely how
-          # repo/10/x86_64 lost ~160 served package names between 2026-08-20
-          # and 2026-08-25 (#519), which shipped a hummingbird:gnome image
-          # containing no GNOME. Same shape as #124 / INCIDENT-repo-wipe-gnome.
-          #
-          # rclone exit 3 is "directory not found" -- the legitimate
-          # first-publish case for a new prefix. Every other non-zero status is
-          # a real failure and must stop the job BEFORE the destructive
-          # sync-up, not after.
-          set +e
-          rclone sync "r2:${R2_BUCKET}/${MATRIX_SRC}/" repo/ \
-            --exclude "*.db*" --exclude "*.files*"
-          _sync_rc=$?
-          set -e
-          if ((_sync_rc == 3)); then
-            echo "::notice::no existing objects at ${MATRIX_SRC} — treating as first publish"
-          elif ((_sync_rc != 0)); then
-            echo "::error::sync-down of ${MATRIX_SRC} failed (rclone rc=${_sync_rc}); refusing to continue — the sync-up in this job would DELETE every object that failed to come down"
-            exit 1
-          fi
-          # The SERVED db is kept separately as the before-state for the
-          # reverse-dependency gate below — the regenerated db replaces it,
-          # so this copy is the only record of what consumers can resolve
-          # today. Absent on a first publish, and the gate treats that as
-          # "nothing served, nothing to regress".
-          mkdir -p old
-          rclone copyto \
-            "r2:${R2_BUCKET}/${MATRIX_SRC}/${MATRIX_REPO_NAME}.db" \
-            "old/${MATRIX_REPO_NAME}.db" || true
       # Fail closed: a routed prefix with no artifact stops the job here,
       # before anything could publish a tree that lost its old packages.
+      # NOT `|| true` (#519): the push later in this job makes the prefix
+      # MATCH repo/, so anything that failed to come down here would be
+      # DELETED there. Same shape as #124 / INCIDENT-repo-wipe-gnome.
       - name: Pull the existing repository from GHCR
-        if: steps.where.outputs.ghcr != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GHCR_REF: ${{ steps.where.outputs.ghcr }}
@@ -233,9 +175,13 @@ jobs:
           echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
           python3 scripts/ghcr_repo_mirror.py pull --destination repo \
             --repository "${GHCR_REF%:*}" --tag "${GHCR_REF##*:}"
-          # Same before-state the R2 sync-down keeps for the regression
-          # gate, then drop the db/files indexes it excludes: the indexing
-          # step regenerates them from the full package set.
+          # The SERVED db is kept separately as the before-state for the
+          # reverse-dependency gate below — the regenerated db replaces it,
+          # so this copy is the only record of what consumers can resolve
+          # today. Absent on a first publish, and the gate treats that as
+          # "nothing served, nothing to regress". Then drop the db/files
+          # indexes: the indexing step regenerates them from the full
+          # package set.
           mkdir -p old
           if [ -f "repo/${MATRIX_REPO_NAME}.db" ]; then cp "repo/${MATRIX_REPO_NAME}.db" "old/${MATRIX_REPO_NAME}.db"; fi
           rm -f repo/*.db* repo/*.files*
@@ -277,15 +223,7 @@ jobs:
           python3 scripts/check-index-regression.py --format pacman \
             --old "old/${MATRIX_REPO_NAME}.db" \
             --new "repo/${MATRIX_REPO_NAME}.db"
-      - name: Sync up
-        if: steps.where.outputs.ghcr == ''
-        env:
-          MATRIX_SRC: ${{ matrix.src }}
-        run: |
-          set -euo pipefail
-          rclone sync repo/ "r2:${R2_BUCKET}/${MATRIX_SRC}/"
       - name: Push the repository to GHCR
-        if: steps.where.outputs.ghcr != ''
         env:
           COSIGN_YES: "true"
           GITHUB_TOKEN: ${{ github.token }}

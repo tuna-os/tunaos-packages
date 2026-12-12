@@ -3,7 +3,7 @@ name: Publish build-chain RPMs
 # The native build chain builds and has never had a publisher.
 #
 # publish-tideforge-rpms.yml (#451) covers tideforge cells only. Nothing takes
-# `.factory/<cell>/artifacts/*.rpm` from a build-chain cell to R2 -- so
+# `.factory/<cell>/artifacts/*.rpm` from a build-chain cell to repo.tunaos.org -- so
 # gnome50 can produce 55 packages across 19 tiers and a 497 MB artifact
 # (run 32429674500) and none of it is installable by anything.
 #
@@ -27,7 +27,7 @@ on:
         required: true
         type: string
       dry_run:
-        description: "Build and index, but do not sync to R2"
+        description: "Build and index, but do not publish"
         required: false
         default: false
         type: boolean
@@ -86,10 +86,11 @@ permissions:
 
 concurrency:
   # SHARED with publish-tideforge-rpms.yml, not a group of its own. Both
-  # publishers `rclone sync` into the same bucket, and sync makes the
-  # destination match the source -- two of them running at once can delete
-  # each other's packages (#124 / INCIDENT-repo-wipe-gnome). Serialising
-  # them is the only thing that makes the sync-down/sync-up dance safe.
+  # publishers replace a served prefix with their local tree (repo-store.sh
+  # / ghcr_repo_mirror.py push), so the destination matches the source -- two
+  # of them running at once can delete each other's packages (#124 /
+  # INCIDENT-repo-wipe-gnome). Serialising them is the only thing that makes
+  # the pull-down/push-up dance safe.
   group: publish-rpms
   cancel-in-progress: false
 
@@ -458,11 +459,11 @@ jobs:
 
       # Stage whatever this leg banked in ORAS, so an independent one-off
       # dispatch (built to fill a single missing package, say) doesn't have
-      # to become the one process serialized on the R2 bucket to be useful
-      # -- the publish job's own "pull-all" step picks this up before its
-      # normal sync. See scripts/oras-stage-artifacts.py's module docstring
-      # for why concurrent pushes here are safe where concurrent `rclone
-      # sync`s are not.
+      # to become the one process serialized on the served prefix to be
+      # useful -- the publish job's own "pull-all" step picks this up before
+      # its normal publish. See scripts/oras-stage-artifacts.py's module
+      # docstring for why concurrent pushes here are safe where concurrent
+      # replacements of a served prefix are not.
       #
       # After both uploads (run 46895998535): the publish job reads the
       # artifact, so the artifact goes first, and this push of every RPM
@@ -508,11 +509,11 @@ jobs:
     # Publish whatever the build banked, even when the build job itself is
     # red: one failed package must not hold the other built packages hostage,
     # or the chain can never accumulate across legs (#544). cancelled() still
-    # aborts -- a torn-down run must not race a fresh one for the bucket.
+    # aborts -- a torn-down run must not race a fresh one for the prefix.
     if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     strategy:
-      # Serial: every cell talks to the same bucket and rclone config.
+      # Serial: one writer at a time per served prefix family.
       max-parallel: 1
       # One cell's failure must not cancel the next: run 38877631220 synced
       # hummingbird-x86_64 up, failed its OCI image, and the default
@@ -523,7 +524,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # The prefix is synced down whole and then copied into the OCI image
+      # The prefix is pulled down whole and then copied into the OCI image
       # below, so the job holds it twice: hummingbird/20251124-x86_64 is
       # 32 GB, and run 38877631220 ran the hosted runner out of disk (86 MB
       # left) in that COPY. Drop toolchains this job never uses (~30 GB).
@@ -533,10 +534,12 @@ jobs:
             /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
           sudo docker image prune -af >/dev/null
           df -h / /mnt 2>/dev/null || df -h /
-      # docs/R2-GHCR-MIGRATION.md, "Serve repo.tunaos.org from GHCR": once
-      # workers/wrangler.toml routes this prefix to a GHCR artifact, that
-      # artifact is the repository. Read it and write it there, never R2,
-      # so the publisher and repo.tunaos.org always agree on one origin.
+      # docs/R2-GHCR-MIGRATION.md, "Serve repo.tunaos.org from GHCR": every
+      # package prefix is routed by workers/wrangler.toml to a GHCR artifact,
+      # and that artifact is the repository. Read it and write it there, so
+      # the publisher and repo.tunaos.org always agree on one origin. A
+      # prefix with no route fails closed here, before anything is built
+      # into a tree nobody serves.
       - name: Find where this prefix is served
         id: where
         env:
@@ -544,77 +547,28 @@ jobs:
         run: |
           set -euo pipefail
           ghcr=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_R2_PATH")
+          if [ -z "$ghcr" ]; then
+            echo "::error::${MATRIX_R2_PATH} is not in GHCR_ROUTES; add a route in workers/wrangler.toml before publishing"
+            exit 1
+          fi
           echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
-          echo "${MATRIX_R2_PATH}/ is served from ${ghcr:-R2}"
+          echo "${MATRIX_R2_PATH}/ is served from ghcr.io/${ghcr}"
       - name: Install tooling
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q createrepo-c rpm gpg gpgconf skopeo
-          rclone_installer=$(mktemp) && curl -fsSL -o "$rclone_installer" https://rclone.org/install.sh && sudo bash "$rclone_installer" && rm -f "$rclone_installer"
       - name: Import GPG key
         id: import-gpg
         uses: crazy-max/ghaction-import-gpg@v7.0.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
-      - name: Configure rpmsign and rclone
+      - name: Configure rpmsign
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
         run: |
           set -euo pipefail
           bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
-          mkdir -p ~/.config/rclone
-          umask 077
-          cat > ~/.config/rclone/rclone.conf << EOF
-          [r2]
-          type = s3
-          provider = Cloudflare
-          access_key_id = ${R2_ACCESS_KEY_ID}
-          secret_access_key = ${R2_SECRET_ACCESS_KEY}
-          endpoint = ${R2_ENDPOINT}
-          EOF
-      - name: Sync down the existing repo
-        if: steps.where.outputs.ghcr == ''
-        env:
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          MATRIX_R2_PATH: ${{ matrix.r2_path }}
-        run: |
-          set -euo pipefail
-          mkdir -p repo
-          # NOT `|| true`. The sync-up later in this job makes the bucket MATCH
-          # repo/, so any object that failed to come down here is DELETED from
-          # the bucket there. Swallowing a partial sync-down is precisely how
-          # repo/10/x86_64 lost ~160 served package names between 2026-08-20
-          # and 2026-08-25 (#519) -- gdk-pixbuf2, harfbuzz, gnome-desktop3 and
-          # malcontent among them. Those are dependencies, not leaves, so dnf
-          # then reported gtk4 and 17 others as BROKEN rather than missing, and
-          # tunaOS shipped a hummingbird:gnome image containing no GNOME at all
-          # (410 packages: wallpapers and docs). Same shape as #124 /
-          # INCIDENT-repo-wipe-gnome, one prefix at a time.
-          #
-          # publish-rpm-wave.sh's NEVER SHRINK guard cannot catch this: it
-          # counts RPMs in the local tree, and these files were never synced
-          # down to be counted.
-          #
-          # rclone exit 3 is "directory not found" -- the legitimate
-          # first-publish case for a new prefix. Every other non-zero status is
-          # a real failure and must stop the job BEFORE the destructive
-          # sync-up, not after.
-          set +e
-          rclone sync "r2:${R2_BUCKET}/${MATRIX_R2_PATH}/" repo/ \
-            --exclude "repodata/**"
-          _sync_rc=$?
-          set -e
-          if ((_sync_rc == 3)); then
-            echo "::notice::no existing objects at ${MATRIX_R2_PATH} — treating as first publish"
-          elif ((_sync_rc != 0)); then
-            echo "::error::sync-down of ${MATRIX_R2_PATH} failed (rclone rc=${_sync_rc}); refusing to continue — the sync-up in this job would DELETE every object that failed to come down"
-            exit 1
-          fi
-          echo "synced down $(find repo -name '*.rpm' | wc -l) RPM(s) from ${MATRIX_R2_PATH}"
       - uses: actions/download-artifact@v8.0.2
         with:
           name: publish-rpm-${{ matrix.id }}
@@ -635,8 +589,12 @@ jobs:
           rm oras_1.3.4_linux_amd64.tar.gz
       # Fail closed: a routed prefix with no artifact stops the job here,
       # before anything could publish a tree that lost its old packages.
+      # NOT `|| true` (#519): the push later in this job makes the prefix
+      # MATCH repo/, so anything that failed to come down here would be
+      # DELETED there. publish-rpm-wave.sh's NEVER SHRINK guard cannot catch
+      # that: it counts RPMs in the local tree, and these were never pulled
+      # down to be counted.
       - name: Pull the existing repo from GHCR
-        if: steps.where.outputs.ghcr != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_REF: ${{ steps.where.outputs.ghcr }}
@@ -645,7 +603,7 @@ jobs:
           echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
           python3 scripts/ghcr_repo_mirror.py pull --destination repo \
             --repository "${GHCR_REF%:*}" --tag "${GHCR_REF##*:}"
-          # Same as the R2 sync-down: the signing step writes repodata afresh.
+          # The signing step writes repodata afresh.
           rm -rf repo/repodata
           echo "pulled $(find repo -name '*.rpm' | wc -l) RPM(s) from ghcr.io/${GHCR_REF}"
       - name: Log in to ghcr.io for ORAS
@@ -699,7 +657,7 @@ jobs:
       # Asking it the installability question here is the only moment where
       # the answer can still change the outcome: after the sync-up, a wave
       # that made a desktop unresolvable is what consumers get until the next
-      # wave, and `rclone sync` has no undo.
+      # wave, and the push has no undo.
       #
       # Not a green gate -- no Hummingbird desktop resolves yet
       # (docs/HUMMINGBIRD-TARGET.md §2), so demanding green would refuse every
@@ -725,14 +683,23 @@ jobs:
         env:
           MATRIX_ARCHITECTURE: ${{ matrix.architecture }}
           MATRIX_ID: ${{ matrix.id }}
-      - name: Sync up
-        if: ${{ !inputs.dry_run && steps.where.outputs.ghcr == '' }}
+      - name: Push the repo to GHCR
+        if: ${{ !inputs.dry_run }}
         env:
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          MATRIX_R2_PATH: ${{ matrix.r2_path }}
+          COSIGN_YES: "true"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr }}
         run: |
           set -euo pipefail
-          rclone sync repo/ "r2:${R2_BUCKET}/${MATRIX_R2_PATH}/"
+          repository="${GHCR_REF%:*}"
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          echo "${GITHUB_TOKEN}" | cosign login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          digest=$(python3 scripts/ghcr_repo_mirror.py push --tree repo \
+            --repository "$repository" --tag "${GHCR_REF##*:}")
+          cosign sign "ghcr.io/${repository}@${digest}"
+          python3 scripts/ghcr_repo_mirror.py verify --tree repo \
+            --repository "$repository" --digest "$digest"
+          echo "### repo.tunaos.org origin updated: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"
       # The same tree, as an OCI image consumed BY DIGEST -- the shape
       # projectbluefin/utah-packages publishes and tunaOS already consumes for
       # hummingbird:gnome (image-versions.yaml pins the digest,
@@ -740,16 +707,16 @@ jobs:
       # a file:// repo). Maintainer directive 2026-09-03: no more COPR, build
       # in GitHub like utah-packages; tuna-os/tunaos-packages#673.
       #
-      # R2 stays the live endpoint for installed systems (dnf on a host reads
-      # https://repo.tunaos.org). What a registry adds is for the IMAGE
-      # BUILD: a digest names exactly the index an image was built against,
-      # an rclone sync cannot move under it, a rebuild from the same pins
+      # repo.tunaos.org stays the live endpoint for installed systems (dnf on
+      # a host reads it). What this image adds is for the IMAGE BUILD: a
+      # digest names exactly the index an image was built against, a later
+      # publish cannot move under it, a rebuild from the same pins
       # gets the same bytes, and provenance is a signature over the digest
       # rather than trust in a bucket. The tag is the cell id
       # (gnome50-el10-x86_64), so one image per family and architecture;
       # consumers never follow the tag, they pin what the summary prints.
       #
-      # Content is the synced tree exactly as R2 now serves it: the signed
+      # Content is the tree exactly as repo.tunaos.org now serves it: the signed
       # RPMs and the repodata createrepo_c just wrote, nothing else, so the
       # two are the same index by two names. FROM scratch: this is data, not
       # a runnable image.
@@ -811,27 +778,10 @@ jobs:
           STEPS_OCI_OUTPUTS_REF: ${{ steps.oci.outputs.ref }}
           STEPS_OCI_OUTPUTS_DIGEST: ${{ steps.oci.outputs.digest }}
         run: cosign sign "${STEPS_OCI_OUTPUTS_REF}@${STEPS_OCI_OUTPUTS_DIGEST}"
-      - name: Push the repo to GHCR
-        if: ${{ !inputs.dry_run && steps.where.outputs.ghcr != '' }}
-        env:
-          COSIGN_YES: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GHCR_REF: ${{ steps.where.outputs.ghcr }}
-        run: |
-          set -euo pipefail
-          repository="${GHCR_REF%:*}"
-          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-          echo "${GITHUB_TOKEN}" | cosign login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-          digest=$(python3 scripts/ghcr_repo_mirror.py push --tree repo \
-            --repository "$repository" --tag "${GHCR_REF##*:}")
-          cosign sign "ghcr.io/${repository}@${digest}"
-          python3 scripts/ghcr_repo_mirror.py verify --tree repo \
-            --repository "$repository" --digest "$digest"
-          echo "### repo.tunaos.org origin updated: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"
       - name: Report a dry run honestly
         if: ${{ inputs.dry_run }}
         run: |
-          echo "::notice::dry run — built, signed and indexed ${MATRIX_ID} but synced nothing to ${MATRIX_R2_PATH}"
+          echo "::notice::dry run — built, signed and indexed ${MATRIX_ID} but published nothing to ${MATRIX_R2_PATH}"
         env:
           MATRIX_ID: ${{ matrix.id }}
           MATRIX_R2_PATH: ${{ matrix.r2_path }}
@@ -841,7 +791,7 @@ jobs:
   # publish-tideforge-rpms.yml has carried a verify job from its first
   # publish, for the reason its own comment gives: "a repo that was never
   # actually published can never sit behind a green workflow". Every step
-  # here can succeed -- build, sign, index, rclone sync -- and the packages
+  # here can succeed -- build, sign, index, push -- and the packages
   # still not be reachable, because "the workflow exited 0" and "dnf can
   # install it" are different claims and only the second one matters.
   #

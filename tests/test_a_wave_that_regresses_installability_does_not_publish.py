@@ -256,9 +256,10 @@ def test_the_publish_job_asks_before_it_syncs_and_only_for_hummingbird():
     steps = _publish_job()["steps"]
     names = [step.get("name", "") for step in steps]
     gate = names.index("Refuse a wave that regresses installability")
-    assert names.index("Sign and index") < gate < names.index("Sync up"), (
+    assert names.index("Sign and index") < gate < names.index("Push the repo to GHCR"), (
         "the tree must already be indexed, and the answer must still be able "
-        "to stop the sync")
+        "to stop the push")
+    assert gate < names.index("Publish the family index as an OCI image")
     step = steps[gate]
     assert step["if"] == "${{ matrix.target == 'hummingbird' }}", (
         "every other family has its own target repository and no baseline here")
@@ -266,7 +267,7 @@ def test_the_publish_job_asks_before_it_syncs_and_only_for_hummingbird():
     assert "check-hummingbird-installability.py" in run
     assert "--fail-on-regression" in run, "a report that cannot fail is not a gate"
     assert 'file://${PWD}/repo' in run, (
-        "the wave's own freshly indexed tree, not the index R2 still serves")
+        "the wave's own freshly indexed tree, not the index still served")
     assert '--arch "${MATRIX_ARCHITECTURE}"' in run
     assert step["env"]["MATRIX_ARCHITECTURE"] == "${{ matrix.architecture }}"
 
