@@ -134,3 +134,37 @@ def test_the_root_files_are_checked_against_what_is_served_before_a_push():
     check = text.index("A file still served from R2 must match the commit")
     assert check < text.index("Push, sign and verify")
     assert "cmp -s" in text and "https://repo.tunaos.org/${name}" in text
+
+
+def test_only_a_named_served_copy_may_be_replaced(tmp_path):
+    import yaml
+    wf = yaml.safe_load((ROOT / ".github/workflows/publish-repo-root-files.yml").read_text())
+    step = next(s for s in wf["jobs"]["publish"]["steps"]
+                if s.get("name") == "A file still served from R2 must match the commit")
+    script = step["run"]
+    (tmp_path / "root").mkdir()
+    (tmp_path / "root/public.gpg").write_text("key")
+    (tmp_path / "root/install.sh").write_text("new")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts/ghcr_repo_mirror.py").write_text("print('')\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    curl = bin_dir / "curl"
+    # The stub site serves the committed key and an old install.sh.
+    curl.write_text('#!/bin/sh\nfor a; do\n'
+                    '  case "$prev" in --output) out=$a;; esac\n'
+                    '  case "$a" in https://*) url=$a;; esac\n'
+                    '  prev=$a\ndone\n'
+                    'case "$url" in *public.gpg) printf key;; *) printf old;; esac > "$out"\n')
+    curl.chmod(0o755)
+    import hashlib
+    old_sha = hashlib.sha256(b"old").hexdigest()
+
+    def run(replace):
+        env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "REPLACE": replace}
+        return subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env,
+                              capture_output=True, text=True)
+
+    assert run("").returncode == 1
+    assert run(f"install.sh={'0' * 64}").returncode == 1
+    assert run(f"install.sh={old_sha}").returncode == 0
