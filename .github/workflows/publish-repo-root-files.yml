@@ -8,7 +8,9 @@ name: Publish the repo.tunaos.org root files to GHCR
 #
 # Before a key is routed, the step below also requires that the bytes the
 # site serves today (from R2) equal the committed file, so the route changes
-# where the file comes from and never what it is.
+# where the file comes from and never what it is. The one exception is a
+# served copy that the owner chose to replace, named by its SHA-256 in
+# REPLACE.
 
 on:
   push:
@@ -48,6 +50,14 @@ jobs:
           cp public.gpg root/public.gpg
           cp contrib/install.sh root/install.sh
       - name: A file still served from R2 must match the commit
+        env:
+          # A served copy the owner chose to replace, by the SHA-256 of the
+          # bytes the site serves today. Only that exact copy may differ.
+          # install.sh: the June copy (gpgcheck=0) gives way to
+          # contrib/install.sh (gpgcheck=1, repo_gpgcheck=1); James,
+          # 2026-12-12.
+          REPLACE: >-
+            install.sh=c26dafebfc6b6f2a85ef9d85fa6c620edf541b7df517475a2cdf10f3d1b3aaf8
         run: |
           set -euo pipefail
           for name in public.gpg install.sh; do
@@ -56,6 +66,11 @@ jobs:
             fi
             curl --fail --silent --show-error --location --retry 3 \
               "https://repo.tunaos.org/${name}" --output "served-${name}"
+            served_sha=$(sha256sum "served-${name}" | cut -d' ' -f1)
+            if [[ " ${REPLACE} " == *" ${name}=${served_sha} "* ]]; then
+              echo "${name}: replacing the served copy ${served_sha}, as chosen"
+              continue
+            fi
             if ! cmp -s "served-${name}" "root/${name}"; then
               # Both copies are public. Show how they differ, so that the
               # owner can choose which one the site keeps.
