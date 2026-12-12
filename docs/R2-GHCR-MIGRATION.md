@@ -14,10 +14,10 @@ or consumer pins have changed.
 | Path | Current behavior | Migration disposition |
 | --- | --- | --- |
 | `.github/workflows/publish-build-chain-rpms.yml` | R2 sync-down, sign/index accumulated RPMs, R2 sync-up, signed GHCR family image, HTTP verification | First candidate lane; preserve the shared `publish-rpms` lock |
-| `.github/workflows/publish-tideforge-rpms.yml` | RPM target paths and mirrors on R2 | Separate follow-on with target/mirror coverage |
-| `.github/workflows/publish-tideforge-debs.yml` | Debian/Ubuntu signed APT repositories on R2 | Keep live; APT is not an OCI client |
-| `.github/workflows/publish-tideforge-arch.yml` | Arch package databases and packages on R2 | Keep live; Pacman is not an OCI client |
-| `.github/workflows/publish-tideforge-gentoo.yml` | Gentoo binary repository and overlay on R2 | Keep live; separate format and consumer validation |
+| `.github/workflows/publish-tideforge-rpms.yml` | RPM target paths and mirrors; a GHCR-routed prefix (source or mirror, independently) is pulled from and pushed to GHCR instead of R2 | Route prefixes one at a time; unrouted stay on R2 |
+| `.github/workflows/publish-tideforge-debs.yml` | Debian/Ubuntu signed APT repositories; a GHCR-routed `tideforge/<distro>/` prefix is pulled from and pushed to GHCR instead of R2 | Route prefixes one at a time; unrouted stay on R2 |
+| `.github/workflows/publish-tideforge-arch.yml` | Arch package databases and packages; a GHCR-routed prefix is pulled from and pushed to GHCR instead of R2 | Route prefixes one at a time; unrouted stay on R2 |
+| `.github/workflows/publish-tideforge-gentoo.yml` | Gentoo binary repository and overlay; each prefix routes independently and a GHCR-routed one is pulled from / pushed to GHCR instead of R2 | Route prefixes one at a time; unrouted stay on R2 |
 | `.github/workflows/build.yml`, `build-distributed.yml` | Legacy build/publication paths also reference R2 | Audit triggers and actual usage before retirement |
 | `.github/workflows/package-factory-cell.yml` | Action cache and local CAS staging | R2 CAS copy removed; `cas-gc.yml` (R2 CAS report) deleted with it |
 | `.github/workflows/pages.yml` | Catalog generation | Pages is not a substitute RPM origin; `r2-inventory.yml` (read-only bucket listing) deleted |

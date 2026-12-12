@@ -138,6 +138,12 @@ jobs:
   publish:
     needs: [plan, build]
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      # packages: write to pull/push a GHCR-routed prefix; id-token: write
+      # for cosign's keyless signature over the pushed digest.
+      packages: write
+      id-token: write
     runs-on: ubuntu-latest
     strategy:
       # Serial: both arches talk to the same bucket and rclone config; one
@@ -148,6 +154,27 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      # docs/R2-GHCR-MIGRATION.md: once workers/wrangler.toml routes this
+      # prefix to a GHCR artifact, that artifact is the repository. Read it
+      # and write it there, never R2, so the publisher and repo.tunaos.org
+      # always agree on one origin. Unrouted prefixes keep the R2 path.
+      - name: Find where this prefix is served
+        id: where
+        env:
+          MATRIX_SRC: ${{ matrix.src }}
+          MATRIX_MIRROR: ${{ matrix.mirror }}
+        run: |
+          set -euo pipefail
+          ghcr=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_SRC")
+          echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
+          echo "src=${MATRIX_SRC}" >> "$GITHUB_ENV"
+          echo "${MATRIX_SRC}/ is served from ${ghcr:-R2}"
+          ghcr_mirror=""
+          if [ -n "$MATRIX_MIRROR" ]; then
+            ghcr_mirror=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_MIRROR")
+            echo "${MATRIX_MIRROR}/ (mirror) is served from ${ghcr_mirror:-R2}"
+          fi
+          echo "ghcr_mirror=${ghcr_mirror}" >> "$GITHUB_OUTPUT"
       - name: Install tooling
         run: |
           sudo apt-get update -q
@@ -178,7 +205,12 @@ jobs:
           secret_access_key = ${R2_SECRET_ACCESS_KEY}
           endpoint = ${R2_ENDPOINT}
           EOF
+      - uses: $/.github/actions/install-oras
+        if: steps.where.outputs.ghcr != '' || steps.where.outputs.ghcr_mirror != ''
+      - uses: sigstore/cosign-installer@v4.1.4
+        if: steps.where.outputs.ghcr != '' || steps.where.outputs.ghcr_mirror != ''
       - name: Sync down the existing repo
+        if: steps.where.outputs.ghcr == ''
         run: |
           set -euo pipefail
           mkdir -p repo
@@ -231,6 +263,31 @@ jobs:
         env:
           MATRIX_SRC: ${{ matrix.src }}
           MATRIX_MIN_RPMS: ${{ matrix.min_rpms }}
+      # Fail closed: a routed prefix with no artifact stops the job here,
+      # before anything could publish a tree that lost its old packages.
+      - name: Pull the existing repo from GHCR
+        if: steps.where.outputs.ghcr != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr }}
+          MATRIX_MIN_RPMS: ${{ matrix.min_rpms }}
+        run: |
+          set -euo pipefail
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          python3 scripts/ghcr_repo_mirror.py pull --destination repo \
+            --repository "${GHCR_REF%:*}" --tag "${GHCR_REF##*:}"
+          # Same as the R2 sync-down: the signing step writes repodata afresh.
+          rm -rf repo/repodata
+          # The same NEVER-SHRINK floor the R2 sync-down enforces.
+          min_rpms="${MATRIX_MIN_RPMS}"
+          if [ "${min_rpms:-0}" -gt 0 ]; then
+            count=$(find repo -name '*.rpm' | wc -l)
+            if [ "$count" -lt "$min_rpms" ]; then
+              echo "ERROR: only $count RPMs pulled from GHCR; expected at least ${min_rpms}; refusing to risk a repo wipe" >&2
+              exit 1
+            fi
+          fi
+          echo "pulled $(find repo -name '*.rpm' | wc -l) RPM(s) from ghcr.io/${GHCR_REF}"
       - uses: actions/download-artifact@v8.0.2
         with:
           pattern: publish-rpm-${{ needs.plan.outputs.target }}-${{ matrix.arch }}-*
@@ -248,17 +305,54 @@ jobs:
           bash scripts/publish-rpm-wave.sh \
             --staged staged --repo repo --subdir tideforge
       - name: Sync up
+        if: steps.where.outputs.ghcr == ''
         run: |
           set -euo pipefail
           rclone sync repo/ "r2:${R2_BUCKET}/${src}/"
-          # el10 x86_64 additionally mirrors into the legacy COPR prefix that
-          # buildroots actually read. Only that one row declares a mirror.
-          mirror="${MATRIX_MIRROR}"
-          if [ -n "$mirror" ]; then
-            rclone sync repo/ "r2:${R2_BUCKET}/${mirror}/"
-          fi
+      - name: Push the repo to GHCR
+        if: steps.where.outputs.ghcr != ''
+        env:
+          COSIGN_YES: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr }}
+        run: |
+          set -euo pipefail
+          repository="${GHCR_REF%:*}"
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          echo "${GITHUB_TOKEN}" | cosign login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          digest=$(python3 scripts/ghcr_repo_mirror.py push --tree repo \
+            --repository "$repository" --tag "${GHCR_REF##*:}")
+          cosign sign "ghcr.io/${repository}@${digest}"
+          python3 scripts/ghcr_repo_mirror.py verify --tree repo \
+            --repository "$repository" --digest "$digest"
+          echo "### repo.tunaos.org origin updated: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"
+      # el10 x86_64 additionally mirrors into the legacy COPR prefix that
+      # buildroots actually read. Only that one row declares a mirror; the
+      # mirror routes independently of the source prefix.
+      - name: Sync up the mirror
+        if: matrix.mirror != '' && steps.where.outputs.ghcr_mirror == ''
         env:
           MATRIX_MIRROR: ${{ matrix.mirror }}
+        run: |
+          set -euo pipefail
+          rclone sync repo/ "r2:${R2_BUCKET}/${MATRIX_MIRROR}/"
+      - name: Push the mirror to GHCR
+        if: steps.where.outputs.ghcr_mirror != ''
+        env:
+          COSIGN_YES: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr_mirror }}
+        run: |
+          set -euo pipefail
+          repository="${GHCR_REF%:*}"
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          echo "${GITHUB_TOKEN}" | cosign login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          digest=$(python3 scripts/ghcr_repo_mirror.py push --tree repo \
+            --repository "$repository" --tag "${GHCR_REF##*:}")
+          cosign sign "ghcr.io/${repository}@${digest}"
+          python3 scripts/ghcr_repo_mirror.py verify --tree repo \
+            --repository "$repository" --digest "$digest"
+          echo "### repo.tunaos.org origin updated: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"
 
   # The anti-#179 job, from the FIRST publish: install every published
   # package from the SERVED URL on a clean image-contract container, in the
