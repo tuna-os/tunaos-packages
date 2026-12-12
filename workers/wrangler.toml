@@ -19,6 +19,7 @@ GHCR_ROUTES = '''
   "gentoo/overlay/": "tuna-os/tunaos-repo/gentoo-overlay:current",
   "gnome49/10-stream-x86_64/": "tuna-os/tunaos-repo/gnome49-10-stream-x86_64:current",
   "gnome50/10-stream-x86_64/": "tuna-os/tunaos-repo/gnome50-10-stream-x86_64:current",
+  "hummingbird/20251124-aarch64/": "tuna-os/tunaos-repo/hummingbird-20251124-aarch64:current",
   "hummingbird/20251124-x86_64/": "tuna-os/tunaos-repo/hummingbird-20251124-x86_64:current",
   "install.sh": "tuna-os/tunaos-repo/root:current",
   "pacman/arch/aarch64/": "tuna-os/tunaos-repo/pacman-arch-aarch64:current",
