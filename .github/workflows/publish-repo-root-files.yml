@@ -57,6 +57,12 @@ jobs:
             curl --fail --silent --show-error --location --retry 3 \
               "https://repo.tunaos.org/${name}" --output "served-${name}"
             if ! cmp -s "served-${name}" "root/${name}"; then
+              # Both copies are public. Show how they differ, so that the
+              # owner can choose which one the site keeps.
+              sha256sum "served-${name}" "root/${name}"
+              case "$name" in
+                *.sh) diff -u "served-${name}" "root/${name}" || true ;;
+              esac
               echo "::error::repo.tunaos.org/${name} differs from the committed file; routing it would change what clients get"
               exit 1
             fi
