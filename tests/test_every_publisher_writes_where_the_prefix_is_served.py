@@ -94,9 +94,9 @@ def store(tmp_path, *args):
 
 
 def test_an_unrouted_prefix_still_syncs_r2(tmp_path):
-    _, calls = store(tmp_path, "down", "pacman/arch", str(tmp_path / "repo"),
+    _, calls = store(tmp_path, "down", "xfce/10-stream-x86_64", str(tmp_path / "repo"),
                      "--exclude", "*.db*")
-    assert calls.strip() == f"rclone sync r2:bluefin/pacman/arch/ {tmp_path / 'repo'} --exclude *.db*"
+    assert calls.strip() == f"rclone sync r2:bluefin/xfce/10-stream-x86_64/ {tmp_path / 'repo'} --exclude *.db*"
 
 
 def test_a_routed_prefix_never_reaches_rclone(tmp_path):
