@@ -169,7 +169,17 @@ def route(prefix: str, wrangler: Path = WRANGLER) -> str:
     """The GHCR artifact for this prefix in production, or "" for R2."""
     routes = json.loads(tomllib.loads(wrangler.read_text())["vars"]["GHCR_ROUTES"])
     key = prefix.strip("/") + "/"
-    return routes.get(key, "")
+    if key in routes:
+        return routes[key]
+    # A route on a parent folder serves this prefix from an artifact that a
+    # publisher of this prefix alone cannot write, and a route on a child
+    # folder serves part of what it would sync to R2. Either way its writes
+    # would never reach the site, so stop instead of answering "R2".
+    for other in routes:
+        if other.endswith("/") and (key.startswith(other) or other.startswith(key)):
+            raise SystemExit(f"{key} overlaps the GHCR route {other}: route the "
+                             "publisher's own prefix, not a parent or child of it")
+    return ""
 
 
 def served(base_url: str, prefix: str, repository: str, tag: str) -> None:
