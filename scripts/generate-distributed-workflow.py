@@ -44,6 +44,16 @@ def _rclone_conf(r2_state):
             f'endpoint = {endpoint}\nEOF\n')
 
 
+def _served_from_ghcr(prefix):
+    """True when workers/wrangler.toml routes this prefix to GHCR."""
+    import importlib.util
+    mirror_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ghcr_repo_mirror.py')
+    spec = importlib.util.spec_from_file_location('ghcr_repo_mirror', mirror_path)
+    mirror = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mirror)
+    return bool(mirror.route(prefix))
+
+
 def generate_workflow(manifest_path, output_path, workflow_name='Distributed Build and Publish RPMs',
                       r2_path='repo/10-stream-x86_64', secondary_r2_path='repo/10-x86_64',
                       install_script='contrib/install.sh', install_r2_dest='install.sh',
@@ -55,6 +65,12 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
     manifest_r2_path = manifest.get('r2_path', r2_path)
     if r2_path == 'repo/10-stream-x86_64' and manifest_r2_path != 'repo/10-stream-x86_64':
         r2_path = manifest_r2_path
+
+    if r2_state and _served_from_ghcr(r2_path):
+        # --r2-state hands every tier's tree on through the served prefix with
+        # rclone, which a prefix that repo.tunaos.org serves from GHCR no
+        # longer reads. Refuse rather than write where nobody looks.
+        raise SystemExit(f'--r2-state cannot target {r2_path}: GHCR_ROUTES serves it from GHCR')
 
     tiers = manifest.get('tiers', [])
     manifest_filename = os.path.basename(manifest_path)
@@ -97,7 +113,11 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
             # must stop the run (#627). Only rclone's exit 3, "directory not
             # found", passes: a prefix that has never been published has
             # nothing to delete.
-            {'name': 'Seed local repo from R2', 'run': f'mkdir -p local-repo\necho "Downloading existing repo from R2..."\nrc=0\nrclone sync "r2:${{R2_BUCKET}}/{r2_path}/" "local-repo/" --exclude "repodata/**" {RCLONE_FLAGS} || rc=$?\nif [ "$rc" -eq 3 ]; then echo "::warning::{r2_path} is not published yet; starting from an empty repo"; elif [ "$rc" -ne 0 ]; then echo "::error::seed from {r2_path} failed (rclone rc=$rc); refusing to continue"; exit "$rc"; fi\ncreaterepo_c local-repo\n'},
+            # repo-store.sh reads the prefix where repo.tunaos.org serves it:
+            # GHCR when GHCR_ROUTES names it, R2 otherwise. It keeps rclone's
+            # exit 3 for "nothing published yet".
+            {'name': 'Install oras', 'uses': '$/.github/actions/install-oras'},
+            {'name': 'Seed local repo from the published repo', 'run': f'mkdir -p local-repo\nrc=0\nbash .github/scripts/repo-store.sh down {r2_path} local-repo/ --exclude "repodata/**" || rc=$?\nif [ "$rc" -eq 3 ]; then echo "::warning::{r2_path} is not published yet; starting from an empty repo"; elif [ "$rc" -ne 0 ]; then echo "::error::seed from {r2_path} failed (rc=$rc); refusing to continue"; exit "$rc"; fi\ncreaterepo_c local-repo\n'},
             # With R2 as the shared state this job exists to guarantee the
             # repository has valid metadata before any runner seeds from it;
             # there is nothing to hand on as an artifact.
@@ -268,6 +288,9 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
         # manual run on a branch must not sign or sync that branch's build.
         'if': "${{ !cancelled() && github.ref == 'refs/heads/main' }}",
         'runs-on': 'ubuntu-latest',
+        # repo-store.sh writes a GHCR-routed prefix: packages: write for the
+        # push, id-token: write for cosign's keyless signature.
+        'permissions': {'contents': 'read', 'packages': 'write', 'id-token': 'write'},
         'steps': [
             {'name': 'Checkout', 'uses': 'actions/checkout@v7'},
             {'name': 'Install dependencies', 'run': 'sudo apt-get update -q || sudo apt-get update -q || true\nsudo apt-get install -y -q rpm createrepo-c gpg gpgconf rclone'},
@@ -297,7 +320,10 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
                 ' See INCIDENT-repo-wipe-gnome.md."\n'
                 '  exit 1\n'
                 'fi\n')},
-            {'name': 'Upload to R2', 'run': _build_upload_run(r2_path, secondary_r2_path, install_script, install_r2_dest)}
+            {'name': 'Install oras', 'uses': '$/.github/actions/install-oras'},
+            {'name': 'Install cosign', 'uses': 'sigstore/cosign-installer@v4.1.4'},
+            {'name': 'Publish the repository', 'env': {'GITHUB_TOKEN': '${{ secrets.GITHUB_TOKEN }}'},
+             'run': _build_upload_run(r2_path, secondary_r2_path, install_script, install_r2_dest)}
         ]
     }
 
@@ -313,14 +339,17 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
 def _build_upload_run(r2_path, secondary_r2_path, install_script, install_r2_dest):
     # Use just the last path component for the echo message
     label = r2_path.split('/')[-1]
-    lines = [f'echo "Uploading to {label}..."',
-             f'rclone sync local-repo/ "r2:${{R2_BUCKET}}/{r2_path}/" ' + RCLONE_FLAGS]
+    # public.gpg and the install script are published by
+    # publish-repo-root-files.yml; install_script and install_r2_dest stay
+    # accepted so older callers keep working.
+    del install_script, install_r2_dest
+    lines = ['set -euo pipefail',
+             f'echo "Uploading to {label}..."',
+             f'bash .github/scripts/repo-store.sh up local-repo/ {r2_path}']
     if secondary_r2_path:
         label2 = secondary_r2_path.split('/')[-1]
         lines += [f'echo "Uploading to {label2}..."',
-                  f'rclone sync local-repo/ "r2:${{R2_BUCKET}}/{secondary_r2_path}/" ' + RCLONE_FLAGS]
-    lines += ['rclone copyto public.gpg "r2:${R2_BUCKET}/public.gpg"',
-              f'rclone copyto {install_script} "r2:${{R2_BUCKET}}/{install_r2_dest}"']
+                  f'bash .github/scripts/repo-store.sh up local-repo/ {secondary_r2_path}']
     return '\n'.join(lines) + '\n'
 
 

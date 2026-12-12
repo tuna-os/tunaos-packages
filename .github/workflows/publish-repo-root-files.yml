@@ -1,0 +1,77 @@
+name: Publish the repo.tunaos.org root files to GHCR
+
+# public.gpg and install.sh sit at the root of repo.tunaos.org. Every client
+# fetches public.gpg to check signatures, so its GHCR copy must be the exact
+# bytes in this repository. This workflow pushes both files as one artifact,
+# ghcr.io/tuna-os/tunaos-repo/root:current, which workers/wrangler.toml's
+# GHCR_ROUTES can then serve key by key ("public.gpg", "install.sh").
+#
+# Before a key is routed, the step below also requires that the bytes the
+# site serves today (from R2) equal the committed file, so the route changes
+# where the file comes from and never what it is.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - public.gpg
+      - contrib/install.sh
+      - .github/workflows/publish-repo-root-files.yml
+  workflow_dispatch:
+
+concurrency:
+  group: publish-rpms
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/install-oras
+      - uses: sigstore/cosign-installer@v4.1.4
+      - name: Stage the root files
+        run: |
+          set -euo pipefail
+          mkdir -p root
+          cp public.gpg root/public.gpg
+          cp contrib/install.sh root/install.sh
+      - name: A file still served from R2 must match the commit
+        run: |
+          set -euo pipefail
+          for name in public.gpg install.sh; do
+            if [ -n "$(python3 scripts/ghcr_repo_mirror.py route --prefix "$name")" ]; then
+              continue
+            fi
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://repo.tunaos.org/${name}" --output "served-${name}"
+            if ! cmp -s "served-${name}" "root/${name}"; then
+              echo "::error::repo.tunaos.org/${name} differs from the committed file; routing it would change what clients get"
+              exit 1
+            fi
+          done
+      - name: Push, sign and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repository="${GITHUB_REPOSITORY_OWNER,,}/tunaos-repo/root"
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$GH_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          digest=$(python3 scripts/ghcr_repo_mirror.py push --tree root \
+            --repository "$repository" --tag current)
+          cosign sign --yes "ghcr.io/${repository}@${digest}"
+          python3 scripts/ghcr_repo_mirror.py verify --tree root \
+            --repository "$repository" --digest "$digest"
+          echo "### repo.tunaos.org root files: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"

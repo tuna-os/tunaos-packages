@@ -226,14 +226,22 @@ export function parseGhcrRoutes(raw) {
   const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
   const routes = [];
   for (const [prefix, ref] of Object.entries(parsed)) {
-    if (!prefix.endsWith("/") || prefix.startsWith("/")) {
+    // A key that ends in / is a folder. A file name with an extension and no
+    // / is one file at the bucket root, such as public.gpg; its artifact
+    // holds a layer of that name. Nothing else is accepted, so a folder
+    // written without its / ("repo") is refused, not served as a file.
+    const file = /^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+$/.test(prefix);
+    if (!file && (!prefix.endsWith("/") || prefix.startsWith("/"))) {
       throw new Error(`GHCR_ROUTES prefix must end with / and not start with /: ${prefix}`);
+    }
+    if (prefix === "") {
+      throw new Error("GHCR_ROUTES key must not be empty");
     }
     const match = /^([a-z0-9][a-z0-9._\/-]*):([A-Za-z0-9_][A-Za-z0-9._-]{0,127})$/.exec(String(ref));
     if (!match) {
       throw new Error(`GHCR_ROUTES reference must be <repository>:<tag>: ${ref}`);
     }
-    routes.push({ prefix, repository: match[1], tag: match[2] });
+    routes.push({ prefix, file, repository: match[1], tag: match[2] });
   }
   routes.sort((a, b) => b.prefix.length - a.prefix.length);
   return routes;
@@ -241,7 +249,10 @@ export function parseGhcrRoutes(raw) {
 
 function findGhcrRoute(env, key) {
   for (const route of parseGhcrRoutes(env.GHCR_ROUTES)) {
-    if (key.startsWith(route.prefix)) {
+    if (route.file ? key === route.prefix : key.startsWith(route.prefix)) {
+      if (route.file) {
+        return { ...route, path: key };
+      }
       return { ...route, path: key.slice(route.prefix.length) };
     }
   }
