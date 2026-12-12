@@ -361,3 +361,10 @@ Move one prefix at a time:
 
 Rollback for one prefix: remove its key from `GHCR_ROUTES`. R2 still holds
 the copy from step 2 until step 5.
+
+The build-chain and Tideforge publishers ask `GHCR_ROUTES` in their own
+steps. The hummingbird publisher in `build-chain-fanout.yml` reads and writes
+its prefix through `.github/scripts/repo-store.sh`, which asks the same file
+as the Worker. For a routed prefix the script pulls from GHCR, then pushes,
+signs and verifies there. For any other prefix it still runs `rclone sync`
+against R2.

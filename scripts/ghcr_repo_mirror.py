@@ -9,7 +9,8 @@ manifest allows.
 
   push    upload the tree under <repository>:<tag>, print the index digest
   verify  check that <repository>@<digest> holds exactly the tree's files
-  pull    download <repository>:<tag> into an empty folder and verify it
+  pull    download <repository>:<tag> into an empty folder and verify it,
+          then drop the files an --exclude pattern names
   route   print the <repository>:<tag> that GHCR_ROUTES gives a prefix, or
           nothing when that prefix is still served from R2
   served  download every file of <repository>:<tag> from <base-url>/<prefix>
@@ -18,6 +19,7 @@ manifest allows.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import subprocess
@@ -119,7 +121,8 @@ def resolve_or_none(repository: str, tag: str) -> str | None:
     raise SystemExit(f"cannot resolve ghcr.io/{repository}:{tag}")
 
 
-def pull(destination: Path, repository: str, tag: str) -> str:
+def pull(destination: Path, repository: str, tag: str,
+         excludes: tuple[str, ...] = ()) -> str:
     """Download every part of <repository>:<tag> into an empty folder."""
     destination.mkdir(parents=True, exist_ok=True)
     if any(destination.iterdir()):
@@ -135,7 +138,28 @@ def pull(destination: Path, repository: str, tag: str) -> str:
     for ref in [m["digest"] for m in top.get("manifests", [])] or [digest]:
         run("oras", "pull", "--output", str(destination), f"ghcr.io/{repository}@{ref}")
     verify(destination, repository, digest)
+    drop_excluded(destination, excludes)
     return digest
+
+
+def excluded(rel: str, patterns: tuple[str, ...]) -> bool:
+    """rclone's --exclude reading: a pattern with no slash names a file at any
+    depth; one with a slash is matched against the whole path."""
+    name = rel.rsplit("/", 1)[-1]
+    return any(fnmatch.fnmatchcase(rel if "/" in pat else name, pat) for pat in patterns)
+
+
+def drop_excluded(root: Path, patterns: tuple[str, ...]) -> None:
+    """Remove pulled files the caller's sync-down never asked for, as the R2
+    sync-down's --exclude never fetched them: the publisher regenerates them."""
+    if not patterns:
+        return
+    for path in sorted(root.rglob("*"), reverse=True):
+        rel = path.relative_to(root).as_posix()
+        if (path.is_file() or path.is_symlink()) and excluded(rel, patterns):
+            path.unlink()
+        elif path.is_dir() and not path.is_symlink() and not any(path.iterdir()):
+            path.rmdir()
 
 
 WRANGLER = Path(__file__).resolve().parents[1] / "workers" / "wrangler.toml"
@@ -189,6 +213,7 @@ def main() -> None:
     pl.add_argument("--destination", type=Path, required=True)
     pl.add_argument("--repository", required=True)
     pl.add_argument("--tag", required=True)
+    pl.add_argument("--exclude", action="append", default=[])
     r = sub.add_parser("route")
     r.add_argument("--prefix", required=True)
     sv = sub.add_parser("served")
@@ -202,7 +227,7 @@ def main() -> None:
     elif args.command == "verify":
         verify(args.tree, args.repository, args.digest)
     elif args.command == "pull":
-        print(pull(args.destination, args.repository, args.tag))
+        print(pull(args.destination, args.repository, args.tag, tuple(args.exclude)))
     elif args.command == "served":
         served(args.base_url, args.prefix, args.repository, args.tag)
     else:
