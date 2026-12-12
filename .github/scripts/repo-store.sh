@@ -7,10 +7,9 @@
 # decide where they read and write: the publisher and repo.tunaos.org always
 # agree on one origin.
 #
-# A prefix with no route fails closed. Publishers no longer write to the R2
-# bucket at all; add the route in workers/wrangler.toml before publishing a
-# new prefix (and copy any existing R2 tree first with
-# mirror-r2-prefix-to-ghcr.yml).
+# A prefix with no route fails closed: there is no R2 bucket behind the site
+# any more. Add the route in workers/wrangler.toml before publishing a new
+# prefix; its first publish starts the artifact.
 #
 #   repo-store.sh down PREFIX DIR [--exclude GLOB]...
 #       Fill DIR with what is published under PREFIX. Exit 3 means nothing is

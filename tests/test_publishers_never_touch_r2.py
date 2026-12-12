@@ -6,16 +6,13 @@ bucket: .github/scripts/repo-store.sh fails closed on a prefix with no route
 instead of falling back to rclone, and no workflow configures an rclone remote,
 installs rclone or carries the R2 credentials any more.
 
-Two workflows are deliberately left out:
-
-* mirror-r2-prefix-to-ghcr.yml is the read-only copy tool that moves a prefix
-  from the bucket into GHCR. It is useful while the bucket still exists.
-* deploy-worker.yml deploys the Worker with the Cloudflare account id; it is
-  not a publisher and moves no packages.
+deploy-worker.yml is left out: it deploys the Worker with the Cloudflare
+account id; it is not a publisher and moves no packages. The Worker itself has
+no R2 binding either: every path is served from GHCR or not at all.
 
 Falsification: put an rclone fallback back into repo-store.sh, or an
-`[r2]` remote, an R2 secret or `rclone sync ... r2:` into any publisher, and a
-test here fails.
+`[r2]` remote, an R2 secret or `rclone sync ... r2:` into any workflow, or an
+r2_buckets binding back into workers/wrangler.toml, and a test here fails.
 """
 from __future__ import annotations
 
@@ -28,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 STORE = ROOT / ".github" / "scripts" / "repo-store.sh"
 
-NOT_PUBLISHERS = {"mirror-r2-prefix-to-ghcr.yml", "deploy-worker.yml"}
+NOT_PUBLISHERS = {"deploy-worker.yml"}
 
 # The publishers this change took off R2. Named so a rename cannot quietly
 # shrink the scan below.
@@ -94,3 +91,15 @@ def test_repo_store_has_no_rclone_path():
     # An unrouted prefix is an error, and not exit 3 ("nothing published
     # yet"), which callers would carry on from with an empty tree.
     assert "is not in GHCR_ROUTES" in code
+
+
+def test_the_worker_has_no_r2_bucket():
+    """repo.tunaos.org serves every path from GHCR or answers 404: no
+    r2_buckets binding, and no code path that reads one."""
+    import tomllib
+    wrangler = tomllib.loads((ROOT / "workers" / "wrangler.toml").read_text(encoding="utf-8"))
+    assert "r2_buckets" not in wrangler
+    for name, env in wrangler.get("env", {}).items():
+        assert "r2_buckets" not in env, f"env.{name} still binds an R2 bucket"
+    proxy = (ROOT / "workers" / "repo-proxy.ts").read_text(encoding="utf-8")
+    assert "R2_BUCKET" not in proxy

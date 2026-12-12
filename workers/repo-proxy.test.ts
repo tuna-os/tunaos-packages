@@ -11,19 +11,6 @@ import { env, createExecutionContext, waitOnExecutionContext } from "cloudflare:
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import worker, { clearGhcrMemo, parseGhcrRoutes } from "./repo-proxy";
 
-interface StoredObject {
-  httpEtag: string;
-  body: string;
-}
-
-function makeFakeBucket(objects: Record<string, StoredObject>) {
-  return {
-    async get(key: string) {
-      return objects[key] ?? null;
-    },
-  };
-}
-
 // Captured before any test changes it: the value wrangler.toml deploys.
 const deployedGhcrRoutes = (env as any).GHCR_ROUTES;
 
@@ -38,22 +25,56 @@ async function run(req: Request) {
   return res;
 }
 
+// The site's routing tests run against a small fake site whose folders are
+// all served from GHCR, as repo.tunaos.org is: there is no R2 bucket.
+const SITE_ROUTES: Record<string, string> = {
+  "public.gpg": "tuna-os/tunaos-repo/root:current",
+  "repo/10-stream-x86_64/": "tuna-os/tunaos-repo/repo-10-stream-x86_64:current",
+  "gnome49/10-stream-x86_64/": "tuna-os/tunaos-repo/gnome49-10-stream-x86_64:current",
+  "ubuntu/": "tuna-os/tunaos-repo/ubuntu:current",
+};
+
+const SITE_FILES: Record<string, string> = {
+  "public.gpg": "gpg-key-bytes",
+  "repo/10-stream-x86_64/repodata/repomd.xml": "<repomd/>",
+  "repo/10-stream-x86_64/some-package-1.0-1.el10.x86_64.rpm": "rpm-bytes",
+  "repo/10-stream-x86_64/some file with spaces.rpm": "rpm-bytes",
+  "gnome49/10-stream-x86_64/repodata/repomd.xml": "<repomd/>",
+  "ubuntu/dists/noble/InRelease": "apt-release",
+  "ubuntu/pool/main/f/foo/foo_1.0_amd64.deb": "deb-bytes",
+};
+
+// Publishes SITE_FILES on the fake GHCR, one artifact per route, with each
+// file as a layer titled by its path under the route.
+function serveSite() {
+  const repos: Record<string, { manifests: Record<string, unknown>; blobs: Record<string, string> }> = {};
+  let n = 0;
+  for (const [key, body] of Object.entries(SITE_FILES)) {
+    const prefix = Object.keys(SITE_ROUTES)
+      .filter((p) => (p.endsWith("/") ? key.startsWith(p) : key === p))
+      .sort((a, b) => b.length - a.length)[0];
+    const [repository, tag] = SITE_ROUTES[prefix].split(":");
+    const title = prefix.endsWith("/") ? key.slice(prefix.length) : key;
+    const digest = `sha256:${(n++).toString(16).padStart(2, "0")}`;
+    const repo = (repos[repository] ??= { manifests: { [tag]: { layers: [] } }, blobs: {} });
+    (repo.manifests[tag] as { layers: unknown[] }).layers.push(layer(title, digest, body.length));
+    repo.blobs[digest] = body;
+  }
+  return fakeGhcrRepos(repos);
+}
+
 beforeEach(() => {
-  // R2 routing tests: no prefix routed to GHCR unless a test says so.
-  (env as any).GHCR_ROUTES = "{}";
-  (env as any).R2_BUCKET = makeFakeBucket({
-    "public.gpg": { httpEtag: '"gpg"', body: "gpg-key-bytes" },
-    "repo/10-stream-x86_64/repodata/repomd.xml": { httpEtag: '"repomd"', body: "<repomd/>" },
-    "repo/10-stream-x86_64/some-package-1.0-1.el10.x86_64.rpm": { httpEtag: '"rpm"', body: "rpm-bytes" },
-    "gnome49/10-stream-x86_64/repodata/repomd.xml": { httpEtag: '"gnome49"', body: "<repomd/>" },
-    "ubuntu/dists/noble/InRelease": { httpEtag: '"inrelease"', body: "apt-release" },
-    "ubuntu/pool/main/f/foo/foo_1.0_amd64.deb": { httpEtag: '"deb"', body: "deb-bytes" },
-    "some file with spaces.rpm": { httpEtag: '"spaces"', body: "rpm-bytes" },
-  });
+  clearGhcrMemo();
+  (env as any).GHCR_ROUTES = JSON.stringify(SITE_ROUTES);
+  serveSite();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("$releasever/$basearch path rewrite", () => {
-  it("rewrites a known arch segment into the dash-joined R2 key", async () => {
+  it("rewrites a known arch segment into the dash-joined key", async () => {
     const res = await run(request("/repo/10-stream/x86_64/repodata/repomd.xml"));
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("<repomd/>");
@@ -76,13 +97,13 @@ describe("$releasever/$basearch path rewrite", () => {
     // Second segment "repodata" is not in the arch allowlist, so this must
     // be looked up under its literal path, not silently rewritten.
     const res = await run(request("/repo/10-stream-x86_64/repodata/foo"));
-    expect(res.status).toBe(404); // not in the fake bucket, but must not 200 via a wrong rewrite
+    expect(res.status).toBe(404); // not on the fake site, but must not 200 via a wrong rewrite
   });
 });
 
 describe("percent-encoded path decoding (regression for #622)", () => {
   it("decodes a percent-encoded segment before routing", async () => {
-    const res = await run(request("/some%20file%20with%20spaces.rpm"));
+    const res = await run(request("/repo/10-stream-x86_64/some%20file%20with%20spaces.rpm"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("application/x-rpm");
   });
@@ -92,7 +113,7 @@ describe("percent-encoded path decoding (regression for #622)", () => {
     // path separator when matching the /repo/<ver>/<arch>/ rewrite regex.
     const res = await run(request("/repo/10-stream/x86_64/repodata%2Frepomd.xml"));
     // The decoded key becomes ".../repodata/repomd.xml" (arch rewrite still
-    // applies), which is present in the fake bucket.
+    // applies), which is present on the fake site.
     expect(res.status).toBe(200);
   });
 
@@ -156,7 +177,7 @@ describe("security and CORS headers", () => {
     expect(res.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
   });
 
-  it("answers an OPTIONS preflight without hitting R2", async () => {
+  it("answers an OPTIONS preflight without fetching anything", async () => {
     const res = await run(request("/repo/10-stream-x86_64/repodata/repomd.xml", { method: "OPTIONS" }));
     expect(res.status).toBe(200);
     expect(res.headers.get("Access-Control-Allow-Methods")).toContain("GET");
@@ -164,40 +185,59 @@ describe("security and CORS headers", () => {
 });
 
 describe("missing objects", () => {
-  it("returns 404 for a key not present in the bucket", async () => {
+  it("returns 404 for a file the routed artifact lacks", async () => {
     const res = await run(request("/repo/10-stream-x86_64/repodata/does-not-exist.xml"));
     expect(res.status).toBe(404);
+  });
+
+  it("returns 404 for a path under no route, without fetching anything", async () => {
+    // The site has no R2 bucket: a folder nobody routed is not found.
+    clearGhcrMemo();
+    const calls = fakeGhcrRepos({});
+    const res = await run(request("/asahi/some-old-file.img"));
+    expect(res.status).toBe(404);
+    expect(calls).toEqual([]);
   });
 });
 
 // A fake ghcr.io: an anonymous token endpoint, manifests by tag or digest,
-// and blobs by digest. Each test sees only the files it publishes here.
-function fakeGhcr(repository: string, manifests: Record<string, unknown>, blobs: Record<string, string>) {
+// and blobs by digest, for each repository given. Each test sees only the
+// files it publishes here.
+type FakeRepo = { manifests: Record<string, unknown>; blobs: Record<string, string> };
+
+function fakeGhcrRepos(repos: Record<string, FakeRepo>) {
   const calls: string[] = [];
   const fetchStub = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     calls.push(url.pathname);
     if (url.pathname === "/token") {
-      expect(url.searchParams.get("scope")).toBe(`repository:${repository}:pull`);
+      const scope = /^repository:(.+):pull$/.exec(url.searchParams.get("scope") ?? "");
+      expect(scope && scope[1] in repos).toBe(true);
       return Response.json({ token: "anon" });
     }
     const auth = new Headers(init?.headers).get("Authorization");
     if (auth !== "Bearer anon") {
       return new Response("unauthorized", { status: 401 });
     }
-    const prefix = `/v2/${repository}/`;
-    if (url.pathname.startsWith(`${prefix}manifests/`)) {
-      const ref = url.pathname.slice(`${prefix}manifests/`.length);
-      return ref in manifests ? Response.json(manifests[ref]) : new Response("no", { status: 404 });
-    }
-    if (url.pathname.startsWith(`${prefix}blobs/`)) {
-      const digest = url.pathname.slice(`${prefix}blobs/`.length);
-      return digest in blobs ? new Response(blobs[digest]) : new Response("no", { status: 404 });
+    for (const [repository, { manifests, blobs }] of Object.entries(repos)) {
+      const prefix = `/v2/${repository}/`;
+      if (url.pathname.startsWith(`${prefix}manifests/`)) {
+        const ref = url.pathname.slice(`${prefix}manifests/`.length);
+        return ref in manifests ? Response.json(manifests[ref]) : new Response("no", { status: 404 });
+      }
+      if (url.pathname.startsWith(`${prefix}blobs/`)) {
+        const digest = url.pathname.slice(`${prefix}blobs/`.length);
+        return digest in blobs ? new Response(blobs[digest]) : new Response("no", { status: 404 });
+      }
     }
     return new Response("unexpected", { status: 500 });
   });
   vi.stubGlobal("fetch", fetchStub);
   return calls;
+}
+
+function fakeGhcr(repository: string, manifests: Record<string, unknown>, blobs: Record<string, string>) {
+  return fakeGhcrRepos({ [repository]: { manifests, blobs } });
 }
 
 function layer(title: string, digest: string, size: number) {
@@ -226,8 +266,7 @@ describe("GHCR-backed prefixes (GHCR_ROUTES)", () => {
 
   it("routes only to tunaos-repo artifacts that the copy workflow made", () => {
     // wrangler.toml is the deployed value: each entry moves live traffic, and
-    // each must name the artifact that mirror-r2-prefix-to-ghcr.yml pushed
-    // and verified for that exact prefix.
+    // each must name the tunaos-repo artifact made for that exact prefix.
     for (const route of parseGhcrRoutes(deployedGhcrRoutes)) {
       // Root files share one artifact, which publish-repo-root-files.yml pushes.
       const name = route.file
@@ -246,9 +285,9 @@ describe("GHCR-backed prefixes (GHCR_ROUTES)", () => {
     const res = await run(request("/public.gpg"));
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("key");
-    // install.sh has no route of its own, so it still comes from R2.
-    const r2 = await run(request("/install.sh"));
-    expect(await r2.text()).not.toBe("sh");
+    // install.sh has no route of its own, so it is not served at all.
+    const other = await run(request("/install.sh"));
+    expect(other.status).toBe(404);
   });
 
   it("refuses a key that is neither a root file nor a folder", () => {
@@ -283,37 +322,28 @@ describe("GHCR-backed prefixes (GHCR_ROUTES)", () => {
     expect(await res.text()).toBe("rpm");
   });
 
-  it("returns 404 for a file the artifact lacks, and never falls back to R2", async () => {
-    (env as any).R2_BUCKET = makeFakeBucket({
-      "repo/gnome50-el10-x86_64/stale-only-in-r2.rpm": { httpEtag: '"stale"', body: "stale" },
-    });
+  it("returns 404 for a file the artifact lacks", async () => {
     fakeGhcr(repo, { current: { layers: [layer("repodata/repomd.xml", "sha256:aa", 9)] } }, { "sha256:aa": "<repomd/>" });
-    const res = await run(request("/repo/gnome50-el10-x86_64/stale-only-in-r2.rpm"));
+    const res = await run(request("/repo/gnome50-el10-x86_64/stale.rpm"));
     expect(res.status).toBe(404);
   });
 
-  it("returns 404, not R2 content, before the prefix's first publish", async () => {
-    (env as any).R2_BUCKET = makeFakeBucket({
-      "repo/gnome50-el10-x86_64/repodata/repomd.xml": { httpEtag: '"stale"', body: "stale" },
-    });
+  it("returns 404 before the prefix's first publish", async () => {
     fakeGhcr(repo, {}, {});
     const res = await run(request("/repo/gnome50-el10-x86_64/repodata/repomd.xml"));
     expect(res.status).toBe(404);
   });
 
-  it("returns 500, not R2 content, when GHCR fails", async () => {
-    (env as any).R2_BUCKET = makeFakeBucket({
-      "repo/gnome50-el10-x86_64/repodata/repomd.xml": { httpEtag: '"stale"', body: "stale" },
-    });
+  it("returns 500 when GHCR fails", async () => {
     fakeGhcr(repo, { current: { layers: [layer("repodata/repomd.xml", "sha256:gone", 9)] } }, {});
     const res = await run(request("/repo/gnome50-el10-x86_64/repodata/repomd.xml"));
     expect(res.status).toBe(500);
   });
 
-  it("still serves unrouted prefixes from R2", async () => {
+  it("does not serve a prefix outside GHCR_ROUTES", async () => {
     const calls = fakeGhcr(repo, {}, {});
     const res = await run(request("/gnome49/10-stream-x86_64/repodata/repomd.xml"));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(404);
     expect(calls).toEqual([]);
   });
 

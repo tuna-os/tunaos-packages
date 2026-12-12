@@ -6,7 +6,7 @@
  * - Request logging
  * - Version-aware path routing
  * - GPG key serving
- * - R2 or GHCR backing per path prefix (GHCR_ROUTES)
+ * - GHCR backing per path prefix (GHCR_ROUTES); a path with no route is a 404
  */
 
 const ALLOWED_ORIGINS = ["*"];
@@ -118,10 +118,10 @@ function decodePathname(path) {
   try {
     // Decode one URL segment at a time so an encoded slash cannot change the
     // releasever/basearch route before transformPath runs. It is still part of
-    // the final R2 key, where `%2F` and `/` identify the same object path.
+    // the final object key, where `%2F` and `/` identify the same object path.
     return path.split("/").map((segment) => decodeURIComponent(segment)).join("/");
   } catch {
-    // A malformed escape is a client error, not an R2 miss or worker failure.
+    // A malformed escape is a client error, not a missing file or worker failure.
     return null;
   }
 }
@@ -194,23 +194,15 @@ async function serveObject(env, path, options = {}) {
   }
 }
 
-// Returns { body, httpEtag, size? } or null. A key under a prefix listed in
-// GHCR_ROUTES comes from that GHCR artifact and never from R2, so a moved
-// repository cannot fall back to stale R2 objects. Every other key still
-// comes from the R2 binding.
+// Returns { body, httpEtag, size? } or null. Every key comes from the GHCR
+// artifact its prefix is routed to in GHCR_ROUTES. The site has no R2 bucket
+// any more, so a key under no route is simply not found.
 async function getObject(env, key) {
   const route = findGhcrRoute(env, key);
   if (route) {
     return getFromGhcr(route);
   }
-  if (!env.R2_BUCKET) {
-    return null;
-  }
-  const object = await env.R2_BUCKET.get(key);
-  if (!object) {
-    return null;
-  }
-  return { body: object.body, httpEtag: object.httpEtag };
+  return null;
 }
 
 // GHCR_ROUTES is a JSON object that maps a key prefix ending in "/" to a
@@ -324,7 +316,7 @@ async function ghcrManifest(repository, reference, { missingOk = false } = {}) {
 async function ghcrFileMap(repository, tag) {
   return remember(`files:${repository}:${tag}`, MANIFEST_TTL_MS, async () => {
     // A routed prefix whose first publish has not happened yet serves
-    // nothing (404), like an empty R2 folder; it never falls back to R2.
+    // nothing (404), like an empty folder.
     const top = await ghcrManifest(repository, tag, { missingOk: true });
     if (top === null) {
       return new Map();
