@@ -839,7 +839,7 @@ jobs:
     # Pinned: the ORAS lane's signing and native verification were written
     # against rpm 4.18; ubuntu-latest moved to 26.04 / rpm 6.0.1 under it
     # (run 47061767077). Move deliberately, with a proof run.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 180
     permissions:
       contents: read
@@ -939,7 +939,7 @@ jobs:
     # Pinned: the ORAS lane's signing and native verification were written
     # against rpm 4.18; ubuntu-latest moved to 26.04 / rpm 6.0.1 under it
     # (run 47061767077). Move deliberately, with a proof run.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 180
     permissions:
       contents: read
