@@ -12,7 +12,11 @@ bucket_name = "bluefin"
 [vars]
 GHCR_ROUTES = '''
 {
-  "gnome49/10-stream-x86_64/": "tuna-os/tunaos-repo/gnome49-10-stream-x86_64:current"
+  "gnome49/10-stream-x86_64/": "tuna-os/tunaos-repo/gnome49-10-stream-x86_64:current",
+  "repo/10-stream-x86_64/": "tuna-os/tunaos-repo/repo-10-stream-x86_64:current",
+  "repo/10-x86_64/": "tuna-os/tunaos-repo/repo-10-x86_64:current",
+  "gnome50/10-stream-x86_64/": "tuna-os/tunaos-repo/gnome50-10-stream-x86_64:current",
+  "fprintd/10-stream-aarch64/": "tuna-os/tunaos-repo/fprintd-10-stream-aarch64:current"
 }
 '''
 
