@@ -127,6 +127,12 @@ jobs:
   publish:
     needs: [plan, build]
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      # packages: write to pull/push a GHCR-routed prefix; id-token: write
+      # for cosign's keyless signature over the pushed digest.
+      packages: write
+      id-token: write
     runs-on: ubuntu-latest
     strategy:
       # Serial: the arches talk to the same bucket and rclone config.
@@ -136,6 +142,23 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      # docs/R2-GHCR-MIGRATION.md: once workers/wrangler.toml routes this
+      # prefix to a GHCR artifact, that artifact is the repository. Read it
+      # and write it there, never R2, so the publisher and repo.tunaos.org
+      # always agree on one origin. Unrouted prefixes keep the R2 path.
+      - name: Find where this prefix is served
+        id: where
+        env:
+          MATRIX_SRC: ${{ matrix.src }}
+          OVERLAY_SRC: ${{ needs.plan.outputs.overlay_src }}
+        run: |
+          set -euo pipefail
+          ghcr=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_SRC")
+          echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
+          echo "${MATRIX_SRC}/ is served from ${ghcr:-R2}"
+          ghcr_overlay=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$OVERLAY_SRC")
+          echo "ghcr_overlay=${ghcr_overlay}" >> "$GITHUB_OUTPUT"
+          echo "${OVERLAY_SRC}/ (overlay) is served from ${ghcr_overlay:-R2}"
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
@@ -164,7 +187,12 @@ jobs:
           secret_access_key = ${R2_SECRET_ACCESS_KEY}
           endpoint = ${R2_ENDPOINT}
           EOF
+      - uses: $/.github/actions/install-oras
+        if: steps.where.outputs.ghcr != '' || steps.where.outputs.ghcr_overlay != ''
+      - uses: sigstore/cosign-installer@v4.1.4
+        if: steps.where.outputs.ghcr != '' || steps.where.outputs.ghcr_overlay != ''
       - name: Sync down the existing binhost
+        if: steps.where.outputs.ghcr == ''
         run: |
           set -euo pipefail
           mkdir -p repo
@@ -188,6 +216,23 @@ jobs:
           if [ -f repo/Packages ]; then cp repo/Packages old/Packages; fi
         env:
           MATRIX_SRC: ${{ matrix.src }}
+      # Fail closed: a routed prefix with no artifact stops the job here,
+      # before anything could publish a tree that lost its old packages.
+      - name: Pull the existing binhost from GHCR
+        if: steps.where.outputs.ghcr != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr }}
+        run: |
+          set -euo pipefail
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          python3 scripts/ghcr_repo_mirror.py pull --destination repo \
+            --repository "${GHCR_REF%:*}" --tag "${GHCR_REF##*:}"
+          # The SERVED index, kept as the before-state for the regression
+          # gate below, exactly as the R2 sync-down keeps it.
+          mkdir -p old
+          if [ -f repo/Packages ]; then cp repo/Packages old/Packages; fi
+          echo "pulled $(find repo -name '*.gpkg.tar' | wc -l) package(s) from ghcr.io/${GHCR_REF}"
       - uses: actions/download-artifact@v8.0.2
         with:
           pattern: publish-gentoo-${{ matrix.arch }}-*
@@ -246,13 +291,54 @@ jobs:
           python3 scripts/check-index-regression.py --format gpkg \
             --old old/Packages --new repo/Packages
       - name: Sync up
+        if: steps.where.outputs.ghcr == ''
         run: |
           set -euo pipefail
           rclone sync repo/ "r2:${R2_BUCKET}/${MATRIX_SRC}/"
-          rclone sync overlay-out/ "r2:${R2_BUCKET}/${NEEDS_PLAN_OUTPUTS_OVERLAY_SRC}/"
         env:
           MATRIX_SRC: ${{ matrix.src }}
+      - name: Push the binhost to GHCR
+        if: steps.where.outputs.ghcr != ''
+        env:
+          COSIGN_YES: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr }}
+        run: |
+          set -euo pipefail
+          repository="${GHCR_REF%:*}"
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          echo "${GITHUB_TOKEN}" | cosign login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          digest=$(python3 scripts/ghcr_repo_mirror.py push --tree repo \
+            --repository "$repository" --tag "${GHCR_REF##*:}")
+          cosign sign "ghcr.io/${repository}@${digest}"
+          python3 scripts/ghcr_repo_mirror.py verify --tree repo \
+            --repository "$repository" --digest "$digest"
+          echo "### repo.tunaos.org origin updated: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"
+      # The overlay routes independently of the binhost prefix.
+      - name: Sync up the overlay
+        if: steps.where.outputs.ghcr_overlay == ''
+        run: |
+          set -euo pipefail
+          rclone sync overlay-out/ "r2:${R2_BUCKET}/${NEEDS_PLAN_OUTPUTS_OVERLAY_SRC}/"
+        env:
           NEEDS_PLAN_OUTPUTS_OVERLAY_SRC: ${{ needs.plan.outputs.overlay_src }}
+      - name: Push the overlay to GHCR
+        if: steps.where.outputs.ghcr_overlay != ''
+        env:
+          COSIGN_YES: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr_overlay }}
+        run: |
+          set -euo pipefail
+          repository="${GHCR_REF%:*}"
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          echo "${GITHUB_TOKEN}" | cosign login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          digest=$(python3 scripts/ghcr_repo_mirror.py push --tree overlay-out \
+            --repository "$repository" --tag "${GHCR_REF##*:}")
+          cosign sign "ghcr.io/${repository}@${digest}"
+          python3 scripts/ghcr_repo_mirror.py verify --tree overlay-out \
+            --repository "$repository" --digest "$digest"
+          echo "### repo.tunaos.org origin updated: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"
 
   # The anti-#179 job: a pristine stage3 with only the SERVED binhost and key
   # added installs the wave as guppy would, requiring signatures, then syncs

@@ -121,6 +121,12 @@ jobs:
   publish:
     needs: [plan, build]
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      # packages: write to pull/push a GHCR-routed prefix; id-token: write
+      # for cosign's keyless signature over the pushed digest.
+      packages: write
+      id-token: write
     runs-on: ${{ matrix.runner }}
     strategy:
       # Serial: the arches talk to the same bucket and rclone config.
@@ -130,6 +136,19 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      # docs/R2-GHCR-MIGRATION.md: once workers/wrangler.toml routes this
+      # prefix to a GHCR artifact, that artifact is the repository. Read it
+      # and write it there, never R2, so the publisher and repo.tunaos.org
+      # always agree on one origin. Unrouted prefixes keep the R2 path.
+      - name: Find where this prefix is served
+        id: where
+        env:
+          MATRIX_SRC: ${{ matrix.src }}
+        run: |
+          set -euo pipefail
+          ghcr=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_SRC")
+          echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
+          echo "${MATRIX_SRC}/ is served from ${ghcr:-R2}"
       - name: Install tooling
         # Only rclone on the host. repo-add ships in Arch's `pacman` package
         # and does NOT exist on ubuntu-latest, so indexing happens inside the
@@ -156,7 +175,12 @@ jobs:
           secret_access_key = ${R2_SECRET_ACCESS_KEY}
           endpoint = ${R2_ENDPOINT}
           EOF
+      - uses: $/.github/actions/install-oras
+        if: steps.where.outputs.ghcr != ''
+      - uses: sigstore/cosign-installer@v4.1.4
+        if: steps.where.outputs.ghcr != ''
       - name: Sync down the existing repository
+        if: steps.where.outputs.ghcr == ''
         env:
           MATRIX_SRC: ${{ matrix.src }}
           MATRIX_REPO_NAME: ${{ matrix.repo_name }}
@@ -196,6 +220,26 @@ jobs:
           rclone copyto \
             "r2:${R2_BUCKET}/${MATRIX_SRC}/${MATRIX_REPO_NAME}.db" \
             "old/${MATRIX_REPO_NAME}.db" || true
+      # Fail closed: a routed prefix with no artifact stops the job here,
+      # before anything could publish a tree that lost its old packages.
+      - name: Pull the existing repository from GHCR
+        if: steps.where.outputs.ghcr != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr }}
+          MATRIX_REPO_NAME: ${{ matrix.repo_name }}
+        run: |
+          set -euo pipefail
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          python3 scripts/ghcr_repo_mirror.py pull --destination repo \
+            --repository "${GHCR_REF%:*}" --tag "${GHCR_REF##*:}"
+          # Same before-state the R2 sync-down keeps for the regression
+          # gate, then drop the db/files indexes it excludes: the indexing
+          # step regenerates them from the full package set.
+          mkdir -p old
+          if [ -f "repo/${MATRIX_REPO_NAME}.db" ]; then cp "repo/${MATRIX_REPO_NAME}.db" "old/${MATRIX_REPO_NAME}.db"; fi
+          rm -f repo/*.db* repo/*.files*
+          echo "pulled $(find repo -name '*.pkg.tar.*' | wc -l) package(s) from ghcr.io/${GHCR_REF}"
       - uses: actions/download-artifact@v8.0.2
         with:
           pattern: publish-arch-${{ matrix.arch }}-*
@@ -234,11 +278,29 @@ jobs:
             --old "old/${MATRIX_REPO_NAME}.db" \
             --new "repo/${MATRIX_REPO_NAME}.db"
       - name: Sync up
+        if: steps.where.outputs.ghcr == ''
         env:
           MATRIX_SRC: ${{ matrix.src }}
         run: |
           set -euo pipefail
           rclone sync repo/ "r2:${R2_BUCKET}/${MATRIX_SRC}/"
+      - name: Push the repository to GHCR
+        if: steps.where.outputs.ghcr != ''
+        env:
+          COSIGN_YES: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+          GHCR_REF: ${{ steps.where.outputs.ghcr }}
+        run: |
+          set -euo pipefail
+          repository="${GHCR_REF%:*}"
+          echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          echo "${GITHUB_TOKEN}" | cosign login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          digest=$(python3 scripts/ghcr_repo_mirror.py push --tree repo \
+            --repository "$repository" --tag "${GHCR_REF##*:}")
+          cosign sign "ghcr.io/${repository}@${digest}"
+          python3 scripts/ghcr_repo_mirror.py verify --tree repo \
+            --repository "$repository" --digest "$digest"
+          echo "### repo.tunaos.org origin updated: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"
 
   # The anti-#179 job: install every published package from the SERVED URL on a
   # clean Arch container, so a repository that was never actually published
