@@ -109,3 +109,28 @@ def test_a_routed_prefix_never_reaches_rclone(tmp_path):
     assert "rclone" not in calls
     assert f"oras resolve ghcr.io/{deployed[prefix + '/']}" in calls
     assert result.returncode != 0  # the stub oras fails, and that stops the job
+
+
+def test_a_root_file_is_its_own_key(tmp_path):
+    wrangler = tmp_path / "wrangler.toml"
+    wrangler.write_text("[vars]\nGHCR_ROUTES = '''{\"public.gpg\": \"tuna-os/tunaos-repo/root:current\","
+                        " \"rpm/el10/aarch64/\": \"tuna-os/tunaos-repo/rpm-el10-aarch64:current\"}'''\n")
+    assert mirror.route("public.gpg", wrangler) == "tuna-os/tunaos-repo/root:current"
+    assert mirror.route("install.sh", wrangler) == ""
+    assert mirror.route("rpm/el10/aarch64", wrangler) == "tuna-os/tunaos-repo/rpm-el10-aarch64:current"
+    assert mirror.route("rpm/el10/aarch64/", wrangler) == "tuna-os/tunaos-repo/rpm-el10-aarch64:current"
+
+
+def test_no_legacy_build_uploads_the_root_files_to_r2():
+    # publish-repo-root-files.yml owns public.gpg and install.sh now.
+    for name in ("build.yml", "build-distributed.yml"):
+        text = (ROOT / ".github/workflows" / name).read_text()
+        assert "r2:${R2_BUCKET}/public.gpg" not in text
+        assert "repo-store.sh up" in text
+
+
+def test_the_root_files_are_checked_against_what_is_served_before_a_push():
+    text = (ROOT / ".github/workflows/publish-repo-root-files.yml").read_text()
+    check = text.index("A file still served from R2 must match the commit")
+    assert check < text.index("Push, sign and verify")
+    assert "cmp -s" in text and "https://repo.tunaos.org/${name}" in text

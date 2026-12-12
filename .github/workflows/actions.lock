@@ -34,6 +34,7 @@ workflows:
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
         - 'crazy-max/ghaction-import-gpg@v7.0.0'
+        - 'sigstore/cosign-installer@v4.1.4'
     '.github/workflows/build-mock-runner.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/build.yml':
@@ -41,6 +42,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'crazy-max/ghaction-import-gpg@v7.0.0'
+        - 'sigstore/cosign-installer@v4.1.4'
     '.github/workflows/bump-stable-package-sources.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
@@ -116,6 +118,9 @@ workflows:
         - 'actions/setup-python@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'crazy-max/ghaction-import-gpg@v7.0.0'
+        - 'sigstore/cosign-installer@v4.1.4'
+    '.github/workflows/publish-repo-root-files.yml':
+        - 'actions/checkout@v7.0.1'
         - 'sigstore/cosign-installer@v4.1.4'
     '.github/workflows/publish-tideforge-arch.yml':
         - 'actions/cache@v6.1.0'

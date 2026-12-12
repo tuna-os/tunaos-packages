@@ -34,6 +34,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # repo-store.sh writes a GHCR-routed prefix: packages: write for the
+      # push, id-token: write for cosign's keyless signature.
+      packages: write
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -105,15 +109,27 @@ jobs:
         run: |
           podman pull "${MOCK_IMAGE}"
 
-      - name: Seed local repo from R2
+      # A prefix routed in workers/wrangler.toml lives in GHCR; repo-store.sh
+      # reads and writes it with oras and signs it with cosign.
+      - uses: $/.github/actions/install-oras
+      - uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Seed local repo from the published repo
         run: |
           mkdir -p "${LOCAL_REPO}"
-          echo "Downloading existing repo from R2 (10-stream-x86_64)..."
+          echo "Downloading the published repo (10-stream-x86_64)..."
           # No `|| true`: the upload below is `rclone sync`, which deletes
           # every published object missing from LOCAL_REPO. A failed seed
           # must stop the job, not publish a partial tree. See #627.
-          rclone sync "r2:${R2_BUCKET}/repo/10-stream-x86_64/" "${LOCAL_REPO}/" \
-            --exclude "repodata/**"
+          rc=0
+          bash .github/scripts/repo-store.sh down repo/10-stream-x86_64 "${LOCAL_REPO}/" \
+            --exclude "repodata/**" || rc=$?
+          if [ "$rc" -eq 3 ]; then
+            echo "::warning::repo/10-stream-x86_64 is not published yet; starting from an empty repo"
+          elif [ "$rc" -ne 0 ]; then
+            echo "::error::seed from repo/10-stream-x86_64 failed (rc=$rc); refusing to continue"
+            exit "$rc"
+          fi
           echo "Initializing local repo metadata..."
           createrepo_c "${LOCAL_REPO}"
 
@@ -159,18 +175,18 @@ jobs:
             exit 1
           fi
 
-      - name: Upload to R2
+      # public.gpg and install.sh are published by
+      # publish-repo-root-files.yml whenever they change.
+      - name: Publish the repository
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           echo "Uploading to 10-stream-x86_64 (CentOS Stream 10)..."
-          rclone sync "${LOCAL_REPO}/" "r2:${R2_BUCKET}/repo/10-stream-x86_64/"
+          bash .github/scripts/repo-store.sh up "${LOCAL_REPO}/" repo/10-stream-x86_64
 
           echo "Uploading to 10-x86_64 (AlmaLinux 10)..."
-          rclone sync "${LOCAL_REPO}/" "r2:${R2_BUCKET}/repo/10-x86_64/"
-
-      - name: Upload GPG public key
-        run: |
-          rclone copyto public.gpg "r2:${R2_BUCKET}/public.gpg"
-          rclone copyto contrib/install.sh "r2:${R2_BUCKET}/install.sh"
+          bash .github/scripts/repo-store.sh up "${LOCAL_REPO}/" repo/10-x86_64
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7.0.2

@@ -168,7 +168,11 @@ WRANGLER = Path(__file__).resolve().parents[1] / "workers" / "wrangler.toml"
 def route(prefix: str, wrangler: Path = WRANGLER) -> str:
     """The GHCR artifact for this prefix in production, or "" for R2."""
     routes = json.loads(tomllib.loads(wrangler.read_text())["vars"]["GHCR_ROUTES"])
-    key = prefix.strip("/") + "/"
+    key = prefix.strip("/")
+    # A bare file name at the bucket root (public.gpg) is its own key; every
+    # other prefix is a folder, keyed with its trailing slash.
+    if "/" in key or key + "/" in routes:
+        key += "/"
     return routes.get(key, "")
 
 

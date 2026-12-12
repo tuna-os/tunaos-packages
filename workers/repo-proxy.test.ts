@@ -229,10 +229,31 @@ describe("GHCR-backed prefixes (GHCR_ROUTES)", () => {
     // each must name the artifact that mirror-r2-prefix-to-ghcr.yml pushed
     // and verified for that exact prefix.
     for (const route of parseGhcrRoutes(deployedGhcrRoutes)) {
-      const name = route.prefix.replace(/\/$/, "").toLowerCase().replaceAll("/", "-");
+      // Root files share one artifact, which publish-repo-root-files.yml pushes.
+      const name = route.file
+        ? "root"
+        : route.prefix.replace(/\/$/, "").toLowerCase().replaceAll("/", "-");
       expect(route.repository).toBe(`tuna-os/tunaos-repo/${name}`);
       expect(route.tag).toBe("current");
     }
+  });
+
+  it("serves a root file from its own route and nothing else at the root", async () => {
+    (env as any).GHCR_ROUTES = JSON.stringify({ "public.gpg": "tuna-os/tunaos-repo/root:current" });
+    fakeGhcr("tuna-os/tunaos-repo/root", {
+      current: { layers: [layer("public.gpg", "sha256:dd", 3), layer("install.sh", "sha256:ee", 2)] },
+    }, { "sha256:dd": "key", "sha256:ee": "sh" });
+    const res = await run(request("/public.gpg"));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("key");
+    // install.sh has no route of its own, so it still comes from R2.
+    const r2 = await run(request("/install.sh"));
+    expect(await r2.text()).not.toBe("sh");
+  });
+
+  it("refuses a key that is neither a root file nor a folder", () => {
+    expect(() => parseGhcrRoutes({ "a/b.gpg": "tuna-os/tunaos-repo/root:current" })).toThrow();
+    expect(() => parseGhcrRoutes({ "": "tuna-os/tunaos-repo/root:current" })).toThrow();
   });
 
   it("serves a file from its GHCR layer, with the digest as ETag", async () => {

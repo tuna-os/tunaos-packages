@@ -12,7 +12,9 @@ real step scripts under bash with stub rclone/createrepo_c binaries.
 """
 
 import importlib.util
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -57,8 +59,13 @@ def _run(script, tmp_path, rclone_rc=0):
         '#!/bin/sh\nfor d; do :; done\nmkdir -p "$d/repodata" && : > "$d/repodata/repomd.xml"\n')
     for f in bindir.iterdir():
         f.chmod(0o755)
+    # Step scripts call repo-store.sh by its path in the checkout.
+    for name in (".github", "scripts", "workers"):
+        link = tmp_path / name
+        if not link.exists():
+            link.symlink_to(REPO / name)
     env = {
-        "PATH": f"{bindir}:/usr/bin:/bin",
+        "PATH": f"{bindir}:{os.path.dirname(sys.executable)}:/usr/bin:/bin",
         "HOME": str(tmp_path),
         "R2_BUCKET": "bucket",
         "LOCAL_REPO": str(tmp_path / "local-repo"),
@@ -67,6 +74,10 @@ def _run(script, tmp_path, rclone_rc=0):
                           cwd=tmp_path, env=env, capture_output=True, text=True)
 
 
+# The seed reads through .github/scripts/repo-store.sh, which still runs
+# rclone for a prefix that GHCR_ROUTES does not name (repo/10-* today).
+SEED_STEP = "Seed local repo from the published repo"
+
 SEEDS = [
     ("build.yml", "build"),
     ("build-distributed.yml", "seed-repo"),
@@ -74,15 +85,15 @@ SEEDS = [
 ]
 
 GUARDS = [
-    ("build.yml", "build", "Upload to R2"),
-    ("build-distributed.yml", "publish", "Upload to R2"),
-    ("generated", "publish", "Upload to R2"),
+    ("build.yml", "build", "Publish the repository"),
+    ("build-distributed.yml", "publish", "Publish the repository"),
+    ("generated", "publish", "Publish the repository"),
 ]
 
 
 @pytest.mark.parametrize("name,job", SEEDS)
 def test_a_failed_seed_fails_the_step(name, job, tmp_path):
-    script = _step(_workflow(name, tmp_path), job, "Seed local repo from R2")["run"]
+    script = _step(_workflow(name, tmp_path), job, SEED_STEP)["run"]
     result = _run(script, tmp_path, rclone_rc=1)
     assert result.returncode != 0, (
         f"{name}: the seed step succeeded although rclone failed; the later "
@@ -91,14 +102,14 @@ def test_a_failed_seed_fails_the_step(name, job, tmp_path):
 
 @pytest.mark.parametrize("name,job", SEEDS)
 def test_a_good_seed_passes(name, job, tmp_path):
-    script = _step(_workflow(name, tmp_path), job, "Seed local repo from R2")["run"]
+    script = _step(_workflow(name, tmp_path), job, SEED_STEP)["run"]
     result = _run(script, tmp_path, rclone_rc=0)
     assert result.returncode == 0, result.stderr
 
 
 def test_the_generator_seeds_an_unpublished_prefix(tmp_path):
     """rclone exit 3 is "directory not found": nothing published, nothing to delete."""
-    script = _step(_generated_workflow(tmp_path), "seed-repo", "Seed local repo from R2")["run"]
+    script = _step(_generated_workflow(tmp_path), "seed-repo", SEED_STEP)["run"]
     assert _run(script, tmp_path, rclone_rc=3).returncode == 0
 
 

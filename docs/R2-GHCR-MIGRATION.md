@@ -363,8 +363,17 @@ Rollback for one prefix: remove its key from `GHCR_ROUTES`. R2 still holds
 the copy from step 2 until step 5.
 
 The build-chain and Tideforge publishers ask `GHCR_ROUTES` in their own
-steps. The hummingbird publisher in `build-chain-fanout.yml` reads and writes
-its prefix through `.github/scripts/repo-store.sh`, which asks the same file
-as the Worker. For a routed prefix the script pulls from GHCR, then pushes,
-signs and verifies there. For any other prefix it still runs `rclone sync`
-against R2.
+steps. The hummingbird publisher in `build-chain-fanout.yml` and the legacy
+`build.yml` and `build-distributed.yml` read and write their prefixes through
+`.github/scripts/repo-store.sh`, which asks the same file as the Worker. For a
+routed prefix the script pulls from GHCR, then pushes, signs and verifies
+there. For any other prefix it still runs `rclone sync` against R2.
+
+Two files sit at the root of the site: `public.gpg` and `install.sh`. A key
+with no `/` in `GHCR_ROUTES` routes one such file. Both files are in this
+repository, so `publish-repo-root-files.yml` pushes them to
+`tuna-os/tunaos-repo/root:current` when they change. Before the push, the
+workflow downloads each file that R2 still serves and compares it with the
+commit. If the bytes differ, the workflow stops, because a route must not
+change the key that clients trust. `build.yml` and `build-distributed.yml`
+do not upload these files any more.
