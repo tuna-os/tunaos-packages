@@ -32,9 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 PULL = re.compile(r"ghcr_repo_mirror\.py pull|repo-store\.sh down")
 PUSH = re.compile(r"ghcr_repo_mirror\.py push|repo-store\.sh up")
-# The read-only R2 -> GHCR copy tool pushes what it pulled from R2, not a
-# pull-down/push-up of the same served prefix.
-NOT_A_PUBLISHER = {"mirror-r2-prefix-to-ghcr.yml"}
+NOT_A_PUBLISHER: set[str] = set()
 
 
 def _publishers():

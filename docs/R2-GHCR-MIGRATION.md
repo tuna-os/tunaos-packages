@@ -343,8 +343,8 @@ index of manifests can hold more files than one manifest.
 For a routed prefix, the Worker gets an anonymous pull token, reads the
 manifest, and streams the blob. A file that the artifact does not have returns
 404. A GHCR error returns 500. Neither falls back to R2. Thus, after a
-move, the Worker never serves an old copy from R2. Prefixes that are not in the map still come from
-R2. The map ships empty, so this change alone moves no traffic.
+move, the Worker never serves an old copy from R2. A path under no route
+returns 404.
 
 Move one prefix at a time:
 
@@ -359,15 +359,17 @@ Move one prefix at a time:
 5. When no prefix reads R2, remove the `R2_BUCKET` binding. The owner then
    empties the bucket.
 
-Rollback for one prefix: remove its key from `GHCR_ROUTES`. R2 still holds
-the copy from step 2 until step 5.
+Step 5 is done (2026-12-12): every package prefix is routed, the Worker has
+no `R2_BUCKET` binding, and the one-time copy workflow
+(`mirror-r2-prefix-to-ghcr.yml`) is gone. A new prefix starts on GHCR: add its
+route, and its first publish creates the artifact.
 
 The build-chain and Tideforge publishers ask `GHCR_ROUTES` in their own
 steps. The hummingbird publisher in `build-chain-fanout.yml` and the legacy
 `build.yml` and `build-distributed.yml` read and write their prefixes through
 `.github/scripts/repo-store.sh`, which asks the same file as the Worker. For a
 routed prefix the script pulls from GHCR, then pushes, signs and verifies
-there. For any other prefix it still runs `rclone sync` against R2.
+there. A prefix with no route fails to publish.
 
 Two files sit at the root of the site: `public.gpg` and `install.sh`. A key
 with no `/` in `GHCR_ROUTES` routes one such file. Both files are in this

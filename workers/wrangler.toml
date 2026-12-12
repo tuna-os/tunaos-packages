@@ -2,13 +2,10 @@ name = "repo-proxy"
 main = "repo-proxy.ts"
 compatibility_date = "2024-09-23"
 
-# Production: repo.tunaos.org → bluefin bucket
-[[r2_buckets]]
-binding = "R2_BUCKET"
-bucket_name = "bluefin"
-
-# Key prefixes served from public GHCR artifacts instead of R2 (JSON object:
-# "prefix/" -> "owner/repository:tag"). See docs/R2-GHCR-MIGRATION.md.
+# Production: repo.tunaos.org. Every file is served from a public GHCR
+# artifact; there is no R2 bucket. GHCR_ROUTES is a JSON object of
+# "prefix/" -> "owner/repository:tag" (see docs/R2-GHCR-MIGRATION.md); a path
+# under no route is a 404.
 [vars]
 GHCR_ROUTES = '''
 {
@@ -45,11 +42,8 @@ GHCR_ROUTES = '''
 }
 '''
 
-# Dev: dev.repo.tunaos.org → tunaosdev bucket
+# Dev: dev.repo.tunaos.org, with no routes and no bucket.
 [env.dev]
-[[env.dev.r2_buckets]]
-binding = "R2_BUCKET"
-bucket_name = "tunaosdev"
 
 [env.dev.vars]
 GHCR_ROUTES = "{}"
