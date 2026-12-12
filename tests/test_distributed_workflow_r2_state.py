@@ -23,18 +23,22 @@ import yaml
 REPO = Path(__file__).resolve().parent.parent
 GENERATOR = REPO / "scripts" / "generate-distributed-workflow.py"
 MANIFEST = REPO / "build-order-hummingbird-desktops.yml"
+# --r2-state reads and writes an R2 prefix, and the generator refuses one that
+# GHCR_ROUTES serves (Hummingbird's own prefix now is), so these tests shape
+# the workflow against a prefix that stays on R2.
+R2_PREFIX = "unrouted/never-x86_64"
 
 
 def generate(tmp_path, *extra):
     order = yaml.safe_load(MANIFEST.read_text())
     slice_ = [t for t in order["tiers"] if t["name"].startswith(("bootstrap", "layer-0"))]
     src = tmp_path / "order.yml"
-    src.write_text(yaml.safe_dump({"r2_path": order["r2_path"], "tiers": slice_}, sort_keys=False))
+    src.write_text(yaml.safe_dump({"r2_path": R2_PREFIX, "tiers": slice_}, sort_keys=False))
     out = tmp_path / "wf.yml"
     subprocess.run(
         [sys.executable, str(GENERATOR), str(src), str(out),
          "--mock-config", "hummingbird-ci",
-         "--r2-path", order["r2_path"], "--secondary-r2-path", "",
+         "--r2-path", R2_PREFIX, "--secondary-r2-path", "",
          "--no-submodules", *extra],
         check=True, capture_output=True, cwd=REPO,
     )
