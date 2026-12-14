@@ -192,6 +192,7 @@ def native_project(tmp_path_factory):
     for name in ("tideforge.py", "tideforge_cache.py", "factory_contract.py", "artifact_contract.py",
                  "assemble-deb-source-tree.py"):
         shutil.copyfile(ROOT / "scripts" / name, scripts / name)
+    shutil.copytree(ROOT / "scripts" / "tideforge_compiler", scripts / "tideforge_compiler")
     (project / "manifests").mkdir()
     shutil.copyfile(ROOT / "manifests/package-factory.yaml",
                     project / "manifests/package-factory.yaml")
