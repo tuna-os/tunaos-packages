@@ -36,10 +36,10 @@ jobs:
         with:
           persist-credentials: false
       - name: pytest
-        run: python3 -m pip install --quiet pyyaml pytest && python3 -m pytest -q tests/test_wolfi_scripts.py
+        run: python3 -m pip install --quiet -r requirements-ci.txt && python3 -m pytest -q tests/test_wolfi_scripts.py
       - name: yamllint and shellcheck
         run: |
-          python3 -m pip install --quiet yamllint
+          python3 -m pip install --quiet -r requirements-ci.txt
           yamllint -d '{extends: default, rules: {line-length: disable, document-start: disable, truthy: disable, comments: disable, comments-indentation: disable}}' wolfi
           shellcheck --severity=warning wolfi/scripts/*.sh
 
@@ -96,7 +96,7 @@ jobs:
           PUSH_BASE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet pyyaml
+          python3 -m pip install --quiet -r requirements-ci.txt
           case "$EVENT" in
           pull_request) base=$PR_BASE ;;
           push) base=$PUSH_BASE ;;

@@ -51,7 +51,7 @@ jobs:
           python-version: "3.15"
 
       - name: Install deps
-        run: pip install --quiet pyyaml
+        run: pip install --quiet --require-hashes -r requirements-publish.txt
 
       - name: Check structure (pull_request only)
         if: github.event_name == 'pull_request'

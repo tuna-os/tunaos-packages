@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: pip install pyyaml
+      - run: pip install --require-hashes -r requirements-publish.txt
       - run: python3 scripts/bump-github-release-recipe.py packages/niri/package.yaml --repo niri-wm/niri
       - run: python3 scripts/tideforge.py validate packages/niri/package.yaml
       - id: cpr

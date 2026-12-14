@@ -76,7 +76,7 @@ jobs:
         with:
           python-version: "3.15"
       - name: Install deps
-        run: pip install --quiet pyyaml
+        run: pip install --quiet pyyaml==6.0.4
       # Reads every published_index the contract declares. An index that
       # cannot be read is recorded in the snapshot as unreachable and named
       # on the page -- it does NOT fail this step, because one dead prefix
