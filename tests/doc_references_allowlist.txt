@@ -1,0 +1,10 @@
+# Intended exceptions for tests/test_doc_references.py.
+# Format: <markdown file relative to repo root, or *> :: <reference as written> :: <reason>
+# Use for paths that exist only at build or run time, paths in another repository, or examples.
+INCIDENT-repo-wipe-gnome.md :: src/gnome-49/nonexistent :: intentional example of a nonexistent package path in the incident test case
+docs/XFWL4-PORTING.md :: .github/build-config.yml :: lives in tuna-os/tunaOS, not this repository
+wolfi/README.md :: wolfi/.cache/ :: local melange cache directory, gitignored
+wolfi/README.md :: wolfi/logs/ :: local build log directory, gitignored
+wolfi/README.md :: wolfi/packages/ :: local apk repository output, gitignored
+wolfi/README.md :: wolfi/packages/x86_64/ :: architecture-specific local apk repository output, gitignored
+wolfi/README.md :: wolfi/tunaos-wolfi.rsa :: local throwaway signing key created by wolfi/scripts/build.sh, gitignored
