@@ -43,7 +43,14 @@ FORMAT_INPUTS = {
     "scripts/arch-verify-published.sh": {"pkg.tar.zst"},
     "scripts/gentoo-build-cell.sh": {"gpkg"},
     "scripts/gentoo-clean-install.sh": {"gpkg"},
+    "scripts/tideforge_compiler/backends/rpm.py": {"rpm"},
+    "scripts/tideforge_compiler/backends/deb.py": {"deb"},
+    "scripts/tideforge_compiler/backends/pkgbuild.py": {"pkg.tar.zst"},
+    "scripts/tideforge_compiler/backends/ebuild.py": {"gpkg"},
 }
+TIDEFORGE_COMMON_MODULE = re.compile(
+    r"^scripts/tideforge_compiler/(?:[^/]+\.py|backends/__init__\.py)$"
+)
 NATIVE_INPUTS = {"scripts/build-chain.sh", "scripts/parse-build-order.py", "scripts/candidate-rpm-repository.py", "scripts/alma-rpmbuild-guard.py",
                  "scripts/alma-candidate-snapshot.py", "scripts/alma-candidate-resume.py", "scripts/github_api.py"}
 # build-chain.sh sources its backends from scripts/lib/build-chain/; a module
@@ -307,7 +314,7 @@ def bind_consumer_cells(cells: list[dict], selected: list[dict], report: dict) -
 
 
 def affected_formats(changed: set[str]) -> set[str] | None:
-    if changed & COMMON_INPUTS:
+    if changed & COMMON_INPUTS or any(TIDEFORGE_COMMON_MODULE.match(path) for path in changed):
         return None
     formats = set()
     for path, selected in FORMAT_INPUTS.items():

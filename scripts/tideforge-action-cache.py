@@ -35,6 +35,12 @@ FORMAT_RENDERERS = {
     "pkg.tar.zst": ("scripts/arch-native-policy.sh",),
     "gpkg": ("scripts/gentoo-build-cell.sh",),
 }
+FORMAT_COMPILER_BACKENDS = {
+    "deb": "scripts/tideforge_compiler/backends/deb.py",
+    "rpm": "scripts/tideforge_compiler/backends/rpm.py",
+    "pkg.tar.zst": "scripts/tideforge_compiler/backends/pkgbuild.py",
+    "gpkg": "scripts/tideforge_compiler/backends/ebuild.py",
+}
 
 
 def canonical_json(value: Any) -> bytes:
@@ -152,6 +158,18 @@ def action_inputs(args: argparse.Namespace) -> dict[str, Any]:
         raise SystemExit("SOURCE_DATE_EPOCH must be a positive integer")
 
     renderers = renderer_paths(target)
+    compiler_dir = root / "scripts" / "tideforge_compiler"
+    if compiler_dir.is_dir():
+        compiler_inputs = sorted(
+            path.relative_to(root).as_posix() for path in compiler_dir.glob("*.py")
+        )
+        backends_init = compiler_dir / "backends" / "__init__.py"
+        if backends_init.is_file():
+            compiler_inputs.append(backends_init.relative_to(root).as_posix())
+        backend_module = FORMAT_COMPILER_BACKENDS.get(str(target.get("format")))
+        if backend_module and (root / backend_module).is_file():
+            compiler_inputs.append(backend_module)
+        renderers += tuple(compiler_inputs)
     if args.target in {"alma10", "alma10-kitten"}:
         renderers += ("scripts/run-alma-rpm.sh", "scripts/alma-compiler-policy.sh", "scripts/target_platform.py")
     renderer_digests = {}
