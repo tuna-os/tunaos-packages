@@ -45,8 +45,13 @@ set -euo pipefail
 attempts=${ZYPPER_REFRESH_ATTEMPTS:-4}
 delay=${ZYPPER_REFRESH_DELAY:-5}
 
+refresh_args=(--non-interactive)
+if [[ ${1:-} != --no-auto-import-keys ]]; then
+  refresh_args+=(--gpg-auto-import-keys)
+fi
+
 for attempt in $(seq 1 "$attempts"); do
-  if zypper --non-interactive --gpg-auto-import-keys refresh; then
+  if zypper "${refresh_args[@]}" refresh; then
     [ "$attempt" -eq 1 ] || echo "zypper refresh succeeded on attempt ${attempt}" >&2
     exit 0
   fi

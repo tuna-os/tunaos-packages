@@ -38,7 +38,7 @@ VERIFY = ROOT / "scripts" / "verify-package-factory-cell.sh"
 LINT = ROOT / "scripts" / "lint-generated-rpm.sh"
 
 
-def run_with_fake_zypper(tmp_path: Path, body: str, **env: str) -> subprocess.CompletedProcess:
+def run_with_fake_zypper(tmp_path: Path, body: str, *args: str, **env: str) -> subprocess.CompletedProcess:
     """Run the script with `zypper` replaced by a stub that logs its calls."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -61,7 +61,7 @@ def run_with_fake_zypper(tmp_path: Path, body: str, **env: str) -> subprocess.Co
         **env,
     }
     result = subprocess.run(
-        ["bash", str(SCRIPT)], capture_output=True, text=True, env=environment
+        ["bash", str(SCRIPT), *args], capture_output=True, text=True, env=environment
     )
     result.log = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
     return result
@@ -137,6 +137,16 @@ def test_the_gpg_auto_import_is_preserved(tmp_path, bash_available):
     refresh prompt and hang instead of failing."""
     result = run_with_fake_zypper(tmp_path, "exit 0")
     assert any("--gpg-auto-import-keys" in call for call in result.log), result.log
+
+
+def test_refresh_with_preimported_keys_retries_without_trusting_new_keys(tmp_path, bash_available):
+    result = run_with_fake_zypper(tmp_path, REFRESH_FAILS_ONCE, "--no-auto-import-keys")
+    assert result.returncode == 0, result.stderr
+    assert result.log == [
+        "--non-interactive refresh",
+        "--non-interactive clean --metadata",
+        "--non-interactive refresh",
+    ]
 
 
 def test_no_script_refreshes_zypper_without_retrying():
