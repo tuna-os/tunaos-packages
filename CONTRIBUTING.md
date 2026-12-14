@@ -86,11 +86,33 @@ When you change a native spec:
 Install the pinned Python tools that CI uses:
 
 ```bash
-python3 -m pip install -r requirements-ci.txt
+python3 -m pip install --require-hashes -r requirements-ci.txt
 ```
 
-This file pins pytest, pytest-cov, PyYAML, jsonschema and ruff. `just check` runs ruff
-first, so without ruff it stops before the tests start.
+This file pins pytest, pytest-cov, PyYAML, jsonschema and ruff. It also holds the
+SHA-256 of each distribution file. `just check` runs ruff first, so without ruff it
+stops before the tests start.
+
+Change a pin in `requirements-ci.in` or `requirements-publish.in`. Then run
+`scripts/hash-requirements.sh` to regenerate the matching `.txt` file. The script
+needs `uv` and network access to PyPI.
+
+## Workflow installs
+
+A workflow job that holds a secret other than `GITHUB_TOKEN`, or any write
+permission, installs Python packages only from `requirements-publish.txt` with
+`--require-hashes`. Every other job uses an exact version. `npm ci` needs a
+committed lockfile. `scripts/check-job-installs.py` applies this rule (#1037).
+
+Run it before you push a workflow change:
+
+```bash
+python3 scripts/check-job-installs.py --strict
+```
+
+The `actions-security.yml` workflow runs the same script in report-only mode. The
+pytest suite runs it in strict mode. Add the `--strict` flag only after you fix
+all the sites that the report names.
 
 Run focused tests during development. For example:
 
