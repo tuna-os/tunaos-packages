@@ -1,4 +1,4 @@
-"""A merge-queue run must not rebuild what the PR it is merging just built.
+"""A merge-queue run can reuse the build from a same-repository PR.
 
 GitHub scopes the Actions cache by ref. A PR's gate runs on
 `refs/pull/N/merge` and writes cache entries only that PR can read; a merge
@@ -17,17 +17,11 @@ The queue's CI timeout is about an hour and the gnome cells take hours, so
 every `src/`-touching PR was evicted on every attempt no matter how green it
 was on its own head. #545 and #567 both hit it.
 
-The artifacts API has no ref scoping: an artifact is reachable from any run
-in the repository. The resume path already fetches artifacts across runs and
-accepts one only when its recorded action key matches this cell's -- so the
-fix is to let it also see the artifact a SUCCESSFUL build uploads, and to
-make that artifact carry the key it is judged by.
-
-What keeps this honest is the key, not the name. Same key means the same
-manifest slice, source digests, image digest and epoch, which is exactly the
-basis on which cache hits and partial resumes are already accepted
-everywhere else in this factory. A complete attempt is a better partial:
-more packages, identical guarantee.
+The artifacts API has no ref scoping, so the resume path can reuse successful
+output across runs. It considers only runs headed by this repository, then
+checks that the artifact's recorded action key matches the cell's manifest
+slice, source digests, image digest and epoch. A complete attempt is a better
+partial: more packages, identical checks.
 """
 
 from __future__ import annotations
@@ -157,8 +151,8 @@ def test_the_two_artifact_names_stay_distinct():
 def test_a_key_mismatch_still_discards_the_candidate():
     """The widened search must not widen what is ACCEPTED.
 
-    Reuse is safe only because the key is checked; if that check ever
-    softens, a merge-queue run could ship RPMs built from other inputs.
+    Trusted provenance alone is not enough: the key check prevents a
+    merge-queue run from reusing RPMs built from other inputs.
     """
     body = SCRIPT.read_text(encoding="utf-8")
     assert "if key != args.action_key:" in body

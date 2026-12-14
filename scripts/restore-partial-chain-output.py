@@ -28,17 +28,15 @@ there.
 
 ## Why resuming is safe
 
-build-chain.sh already skips a package whose exact NVR is present in the
-local repo (`check_package_exists`). Restoring a previous attempt's RPMs into
-the local repo therefore produces exactly the state that attempt was in -- no
-new code path in the builder, and no new failure mode.
+build-chain.sh skips a package whose exact NVR is present in the local repo
+(`check_package_exists`), and the publisher can sign the restored RPMs. The
+artifacts listing must therefore identify this repository as the producing
+run's head repository before we download any of its output.
 
-What makes it CORRECT rather than merely convenient is the action key. The
-native key is derived from the manifest, every source path, the image digest
-and the source epoch, so it changes whenever anything that could change a
-built RPM changes. A partial whose recorded key differs from this cell's is
-discarded, not merged. Same key means the RPMs a previous attempt built are
-what this attempt would build.
+The action key checks compatibility, not provenance: the artifact supplies
+its own copy of the key. The native key covers the manifest, every source
+path, the image digest and the source epoch. A trusted artifact whose key
+differs from this cell's is discarded, not merged.
 
 And a resumed run is validated no differently from a fresh one: it still runs
 the lint, the install/smoke verify, and writes its ActionResult over whatever
@@ -125,7 +123,7 @@ def download_artifact(url: str, token: str) -> bytes:
 
 
 def unexpired_partials(repository: str, name: str, token: str) -> list[dict]:
-    """Every unexpired artifact with this exact name, newest first.
+    """Every trusted, unexpired artifact with this exact name, newest first.
 
     The artifacts endpoint filters by name across the whole repository and
     returns newest first, so this is one request rather than a walk over runs.
@@ -135,13 +133,27 @@ def unexpired_partials(repository: str, name: str, token: str) -> list[dict]:
     `refs/pull/N/merge` writes entries only that PR can read, and a merge
     QUEUE run lives on `refs/heads/gh-readonly-queue/...`, which sees main's
     caches and never the PR's. The artifacts API has no such scoping, so an
-    artifact is reachable from any run in the repository.
+    artifact is reachable from any run in the repository, including runs of
+    fork pull requests. Only runs headed by this repository are trusted.
 
     Newest FIRST, deliberately not newest-only: see the walk in main().
     """
     url = f"{API}/repos/{repository}/actions/artifacts?name={name}&per_page=30"
     listing = api_get(url, token)
-    return [a for a in (listing.get("artifacts") or []) if not a.get("expired")]
+    trusted = []
+    untrusted = 0
+    for artifact in listing.get("artifacts") or []:
+        if artifact.get("expired"):
+            continue
+        run = artifact.get("workflow_run") or {}
+        repository_id = run.get("repository_id")
+        if repository_id is None or run.get("head_repository_id") != repository_id:
+            untrusted += 1
+            continue
+        trusted.append(artifact)
+    if untrusted:
+        log(f"ignoring {untrusted} `{name}` artifact(s) without trusted run provenance")
+    return trusted
 
 
 def reusable_outputs(repository: str, names: list[str], token: str) -> list[dict]:
@@ -149,13 +161,12 @@ def reusable_outputs(repository: str, names: list[str], token: str) -> list[dict
 
     Two artifacts can: the `-partial` an interrupted attempt banks, and the
     plain `<cell-id>` a SUCCESSFUL one uploads. Both contain `artifacts/`
-    and, once the success upload carries it, the key that says which inputs
-    produced them -- and the key is the whole basis on which either is
-    accepted, so where the RPMs came from does not matter. A complete
-    attempt is simply a better partial: more packages, same guarantee.
+    and can carry the key that says which inputs produced them. Both names
+    use the same provenance and key checks. A complete attempt is simply a
+    better partial: more packages, same guarantee.
 
     Reading the success artifact is what lets a merge-queue run reuse the
-    evidence its own PR already produced. The PR's gate builds the cell and
+    evidence from a same-repository PR. The PR's gate builds the cell and
     stores it in a ref-scoped cache the queue commit cannot read, so the
     queue rebuilt every `src/`-touching PR from zero -- hours of work
     against a merge-queue CI timeout of about an hour, which evicted PR #567
@@ -232,7 +243,7 @@ def main() -> int:
         log(f"could not list artifacts ({error}); building from scratch")
         return 0
     if not candidates:
-        log(f"no unexpired {' or '.join(f'`{n}`' for n in names)} artifact; "
+        log(f"no trusted, unexpired {' or '.join(f'`{n}`' for n in names)} artifact; "
             "building from scratch")
         return 0
 
