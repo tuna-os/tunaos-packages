@@ -117,6 +117,21 @@ hoist_find_lang_out_of_check() {
     fi
 }
 
+# Match rpmdev-spectool's URL filename rules, including GitHub's #/rename
+# syntax. Output a basename only; neither manifests nor URLs may escape SOURCES.
+source_filename() {
+    local value="$1" name
+    if [[ "$value" == *://*#* ]]; then
+        name="${value#*#}"
+        name="${name#/}"
+    else
+        name="${value%%\?*}"
+        name="${name##*/}"
+    fi
+    [[ -n "$name" && "$name" != "." && "$name" != ".." && "$name" != */* && "$name" != *'#'* ]] || return 1
+    printf '%s\n' "$name"
+}
+
 # Prepare a build tree (spec + patches + downloaded sources) in $builddir.
 # Does NOT build — just stages everything so a backend can pick it up.
 prepare_sources() {
@@ -126,10 +141,13 @@ prepare_sources() {
     local pkg_name
     pkg_name="$(basename "$spec" .spec)"
 
-    mkdir -p "${builddir}"/{BUILD,BUILDROOT,RPMS,SOURCES,SRPMS,SPECS}
+    mkdir -p "${builddir}"/{BUILD,BUILDROOT,RPMS,SOURCES,SRPMS,SPECS} || return 1
 
-    cp "$spec" "${builddir}/SPECS/"
-    hoist_find_lang_out_of_check "${builddir}/SPECS/$(basename "$spec")" "$pkg_name" || return 1
+    local spec_basename staged_spec
+    spec_basename="$(basename "$spec")"
+    staged_spec="${builddir}/SPECS/${spec_basename}"
+    cp "$spec" "$staged_spec" || return 1
+    hoist_find_lang_out_of_check "$staged_spec" "$pkg_name" || return 1
 
     # Copy patches and other sources (don't exclude tarballs/zips if they exist locally)
     find "$abs_pkg_dir" -maxdepth 1 -type f \
@@ -138,7 +156,7 @@ prepare_sources() {
         ! -name "changelog" \
         ! -name "rpminspect.yaml" \
         ! -name "*.md" \
-        -exec cp {} "${builddir}/SOURCES/" \;
+        -exec cp -t "${builddir}/SOURCES/" -- {} + || return 1
 
     # Download tarballs. Run spectool inside BUILD_IMAGE (has rpmdevtools)
     # so the host doesn't need rpmdevtools — it's Fedora-only.
@@ -157,24 +175,45 @@ prepare_sources() {
     local spectool_dest_host="${builddir}/SOURCES"
     local spectool_dest_container="/builddir/SOURCES"
     if [[ -n "$sources_cache" ]]; then
-        mkdir -p "$sources_cache"
+        mkdir -p "$sources_cache" || return 1
         spectool_dest_host="$sources_cache"
         spectool_dest_container="/sources-cache"
     fi
+    local listing line value name
+    local -A listed=() remote=() recorded=()
+    if command -v spectool &>/dev/null; then
+        listing="$(spectool -l "$staged_spec")" || return 1
+    else
+        listing="$(podman run --rm --pull=always -v "${builddir}:/builddir:Z" \
+            "${BUILD_IMAGE}" spectool -l "/builddir/SPECS/${spec_basename}")" || return 1
+    fi
+    while IFS= read -r line; do
+        [[ "$line" =~ ^(Source|Patch)[0-9]+:\ (.+)$ ]] || continue
+        value="${BASH_REMATCH[2]}"
+        name="$(source_filename "$value")" || {
+            err "invalid source filename in ${pkg_name}: ${value}"
+            return 1
+        }
+        listed["$name"]=1
+        if [[ "$value" == *://* ]]; then
+            remote["$name"]=1
+        fi
+    done <<< "$listing"
+
     # Retry with backoff on transient connection failures (#683). A network
     # unreachable blip or connection reset must not sink the chain leg, while
     # a 404 or unresolvable hostname indicates a spec URL that needs updating
     # and fails immediately without wasteful retries.
     _run_spectool() {
         if command -v spectool &>/dev/null; then
-            spectool -g -C "${spectool_dest_host}" "$spec"
+            spectool -g -C "${spectool_dest_host}" "$staged_spec"
         else
             podman run --rm \
-                --pull=always \
+                --pull=missing \
                 -v "${builddir}:/builddir:Z" \
                 ${sources_cache:+-v "${sources_cache}:/sources-cache:Z"} \
                 "${BUILD_IMAGE}" \
-                spectool -g -C "${spectool_dest_container}" "/builddir/SPECS/$(basename "$spec")"
+                spectool -g -C "${spectool_dest_container}" "/builddir/SPECS/${spec_basename}"
         fi
     }
 
@@ -241,11 +280,12 @@ prepare_sources() {
         # longer applies: "2 out of 4 hunks FAILED -- saving rejects to file
         # src/lj_ccall.c.rej", %prep dead, run 31294475023 layer-00.
         local cached
-        while IFS= read -r -d '' cached; do
-            [[ -e "${builddir}/SOURCES/$(basename "$cached")" ]] && continue
-            ln -f "$cached" "${builddir}/SOURCES/" 2>/dev/null \
-                || cp "$cached" "${builddir}/SOURCES/" 2>/dev/null || true
-        done < <(find "$sources_cache" -maxdepth 1 -type f -print0)
+        for name in "${!listed[@]}"; do
+            cached="${sources_cache}/${name}"
+            [[ -f "$cached" && ! -e "${builddir}/SOURCES/${name}" ]] || continue
+            ln "$cached" "${builddir}/SOURCES/" 2>/dev/null \
+                || cp "$cached" "${builddir}/SOURCES/" || return 1
+        done
     fi
 
     # Re-assert the dist-git files over anything spectool fetched. When
@@ -258,7 +298,7 @@ prepare_sources() {
         ! -name "changelog" \
         ! -name "rpminspect.yaml" \
         ! -name "*.md" \
-        -exec cp -f {} "${builddir}/SOURCES/" \;
+        -exec cp -ft "${builddir}/SOURCES/" -- {} + || return 1
 
     # Fetch dist-git lookaside sources. A package imported from Fedora dist-git
     # can list artifacts in its `sources` file that have no URL in the spec at
@@ -274,7 +314,7 @@ prepare_sources() {
         local lookaside_name entry_name entry_hash
         lookaside_name="$(basename "$abs_pkg_dir")"
         local entry_algo
-        while IFS= read -r line; do
+        while IFS= read -r line || [[ -n "$line" ]]; do
             # Two formats, both current in Rawhide today.
             #
             #   SHA512 (foo-1.0.tar.gz) = <128 hex>     the modern one
@@ -300,6 +340,8 @@ prepare_sources() {
             else
                 continue
             fi
+            [[ -n "${listed["$entry_name"]:-}" ]] || continue
+            recorded["$entry_name"]=1
             # Present is not the same as correct. A `sources` entry pins an
             # exact artifact, but plenty of Rawhide specs point Source0 at a
             # moving ref -- luajit's is
@@ -324,7 +366,7 @@ prepare_sources() {
                 # rm rather than overwrite: with $RPM_SOURCES_CACHE this file
                 # is a hard link to the cached copy, and writing through it
                 # would edit the cache behind its own checksum check.
-                rm -f "${builddir}/SOURCES/${entry_name}"
+                rm -f "${builddir}/SOURCES/${entry_name}" || return 1
             fi
             echo "==> [${pkg_name}] Fetching ${entry_name} from the Fedora lookaside cache (${entry_algo})..."
             # The lookaside path carries the algorithm, so the legacy entries
@@ -352,6 +394,18 @@ prepare_sources() {
             fi
         done < "$sources_file"
     fi
+
+    local missing=0
+    for name in "${!remote[@]}"; do
+        [[ -n "${recorded["$name"]:-}" ]] && continue
+        if [[ -f "${abs_pkg_dir}/${name}" && ! -L "${abs_pkg_dir}/${name}" ]] \
+            && cmp -s "${abs_pkg_dir}/${name}" "${builddir}/SOURCES/${name}"; then
+            continue
+        fi
+        err "${pkg_name}: ${name} is missing a checksum line in ${sources_file}"
+        missing=1
+    done
+    return "$missing"
 }
 
 # Check if the package already exists in the local repo with the same NVR

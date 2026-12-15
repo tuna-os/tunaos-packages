@@ -4,7 +4,7 @@
 #
 # Contract supplied by the orchestrator:
 #   globals: FORCE, DIST, LOCAL_REPO, REPO_ROOT, RPM_SOURCES_CACHE (optional)
-#   functions: find_spec, log, err
+#   functions: find_spec, prepare_sources, log, err
 build_package_native() {
     local pkg_dir="$1"
     local spec_override="$2"
@@ -32,80 +32,10 @@ build_package_native() {
     # shellcheck disable=SC2064
     trap "rm -rf '${builddir}'" RETURN
 
-    mkdir -p "${builddir}"/{BUILD,BUILDROOT,RPMS,SOURCES,SRPMS,SPECS}
-
+    # Native rpmbuild runs %check; do not apply the --nocheck staging rewrite.
+    WITH_CHECKS=true prepare_sources "$builddir" "$spec" "$abs_pkg_dir" || return 1
     local spec_basename
     spec_basename="$(basename "$spec")"
-    cp "$spec" "${builddir}/SPECS/"
-
-    find "$abs_pkg_dir" -maxdepth 1 -type f \
-        ! -name "*.spec" \
-        ! -name "sources" \
-        ! -name "changelog" \
-        ! -name "rpminspect.yaml" \
-        ! -name "*.md" \
-        -exec cp {} "${builddir}/SOURCES/" \;
-
-    log "[${pkg_name}] Downloading sources..."
-    local sources_cache="${RPM_SOURCES_CACHE:-}"
-    local spectool_dest="${builddir}/SOURCES/"
-    if [[ -n "$sources_cache" ]]; then
-        mkdir -p "$sources_cache"
-        spectool_dest="$sources_cache"
-    fi
-
-    local spectool_attempts="${SPECTOOL_ATTEMPTS:-4}"
-    local spectool_delay="${SPECTOOL_DELAY:-5}"
-    local spectool_log="${builddir}/spectool.log"
-    local spectool_rc=0
-    local attempt
-
-    for ((attempt = 1; attempt <= spectool_attempts; attempt++)); do
-        # if-condition, not `set +e`: the ERR trap inherited from
-        # build-chain.sh still fires under `set +e` and would exit.
-        if spectool -g -C "$spectool_dest" "${builddir}/SPECS/${spec_basename}" > "$spectool_log" 2>&1; then
-            spectool_rc=0
-        else
-            spectool_rc=$?
-        fi
-
-        if [[ $spectool_rc -eq 0 ]]; then
-            if [[ -s "$spectool_log" ]]; then
-                cat "$spectool_log"
-            fi
-            if [[ $attempt -gt 1 ]]; then
-                log "[${pkg_name}] spectool download succeeded on attempt ${attempt}"
-            fi
-            break
-        fi
-
-        if [[ -s "$spectool_log" ]]; then
-            cat "$spectool_log" >&2
-        fi
-
-        if grep -Eqi "(404 (Client Error|Not Found)|HTTP.*404|404:\ Not Found|status.*404|error:? 404|[Nn]ot [Ff]ound for url)" "$spectool_log"; then
-            err "spectool failed for ${pkg_name}: source not found (HTTP 404); spec URL needs updating"
-            return 1
-        elif grep -Eqi "(name or service not known|could not resolve host|nodename nor servname|nameresolutionerror|getaddrinfo failed|cannot resolve host|unknown host|failed to resolve)" "$spectool_log"; then
-            err "spectool failed for ${pkg_name}: host name does not resolve; spec URL needs updating"
-            return 1
-        fi
-
-        if [[ $attempt -lt $spectool_attempts ]]; then
-            log "[${pkg_name}] spectool download failed with connection error (attempt ${attempt}/${spectool_attempts}); retrying in ${spectool_delay}s..."
-            sleep "$spectool_delay"
-            spectool_delay=$((spectool_delay * 2))
-        else
-            err "spectool failed for ${pkg_name} after ${spectool_attempts} attempts (connection error)"
-            return 1
-        fi
-    done
-
-    if [[ -n "$sources_cache" ]]; then
-        find "$sources_cache" -maxdepth 1 -type f \
-            -exec ln -f {} "${builddir}/SOURCES/" \; 2>/dev/null \
-            || cp "$sources_cache"/* "${builddir}/SOURCES/" 2>/dev/null || true
-    fi
 
     log "[${pkg_name}] Installing BuildRequires..."
     dnf builddep -y \

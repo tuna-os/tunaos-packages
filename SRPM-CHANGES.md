@@ -2,6 +2,12 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## RPM source integrity (#1031)
+
+Added or refreshed `sources` pins for upstream files in GNOME and its
+shared dependencies, as well as the Xfce and Hummingbird RPM chains.
+No package versions changed.
+
 ## Hummingbird Tuna runtime providers (2026-10-31)
 
 No TuneD dependency is removed. Its bootc kernel-argument fallback uses

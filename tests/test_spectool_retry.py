@@ -1,4 +1,4 @@
-"""The spectool download retry in scripts/lib/build-chain/{sources,native}.sh.
+"""The shared spectool download retry in scripts/lib/build-chain/sources.sh.
 
 build_package() fetches upstream source tarballs using spectool. The chain
 pulls from several hundred upstream hosts, many of them personal or small
@@ -32,7 +32,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_CHAIN = ROOT / "scripts" / "lib" / "build-chain" / "sources.sh"
-NATIVE = ROOT / "scripts" / "lib" / "build-chain" / "native.sh"
 
 
 def extract_build_chain_spectool_block() -> str:
@@ -44,18 +43,6 @@ def extract_build_chain_spectool_block() -> str:
         re.S | re.M,
     )
     assert match, "spectool retry block not found in sources.sh"
-    return match.group(1)
-
-
-def extract_native_spectool_block() -> str:
-    """Extract the spectool retry loop from scripts/lib/build-chain/native.sh."""
-    text = NATIVE.read_text()
-    match = re.search(
-        r'(local spectool_attempts=.*?^    done)',
-        text,
-        re.S | re.M,
-    )
-    assert match, "spectool retry block not found in native.sh"
     return match.group(1)
 
 
@@ -202,102 +189,4 @@ def test_dns_name_resolution_fails_immediately_without_retry(tmp_path):
     assert "ERROR: spectool failed for malcontent: host name does not resolve; spec URL needs updating" in stderr
 
 
-def test_native_spectool_retry_distinguishes_errors(tmp_path):
-    """Verify scripts/lib/build-chain/native.sh carries matching retry logic for 404."""
-    calls = tmp_path / "calls"
-    output_file = tmp_path / "out_404.txt"
-    output_file.write_text(HTTP_404)
-
-    script = f"""
-set -eEuo pipefail
-trap 'exit 97' ERR
-builddir="{tmp_path}"
-pkg_name="demo"
-spec_basename="demo.spec"
-spectool_dest="{tmp_path}/SOURCES"
-mkdir -p "$spectool_dest"
-CALLS="{calls}"
-: > "$CALLS"
-
-spectool() {{
-    printf 'call\\n' >> "$CALLS"
-    cat "{output_file}"
-    return 1
-}}
-
-err() {{
-    echo "ERROR: $*" >&2
-}}
-
-log() {{
-    echo "LOG: $*"
-}}
-
-export SPECTOOL_ATTEMPTS=4
-export SPECTOOL_DELAY=0
-
-run_guard() {{
-{extract_native_spectool_block()}
-}}
-
-run_guard
-"""
-    proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
-    recorded = calls.read_text().splitlines() if calls.exists() else []
-    assert proc.returncode != 0
-    assert len(recorded) == 1
-    assert "source not found (HTTP 404)" in proc.stderr
-
-
-def test_native_spectool_retry_transient_success(tmp_path):
-    """Verify scripts/lib/build-chain/native.sh retries transient connection errors."""
-    calls = tmp_path / "calls"
-    err_file = tmp_path / "out_err.txt"
-    err_file.write_text(NETWORK_UNREACHABLE)
-
-    script = f"""
-set -eEuo pipefail
-trap 'exit 97' ERR
-builddir="{tmp_path}"
-pkg_name="demo"
-spec_basename="demo.spec"
-spectool_dest="{tmp_path}/SOURCES"
-mkdir -p "$spectool_dest"
-CALLS="{calls}"
-: > "$CALLS"
-
-spectool() {{
-    printf 'call\\n' >> "$CALLS"
-    local count
-    count=$(wc -l < "$CALLS")
-    if [ "$count" -eq 1 ]; then
-        cat "{err_file}"
-        return 1
-    fi
-    echo "Getting tarball.tar.xz"
-    return 0
-}}
-
-err() {{
-    echo "ERROR: $*" >&2
-}}
-
-log() {{
-    echo "LOG: $*"
-}}
-
-export SPECTOOL_ATTEMPTS=4
-export SPECTOOL_DELAY=0
-
-run_guard() {{
-{extract_native_spectool_block()}
-}}
-
-run_guard
-"""
-    proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
-    recorded = calls.read_text().splitlines() if calls.exists() else []
-    assert proc.returncode == 0
-    assert len(recorded) == 2
-    assert "spectool download succeeded on attempt 2" in proc.stdout
 

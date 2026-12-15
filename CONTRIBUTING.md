@@ -54,6 +54,13 @@ under `src/` is larger than 5 MB (`scripts/check_src_blob_size.py`). We did not
 rewrite history; 11 old tarballs (163 MB) stay in it
 ([#654](https://github.com/tuna-os/tunaos-packages/issues/654)).
 
+When you bump an RPM spec's upstream version or commit, run
+`bash scripts/record-source-hashes.sh <package-directory>` in the same RPM
+environment as the build. Review the resulting SHA512 entries in `sources`
+against the upstream checksums or Fedora lookaside when available. Remove
+entries that no target uses. Commit the metadata with the spec; builds do
+not record checksums.
+
 Do not create a generic source directory unless the package spec needs one.
 Existing packages use one of these layouts:
 

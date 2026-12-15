@@ -32,9 +32,9 @@ packages on Enterprise Linux 10 via COPR. Security considerations include:
 
 - **Spec provenance**: The specs track dist-git from Fedora Rawhide or F43. We keep
   modifications as local patches and document them in `SRPM-CHANGES.md`.
-- **Source integrity**: `spectool` downloads source tarballs at build time from
-  upstream URLs (`Source:` tags in specs). A `sources` file in each package records
-  the SHA512 hashes for verification.
+- **Source integrity**: RPM build-chain backends check upstream downloads against
+  the package's `sources` file. Files from the package directory do not need a
+  hash.
 - **Build isolation**: COPR build chroots are ephemeral. For self-hosted GHA
   builds, mock runs inside a podman container with no network access during
   `%build`/`%install`.
