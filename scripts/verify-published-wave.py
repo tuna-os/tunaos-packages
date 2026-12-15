@@ -39,12 +39,14 @@ deriving it here would bake in an assumption that is false one target over.
 from __future__ import annotations
 
 import argparse
-import gzip
 import re
 import sys
 import time
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from oci_repository import decompress  # noqa: E402
 
 TIMEOUT = 60
 FETCH_ATTEMPTS = 6
@@ -101,10 +103,7 @@ def indexed_names(served_url: str) -> set[str]:
     href = primary_href(repomd)
     if not href:
         raise RuntimeError(f"no primary index in {repomd_url}")
-    primary_url = base + href
-    raw = fetch(primary_url)
-    if href.endswith(".gz"):
-        raw = gzip.decompress(raw)
+    raw = decompress(href, fetch(base + href))
     # Index hrefs are repo-relative paths; only the basename is comparable.
     return {h.decode().rsplit("/", 1)[-1]
             for h in re.findall(rb'<location[^>]*href="([^"]+)"', raw)}

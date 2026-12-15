@@ -41,6 +41,9 @@ if [[ $engine == build-chain ]]; then
     # reachable by tailing a 590KB log). Kept beside the manifests so the
     # cell artifact carries them.
     export FAILURE_LOGS="$out/artifacts/failure-logs"
+    if [[ $MANIFEST == build-order-pantheon-fedora.yml ]]; then
+      export SUCCESS_LOGS="$out/artifacts/build-logs"
+    fi
     args=(--manifest "${MANIFEST:?}" --backend podman --image "$image"
           --mock-config "${MOCK_CONFIG:?}" --local-repo "$out/artifacts"
           --target "$target" --with-checks)

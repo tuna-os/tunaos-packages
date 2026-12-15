@@ -415,6 +415,10 @@ build_package_podman() {
         return 1
     fi
 
+    if [[ -n "${SUCCESS_LOGS:-}" ]]; then
+        install -Dm644 "$resultdir/build.log" "$SUCCESS_LOGS/${pkg_name}.log"
+    fi
+
     if $ALMA_CANDIDATE && [[ -n "${ALMA_CANDIDATE_META:-}" ]]; then
         python3 "${SCRIPT_DIR}/alma-candidate-resume.py" record \
             --meta "$ALMA_CANDIDATE_META" --repo "$LOCAL_REPO" --name "$pkg_name" \

@@ -1,0 +1,56 @@
+# Bonito only. Fedora supplies Gala, Granite, Pantheon Wayland, LightDM, and
+# four Wingpanel indicators. Keep their native ABIs; rebuild Wingpanel only
+# because Fedora's build links the retired Mutter 49 sonames.
+target: fedora-44-x86_64
+r2_path: pantheon/44-x86_64
+
+tiers:
+  - name: pantheon-foundation
+    packages:
+      - path: src/pantheon-fedora/wingpanel
+      - path: src/pantheon-fedora/switchboard
+      - path: src/pantheon-fedora/pantheon-bluetooth-daemon
+      - path: src/pantheon-fedora/pantheon-stylesheet
+
+  - name: pantheon-components
+    packages:
+      - path: src/pantheon-fedora/pantheon-applications-menu
+      - path: src/pantheon-fedora/pantheon-dock
+      - path: src/pantheon-fedora/pantheon-quick-settings
+      - path: src/pantheon-fedora/wingpanel-indicator-network
+      - path: src/pantheon-fedora/wingpanel-indicator-nightlight
+      - path: src/pantheon-fedora/wingpanel-indicator-notifications
+      - path: src/pantheon-fedora/wingpanel-indicator-power
+      - path: src/pantheon-fedora/wingpanel-indicator-sound
+      - path: src/pantheon-fedora/xdg-desktop-portal-pantheon
+      - path: src/pantheon-fedora/lightdm-pantheon-greeter
+      - path: src/pantheon-fedora/pantheon-agent-polkit
+      - path: src/pantheon-fedora/pantheon-initial-setup
+      - path: src/pantheon-fedora/pantheon-default-settings
+
+  - name: pantheon-plugs
+    packages:
+      - path: src/pantheon-fedora/switchboard-plug-about
+      - path: src/pantheon-fedora/switchboard-plug-applications
+      - path: src/pantheon-fedora/switchboard-plug-bluetooth
+      - path: src/pantheon-fedora/switchboard-plug-datetime
+      - path: src/pantheon-fedora/switchboard-plug-desktop
+      - path: src/pantheon-fedora/switchboard-plug-display
+      - path: src/pantheon-fedora/switchboard-plug-keyboard
+      - path: src/pantheon-fedora/switchboard-plug-locale
+      - path: src/pantheon-fedora/switchboard-plug-mouse-touchpad
+      - path: src/pantheon-fedora/switchboard-plug-network
+      - path: src/pantheon-fedora/switchboard-plug-notifications
+      - path: src/pantheon-fedora/switchboard-plug-onlineaccounts
+      - path: src/pantheon-fedora/switchboard-plug-parental-controls
+      - path: src/pantheon-fedora/switchboard-plug-power
+      - path: src/pantheon-fedora/switchboard-plug-printers
+      - path: src/pantheon-fedora/switchboard-plug-security-privacy
+      - path: src/pantheon-fedora/switchboard-plug-sharing
+      - path: src/pantheon-fedora/switchboard-plug-sound
+      - path: src/pantheon-fedora/switchboard-plug-user-accounts
+      - path: src/pantheon-fedora/switchboard-plug-wacom
+
+  - name: pantheon-session
+    packages:
+      - path: src/pantheon-fedora/pantheon-session

@@ -412,7 +412,9 @@ jobs:
         if: always()
         with:
           name: publish-rpm-${{ matrix.id }}
-          path: .factory/${{ matrix.id }}/artifacts/*.rpm
+          path: |
+            .factory/${{ matrix.id }}/artifacts/*.rpm
+            .factory/${{ matrix.id }}/artifacts/build-logs/*.log
           if-no-files-found: warn
 
       # Bank the partial, so hours spent here are not thrown away.
@@ -473,8 +475,11 @@ jobs:
       # that built 40 of 50 packages before its budget ran out banked 40
       # real, already-verified RPMs, and staging them must not depend on
       # the leg's own overall outcome.
+      # Fedora Pantheon and XFCE share .fc44 but not a repo. The shared
+      # staging index keys on dist/arch, not family; keep Pantheon in the
+      # cell-scoped artifact instead of letting another publisher pull it.
       - name: Install oras
-        if: always()
+        if: always() && !startsWith(matrix.id, 'pantheon-fedora-')
         run: |
           set -euo pipefail
           arch="${{ matrix.architecture == 'aarch64' && 'arm64' || 'amd64' }}"
@@ -487,12 +492,12 @@ jobs:
           sudo tar -xzf "oras_${version}_linux_${arch}.tar.gz" -C /usr/local/bin oras
           rm "oras_${version}_linux_${arch}.tar.gz"
       - name: Log in to ghcr.io for ORAS
-        if: always()
+        if: always() && !startsWith(matrix.id, 'pantheon-fedora-')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
       - name: Stage banked RPMs in ORAS
-        if: always()
+        if: always() && !startsWith(matrix.id, 'pantheon-fedora-')
         env:
           BUILD_CHAIN_ORAS_PUSH: "1"
           MATRIX_ID: ${{ matrix.id }}
@@ -616,6 +621,7 @@ jobs:
       # placed in THIS prefix: unscoped, 345 staged .el10 RPMs were one
       # hummingbird publish away from hummingbird/20251124-x86_64 (#832).
       - name: Pull this cell's RPMs staged in ORAS
+        if: ${{ !startsWith(matrix.id, 'pantheon-fedora-') }}
         run: |
           set -euo pipefail
           dist=$(bash scripts/build-chain.sh --manifest "${MATRIX_MANIFEST}" --print-dist)
@@ -650,6 +656,21 @@ jobs:
           bash scripts/publish-rpm-wave.sh \
             --staged staged --repo repo --subdir build-chain --evict-foreign \
             --exclude-file /tmp/withdrawn-excludes.txt
+      - name: Require the complete Pantheon wave before promotion
+        if: ${{ startsWith(matrix.id, 'pantheon-fedora-') }}
+        env:
+          MATRIX_MANIFEST: ${{ matrix.manifest }}
+        run: |
+          set -euo pipefail
+          python3 scripts/parse-build-order.py "$MATRIX_MANIFEST" --all \
+            | cut -f1 | sed 's|.*/||' | LC_ALL=C sort -u > required-rpms.txt
+          find repo -type f -name '*.rpm' ! -name '*.src.rpm' -print0 \
+            | xargs -0 -r rpm -qp --qf '%{NAME}\n' | LC_ALL=C sort -u > signed-rpms.txt
+          missing=$(LC_ALL=C comm -23 required-rpms.txt signed-rpms.txt)
+          if [[ -n "$missing" ]]; then
+            printf 'Pantheon wave is incomplete:\n%s\n' "$missing" >&2
+            exit 1
+          fi
       # THE CONSUMER'S QUESTION, BEFORE THE BUCKET HEARS IT (#629).
       #
       # `publish-rpm-wave.sh` has just run createrepo_c over `repo/`, so the
@@ -812,7 +833,7 @@ jobs:
   verify:
     needs: [plan, publish]
     if: ${{ !inputs.dry_run && inputs.distribution == 'r2' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(matrix.id, 'pantheon-fedora-') && matrix.runner || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -827,11 +848,40 @@ jobs:
       - name: Assert every published package is in the served index
         run: |
           set -euo pipefail
+          python3 -m pip install -q -r requirements-publish.txt
           python3 scripts/verify-published-wave.py \
             --served-url "https://repo.tunaos.org/${MATRIX_R2_PATH}/" \
             --staged staged
         env:
           MATRIX_R2_PATH: ${{ matrix.r2_path }}
+      - name: Install signed Pantheon RPMs from the Fedora 44 repo
+        if: ${{ startsWith(matrix.id, 'pantheon-fedora-') }}
+        env:
+          MATRIX_MANIFEST: ${{ matrix.manifest }}
+          MATRIX_R2_PATH: ${{ matrix.r2_path }}
+        run: |
+          set -euo pipefail
+          names=$(python3 scripts/parse-build-order.py "$MATRIX_MANIFEST" --all | cut -f1 | sed 's|.*/||')
+          mapfile -t packages <<< "$names"
+          url="https://repo.tunaos.org/${MATRIX_R2_PATH}/"
+          echo "Installing the signed Pantheon wave from $url"
+          docker run --rm --volume "$PWD/public.gpg:/tunaos.gpg:ro" \
+            registry.fedoraproject.org/fedora:44 bash -euc '
+            url=$1; shift
+            dnf -y --repofrompath "tunaos,$url" --setopt=tunaos.priority=5 \
+              --setopt=tunaos.gpgkey=file:///tunaos.gpg \
+              --setopt=tunaos.gpgcheck=1 --setopt=tunaos.repo_gpgcheck=1 \
+              --setopt=install_weak_deps=False install "$@"
+            rpm -q "$@"
+            for entry in \
+              pantheon-session:/usr/share/wayland-sessions/pantheon-wayland.desktop \
+              lightdm-pantheon-greeter:/usr/share/xgreeters/io.elementary.greeter.desktop; do
+              file=${entry#*:}
+              owner=$(rpm -qf --qf "%{NAME}" "$file")
+              printf "%s owns %s\n" "$owner" "$file"
+              test "$owner" = "${entry%%:*}"
+            done
+          ' bash "$url" "${packages[@]}"
 
   publish-oras:
     needs: [plan, build]

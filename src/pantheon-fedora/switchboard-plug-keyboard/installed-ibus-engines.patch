@@ -1,0 +1,62 @@
+Subject: Select installed IBus engines without the Ubuntu installer
+
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -13,14 +13,8 @@
+ 
+ plug_files = files(
+     'Behavior/Behavior.vala',
+-    'InputMethod/Installer/aptd-client.vala',
+-    'InputMethod/Installer/InstallList.vala',
+-    'InputMethod/Installer/UbuntuInstaller.vala',
+     'InputMethod/Widgets/AddEngineDialog.vala',
+     'InputMethod/Widgets/EnginesRow.vala',
+-    'InputMethod/Widgets/InstallEngineDialog.vala',
+-    'InputMethod/Widgets/LanguagesRow.vala',
+-    'InputMethod/Widgets/ProgressDialog.vala',
+     'InputMethod/AddEnginesList.vala',
+     'InputMethod/InputMethod.vala',
+     'InputMethod/Utils.vala',
+--- a/src/InputMethod/Widgets/AddEngineDialog.vala
++++ b/src/InputMethod/Widgets/AddEngineDialog.vala
+@@ -70,8 +70,6 @@
+ 
+         get_content_area ().append (frame);
+ 
+-        var install_button = add_button (_("Install Unlisted Engines…"), Gtk.ResponseType.OK);
+-
+         var cancel_button = add_button (_("Cancel"), Gtk.ResponseType.CANCEL);
+ 
+         var add_button = add_button (_("Add Engine"), Gtk.ResponseType.ACCEPT);
+@@ -91,30 +89,7 @@
+         });
+ 
+         response.connect ((response_id) => {
+-            if (response_id == Gtk.ResponseType.OK) {
+-                var installer = UbuntuInstaller.get_default ();
+-                var install_dialog = new InstallEngineDialog (this) {
+-                    modal = true
+-                };
+-                install_dialog.response.connect ((response_id) => {
+-                    if (response_id == Gtk.ResponseType.OK) {
+-                        string engine_to_install = install_dialog.get_selected_engine_name ();
+-                        install_dialog.destroy ();
+-                        installer.install (engine_to_install);
+-
+-                        var progress_dialog = new ProgressDialog () {
+-                            transient_for = (Gtk.Window) get_root ()
+-                        };
+-                        installer.progress_changed.connect ((p) => {
+-                            progress_dialog.progress = p;
+-                        });
+-                        progress_dialog.present ();
+-                    } else {
+-                        install_dialog.destroy ();
+-                    }
+-                });
+-                install_dialog.present ();
+-            } else if (response_id == Gtk.ResponseType.ACCEPT) {
++            if (response_id == Gtk.ResponseType.ACCEPT) {
+                 trigger_add_engine (listbox.get_selected_row ());
+                 close ();
+             } else {

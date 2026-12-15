@@ -109,6 +109,21 @@ def test_indexed_names_gunzips_and_takes_basenames(monkeypatch) -> None:
     }
 
 
+def test_a_zstd_primary_index_proves_the_wave_is_served(tmp_path) -> None:
+    import zstandard
+
+    repo = tmp_path / "repo"
+    repodata = repo / "repodata"
+    repodata.mkdir(parents=True)
+    (repodata / "repomd.xml").write_bytes(REPOMD.replace(b"primary.xml.gz", b"primary.xml.zst"))
+    name = "wingpanel-8.0.4^20260127.gitcd4852e-2.fc44.x86_64.rpm"
+    (repodata / "bbb-primary.xml.zst").write_bytes(
+        zstandard.ZstdCompressor(write_content_size=False).compress(gzip.decompress(primary_for(name)))
+    )
+    d = stage(tmp_path, name)
+    assert verify.main(["--served-url", repo.as_uri(), "--staged", str(d)]) == 0
+
+
 # --- the verdict ------------------------------------------------------------
 
 

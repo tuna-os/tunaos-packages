@@ -1,0 +1,472 @@
+Subject: Use installed locales without Ubuntu package management
+
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -1,11 +1,7 @@
+ plug_files = files(
+     'Plug.vala',
+-    'ProgressDialog.vala',
+     'Utils.vala',
+     'LocaleManager.vala',
+-    'Installer/UbuntuInstaller.vala',
+-    'Installer/aptd-client.vala',
+-    'Widgets/InstallDialog.vala',
+     'Widgets/LanguageListBox.vala',
+     'Widgets/LocaleView.vala',
+     'Widgets/LocaleSetting.vala',
+--- a/data/meson.build
++++ b/data/meson.build
+@@ -21,12 +21,6 @@
+     rename: meson.project_name() + '.gschema.xml'
+ )
+ 
+-install_data(
+-    'languagelist',
+-    'packages_blocklist',
+-    install_dir: pkgdatadir
+-)
+-
+ css_gresource = gnome.compile_resources(
+     'gresource_css',
+     'gresource.xml'
+--- a/meson.build
++++ b/meson.build
+@@ -16,7 +16,6 @@
+ 
+ switchboard_dep = dependency('switchboard-3')
+ switchboard_plugsdir = switchboard_dep.get_variable('plugsdir', pkgconfig_define: ['libdir', libdir])
+-pkgdatadir = switchboard_plugsdir / 'personal' / 'pantheon-locale'
+ 
+ polkit_dep = dependency('polkit-gobject-1')
+ polkit_actiondir = polkit_dep.get_variable('actiondir', pkgconfig_define: ['prefix', prefix])
+@@ -35,7 +34,6 @@
+ 
+ configuration_data = configuration_data()
+ configuration_data.set('GETTEXT_PACKAGE', meson.project_name())
+-configuration_data.set('PKGDATADIR', pkgdatadir)
+ configuration_data.set('LOCALEDIR', get_option('prefix') / get_option('localedir'))
+ 
+ constants = configure_file(
+--- a/src/Plug.vala
++++ b/src/Plug.vala
+@@ -35,7 +35,6 @@
+ 
+         public override Gtk.Widget get_widget () {
+             if (view == null) {
+-                Utils.init ();
+                 view = new Widgets.LocaleView ();
+             }
+ 
+--- a/src/Utils.vala
++++ b/src/Utils.vala
+@@ -17,16 +17,6 @@
+ namespace SwitchboardPlugLocale {
+     public class Utils : Object {
+         private static Gee.ArrayList<string> installed_languages;
+-        private static Gee.ArrayList<string> installed_locales;
+-        private static Gee.HashMap<string, string> default_regions;
+-        private static Gee.ArrayList<string> blocklist_packages;
+-
+-        public static void init () {
+-            installed_locales = new Gee.ArrayList<string> ();
+-            default_regions = new Gee.HashMap<string, string> ();
+-            blocklist_packages = new Gee.ArrayList<string> ();
+-        }
+-
+         public static Gee.ArrayList<string>? get_installed_languages () {
+             if (installed_languages != null) {
+                 return installed_languages;
+@@ -35,117 +25,6 @@
+             installed_languages = new Gee.ArrayList<string>.wrap (Gnome.Languages.get_all_locales ());
+ 
+             return installed_languages;
+-        }
+-
+-        public static async string [] get_missing_languages () {
+-            if (blocklist_packages.size == 0) {
+-                blocklist_packages = yield get_blocklist_packages ();
+-            }
+-
+-            Pid pid;
+-            int input;
+-            int output;
+-            int error;
+-
+-            string[] missing = {};
+-            string[] missing_aux = {};
+-            try {
+-                string res = "";
+-
+-                Process.spawn_async_with_pipes (null,
+-                    {"check-language-support", null},
+-                    Environ.get (),
+-                    SpawnFlags.SEARCH_PATH,
+-                    null,
+-                    out pid,
+-                    out input,
+-                    out output,
+-                    out error);
+-                UnixInputStream read_stream = new UnixInputStream (output, true);
+-                DataInputStream out_channel = new DataInputStream (read_stream);
+-                string line = null;
+-                while ((line = yield out_channel.read_line_async (Priority.DEFAULT)) != null) {
+-                    res += line;
+-                }
+-
+-                missing_aux = res.strip ().split (" ");
+-
+-                for (var i = 0; i < missing_aux.length; i++) {
+-                    if (!blocklist_packages.contains (missing_aux[i])) {
+-                        missing += missing_aux[i];
+-                    }
+-                }
+-            } catch (Error e) {
+-                warning (e.message);
+-            }
+-
+-            return missing;
+-        }
+-
+-        public static async Gee.ArrayList<string> get_blocklist_packages () {
+-            Gee.ArrayList<string> blocklist_items = new Gee.ArrayList<string> ();
+-            var file = File.new_for_path (Path.build_path ("/", Constants.PKGDATADIR, "packages_blocklist"));
+-
+-            try {
+-                var dis = new DataInputStream (file.read ());
+-                string line = null;
+-
+-                while ((line = yield dis.read_line_async (Priority.DEFAULT)) != null) {
+-                    blocklist_items.add (line);
+-                }
+-            } catch (Error e) {
+-                error (e.message);
+-            }
+-
+-            return blocklist_items;
+-        }
+-
+-        public static string? get_default_for_lang (string lang) {
+-            string output;
+-            int status;
+-            try {
+-                Process.spawn_sync (null,
+-                    {"/usr/share/language-tools/language2locale", lang , null},
+-                    Environ.get (),
+-                    SpawnFlags.SEARCH_PATH,
+-                    null,
+-                    out output,
+-                    null,
+-                    out status);
+-
+-                return output[0:5];
+-            } catch (Error e) {
+-                return null;
+-            }
+-        }
+-
+-        public static async Gee.HashMap<string, string>? get_default_regions () {
+-            if (default_regions.size > 0) {
+-                return default_regions;
+-            }
+-
+-            default_regions = new Gee.HashMap<string, string> ();
+-
+-            uint8[] data;
+-            try {
+-                var file = File.new_for_path ("/usr/share/language-tools/main-countries");
+-                yield file.load_contents_async (null, out data, null);
+-            } catch (Error e) {
+-                warning (e.message);
+-            }
+-
+-            string contents = (string)data;
+-            var output_array = contents.split ("\n");
+-            foreach (string line in output_array) {
+-                if (line != "" && line.index_of ("#") == -1) {
+-                    var line_array = line.split ("\t");
+-                    if (line_array.length > 1) {
+-                        default_regions[line_array[0]] = line_array[1];
+-                    }
+-                }
+-            }
+-
+-            return default_regions;
+         }
+ 
+         public static Gee.HashSet<string> get_locales_for_language_code (string language) {
+--- a/src/Widgets/LocaleView.vala
++++ b/src/Widgets/LocaleView.vala
+@@ -17,14 +17,10 @@
+ namespace SwitchboardPlugLocale.Widgets {
+     public class LocaleView : Gtk.Box {
+         private Gee.ArrayList<string> langs;
+-        private Installer.UbuntuInstaller installer;
+         private LanguageListBox list_box;
+         private LocaleSetting locale_setting;
+-        private ProgressDialog progress_dialog = null;
+ 
+         construct {
+-            var locale_manager = LocaleManager.get_default ();
+-
+             list_box = new LanguageListBox ();
+ 
+             var scroll = new Gtk.ScrolledWindow () {
+@@ -37,32 +33,10 @@
+                 show_title = false
+             };
+ 
+-            var install_label = new Gtk.Label (_("Install Language"));
+-
+-            var add_box = new Gtk.Box (HORIZONTAL, 0);
+-            add_box.append (new Gtk.Image.from_icon_name ("list-add-symbolic"));
+-            add_box.append (install_label);
+-
+-            var add_button = new Gtk.Button () {
+-                child = add_box,
+-                has_frame = false
+-            };
+-            install_label.mnemonic_widget = add_button;
+-
+-            var remove_button = new Gtk.Button.from_icon_name ("list-remove-symbolic") {
+-                tooltip_text = _("Remove language")
+-            };
+-
+-            var action_bar = new Gtk.ActionBar ();
+-            action_bar.pack_start (add_button);
+-            action_bar.pack_start (remove_button);
+-
+             var toolbarview = new Adw.ToolbarView () {
+-                content = scroll,
+-                bottom_bar_style = RAISED
++                content = scroll
+             };
+             toolbarview.add_top_bar (headerbar);
+-            toolbarview.add_bottom_bar (action_bar);
+ 
+             var sidebar = new Sidebar ();
+             sidebar.append (toolbarview);
+@@ -95,66 +69,17 @@
+                 var locales = Utils.get_locales_for_language_code (selected_language_code);
+ 
+                 debug ("reloading Settings widget for language '%s'".printf (selected_language_code));
+-                locale_setting.reload_locales.begin (selected_language_code, locales);
++                locale_setting.reload_locales (selected_language_code, locales);
+                 locale_setting.reload_labels (selected_language_name);
+-
+-                if (locale_manager.get_user_language () in locales) {
+-                    remove_button.sensitive = false;
+-                } else {
+-                    remove_button.sensitive = true;
+-                }
+             });
+-
+-            installer = Installer.UbuntuInstaller.get_default ();
+ 
+             unowned var lm = LocaleManager.get_default ();
+             if (lm.is_connected) {
+-                reload.begin ();
++                reload ();
+             }
+-
+-            installer.progress_changed.connect (on_progress_changed);
+-
+-            installer.install_finished.connect ((langcode) => {
+-                reload.begin ();
+-            });
+-
+-            installer.remove_finished.connect ((langcode) => {
+-                reload.begin ();
+-            });
+-
+-            remove_button.clicked.connect (() => {
+-                installer.remove.begin (list_box.get_selected_language_code (), (obj, res) => {
+-                    try {
+-                        installer.remove.end (res);
+-                    } catch (Error e) {
+-                        if (e.matches (GLib.DBusError.quark (), GLib.DBusError.ACCESS_DENIED)) {
+-                            return;
+-                        }
+-
+-                        var dialog = new Granite.MessageDialog (
+-                            _("Couldn't remove language pack"),
+-                            e.message,
+-                            new ThemedIcon ("preferences-desktop-locale")
+-                        ) {
+-                            badge_icon = new ThemedIcon ("dialog-error"),
+-                            modal = true,
+-                            transient_for = ((Gtk.Application) Application.get_default ()).active_window
+-                        };
+-                        dialog.present ();
+-                        dialog.response.connect (dialog.destroy);
+-                    }
+-                });
+-            });
+-
+-            add_button.clicked.connect (() => {
+-                var install_dialog = new Widgets.InstallDialog () {
+-                    transient_for = (Gtk.Window) get_root ()
+-                };
+-                install_dialog.present ();
+-            });
+         }
+ 
+-        private async void reload () {
++        private void reload () {
+             new Thread<void*> ("load-lang-data", () => {
+                 langs = Utils.get_installed_languages ();
+ 
+@@ -165,23 +90,6 @@
+                 });
+ 
+                 return null;
+-            });
+-
+-            yield installer.check_missing_languages ();
+-        }
+-
+-        private void on_progress_changed (int progress) {
+-            if (progress_dialog != null) {
+-                return;
+-            }
+-
+-            progress_dialog = new ProgressDialog () {
+-                transient_for = (Gtk.Window) get_root ()
+-            };
+-            progress_dialog.present ();
+-
+-            progress_dialog.response.connect (() => {
+-                progress_dialog = null;
+             });
+         }
+ 
+--- a/src/Widgets/LocaleSetting.vala
++++ b/src/Widgets/LocaleSetting.vala
+@@ -17,7 +17,6 @@
+ namespace SwitchboardPlugLocale.Widgets {
+     public class LocaleSetting : Switchboard.SettingsPage {
+         private Gtk.Button set_button;
+-        private Gtk.InfoBar missing_lang_infobar;
+         private Gtk.InfoBar restart_infobar;
+         private Gtk.DropDown format_dropdown;
+         private Gtk.DropDown region_dropdown;
+@@ -118,17 +117,6 @@
+             preview_box.append (preview_label);
+             preview_box.append (preview);
+ 
+-            var missing_label = new Gtk.Label (_("Language support is not installed completely"));
+-
+-            missing_lang_infobar = new Gtk.InfoBar () {
+-                message_type = WARNING,
+-                revealed = false
+-            };
+-            missing_lang_infobar.add_button (_("Complete Installation"), 0);
+-            missing_lang_infobar.add_child (missing_label);
+-            missing_lang_infobar.add_css_class (Granite.STYLE_CLASS_FRAME);
+-            missing_lang_infobar.add_css_class ("infobar-margin");
+-
+             restart_infobar = new Gtk.InfoBar () {
+                 message_type = WARNING,
+                 revealed = false
+@@ -138,7 +126,6 @@
+             restart_infobar.add_css_class ("infobar-margin");
+ 
+             var content_box = new Gtk.Box (VERTICAL, 0);
+-            content_box.append (missing_lang_infobar);
+             content_box.append (restart_infobar);
+             content_box.append (region_formats_box);
+ 
+@@ -212,36 +199,6 @@
+ 
+             var set_system_button = add_button (_("Set System Language"));
+             set_system_button.tooltip_text = _("Set language for login screen, guest account and new user accounts");
+-
+-            unowned var installer = Installer.UbuntuInstaller.get_default ();
+-
+-            missing_lang_infobar.response.connect (() => {
+-                missing_lang_infobar.revealed = false;
+-
+-                installer.install_missing_languages.begin ((obj, res) => {
+-                    try {
+-                        installer.install_missing_languages.end (res);
+-                    } catch (Error e) {
+-                        missing_lang_infobar.revealed = true;
+-
+-                        if (e.matches (GLib.DBusError.quark (), GLib.DBusError.ACCESS_DENIED)) {
+-                            return;
+-                        }
+-
+-                        var dialog = new Granite.MessageDialog (
+-                            _("Couldn't install missing language packs"),
+-                            e.message,
+-                            new ThemedIcon ("preferences-desktop-locale")
+-                        ) {
+-                            badge_icon = new ThemedIcon ("dialog-error"),
+-                            modal = true,
+-                            transient_for = ((Gtk.Application) Application.get_default ()).active_window
+-                        };
+-                        dialog.present ();
+-                        dialog.response.connect (dialog.destroy);
+-                    }
+-                });
+-            });
+ 
+             links_list.row_activated.connect ((row) => {
+                 var uri_launcher = new Gtk.UriLauncher (((LinkRow) row).uri);
+@@ -266,12 +223,6 @@
+             });
+ 
+             set_system_button.clicked.connect (on_applied_to_system);
+-
+-            installer.check_missing_finished.connect (on_check_missing_finished);
+-        }
+-
+-        private void on_check_missing_finished (string[] missing) {
+-            missing_lang_infobar.revealed = missing.length > 0;
+         }
+ 
+         static construct {
+@@ -326,13 +277,12 @@
+             }
+         }
+ 
+-        public async void reload_locales (string language, Gee.HashSet<string> locales) {
++        public void reload_locales (string language, Gee.HashSet<string> locales) {
+             this.language = language;
+-            bool user_locale_found = false;
++            Locale? selected = null;
+ 
+             locale_list.remove_all ();
+ 
+-            var default_regions = yield Utils.get_default_regions ();
+             var user_locale = lm.get_user_language ();
+ 
+             foreach (var locale in locales) {
+@@ -345,18 +295,17 @@
+ 
+                 var locale_object = new Locale (region_string, locale);
+ 
+-                var position = locale_list.insert_sorted (locale_object, locale_sort_func);
+-
+-                if (user_locale_found) {
+-                    continue;
+-                }
+-
++                locale_list.insert_sorted (locale_object, locale_sort_func);
+                 if (user_locale == locale) {
+-                    region_dropdown.selected = position;
+-                    user_locale_found = true;
+-                } else if (default_regions.has_key (language) && locale.has_prefix (default_regions[language])) {
+-                    region_dropdown.selected = position;
+-                }
++                    selected = locale_object;
++                }
++            }
++
++            uint position = 0;
++            if (selected != null && locale_list.find (selected, out position)) {
++                region_dropdown.selected = position;
++            } else if (locale_list.n_items > 0) {
++                region_dropdown.selected = 0;
+             }
+ 
+             region_dropdown.sensitive = locale_list.n_items > 1;

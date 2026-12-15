@@ -1,0 +1,61 @@
+Use the installed UTF-8 locales instead of Ubuntu's language2locale helper.
+Respect an explicitly chosen territory; for a bare language prefer its main
+territory where available, then the first installed locale for that language.
+
+--- a/src/Helpers/LocaleHelper.vala
++++ b/src/Helpers/LocaleHelper.vala
+@@ -144,23 +144,44 @@
+     public static async bool language2locale (string language, out string? locale) {
+         locale = null;
+ 
+         try {
+-            var command = new GLib.Subprocess (
+-                SubprocessFlags.STDOUT_PIPE,
+-                "/usr/share/language-tools/language2locale",
+-                language
+-            );
++            var command = new GLib.Subprocess (SubprocessFlags.STDOUT_PIPE, "/usr/bin/locale", "-a");
++            string available;
++            yield command.communicate_utf8_async (null, null, out available, null);
++            if (!command.get_successful ()) {
++                return false;
++            }
+ 
+-            yield command.communicate_utf8_async (null, null, out locale, null);
+-            locale = locale.strip ();
++            var preferred = language;
++            var bare_language = !("_" in language);
++            if (bare_language) {
++                var territory = get_main_country (language);
++                if (territory != null) {
++                    preferred = language + "_" + territory;
++                }
++            }
++
++            foreach (unowned var candidate in available.split ("\n")) {
++                if (!candidate.has_suffix (".utf8")) {
++                    continue;
++                }
++
++                var code = candidate.substring (0, candidate.length - ".utf8".length);
++                if (code == preferred) {
++                    locale = code + ".UTF-8";
++                    return true;
++                }
+ 
+-            return command.get_exit_status () == 0;
++                if (bare_language && locale == null && code.has_prefix (language + "_")) {
++                    locale = code + ".UTF-8";
++                }
++            }
+         } catch (Error e) {
+-            warning ("Error running language2locale, new user's language may be incorrect: %s", e.message);
++            warning ("Unable to read installed locales: %s", e.message);
+         }
+ 
+-        return false;
++        return locale != null;
+     }
+ 
+     // Taken from the /usr/share/language-tools/main-countries script.
+     public static string? get_main_country (string lang_prefix) {

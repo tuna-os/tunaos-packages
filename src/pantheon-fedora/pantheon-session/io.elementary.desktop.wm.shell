@@ -1,0 +1,6 @@
+# From Fedora 44 Gala's upstream snapshot 4b15f84, scoped to the Wayland unit.
+[io.elementary.wingpanel]
+args=io.elementary.wingpanel
+
+[io.elementary.dock]
+args=io.elementary.dock

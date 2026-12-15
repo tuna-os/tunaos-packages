@@ -272,6 +272,27 @@ native_builds:
     # 50m unfinished. hummingbird carried this from the start; the other
     # families were simply never given one.
     canary_tiers: xfce-core-libs
+  - id: pantheon-fedora-x86_64
+    family: pantheon-fedora
+    target: fedora
+    architecture: x86_64
+    image: ghcr.io/tuna-os/mock-runner:centos-stream-10
+    verify_image: registry.fedoraproject.org/fedora:44
+    manifest: build-order-pantheon-fedora.yml
+    mock_config: fedora-44-ci
+    source_paths: [src/pantheon-fedora/]
+    r2_path: pantheon/44-x86_64
+  - id: pantheon-fedora-aarch64
+    family: pantheon-fedora
+    target: fedora
+    architecture: aarch64
+    runner: ubuntu-24.04-arm
+    image: ghcr.io/tuna-os/mock-runner:centos-stream-10-aarch64
+    verify_image: registry.fedoraproject.org/fedora:44
+    manifest: build-order-pantheon-fedora.yml
+    mock_config: fedora-44-ci-aarch64
+    source_paths: [src/pantheon-fedora/]
+    r2_path: pantheon/44-aarch64
   - id: xfce-eln-x86_64
     family: xfce
     target: eln
