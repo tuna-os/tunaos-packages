@@ -364,7 +364,7 @@ import json, pathlib, sys
 sys.path.insert(0, "scripts")
 import tideforge
 recipe = tideforge.load_yaml(pathlib.Path(sys.argv[1]))
-print(json.dumps({"atom": f"{tideforge.gentoo_category(recipe)}/{recipe['name']}",
+print(json.dumps({"atom": tideforge.gentoo_atom(recipe),
                   "files": "\n".join(path.lstrip("/") for path in recipe["files"]["common"])}))
 PY
 )
