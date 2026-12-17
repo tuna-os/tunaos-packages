@@ -9,10 +9,17 @@ import pathlib
 import re
 
 from site_shell import (  # noqa: F401
-    INDEX_FILE, STALE_AFTER_DAYS, baseurl, days_between, esc, parse_iso,
-    pill, shell, stamp, thousands,
+    INDEX_FILE,
+    STALE_AFTER_DAYS,
+    baseurl,
+    days_between,
+    esc,
+    parse_iso,
+    pill,
+    shell,
+    stamp,
+    thousands,
 )
-
 
 # How the repo is added on each format, shown on that index's browse page.
 # A browser that shows you what is served but not how to consume it stops one

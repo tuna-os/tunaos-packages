@@ -7,8 +7,16 @@ from __future__ import annotations
 import datetime as dt
 
 from site_shell import (  # noqa: F401
-    STALE_AFTER_DAYS, STATE_ICONS, baseurl, days_between, esc, parse_iso,
-    pill, stamp, style, thousands,
+    STALE_AFTER_DAYS,
+    STATE_ICONS,
+    baseurl,
+    days_between,
+    esc,
+    parse_iso,
+    pill,
+    stamp,
+    style,
+    thousands,
 )
 
 
