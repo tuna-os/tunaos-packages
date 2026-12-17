@@ -75,7 +75,8 @@ def test_the_flag_actually_removes_the_full_chain(tmp_path: pathlib.Path) -> Non
     # #821: the chains are split into <id>-sN segment cells.
     def full_chain(ids: set[str]) -> set[str]:
         return {i for i in ids if i.startswith(
-            ("hummingbird-x86_64", "hummingbird-aarch64"))}
+            ("hummingbird-x86_64", "hummingbird-aarch64"))
+            and not i.endswith("-canary")}
 
     assert full_chain(plan(canary=False)), (
         "fixture no longer reproduces the race: an infra change must plan the "

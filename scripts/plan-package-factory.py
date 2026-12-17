@@ -243,9 +243,10 @@ def expand_chain_segments(cell: dict[str, Any], segments: Any) -> list[dict[str,
         segment["id"] = f"{cell['id']}-s{index}"
         segment["chain_id"] = cell["id"]
         segment["tiers"] = tiers
-        # A segment is already a bounded slice, which is what a canary is for;
-        # a canary bound would also replace the segment's real tiers.
-        segment["canary_tiers"] = ""
+        # Only the first segment carries the canary bound (the canary tiers
+        # sit at the head of the chain); the rest have nothing to canary, so
+        # a canary plan drops them instead of rebuilding the whole chain.
+        segment["canary_tiers"] = cell.get("canary_tiers", "") if index == 1 else ""
         out.append(segment)
     return out
 
@@ -524,8 +525,10 @@ def bound_to_canary_tiers(cells: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for cell in cells:
         candidate = dict(cell)
         tiers = candidate.get("canary_tiers")
+        if candidate.get("chain_id") and not tiers:
+            continue  # a later chain segment: nothing to bound, drop it
         if tiers:
-            candidate["id"] += "-canary"
+            candidate["id"] = f"{candidate.get('chain_id') or candidate['id']}-canary"
             candidate["tiers"] = tiers
         bounded.append(candidate)
     return bounded
@@ -542,8 +545,10 @@ def canary_cells(cells: list[dict[str, Any]]) -> list[dict[str, Any]]:
             str(cell["architecture"]),
         )
         candidate = dict(cell)
+        if candidate.get("chain_id") and not candidate.get("canary_tiers"):
+            continue  # a later chain segment: the first one stands for the chain
         if candidate["engine"] == "build-chain" and candidate.get("canary_tiers"):
-            candidate["id"] += "-canary"
+            candidate["id"] = f"{candidate.get('chain_id') or candidate['id']}-canary"
             candidate["tiers"] = candidate["canary_tiers"]
         current = selected.get(coordinate)
         if current is None or (candidate.get("canary") and not current.get("canary")):
