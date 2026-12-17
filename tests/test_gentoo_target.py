@@ -289,3 +289,23 @@ def test_meson_ebuild_rejects_content_it_would_drop():
     recipe["build"] = {"prepare": ["echo hi"]}
     with pytest.raises(SystemExit):
         tideforge.render_ebuild(recipe, "gentoo")
+
+
+def test_cosmic_icon_wave_renders_with_in_wave_dependency(tmp_path):
+    """The first COSMIC wave members (#1253): meson pop-icon-theme and the
+    cosmic-icons atom, whose runtime dependency is the other wave member."""
+    for name in ("pop-icon-theme", "cosmic-icon-theme"):
+        recipe = yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text(encoding="utf-8"))
+        tideforge.validate(recipe, "gentoo")
+        tideforge.render(recipe, "gentoo")
+    files = tideforge.render(
+        yaml.safe_load((ROOT / "packages" / "cosmic-icon-theme" / "package.yaml").read_text(encoding="utf-8")),
+        "gentoo",
+    )
+    ebuild = files["cosmic-base/cosmic-icons/cosmic-icons-1.10.0.ebuild"]
+    assert "cosmic-base/pop-icon-theme" in ebuild
+    pop = tideforge.render(
+        yaml.safe_load((ROOT / "packages" / "pop-icon-theme" / "package.yaml").read_text(encoding="utf-8")),
+        "gentoo",
+    )
+    assert "inherit meson" in pop["cosmic-base/pop-icon-theme/pop-icon-theme-3.5.0.ebuild"]

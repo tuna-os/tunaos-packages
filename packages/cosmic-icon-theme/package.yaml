@@ -24,6 +24,7 @@ dependencies:
       alma10-kitten: [just]
       ubuntu: [just]
       debian: [just]
+      gentoo: [dev-build/just]
   runtime:
     targets:
       el10: [pop-icon-theme]
@@ -31,10 +32,17 @@ dependencies:
       alma10-kitten: [pop-icon-theme]
       ubuntu: [pop-icon-theme]
       debian: [pop-icon-theme]
+      gentoo: [cosmic-base/pop-icon-theme]
 files:
   common: [usr/share/icons/Cosmic]
 install:
   commands: ["just rootdir={destdir} prefix=/usr install"]
 verify:
   smoke: test -d /usr/share/icons/Cosmic
-targets: [el10, ubuntu, debian, alma10, alma10-kitten]
+# Gentoo COSMIC wave (#1253): fsvm88/cosmic-overlay spells this package
+# cosmic-base/cosmic-icons.
+outputs:
+  gpkg:
+    category: cosmic-base
+    name: cosmic-icons
+targets: [el10, ubuntu, debian, alma10, alma10-kitten, gentoo]
