@@ -94,6 +94,22 @@ For the bringup loop on a host that remembers between attempts, see
 [WARM-BUILDER.md](WARM-BUILDER.md). For the design, see
 [RFC 012](rfc/rfc012-request-driven-convergence.md).
 
+## chain_segments (#821)
+
+A declared cell's `chain_segments` expands into `<id>-sN` cells, each with its
+own tiers, partial artifact and 6 h clock. Segments do not get `-c1`/`-c2`
+continuations.
+
+- A segment whose build deps come from an earlier segment fails or defers
+  until those packages are published, then heals on the next run.
+- A large segment (layer-00, layer-08) can defer at the soft deadline on its
+  first run and converges on the next run.
+- `plan-build-chain-publish.py` folds segments back into the declared cell,
+  because per-segment publishes to one `r2_path` would sync over each other.
+  Publish is therefore still one job per chain. An operator who needs bounded
+  publish jobs dispatches it with the existing `tiers` input, one segment's
+  tier list at a time.
+
 ## Upstream source policy
 
 Bluefin, Aurora, Fedora dist-git, and other upstream projects are inputs for
