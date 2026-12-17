@@ -178,7 +178,12 @@ Official transport and installation references:
 [ORAS copy](https://oras.land/docs/commands/oras_cp/) and
 [ORAS installation](https://oras.land/docs/installation/).
 
-## Opt-in build-chain production branch (not activated)
+## Opt-in build-chain production branch
+
+**Activation status:** the Hummingbird x86_64 cell has been live on the `oras`
+branch since 2026-12-03 (bootstrap run 47110209458). The owner confirmed this
+is intended. All other cells remain on R2 and need separate authorization, as
+does any deletion of retained R2 objects.
 
 `publish-build-chain-rpms.yml` keeps `distribution: r2` as its default.
 The `oras` branch needs all these operator choices after review:
