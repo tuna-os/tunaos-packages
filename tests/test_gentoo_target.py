@@ -256,3 +256,36 @@ def test_a_meson_recipe_renders_an_eclass_ebuild():
     assert "meson_src_configure" in ebuild and "meson_src_install" in ebuild
     assert 'LICENSE="CC-BY-SA-4.0"' in ebuild
     assert "TIDEFORGE_EOF" not in ebuild
+
+
+def _meson_recipe():
+    recipe = copy.deepcopy(TUNA)
+    for key in ("sources", "build", "install", "outputs"):
+        recipe.pop(key, None)
+    recipe.update(
+        name="pop-icon-theme",
+        version="3.5.0",
+        license="CC-BY-SA-4.0",
+        build_system="meson",
+        source={"url": "https://github.com/pop-os/icon-theme/archive/v3.5.0.tar.gz",
+                "sha256": "0" * 64, "directory": "icon-theme-3.5.0"},
+        dependencies={},
+        outputs={"gpkg": {"category": "cosmic-base"}},
+    )
+    return recipe
+
+
+def test_meson_options_are_quoted_into_emesonargs():
+    recipe = _meson_recipe()
+    recipe["build"] = {"meson_options": ["-Dfoo=a b", "-Dbar=enabled"]}
+    ebuild = tideforge.render_ebuild(recipe, "gentoo")["cosmic-base/pop-icon-theme/pop-icon-theme-3.5.0.ebuild"]
+    assert "local emesonargs=(" in ebuild
+    assert "'-Dfoo=a b'" in ebuild
+    assert "-Dbar=enabled" in ebuild
+
+
+def test_meson_ebuild_rejects_content_it_would_drop():
+    recipe = _meson_recipe()
+    recipe["build"] = {"prepare": ["echo hi"]}
+    with pytest.raises(SystemExit):
+        tideforge.render_ebuild(recipe, "gentoo")

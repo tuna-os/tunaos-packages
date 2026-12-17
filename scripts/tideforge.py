@@ -2190,6 +2190,20 @@ def render_ebuild(recipe: dict, target: str) -> dict[str, str]:
     if meson:
         if uses_cargo:
             fail("a meson ebuild cannot also inherit cargo")
+        ignored = [
+            label for label, value in (
+                ("build.prepare", prepare_commands(recipe)),
+                ("build.environment", build_environment_exports(recipe)),
+                ("install.commands", recipe.get("install", {}).get("commands")),
+                ("install.files", install_commands(recipe, "${D}")),
+                ("install.directories", install_directories(recipe, "${D}")),
+            ) if value
+        ]
+        if ignored:
+            fail(
+                "a meson ebuild installs only through meson_src_install and would "
+                f"silently drop: {', '.join(ignored)}"
+            )
         inherit_line = "inherit meson\n\n"
         options = "".join(f"\n\t\t{shlex.quote(o)}" for o in meson_options_list(recipe))
         configure_body = f"local emesonargs=({options}{chr(10) + chr(9) if options else ''})\n\tmeson_src_configure"
