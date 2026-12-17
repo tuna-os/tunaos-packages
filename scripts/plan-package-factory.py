@@ -208,8 +208,46 @@ def native_cells(root: pathlib.Path) -> list[dict[str, Any]]:
                 "uses_distgit": "distgit:" in (root / str(cell["manifest"])).read_text(encoding="utf-8"),
             }
         )
-        cells.append(cell)
+        segments = cell.pop("chain_segments", None)
+        if segments:
+            cells.extend(expand_chain_segments(cell, segments))
+        else:
+            cells.append(cell)
     return cells
+
+
+def expand_chain_segments(cell: dict[str, Any], segments: Any) -> list[dict[str, Any]]:
+    """Split one full-chain cell into independent per-segment cells (#821).
+
+    A single full-chain job cannot finish a whole desktop family inside the
+    360-minute job limit. Each segment is its own matrix cell with its own
+    `tiers`, its own id (so its own partial artifact and action key) and its
+    own clock, so a segment that defers or fails does not take the others
+    with it, and a re-run skips what the published index already serves
+    (`--served-nvrs`) and resumes the segment's own partial. `chain_id` keeps
+    the original id so change ownership still resolves to the declared cell.
+    """
+    if not isinstance(segments, list) or not all(isinstance(t, str) and t for t in segments):
+        raise ValueError(f"native build {cell['id']}: chain_segments must be a list of tier lists")
+    seen: list[str] = []
+    for tiers in segments:
+        for tier in tiers.split(","):
+            if tier in seen:
+                raise ValueError(f"native build {cell['id']}: tier {tier} is in two chain_segments")
+            seen.append(tier)
+    if cell.get("tiers"):
+        raise ValueError(f"native build {cell['id']}: chain_segments and tiers are exclusive")
+    out = []
+    for index, tiers in enumerate(segments, start=1):
+        segment = dict(cell)
+        segment["id"] = f"{cell['id']}-s{index}"
+        segment["chain_id"] = cell["id"]
+        segment["tiers"] = tiers
+        # A segment is already a bounded slice, which is what a canary is for;
+        # a canary bound would also replace the segment's real tiers.
+        segment["canary_tiers"] = ""
+        out.append(segment)
+    return out
 
 
 def all_cells(root: pathlib.Path) -> list[dict[str, Any]]:
@@ -280,11 +318,16 @@ def consumer_factory_plan(args: argparse.Namespace, cells: list[dict]) -> dict |
     return report
 
 
+def cell_identity(cell: dict[str, Any]) -> str:
+    """The declared cell a matrix row belongs to (segments and continuations fold in)."""
+    return str(cell.get("chain_id") or cell.get("base_id") or cell["id"].removesuffix("-canary"))
+
+
 def bind_consumer_cells(cells: list[dict], selected: list[dict], report: dict) -> list[dict]:
     """Rebuild dependents, keeping unrelated cells and consumers out of the selection."""
     by_id = {cell["id"]: cell for cell in cells}
     selected_by_id = {cell["id"]: copy.deepcopy(cell) for cell in selected}
-    affected = {cell.get("base_id", cell["id"].removesuffix("-canary")) for cell in selected}
+    affected = {cell_identity(cell) for cell in selected}
     changed = True
     while changed:
         changed = False
@@ -296,7 +339,7 @@ def bind_consumer_cells(cells: list[dict], selected: list[dict], report: dict) -
                 changed = True
     consumers = {row["targetKey"]: row for row in report["consumers"]}
     for cell in selected_by_id.values():
-        identity = cell.get("base_id", cell["id"].removesuffix("-canary"))
+        identity = cell_identity(cell)
         bindings = []
         for key in report["cellBindings"].get(identity, []):
             row = consumers[key]
@@ -523,7 +566,7 @@ def owns_change(
     (factory scripts, renderers, format adapters, a target contract) changed,
     and every cell in that set covers the same diff.
     """
-    base_id = cell["id"].removesuffix("-canary")
+    base_id = str(cell.get("chain_id") or cell["id"].removesuffix("-canary"))
     if cell["engine"] == "tideforge":
         prefix = cell["source_paths"][0]
         if any(path.startswith(prefix) for path in changed):

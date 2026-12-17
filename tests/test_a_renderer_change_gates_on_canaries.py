@@ -67,6 +67,12 @@ def plan(changed: list[str] | None, canary: bool) -> list[dict]:
     return [c for m in data["matrices"] for c in json.loads(m)["include"]]
 
 
+def bounded(cell: dict) -> bool:
+    """A canary-style bound. A chain segment (#821) carries `tiers` too, but it
+    is a slice of the real chain, not a bound on it."""
+    return bool(cell.get("tiers")) and not cell.get("chain_id")
+
+
 def native_cells() -> list[dict]:
     data = yaml.safe_load(BUILDS.read_text(encoding="utf-8"))
 
@@ -177,7 +183,7 @@ def test_a_source_change_still_builds_the_real_chain():
     cells = plan(["src/gnome-51/gtk4/gtk4.spec"], canary=True)
     assert cells, "a spec change must gate something"
     for cell in cells:
-        assert not cell.get("tiers"), (
+        assert not bounded(cell), (
             f"{cell['id']} was bounded, so the spec change was never really built"
         )
 
@@ -196,15 +202,15 @@ def test_a_source_change_beside_a_renderer_change_still_builds_for_real():
     owners = [c for c in cells if c["id"].startswith("gnome51-el10")]
     assert owners, "the owning family must be selected"
     for cell in owners:
-        assert not cell.get("tiers"), f"{cell['id']} downgraded to a canary"
+        assert not bounded(cell), f"{cell['id']} downgraded to a canary"
 
 
 def test_the_nightly_is_never_bounded():
     """canary_common is passed only for pull_request/merge_group/push."""
     cells = [c for c in plan(None, canary=False) if c["engine"] == "build-chain"]
     assert cells
-    bounded = [c["id"] for c in cells if c.get("tiers")]
-    assert not bounded, f"the nightly must build everything: {bounded}"
+    over = [c["id"] for c in cells if bounded(c)]
+    assert not over, f"the nightly must build everything: {over}"
 
 
 # --- owned sources inside a canary tier --------------------------------------
@@ -226,7 +232,7 @@ def test_a_package_outside_the_canary_tier_still_builds_the_real_chain():
     cells = plan(["src/gnome-51/gtk4/gtk4.spec"], canary=True)
     owners = [c for c in cells if c["engine"] == "build-chain"]
     assert owners
-    assert not any(c.get("tiers") for c in owners)
+    assert not any(bounded(c) for c in owners)
 
 
 def test_a_manifest_edit_beside_a_canary_tier_package_builds_the_real_chain():
@@ -234,18 +240,18 @@ def test_a_manifest_edit_beside_a_canary_tier_package_builds_the_real_chain():
     cells = plan(["build-order-gnome51.yml", "src/deps/selinux-policy/selinux-policy.spec"], canary=True)
     owner = [c for c in cells if c["id"].startswith("gnome51-el10-x86_64")]
     assert owner
-    assert not any(c.get("tiers") for c in owner)
+    assert not any(bounded(c) for c in owner)
 
 
 def test_a_mixed_diff_builds_the_real_chain_for_the_later_tier_package():
     cells = plan(["src/deps/selinux-policy/selinux-policy.spec", "src/gnome-51/gtk4/gtk4.spec"], canary=True)
     owner = [c for c in cells if c["id"].startswith("gnome51-el10-x86_64")]
     assert owner
-    assert not any(c.get("tiers") for c in owner)
+    assert not any(bounded(c) for c in owner)
 
 
 def test_the_nightly_still_builds_the_canary_tier_package_in_full():
     cells = plan(["src/deps/selinux-policy/selinux-policy.spec"], canary=False)
     owners = [c for c in cells if c["engine"] == "build-chain"]
     assert owners
-    assert not any(c.get("tiers") for c in owners)
+    assert not any(bounded(c) for c in owners)

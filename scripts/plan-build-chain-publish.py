@@ -59,7 +59,18 @@ def build_chain_cells():
     cells = []
     for matrix in json.loads(out)["matrices"]:
         cells.extend(json.loads(matrix)["include"])
-    return {c["id"]: c for c in cells}
+    # A chain split into segments (#821) is still ONE publish destination:
+    # per-segment publishes into the same r2_path would each `sync` the
+    # bucket to their own slice and delete the others'. The publisher takes
+    # the declared cell, not a segment.
+    out = {}
+    for cell in cells:
+        chain_id = cell.get("chain_id")
+        if chain_id:
+            cell = {**cell, "id": chain_id, "tiers": "", "canary_tiers": cell.get("canary_tiers", "")}
+            cell.pop("chain_id")
+        out.setdefault(cell["id"], cell)
+    return out
 
 
 def resolve(requested, available):
