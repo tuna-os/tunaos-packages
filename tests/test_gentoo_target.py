@@ -233,6 +233,8 @@ def test_gpkg_name_overrides_the_ebuild_atom():
     assert tideforge.gentoo_atom(recipe) == "cosmic-base/cosmic-icons"
     assert tideforge.gentoo_pf(recipe) == "cosmic-icons-1.0.0_beta4"
     assert tideforge.gentoo_atom(TUNA) == "gui-wm/tuna-desktop"
+    files = tideforge.render_ebuild(recipe, "gentoo")
+    assert "cosmic-base/cosmic-icons/cosmic-icons-1.0.0_beta4.ebuild" in files
 
 
 def test_a_meson_recipe_renders_an_eclass_ebuild():

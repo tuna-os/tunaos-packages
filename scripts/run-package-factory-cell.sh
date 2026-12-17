@@ -403,7 +403,7 @@ sources, distfiles = pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4])
 for index, source in enumerate(tideforge.source_entries(recipe, sys.argv[2])):
     shutil.copyfile(sources / tideforge.source_filename(source, index),
                     distfiles / tideforge.gentoo_distfile(recipe, source, index))
-print(f"{tideforge.gentoo_atom(recipe)}")
+print(tideforge.gentoo_atom(recipe))
 PY
 )
     docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \

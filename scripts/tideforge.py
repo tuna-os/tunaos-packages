@@ -2249,7 +2249,7 @@ src_install() {{
     return {
         "profiles/repo_name": f"{GENTOO_REPO_NAME}\n",
         "metadata/layout.conf": "masters = gentoo\nthin-manifests = true\nsign-manifests = false\n",
-        f"{category}/{name}/{pf}.ebuild": ebuild,
+        f"{category}/{gentoo_name(recipe)}/{pf}.ebuild": ebuild,
     }
 
 
