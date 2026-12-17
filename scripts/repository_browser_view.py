@@ -34,6 +34,7 @@ ADD_REPO = {
              "/etc/portage/gnupg):\n[tunaos]\nsync-uri = {url}\nverify-signature = true"),
 }
 
+
 def slug(value: str) -> str:
     """A filename-safe id for an index, derived from its URL.
 
