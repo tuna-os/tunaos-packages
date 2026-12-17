@@ -211,3 +211,46 @@ def test_satisfies_speaks_pms_operators():
     assert binhost.satisfies("1.2.3-r2", "~", "1.2.3")
     assert binhost.satisfies("5.8.1", "=*", "5.8")
     assert not binhost.satisfies("5.80", "=*", "5.8")
+
+
+@pytest.mark.parametrize(
+    ("spdx", "expected"),
+    [
+        ("CC-BY-SA-4.0", "CC-BY-SA-4.0"),
+        ("MPL-2.0", "MPL-2.0"),
+        ("Apache-2.0 AND GPL-3.0-only AND MIT", "Apache-2.0 GPL-3 MIT"),
+        ("MIT OR Apache-2.0", "|| ( MIT Apache-2.0 )"),
+        ("Unknown-1.0", ""),
+        ("MIT AND Unknown-1.0", ""),
+    ],
+)
+def test_spdx_expressions_map_to_gentoo_licenses(spdx, expected):
+    assert tideforge.gentoo_license(spdx) == expected
+
+
+def test_gpkg_name_overrides_the_ebuild_atom():
+    recipe = dict(TUNA, outputs={"gpkg": {"category": "cosmic-base", "name": "cosmic-icons"}})
+    assert tideforge.gentoo_atom(recipe) == "cosmic-base/cosmic-icons"
+    assert tideforge.gentoo_pf(recipe) == "cosmic-icons-1.0.0_beta4"
+    assert tideforge.gentoo_atom(TUNA) == "gui-wm/tuna-desktop"
+
+
+def test_a_meson_recipe_renders_an_eclass_ebuild():
+    recipe = copy.deepcopy(TUNA)
+    for key in ("sources", "build", "install", "outputs"):
+        recipe.pop(key, None)
+    recipe.update(
+        name="pop-icon-theme",
+        version="3.5.0",
+        license="CC-BY-SA-4.0",
+        build_system="meson",
+        source={"url": "https://github.com/pop-os/icon-theme/archive/v3.5.0.tar.gz",
+                "sha256": "0" * 64, "directory": "icon-theme-3.5.0"},
+        dependencies={},
+        outputs={"gpkg": {"category": "cosmic-base"}},
+    )
+    ebuild = tideforge.render_ebuild(recipe, "gentoo")["cosmic-base/pop-icon-theme/pop-icon-theme-3.5.0.ebuild"]
+    assert "inherit meson" in ebuild
+    assert "meson_src_configure" in ebuild and "meson_src_install" in ebuild
+    assert 'LICENSE="CC-BY-SA-4.0"' in ebuild
+    assert "TIDEFORGE_EOF" not in ebuild
