@@ -72,12 +72,16 @@ def test_the_flag_actually_removes_the_full_chain(tmp_path: pathlib.Path) -> Non
             ids |= {c["id"] for c in json.loads(matrix)["include"]}
         return ids
 
-    full = {"hummingbird-x86_64", "hummingbird-aarch64"}
-    assert full & plan(canary=False), (
+    # #821: the chains are split into <id>-sN segment cells.
+    def full_chain(ids: set[str]) -> set[str]:
+        return {i for i in ids if i.startswith(
+            ("hummingbird-x86_64", "hummingbird-aarch64"))}
+
+    assert full_chain(plan(canary=False)), (
         "fixture no longer reproduces the race: an infra change must plan the "
         "full chains without the guard, or this test proves nothing"
     )
-    assert not (full & plan(canary=True)), (
+    assert not full_chain(plan(canary=True)), (
         "--canary-common leaves the full hummingbird chain in the plan, so a "
         "push to main still races the nightly for <cell>-partial"
     )
