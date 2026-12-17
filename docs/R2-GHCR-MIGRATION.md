@@ -6,8 +6,9 @@ Inventory as of 2026-10-19. The goal is to remove the R2 dependency for publicat
 We must preserve installed systems and accumulated packages.
 The original stage is a **manual, isolated publication rehearsal**, not the
 completed migration. The ORAS work below also adds a disabled-by-default
-production branch. No live objects, credentials, family tags, Worker routes
-or consumer pins have changed.
+production branch. Since 2026-12-03 that branch has been live for the
+Hummingbird x86_64 cell only (see the activation status below); no other
+cell, credential, Worker route or consumer pin has changed.
 
 ### Publishers
 
@@ -155,8 +156,10 @@ verifies the repomd signature again.
 Labels for format, target and architecture describe scope, not native
 validation. Callers must use the planner for their format and retain its
 signature and solver gates. The code supplies the isolated RPM candidate and
-an opt-in branch for build-chain RPMs. We have not dispatched either workflow.
-No live publisher, consumer pin, tag, HTTP route or credential has changed.
+an opt-in branch for build-chain RPMs. The opt-in branch is live for the
+Hummingbird x86_64 cell only; the candidate rehearsal for that cell was
+dispatched as run 48456230885 (isolated candidate tag, no R2, live tag untouched).
+No other publisher, consumer pin, HTTP route or credential has changed.
 
 APT and Pacman remain native clients. Before cutover, materialize the verified
 tree as a local repository or get approval for a compatible HTTP origin.
