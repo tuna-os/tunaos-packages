@@ -1976,6 +1976,8 @@ packages:
         tideforge: packages/cosmic-wallpapers
       deb:
         tideforge: packages/cosmic-wallpapers
+      gpkg:
+        tideforge: packages/cosmic-wallpapers
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-wallpapers/archive/epoch-1.9.0.tar.gz
@@ -1985,6 +1987,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:

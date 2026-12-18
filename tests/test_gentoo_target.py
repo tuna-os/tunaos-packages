@@ -311,6 +311,17 @@ def test_cosmic_icon_wave_renders_with_in_wave_dependency():
     assert "cosmic-base/pop-icon-theme" in ebuild
 
 
+def test_cosmic_wallpapers_renders_as_a_gentoo_leaf():
+    # #1253: data-only leaf of the COSMIC stack, built from the upstream tarball.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-wallpapers/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-wallpapers/cosmic-wallpapers-1.9.0.ebuild"]
+    assert "sys-devel/make" in ebuild
+    assert "pop-os/cosmic-wallpapers" in ebuild
+
+
 def test_clean_install_accepts_a_wave_of_atoms():
     # #1253: a COSMIC wave installs every member as a binary from one binhost.
     script = (ROOT / "scripts/gentoo-clean-install.sh").read_text(encoding="utf-8")
