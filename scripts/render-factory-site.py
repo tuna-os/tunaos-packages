@@ -49,6 +49,23 @@ CELLS = ROOT / "manifests" / "package-builds.yaml"
 REPO_CONTENTS = ROOT / "docs" / "repo-contents.json"
 
 
+def publish(out: pathlib.Path, page: str, contents: dict | None,
+            contract: dict, now: dt.datetime) -> int:
+    """Write the output tree; return the package-browser pages written.
+
+    0 when there is no repo-contents snapshot: the browser is omitted then.
+    """
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.html").write_text(page, encoding="utf-8")
+    written = 0
+    if contents is not None:
+        written = write_browser(contents, contract, out, now)
+    # Pages runs Jekyll over the artifact unless told not to, and Jekyll
+    # silently drops files beginning with an underscore.
+    (out / ".nojekyll").write_text("", encoding="utf-8")
+    return written
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=pathlib.Path,
@@ -76,14 +93,9 @@ def main(argv: list[str] | None = None) -> int:
     page = render(load(args.status), load(args.contract), load(args.cells),
                   now, contents)
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "index.html").write_text(page, encoding="utf-8")
+    written = publish(args.out, page, contents, load(args.contract), now)
     if contents is not None:
-        written = write_browser(contents, load(args.contract), args.out, now)
         print(f"wrote {written} package-browser pages")
-    # Pages runs Jekyll over the artifact unless told not to, and Jekyll
-    # silently drops files beginning with an underscore.
-    (args.out / ".nojekyll").write_text("", encoding="utf-8")
     print(f"wrote {args.out / 'index.html'} ({len(page)} bytes)")
     return 0
 
