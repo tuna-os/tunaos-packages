@@ -14,6 +14,8 @@
 #
 # Environment:
 #   ATOM      <category>/<name>
+#   ATOMS     (wave, #1253) space-separated atoms that depend on each other;
+#             used instead of ATOM, each is planned and installed as a binary
 #   BINHOST   a directory of *.gpkg.tar, or a binhost URL
 #   KEY       (URL binhost) armored public key that signs it; signatures are
 #             then REQUIRED for every binary package, Gentoo's included
@@ -22,7 +24,7 @@
 # Then runs /smoke.sh.
 set -euo pipefail
 
-atom=${ATOM:?}
+read -r -a atoms <<<"${ATOMS:-${ATOM:?ATOM or ATOMS}}"
 binhost=${BINHOST:?}
 
 emerge-webrsync --quiet
@@ -58,26 +60,39 @@ EOF
 else
   # The cell's own artifacts, as a local PKGDIR with a Packages index.
   pkgdir=$(portageq pkgdir)
-  mkdir -p "$pkgdir/$atom"
-  cp "$binhost"/*.gpkg.tar "$pkgdir/$atom/"
+  if ((${#atoms[@]} == 1)); then
+    mkdir -p "$pkgdir/${atoms[0]}"
+    cp "$binhost"/*.gpkg.tar "$pkgdir/${atoms[0]}/"
+  else
+    # The cell's artifacts are flat; a wave's members belong under their own
+    # category/name directories.
+    for atom in "${atoms[@]}"; do
+      mkdir -p "$pkgdir/$atom"
+      compgen -G "$binhost/${atom#*/}-[0-9]*.gpkg.tar" >/dev/null \
+        || { echo "ERROR: no gpkg for $atom in $binhost" >&2; exit 1; }
+      cp "$binhost/${atom#*/}"-[0-9]*.gpkg.tar "$pkgdir/$atom/"
+    done
+  fi
   emaint binhost --fix
 fi
 
 # The package must come from the binhost, never from a build: nothing here
 # carries its ebuild, so a plan that is not a binary merge cannot be honest.
-plan=$(emerge --pretend --getbinpkg --usepkg "$atom")
+plan=$(emerge --pretend --getbinpkg --usepkg "${atoms[@]}")
 printf '%s\n' "$plan"
-if ! grep -Eq "^\[binary[^]]*\] ${atom}-[0-9]" <<<"$plan"; then
-  echo "ERROR: $atom is not planned as a binary merge from the binhost" >&2
-  exit 1
-fi
-emerge --quiet-build --getbinpkg --usepkg --jobs="$(nproc)" "$atom"
+for atom in "${atoms[@]}"; do
+  if ! grep -Eq "^\[binary[^]]*\] ${atom}-[0-9]" <<<"$plan"; then
+    echo "ERROR: $atom is not planned as a binary merge from the binhost" >&2
+    exit 1
+  fi
+done
+emerge --quiet-build --getbinpkg --usepkg --jobs="$(nproc)" "${atoms[@]}"
 
 missing=0
 while IFS= read -r path; do
   [[ -n $path ]] || continue
   if [[ ! -e /$path && ! -L /$path ]]; then
-    echo "ERROR: $atom did not install /$path" >&2
+    echo "ERROR: ${atoms[*]} did not install /$path" >&2
     missing=1
   fi
 done <<<"${FILES:-}"
@@ -109,6 +124,8 @@ urllib.request.install_opener(opener)
 sys.argv = ["emaint", "sync", "--repo", "tunaos"]
 runpy.run_path(shutil.which("emaint"), run_name="__main__")
 PY
-  installed=$(portageq match / "$atom")
-  emerge --pretend --nodeps --usepkg=n --getbinpkg=n "=${installed}::tunaos"
+  for atom in "${atoms[@]}"; do
+    installed=$(portageq match / "$atom")
+    emerge --pretend --nodeps --usepkg=n --getbinpkg=n "=${installed}::tunaos"
+  done
 fi

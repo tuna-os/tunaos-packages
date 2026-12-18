@@ -309,3 +309,11 @@ def test_cosmic_icon_wave_renders_with_in_wave_dependency():
     files = tideforge.render(icons, "gentoo")
     ebuild = files["cosmic-base/cosmic-icons/cosmic-icons-1.10.0.ebuild"]
     assert "cosmic-base/pop-icon-theme" in ebuild
+
+
+def test_clean_install_accepts_a_wave_of_atoms():
+    # #1253: a COSMIC wave installs every member as a binary from one binhost.
+    script = (ROOT / "scripts/gentoo-clean-install.sh").read_text(encoding="utf-8")
+    assert 'ATOMS:-${ATOM:?' in script
+    assert 'emerge --pretend --getbinpkg --usepkg "${atoms[@]}"' in script
+    assert 'emerge --quiet-build --getbinpkg --usepkg --jobs="$(nproc)" "${atoms[@]}"' in script
