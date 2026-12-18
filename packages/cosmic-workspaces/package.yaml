@@ -120,7 +120,9 @@ files:
     - usr/share/icons/hicolor/scalable/apps/com.system76.CosmicWorkspaces.svg
 install:
   commands:
-    - make install DESTDIR={destdir} prefix=/usr
+    # Explicit: the Gentoo cargo eclass may export its own CARGO_TARGET_DIR, which the
+    # Makefile honours; the binary is built into ./target (see build.targets.gentoo).
+    - make install DESTDIR={destdir} prefix=/usr CARGO_TARGET_DIR=target
 verify:
   smoke: test -x /usr/bin/cosmic-workspaces
 targets:
