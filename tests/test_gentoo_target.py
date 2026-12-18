@@ -418,3 +418,5 @@ def test_cosmic_bg_renders_as_a_gentoo_cargo_leaf():
     assert "desktop-backgrounds-compat" not in ebuild
     assert "pop-os/cosmic-bg" in ebuild
     assert "v1/same-on-all" in ebuild
+    # Upstream's Cargo.toml rust-version; cargo.eclass defaults to 1.71.1.
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
