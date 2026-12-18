@@ -356,3 +356,15 @@ def test_gpkg_wave_rejects_a_missing_member(tmp_path):
     head_path.write_text(yaml.safe_dump(head))
     with pytest.raises(SystemExit):
         tideforge.gentoo_wave_recipes(head_path)
+
+
+def test_cosmic_idle_renders_as_a_gentoo_cargo_leaf():
+    # #1253: Rust leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-idle/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-idle/cosmic-idle-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-idle" in ebuild
