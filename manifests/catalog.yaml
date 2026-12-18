@@ -1482,6 +1482,8 @@ packages:
         tideforge: packages/cosmic-osd
       deb:
         tideforge: packages/cosmic-osd
+      gpkg:
+        tideforge: packages/cosmic-osd
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-osd/archive/epoch-1.9.0.tar.gz
@@ -1491,6 +1493,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:

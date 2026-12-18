@@ -497,3 +497,21 @@ def test_cosmic_launcher_renders_as_a_gentoo_cargo_leaf():
     # The icon theme and pop-launcher are separate wave members.
     assert "cosmic-icon-theme" not in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_osd_renders_as_a_gentoo_cargo_leaf():
+    # #1253: on-screen display leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-osd/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-osd/cosmic-osd-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/libinput" in ebuild
+    assert "media-video/pipewire" in ebuild
+    assert "media-libs/libpulse" in ebuild
+    assert "pop-os/cosmic-osd" in ebuild
+    assert "polkit-agent-helper-1=/usr/lib/polkit-1/polkit-agent-helper-1" in ebuild
+    # The icon theme is a separate wave member, not a dependency of this leaf.
+    assert "cosmic-icon-theme" not in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
