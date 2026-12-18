@@ -126,6 +126,38 @@ def gentoo_atom(recipe: dict) -> str:
     return f"{gentoo_category(recipe)}/{gentoo_name(recipe)}"
 
 
+def gentoo_wave(recipe: dict) -> list[str]:
+    """`outputs.gpkg.wave`: sibling recipes built into the same cell (#1253).
+
+    A COSMIC session package depends on other COSMIC packages that no binhost
+    carries, so a one-recipe cell cannot resolve it. The recipe that declares a
+    wave is the cell's head: the members render into its overlay and emerge
+    together, and Portage orders them.
+    """
+    wave = recipe.get("outputs", {}).get("gpkg", {}).get("wave", [])
+    if not isinstance(wave, list) or not all(
+        isinstance(item, str) and re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", item) for item in wave
+    ):
+        fail("outputs.gpkg.wave must be a list of recipe names")
+    if len(set(wave)) != len(wave):
+        fail("outputs.gpkg.wave must not repeat recipes")
+    if recipe["name"] in wave:
+        fail("outputs.gpkg.wave must not list the recipe itself")
+    return wave
+
+
+def gentoo_wave_recipes(recipe_path: Path) -> list[Path]:
+    """The head recipe's path, then each wave member's `packages/<name>/package.yaml`."""
+    recipe = load_yaml(recipe_path)
+    paths = [recipe_path]
+    for name in gentoo_wave(recipe):
+        member = recipe_path.parent.parent / name / "package.yaml"
+        if not member.is_file():
+            fail(f"outputs.gpkg.wave names {name}, but {member} does not exist")
+        paths.append(member)
+    return paths
+
+
 def gentoo_pf(recipe: dict) -> str:
     """`${PF}`: the PV plus `-rN` for a recipe release above 1."""
     release = int(recipe.get("release", 1))
@@ -1224,6 +1256,7 @@ def validate(recipe: dict, target: str | None = None) -> None:
         gentoo_category(recipe)
         gentoo_version(recipe["version"])
         gentoo_name(recipe)
+        gentoo_wave(recipe)
         if not gentoo_license(recipe["license"]):
             fail(f"license {recipe['license']!r} has no Gentoo mapping in GENTOO_LICENSES")
         if recipe["build_system"] not in GENTOO_BUILD_SYSTEMS:

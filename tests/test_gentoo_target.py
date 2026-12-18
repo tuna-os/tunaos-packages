@@ -317,3 +317,31 @@ def test_clean_install_accepts_a_wave_of_atoms():
     assert 'ATOMS:-${ATOM:?' in script
     assert 'emerge --pretend --getbinpkg --usepkg "${atoms[@]}"' in script
     assert 'emerge --quiet-build --getbinpkg --usepkg --jobs="$(nproc)" "${atoms[@]}"' in script
+
+
+def test_gpkg_wave_names_sibling_recipes(tmp_path):
+    for name in ("head", "member"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "member" / "package.yaml").write_text("name: member\n")
+    head = dict(TUNA, name="head", outputs={"gpkg": {"category": "cosmic-base", "wave": ["member"]}})
+    assert tideforge.gentoo_wave(head) == ["member"]
+    head_path = tmp_path / "head" / "package.yaml"
+    head_path.write_text(yaml.safe_dump(head))
+    assert tideforge.gentoo_wave_recipes(head_path) == [head_path, tmp_path / "member" / "package.yaml"]
+    assert tideforge.gentoo_wave(TUNA) == []
+
+
+@pytest.mark.parametrize("wave", ["member", ["head"], ["a", "a"], [""]])
+def test_gpkg_wave_rejects_malformed_lists(wave):
+    recipe = dict(TUNA, name="head", outputs={"gpkg": {"category": "cosmic-base", "wave": wave}})
+    with pytest.raises(SystemExit):
+        tideforge.gentoo_wave(recipe)
+
+
+def test_gpkg_wave_rejects_a_missing_member(tmp_path):
+    (tmp_path / "head").mkdir()
+    head = dict(TUNA, name="head", outputs={"gpkg": {"category": "cosmic-base", "wave": ["ghost"]}})
+    head_path = tmp_path / "head" / "package.yaml"
+    head_path.write_text(yaml.safe_dump(head))
+    with pytest.raises(SystemExit):
+        tideforge.gentoo_wave_recipes(head_path)
