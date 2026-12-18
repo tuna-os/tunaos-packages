@@ -556,6 +556,7 @@ def test_cosmic_workspaces_renders_as_a_gentoo_cargo_leaf():
     assert "dev-libs/libinput" in ebuild
     assert "media-libs/mesa" in ebuild
     assert "pop-os/cosmic-workspaces-epoch" in ebuild
+    assert "virtual/pkgconfig" in ebuild
     # make install reads ./target/release, so the build must not use the eclass target dir.
     assert ebuild.index('export CARGO_TARGET_DIR="$PWD/target"') < ebuild.index("cargo build --release")
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
