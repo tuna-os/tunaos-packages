@@ -195,6 +195,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:
+          retention-days: 30
           name: oci-candidate-evidence-${{ inputs.cell }}
           path: |
             wave-run.json
