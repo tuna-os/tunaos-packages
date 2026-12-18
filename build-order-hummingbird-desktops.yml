@@ -1617,4 +1617,7 @@ tiers:
   - name: local-00
     packages:
       - path: src/xfce-wayland/xfwl4
+      - path: src/xfce-wayland/xfce4-notifyd
+      - path: src/xfce-wayland/xfce4-power-manager
+      - path: src/xfce-wayland/xfce4-appfinder
       - path: src/hummingbird/tuna-desktop
