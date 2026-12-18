@@ -420,3 +420,24 @@ def test_cosmic_bg_renders_as_a_gentoo_cargo_leaf():
     assert "v1/same-on-all" in ebuild
     # Upstream's Cargo.toml rust-version; cargo.eclass defaults to 1.71.1.
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_term_renders_as_a_gentoo_cargo_leaf():
+    # #1253: terminal leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-term/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-term/cosmic-term-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    # libxkbcommon-dev capability resolves to the Gentoo atom.
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-term" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    # The icon theme is a separate wave member, not a dependency of this leaf.
+    assert "cosmic-icon-theme" not in ebuild
+    # Upstream's Cargo.toml rust-version; cargo.eclass defaults to 1.71.1.
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
