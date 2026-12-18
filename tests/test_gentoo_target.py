@@ -566,7 +566,6 @@ def test_gentoo_maps_libinput_and_gbm_capabilities():
     assert catalog["gbm-dev"]["gentoo"] == ["media-libs/mesa"]
 
 
-
 def _files_check(tmp_path, listing):
     return subprocess.run(
         ["bash", "-c", f'source "{ROOT}/scripts/gentoo-files-check.sh"; check_installed_files "$1"', "x", listing],
