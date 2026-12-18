@@ -392,3 +392,15 @@ def test_pop_launcher_renders_as_a_gentoo_cargo_leaf():
     assert "inherit cargo" in ebuild
     assert "x11-libs/libxkbcommon" in ebuild
     assert "pop-os/launcher" in ebuild
+
+
+def test_cosmic_notifications_renders_as_a_gentoo_cargo_leaf():
+    # #1253: Rust leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-notifications/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-notifications/cosmic-notifications-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-notifications" in ebuild
