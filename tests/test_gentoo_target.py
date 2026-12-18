@@ -545,6 +545,20 @@ def test_cosmic_osk_renders_as_a_gentoo_cargo_leaf():
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
 
 
+def test_cosmic_files_renders_as_a_gentoo_cargo_leaf():
+    # #1253: file manager of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-files/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-files/cosmic-files-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/glib" in ebuild
+    assert "x11-misc/xdg-utils" in ebuild
+    assert "pop-os/cosmic-files" in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
 def test_gentoo_maps_libinput_and_gbm_capabilities():
     # #1253: cosmic-comp and friends need these capabilities on Gentoo.
     catalog = yaml.safe_load((ROOT / "manifests/package-factory.yaml").read_text(encoding="utf-8"))["dependency_catalog"]
