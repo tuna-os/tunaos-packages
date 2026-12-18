@@ -1935,6 +1935,8 @@ packages:
         tideforge: packages/cosmic-term
       deb:
         tideforge: packages/cosmic-term
+      gpkg:
+        tideforge: packages/cosmic-term
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-term/archive/epoch-1.9.0.tar.gz
@@ -1944,6 +1946,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
