@@ -110,6 +110,22 @@ continuations.
   publish jobs dispatches it with the existing `tiers` input, one segment's
   tier list at a time.
 
+Known limits of the split. It bounds each nightly job. It does not yet
+automate convergence (#401):
+
+- `package-factory-cell.yml` does not set `CHAIN_SERVED_NVRS` or call
+  `list-served-nvrs.py`. A segment resumes only its own partial. It does not
+  skip packages the published index already serves.
+- The nightly does not publish. A segment cannot see RPMs built by an earlier
+  segment until an operator publishes them.
+- Nightly segments key and upload their partials as `<id>-sN` and
+  `<id>-sN-partial`. The publisher runs under the declared id, so its cache
+  restore and `restore-partial-chain-output.py` do not pick those artifacts
+  up. A whole-chain publish rebuilds from scratch. A `tiers` dispatch skips
+  the partial upload.
+- Without `-c1`/`-c2`, each segment gets one pass per run. The old whole
+  chain got three chained shards per run.
+
 ## Upstream source policy
 
 Bluefin, Aurora, Fedora dist-git, and other upstream projects are inputs for

@@ -81,6 +81,5 @@ htmlcov/
 # Exact consumer schema checkout for factory contract tests
 .test-deps/
 
-# User-site pip installs (never vendor into the repo)
 # User-level pip install directory (never commit)
 .local/
