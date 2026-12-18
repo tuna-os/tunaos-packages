@@ -74,6 +74,7 @@ dependencies:
         - dev-build/just
         - dev-libs/glib
         - dev-libs/wayland
+        - virtual/libudev
   runtime:
     targets:
       el10:
@@ -94,7 +95,7 @@ dependencies:
       ubuntu: []
       debian: []
       # The icon theme is a separate wave member.
-      gentoo: [x11-libs/libxkbcommon, dev-libs/glib, dev-libs/wayland, x11-misc/xdg-utils]
+      gentoo: [x11-libs/libxkbcommon, dev-libs/glib, dev-libs/wayland, virtual/libudev, x11-misc/xdg-utils]
 files:
   common:
     - usr/bin/cosmic-files
