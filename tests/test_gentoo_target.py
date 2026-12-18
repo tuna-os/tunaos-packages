@@ -368,3 +368,15 @@ def test_cosmic_idle_renders_as_a_gentoo_cargo_leaf():
     assert "inherit cargo" in ebuild
     assert "dev-build/just" in ebuild
     assert "pop-os/cosmic-idle" in ebuild
+
+
+def test_cosmic_randr_renders_as_a_gentoo_cargo_leaf():
+    # #1253: Rust leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-randr/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-randr/cosmic-randr-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/wayland" in ebuild
+    assert "pop-os/cosmic-randr" in ebuild
