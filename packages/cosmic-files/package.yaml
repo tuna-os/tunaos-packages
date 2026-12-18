@@ -22,9 +22,6 @@ sources:
     extract: false
 build_system: custom
 build:
-  # Upstream Cargo.toml (epoch-1.9.0) needs rust 1.93; the EL targets get it from
-  # the alma10 deps below, Gentoo takes it as RUST_MIN_VER.
-  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -68,13 +65,6 @@ dependencies:
         - lld
         - just
         - libglib2.0-dev
-      gentoo:
-        - llvm-core/clang
-        - llvm-core/lld
-        - dev-build/just
-        - dev-libs/glib
-        - dev-libs/wayland
-        - virtual/libudev
   runtime:
     targets:
       el10:
@@ -94,8 +84,6 @@ dependencies:
         - cosmic-icon-theme >= 1.9.0
       ubuntu: []
       debian: []
-      # The icon theme is a separate wave member.
-      gentoo: [x11-libs/libxkbcommon, dev-libs/glib, dev-libs/wayland, virtual/libudev, x11-misc/xdg-utils]
 files:
   common:
     - usr/bin/cosmic-files
@@ -116,9 +104,3 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
-  - gentoo
-# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
-# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
-outputs:
-  gpkg:
-    category: cosmic-base
