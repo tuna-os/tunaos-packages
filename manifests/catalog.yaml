@@ -14408,6 +14408,21 @@ packages:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: xfce4-appfinder
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfce4-appfinder
+    upstream:
+      version: 4.21.1
+      source: https://archive.xfce.org/src/xfce/xfce4-appfinder/4.21/xfce4-appfinder-%{version}.tar.xz
+      spec: src/xfce-wayland/xfce4-appfinder/xfce4-appfinder.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: xfce4-appfinder
     family: xfce
     packaging:
       rpm:
@@ -14534,6 +14549,21 @@ packages:
       - build-order-xfce.yml
       - manifests/package-builds.yaml
   - name: xfce4-notifyd
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfce4-notifyd
+    upstream:
+      version: 0.9.7
+      source: https://archive.xfce.org/src/apps/xfce4-notifyd/0.9/xfce4-notifyd-%{version}.tar.bz2
+      spec: src/xfce-wayland/xfce4-notifyd/xfce4-notifyd.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: xfce4-notifyd
     family: xfce
     packaging:
       rpm:
@@ -14583,6 +14613,21 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-xfce.yml
+      - manifests/package-builds.yaml
+  - name: xfce4-power-manager
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfce4-power-manager
+    upstream:
+      version: 4.21.1
+      source: https://archive.xfce.org/src/xfce/xfce4-power-manager/4.21/xfce4-power-manager-%{version}.tar.xz
+      spec: src/xfce-wayland/xfce4-power-manager/xfce4-power-manager.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: xfce4-power-manager
     family: xfce
