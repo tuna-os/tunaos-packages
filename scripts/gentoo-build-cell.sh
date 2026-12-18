@@ -67,7 +67,8 @@ emerge --quiet-build --getbinpkg --jobs="$jobs" \
 mkdir -p /work/binpkgs
 if ! DISTDIR=/work/distfiles PKGDIR=/work/binpkgs emerge --quiet-build=n --oneshot \
   --getbinpkg=n --usepkg=n --buildpkg "${targets[@]}"; then
-  find /var/tmp/portage -name build.log -exec tail -n 200 {} + >&2 || true
+  log=$(find /var/tmp/portage -name build.log -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)
+  [[ -z $log ]] || tail -n 200 "$log" >&2
   exit 1
 fi
 
