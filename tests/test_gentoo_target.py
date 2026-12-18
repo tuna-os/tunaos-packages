@@ -543,3 +543,17 @@ def test_cosmic_osk_renders_as_a_gentoo_cargo_leaf():
     assert "virtual/libudev" in ebuild
     assert "pop-os/cosmic-osk" in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_workspaces_renders_as_a_gentoo_cargo_leaf():
+    # #1253: workspaces overview, packaged as the overlay's cosmic-workspaces-epoch atom.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-workspaces/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-workspaces-epoch/cosmic-workspaces-epoch-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/libinput" in ebuild
+    assert "media-libs/mesa" in ebuild
+    assert "pop-os/cosmic-workspaces-epoch" in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")

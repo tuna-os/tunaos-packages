@@ -22,6 +22,8 @@ sources:
     extract: false
 build_system: custom
 build:
+  # Upstream needs rust 1.93; Gentoo takes it as RUST_MIN_VER.
+  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -83,6 +85,12 @@ dependencies:
         - libegl1-mesa-dev
         - libseat-dev
         - make
+      gentoo:
+        - llvm-core/lld
+        - dev-build/just
+        - virtual/libudev
+        - media-libs/libglvnd
+        - sys-auth/seatd
   runtime:
     targets:
       el10:
@@ -96,6 +104,8 @@ dependencies:
         - cosmic-icon-theme >= 1.9.0
       ubuntu: []
       debian: []
+      # cosmic-comp and the icon theme are separate wave members.
+      gentoo: [dev-libs/wayland, x11-libs/libxkbcommon, dev-libs/libinput, media-libs/mesa]
 files:
   common:
     - usr/bin/cosmic-workspaces
@@ -112,3 +122,10 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - gentoo
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base
+    name: cosmic-workspaces-epoch
