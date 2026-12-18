@@ -529,3 +529,17 @@ def test_cosmic_panel_renders_as_a_gentoo_cargo_leaf():
     assert "x11-libs/libxkbcommon" in ebuild
     assert "pop-os/cosmic-panel" in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_osk_renders_as_a_gentoo_cargo_leaf():
+    # #1253: on-screen keyboard of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-osk/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-osk/cosmic-osk-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "virtual/libudev" in ebuild
+    assert "pop-os/cosmic-osk" in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
