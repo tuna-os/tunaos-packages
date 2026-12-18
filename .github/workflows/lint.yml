@@ -45,117 +45,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The fast linters share one job: each takes seconds, and on a shared
-  # 60-job org queue five separate runners cost more in queue slots than the
-  # parallelism saves. Every step after the first runs unless the job was
-  # cancelled, so one failure still reports the rest.
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7.1.0
-        with:
-          python-version: '3.15'
-
-      - name: Install pinned validation dependencies
-        run: python3 -m pip install -r requirements-ci.txt
-
-      - name: Run yamllint
-        uses: ibiqlik/action-yamllint@v3.1.1
-        with:
-          file_or_dir: .
-          config_data: |
-            extends: default
-            ignore: |
-              src/
-              wolfi/
-            rules:
-              line-length: disable
-              document-start: disable
-              truthy: disable
-              comments-indentation: disable
-              braces:
-                level: warning
-                max-spaces-inside: 1
-              brackets:
-                level: warning
-                max-spaces-inside: 1
-
-      - name: Run ShellCheck
-        if: ${{ !cancelled() }}
-        uses: ludeeus/action-shellcheck@2.0.0
-        with:
-          scandir: './'
-          severity: warning
-          format: tty
-          ignore_paths: >
-            wolfi
-            src/deps
-            src/gnome-49
-            src/gnome-50
-
-      - name: Validate workflow YAMLs
-        if: ${{ !cancelled() }}
-        run: |
-          echo "=== Checking GitHub Actions workflow syntax ==="
-          ERRORS=0
-          for f in .github/workflows/*.yml; do
-            if ! python3 -c "import yaml; yaml.safe_load(open('$f'))" 2>/dev/null; then
-              echo "  INVALID: $f"
-              ERRORS=$((ERRORS + 1))
-            else
-              echo "  OK: $f"
-            fi
-          done
-          exit $ERRORS
-
-      - name: Validate build-order.yml against schema
-        if: ${{ !cancelled() }}
-        run: |
-          echo "=== Validating build-order.yml ==="
-          shopt -s nullglob
-          files=(build-order*.yml .copr/build-order*.yml)
-          ((${#files[@]} > 0)) || exit 1
-          for f in "${files[@]}"; do
-            # *.generated.yml are shadow measurements (scripts/measure-target-gap.py),
-            # not executed orders; an empty `tiers:` is a valid result there, and
-            # tests/test_measure_target_gap.py checks their shape.
-            [[ $f == *.generated.yml ]] && continue
-            echo "  Checking: $f"
-            python3 scripts/parse-build-order.py "$f" --validate
-          done
-          echo "All build order files valid"
-
-      - name: Install pinned BATS
-        if: ${{ !cancelled() }}
-        timeout-minutes: 5
-        env:
-          BATS_COMMIT: 713504bc0224a19b3d7c7958c18dc07f64f54b44 # v1.12.0
-        run: |
-          install_root="$RUNNER_TEMP/bats-core"
-          git init "$install_root"
-          git -C "$install_root" remote add origin https://github.com/bats-core/bats-core.git
-          timeout 120s git -C "$install_root" fetch --depth=1 origin "$BATS_COMMIT"
-          git -C "$install_root" checkout --detach FETCH_HEAD
-          sudo "$install_root/install.sh" /usr/local
-
-      - name: Run BATS tests
-        if: ${{ !cancelled() }}
-        timeout-minutes: 5
-        run: |
-          echo "=== BATS Tests ==="
-          FAILED=0
-          for f in tests/bats/*.bats; do
-            [[ -f "$f" ]] || continue
-            echo "  Running: $f"
-            bats --formatter tap "$f" || FAILED=1
-          done
-          exit $FAILED
-
+  # One job runs the linters and the Python tests. Lint used to be its own
+  # job: about 30 seconds of work that cost a second runner, its queue wait
+  # and its setup on every run (tuna-os/ci#21). The lint steps come last and
+  # run unless the job was cancelled, so a pytest failure still reports
+  # every linter, and any failing step still fails the job.
   pytest:
     name: Python Tests
     runs-on: ubuntu-latest
@@ -258,6 +152,106 @@ jobs:
             .factory/ci-cpu-*/metadata/
           if-no-files-found: warn
 
+      # The steps above leave the pinned tunaOS checkout in .test-deps/ and
+      # the Alma proof in .factory/; the linters skip both, which are not
+      # this repo's files.
+      - name: Run yamllint
+        if: ${{ !cancelled() }}
+        uses: ibiqlik/action-yamllint@v3.1.1
+        with:
+          file_or_dir: .
+          config_data: |
+            extends: default
+            ignore: |
+              src/
+              wolfi/
+              .test-deps/
+              .factory/
+            rules:
+              line-length: disable
+              document-start: disable
+              truthy: disable
+              comments-indentation: disable
+              braces:
+                level: warning
+                max-spaces-inside: 1
+              brackets:
+                level: warning
+                max-spaces-inside: 1
+
+      - name: Run ShellCheck
+        if: ${{ !cancelled() }}
+        uses: ludeeus/action-shellcheck@2.0.0
+        with:
+          scandir: './'
+          severity: warning
+          format: tty
+          ignore_paths: >
+            wolfi
+            .test-deps
+            .factory
+            src/deps
+            src/gnome-49
+            src/gnome-50
+
+      - name: Validate workflow YAMLs
+        if: ${{ !cancelled() }}
+        run: |
+          echo "=== Checking GitHub Actions workflow syntax ==="
+          ERRORS=0
+          for f in .github/workflows/*.yml; do
+            if ! python3 -c "import yaml; yaml.safe_load(open('$f'))" 2>/dev/null; then
+              echo "  INVALID: $f"
+              ERRORS=$((ERRORS + 1))
+            else
+              echo "  OK: $f"
+            fi
+          done
+          exit $ERRORS
+
+      - name: Validate build-order.yml against schema
+        if: ${{ !cancelled() }}
+        run: |
+          echo "=== Validating build-order.yml ==="
+          shopt -s nullglob
+          files=(build-order*.yml .copr/build-order*.yml)
+          ((${#files[@]} > 0)) || exit 1
+          for f in "${files[@]}"; do
+            # *.generated.yml are shadow measurements (scripts/measure-target-gap.py),
+            # not executed orders; an empty `tiers:` is a valid result there, and
+            # tests/test_measure_target_gap.py checks their shape.
+            [[ $f == *.generated.yml ]] && continue
+            echo "  Checking: $f"
+            python3 scripts/parse-build-order.py "$f" --validate
+          done
+          echo "All build order files valid"
+
+      - name: Install pinned BATS
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        env:
+          BATS_COMMIT: 713504bc0224a19b3d7c7958c18dc07f64f54b44 # v1.12.0
+        run: |
+          install_root="$RUNNER_TEMP/bats-core"
+          git init "$install_root"
+          git -C "$install_root" remote add origin https://github.com/bats-core/bats-core.git
+          timeout 120s git -C "$install_root" fetch --depth=1 origin "$BATS_COMMIT"
+          git -C "$install_root" checkout --detach FETCH_HEAD
+          sudo "$install_root/install.sh" /usr/local
+
+      - name: Run BATS tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: |
+          echo "=== BATS Tests ==="
+          FAILED=0
+          for f in tests/bats/*.bats; do
+            [[ -f "$f" ]] || continue
+            echo "  Running: $f"
+            bats --formatter tap "$f" || FAILED=1
+          done
+          exit $FAILED
+
       - name: Test summary
         if: always()
         run: |
@@ -276,7 +270,7 @@ jobs:
   required-checks:
     name: required-checks
     if: always()
-    needs: [lint, pytest]
+    needs: [pytest]
     runs-on: ubuntu-slim
     steps:
       - name: Verify all required jobs succeeded
