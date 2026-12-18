@@ -559,6 +559,10 @@ def test_cosmic_workspaces_renders_as_a_gentoo_cargo_leaf():
     assert "virtual/pkgconfig" in ebuild
     # make install reads ./target/release, so the build must not use the eclass target dir.
     assert ebuild.index('export CARGO_TARGET_DIR="$PWD/target"') < ebuild.index("cargo build --release")
+    # a target triple would move the binary to target/<triple>/release.
+    compile_body = ebuild.split("src_compile()")[1]
+    assert compile_body.index("unset CARGO_BUILD_TARGET") < compile_body.index("cargo build --release")
+    assert "llvm-core/clang" in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
     # ...and install must read it from there even if the eclass exports another dir.
     assert "CARGO_TARGET_DIR=target" in ebuild.split("src_install()")[1]

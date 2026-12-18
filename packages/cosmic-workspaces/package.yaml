@@ -37,6 +37,7 @@ build:
       commands:
         # cargo.eclass builds into ${WORKDIR}/target; upstream's `make install`
         # reads ./target/release, so keep the build output in the source tree.
+        - unset CARGO_BUILD_TARGET
         - export CARGO_TARGET_DIR="$PWD/target"
   commands:
     - cargo build --release --offline --frozen
@@ -94,6 +95,7 @@ dependencies:
         - make
       gentoo:
         - llvm-core/lld
+        - llvm-core/clang
         - dev-build/just
         - virtual/libudev
         - media-libs/libglvnd
