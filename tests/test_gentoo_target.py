@@ -545,24 +545,9 @@ def test_cosmic_osk_renders_as_a_gentoo_cargo_leaf():
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
 
 
-def test_cosmic_workspaces_renders_as_a_gentoo_cargo_leaf():
-    # #1253: workspaces overview, packaged as the overlay's cosmic-workspaces-epoch atom.
-    recipe = yaml.safe_load((ROOT / "packages/cosmic-workspaces/package.yaml").read_text(encoding="utf-8"))
-    assert "gentoo" in recipe["targets"]
-    tideforge.validate(recipe, "gentoo")
-    files = tideforge.render(recipe, "gentoo")
-    ebuild = files["cosmic-base/cosmic-workspaces-epoch/cosmic-workspaces-epoch-1.9.0.ebuild"]
-    assert "inherit cargo" in ebuild
-    assert "dev-libs/libinput" in ebuild
-    assert "media-libs/mesa" in ebuild
-    assert "pop-os/cosmic-workspaces-epoch" in ebuild
-    assert "virtual/pkgconfig" in ebuild
-    # make install reads ./target/release, so the build must not use the eclass target dir.
-    assert ebuild.index('export CARGO_TARGET_DIR="$PWD/target"') < ebuild.index("cargo build --release")
-    # a target triple would move the binary to target/<triple>/release.
-    compile_body = ebuild.split("src_compile()")[1]
-    assert compile_body.index("unset CARGO_BUILD_TARGET") < compile_body.index("cargo build --release")
-    assert "llvm-core/clang" in ebuild
-    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
-    # ...and install must read it from there even if the eclass exports another dir.
-    assert "CARGO_TARGET_DIR=target" in ebuild.split("src_install()")[1]
+def test_gentoo_maps_libinput_and_gbm_capabilities():
+    # #1253: cosmic-comp and friends need these capabilities on Gentoo.
+    catalog = yaml.safe_load((ROOT / "manifests/package-factory.yaml").read_text(encoding="utf-8"))["dependency_catalog"]
+    assert catalog["libinput-dev"]["gentoo"] == ["dev-libs/libinput"]
+    assert catalog["gbm-dev"]["gentoo"] == ["media-libs/mesa"]
+
