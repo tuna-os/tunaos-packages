@@ -1185,6 +1185,8 @@ packages:
         tideforge: packages/cosmic-icon-theme
       deb:
         tideforge: packages/cosmic-icon-theme
+      gpkg:
+        tideforge: packages/cosmic-icon-theme
     upstream:
       version: 1.10.0
       source: https://github.com/pop-os/cosmic-icons/archive/epoch-1.10.0.tar.gz
@@ -1194,6 +1196,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
