@@ -10934,6 +10934,8 @@ packages:
         tideforge: packages/pop-icon-theme
       deb:
         tideforge: packages/pop-icon-theme
+      gpkg:
+        tideforge: packages/pop-icon-theme
     upstream:
       version: 3.5.0
       source: https://github.com/pop-os/icon-theme/archive/v3.5.0.tar.gz
@@ -10943,6 +10945,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
