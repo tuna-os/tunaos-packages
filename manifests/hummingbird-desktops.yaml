@@ -133,14 +133,19 @@ desktops:
     # source above is not one package's directory, so the generator skips it.
     # Naming the spec directory puts xfwl4 in `local-00`, after the xfconf and
     # libxfce4ui it links (tunaos-packages#1112).
-    sources: [{local: src/xfce-wayland}, {local: src/xfce-wayland/xfwl4}]
+    # xfce4-notifyd, xfce4-power-manager and xfce4-appfinder have reviewed
+    # specs here but were not built for hummingbird; they are named the same
+    # way so they land in `local-00` (tunaos-packages#1112).
+    # lightdm and lightdm-gtk-greeter are intentionally not built: tunaOS
+    # should use the greetd/gdm path below.
+    sources: [{local: src/xfce-wayland}, {local: src/xfce-wayland/xfwl4}, {local: src/xfce-wayland/xfce4-notifyd}, {local: src/xfce-wayland/xfce4-power-manager}, {local: src/xfce-wayland/xfce4-appfinder}]
     # greetd + gtkgreet + cage are the XFCE Wayland greetd login path from the
     # upstream parity register (docs/UPSTREAM_PARITY.md): gtkgreet is a project
     # recipe (packages/gtkgreet), cage is a Fedora distro package, greetd is
     # rebuilt from src/hummingbird/greetd.  They were named in the base-image
     # audit (#228) and are part of the desktop's contract surface.
     required_packages: [xfconf, libxfce4ui, xfwl4, greetd, gtkgreet, cage]
-    install_packages: [gdm, greetd, gtkgreet, cage, xfwl4, xdg-desktop-portal-gtk, xdg-user-dirs-gtk, thunar, mousepad, ristretto, xfce4-whiskermenu-plugin, xfce4-terminal, xfce4-session, xfce4-panel, xfce4-settings, xfdesktop, xfwm4, xfwm4-themes, xfconf, libxfce4ui]
+    install_packages: [gdm, greetd, gtkgreet, cage, xfwl4, xdg-desktop-portal-gtk, xdg-user-dirs-gtk, thunar, mousepad, ristretto, xfce4-whiskermenu-plugin, xfce4-terminal, xfce4-session, xfce4-panel, xfce4-settings, xfdesktop, xfwm4, xfwm4-themes, xfconf, libxfce4ui, xfce4-notifyd, xfce4-power-manager, xfce4-appfinder]
   # Tuna Desktop (tuna-os/tunaos-packages#832, tunaOS#3200). Built here, in
   # the same Fedora 44 + public-hummingbird + utah root as the
   # gtk4-layer-shell, libseat and libinput it links, and published with them

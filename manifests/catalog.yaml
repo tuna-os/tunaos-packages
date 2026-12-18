@@ -1185,6 +1185,8 @@ packages:
         tideforge: packages/cosmic-icon-theme
       deb:
         tideforge: packages/cosmic-icon-theme
+      gpkg:
+        tideforge: packages/cosmic-icon-theme
     upstream:
       version: 1.10.0
       source: https://github.com/pop-os/cosmic-icons/archive/epoch-1.10.0.tar.gz
@@ -1194,6 +1196,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1252,6 +1255,8 @@ packages:
         tideforge: packages/cosmic-idle
       deb:
         tideforge: packages/cosmic-idle
+      gpkg:
+        tideforge: packages/cosmic-idle
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-idle/archive/epoch-1.9.0.tar.gz
@@ -1261,6 +1266,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1411,6 +1417,8 @@ packages:
         tideforge: packages/cosmic-notifications
       deb:
         tideforge: packages/cosmic-notifications
+      gpkg:
+        tideforge: packages/cosmic-notifications
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-notifications/archive/epoch-1.9.0.tar.gz
@@ -1420,6 +1428,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1637,6 +1646,8 @@ packages:
         tideforge: packages/cosmic-randr
       deb:
         tideforge: packages/cosmic-randr
+      gpkg:
+        tideforge: packages/cosmic-randr
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-randr/archive/epoch-1.9.0.tar.gz
@@ -1646,6 +1657,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1973,6 +1985,8 @@ packages:
         tideforge: packages/cosmic-wallpapers
       deb:
         tideforge: packages/cosmic-wallpapers
+      gpkg:
+        tideforge: packages/cosmic-wallpapers
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-wallpapers/archive/epoch-1.9.0.tar.gz
@@ -1982,6 +1996,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -10934,6 +10949,8 @@ packages:
         tideforge: packages/pop-icon-theme
       deb:
         tideforge: packages/pop-icon-theme
+      gpkg:
+        tideforge: packages/pop-icon-theme
     upstream:
       version: 3.5.0
       source: https://github.com/pop-os/icon-theme/archive/v3.5.0.tar.gz
@@ -10943,6 +10960,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11001,6 +11019,8 @@ packages:
         tideforge: packages/pop-launcher
       deb:
         tideforge: packages/pop-launcher
+      gpkg:
+        tideforge: packages/pop-launcher
     upstream:
       version: 1.10.0
       source: https://github.com/pop-os/launcher/archive/epoch-1.10.0.tar.gz
@@ -11010,6 +11030,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -14405,6 +14426,21 @@ packages:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: xfce4-appfinder
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfce4-appfinder
+    upstream:
+      version: 4.21.1
+      source: https://archive.xfce.org/src/xfce/xfce4-appfinder/4.21/xfce4-appfinder-%{version}.tar.xz
+      spec: src/xfce-wayland/xfce4-appfinder/xfce4-appfinder.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: xfce4-appfinder
     family: xfce
     packaging:
       rpm:
@@ -14531,6 +14567,21 @@ packages:
       - build-order-xfce.yml
       - manifests/package-builds.yaml
   - name: xfce4-notifyd
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfce4-notifyd
+    upstream:
+      version: 0.9.7
+      source: https://archive.xfce.org/src/apps/xfce4-notifyd/0.9/xfce4-notifyd-%{version}.tar.bz2
+      spec: src/xfce-wayland/xfce4-notifyd/xfce4-notifyd.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: xfce4-notifyd
     family: xfce
     packaging:
       rpm:
@@ -14580,6 +14631,21 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-xfce.yml
+      - manifests/package-builds.yaml
+  - name: xfce4-power-manager
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfce4-power-manager
+    upstream:
+      version: 4.21.1
+      source: https://archive.xfce.org/src/xfce/xfce4-power-manager/4.21/xfce4-power-manager-%{version}.tar.xz
+      spec: src/xfce-wayland/xfce4-power-manager/xfce4-power-manager.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: xfce4-power-manager
     family: xfce

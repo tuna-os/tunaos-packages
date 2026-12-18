@@ -8,10 +8,14 @@
 #                    named as the ebuild's SRC_URI renames them
 #   /work/artifacts  where the built gpkg lands
 #
-# and ATOM=<category>/<name>, the one package the overlay carries.
+# and ATOM=<category>/<name>, the one package the overlay carries, or
+# ATOMS="<atom> <atom> ..." for a wave (#1253): several recipes rendered into
+# the same overlay that depend on each other (COSMIC). Portage orders the
+# wave, and a member's dependencies on another member are met by the gpkg
+# just built into /work/binpkgs, not from any binhost.
 set -euo pipefail
 
-atom=${ATOM:?}
+read -r -a atoms <<<"${ATOMS:-${ATOM:?ATOM or ATOMS}}"
 jobs=$(nproc)
 
 # A signature-verified ::gentoo snapshot (emerge-webrsync checks it against
@@ -37,8 +41,17 @@ EOF
 # writes it from the files it is given: these are the bytes the recipe's
 # sha256 already pinned, so the BLAKE2B/SHA512 lines describe the same
 # archives.
-ebuild_path=$(find "/work/overlay/${atom}" -name '*.ebuild' -print -quit)
-DISTDIR=/work/distfiles ebuild "$ebuild_path" manifest
+for atom in "${atoms[@]}"; do
+  mapfile -t ebuild_paths < <(find "/work/overlay/${atom}" -name '*.ebuild' 2>/dev/null | sort)
+  if ((${#ebuild_paths[@]} == 0)); then
+    echo "gentoo-build-cell: no ebuild rendered for ${atom}" >&2
+    exit 1
+  fi
+  for ebuild_path in "${ebuild_paths[@]}"; do
+    DISTDIR=/work/distfiles ebuild "$ebuild_path" manifest
+  done
+done
+targets=("${atoms[@]/%/::tunaos}")
 
 # Dependencies first, from the binhost where it has a build for the
 # profile's USE and from source where it does not (gtk4-layer-shell, for
@@ -46,13 +59,13 @@ DISTDIR=/work/distfiles ebuild "$ebuild_path" manifest
 # bootstrap alone disables it): otherwise this stage3 takes abi_x86_32 and
 # elogind builds that cannot resolve against the installed systemd world.
 emerge --quiet-build --getbinpkg --jobs="$jobs" \
-  --load-average="$jobs" --onlydeps --with-bdeps=y "$atom::tunaos"
+  --load-average="$jobs" --onlydeps --with-bdeps=y "${targets[@]}"
 
 # The package itself, from source and only into /work/binpkgs: --getbinpkg=n
 # and --usepkg=n keep a binary of the same name from substituting for the
 # build under test.
 mkdir -p /work/binpkgs
 DISTDIR=/work/distfiles PKGDIR=/work/binpkgs emerge --quiet-build=n --oneshot \
-  --getbinpkg=n --usepkg=n --buildpkg "$atom::tunaos"
+  --getbinpkg=n --usepkg=n --buildpkg "${targets[@]}"
 
 find /work/binpkgs -name '*.gpkg.tar' -exec cp -t /work/artifacts {} +

@@ -82,4 +82,5 @@ htmlcov/
 .test-deps/
 
 # User-site pip installs (never vendor into the repo)
+# User-level pip install directory (never commit)
 .local/
