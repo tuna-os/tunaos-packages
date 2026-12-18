@@ -1370,6 +1370,8 @@ packages:
         tideforge: packages/cosmic-launcher
       deb:
         tideforge: packages/cosmic-launcher
+      gpkg:
+        tideforge: packages/cosmic-launcher
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-launcher/archive/epoch-1.9.0.tar.gz
@@ -1379,6 +1381,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:

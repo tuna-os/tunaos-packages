@@ -477,3 +477,23 @@ def test_cosmic_app_library_renders_as_a_gentoo_cargo_leaf():
     # The icon theme is a separate wave member, not a dependency of this leaf.
     assert "cosmic-icon-theme" not in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_launcher_renders_as_a_gentoo_cargo_leaf():
+    # #1253: launcher leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-launcher/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-launcher/cosmic-launcher-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/wayland" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-launcher" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    # The icon theme and pop-launcher are separate wave members.
+    assert "cosmic-icon-theme" not in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
