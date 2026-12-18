@@ -956,6 +956,8 @@ packages:
         tideforge: packages/cosmic-bg
       deb:
         tideforge: packages/cosmic-bg
+      gpkg:
+        tideforge: packages/cosmic-bg
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-bg/archive/epoch-1.9.0.tar.gz
@@ -965,6 +967,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:

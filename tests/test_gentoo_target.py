@@ -404,3 +404,19 @@ def test_cosmic_notifications_renders_as_a_gentoo_cargo_leaf():
     assert "inherit cargo" in ebuild
     assert "dev-build/just" in ebuild
     assert "pop-os/cosmic-notifications" in ebuild
+
+
+def test_cosmic_bg_renders_as_a_gentoo_cargo_leaf():
+    # #1253: Rust leaf of the COSMIC stack that also links dav1d.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-bg/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-bg/cosmic-bg-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "media-libs/dav1d" in ebuild
+    assert "desktop-backgrounds-compat" not in ebuild
+    assert "pop-os/cosmic-bg" in ebuild
+    assert "v1/same-on-all" in ebuild
+    # Upstream's Cargo.toml rust-version; cargo.eclass defaults to 1.71.1.
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
