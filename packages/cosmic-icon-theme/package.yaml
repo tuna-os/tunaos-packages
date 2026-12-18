@@ -40,11 +40,12 @@ install:
 verify:
   smoke: test -d /usr/share/icons/Cosmic
 # Gentoo COSMIC wave (#1253): fsvm88/cosmic-overlay spells this package
-# cosmic-base/cosmic-icons. The gentoo target is held back until the factory
-# builds waves (ATOMS) and pop-icon-theme is published: as a single-atom cell
-# its RDEPEND cannot resolve.
+# cosmic-base/cosmic-icons. It is the head of a two-package wave: its runtime
+# dependency pop-icon-theme is rendered and built into the same cell, so the
+# atom resolves from the gpkgs just built instead of an unpublished binhost.
 outputs:
   gpkg:
     category: cosmic-base
     name: cosmic-icons
-targets: [el10, ubuntu, debian, alma10, alma10-kitten]
+    wave: [pop-icon-theme]
+targets: [el10, ubuntu, debian, alma10, alma10-kitten, gentoo]
