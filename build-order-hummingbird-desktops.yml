@@ -1616,6 +1616,7 @@ tiers:
 
   - name: local-00
     packages:
+      - path: src/hummingbird/dms-greeter
       - path: src/xfce-wayland/xfwl4
       - path: src/xfce-wayland/xfce4-notifyd
       - path: src/xfce-wayland/xfce4-power-manager

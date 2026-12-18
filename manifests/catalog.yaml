@@ -2474,6 +2474,21 @@ packages:
     referenced_by:
       - .github/workflows/package-factory.yml
   - name: dms-greeter
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/hummingbird/dms-greeter
+    upstream:
+      version: 1.5.2
+      source: '%{url}/releases/download/v%{version}/dms-qml.tar.gz'
+      spec: src/hummingbird/dms-greeter/dms-greeter.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: dms-greeter
     family: queue-niri
     packaging:
       rpm:
