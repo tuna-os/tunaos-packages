@@ -637,8 +637,8 @@ dependency_catalog:
   # had a catalog entry, which made every deb widening a hand-curated name
   # hunt; these eight unblock all 14 cosmic recipes at once. Arch dev headers
   # ship in the main package, so the arch column names the library package.
-  wayland-dev: {el10: [wayland-devel], alma10: [wayland-devel], alma10-kitten: [wayland-devel], eln: [wayland-devel], ubuntu: [libwayland-dev], debian: [libwayland-dev], opensuse-tumbleweed: [wayland-devel], arch: [wayland]}
-  libxkbcommon-dev: {el10: [libxkbcommon-devel], alma10: [libxkbcommon-devel], alma10-kitten: [libxkbcommon-devel], eln: [libxkbcommon-devel], ubuntu: [libxkbcommon-dev], debian: [libxkbcommon-dev], opensuse-tumbleweed: [libxkbcommon-devel], arch: [libxkbcommon]}
+  wayland-dev: {el10: [wayland-devel], alma10: [wayland-devel], alma10-kitten: [wayland-devel], eln: [wayland-devel], ubuntu: [libwayland-dev], debian: [libwayland-dev], opensuse-tumbleweed: [wayland-devel], gentoo: [dev-libs/wayland], arch: [wayland]}
+  libxkbcommon-dev: {el10: [libxkbcommon-devel], alma10: [libxkbcommon-devel], alma10-kitten: [libxkbcommon-devel], eln: [libxkbcommon-devel], ubuntu: [libxkbcommon-dev], debian: [libxkbcommon-dev], opensuse-tumbleweed: [libxkbcommon-devel], gentoo: [x11-libs/libxkbcommon], arch: [libxkbcommon]}
   libinput-dev: {el10: [libinput-devel], alma10: [libinput-devel], alma10-kitten: [libinput-devel], eln: [libinput-devel], ubuntu: [libinput-dev], debian: [libinput-dev], opensuse-tumbleweed: [libinput-devel], arch: [libinput]}
   pipewire-dev: {el10: [pipewire-devel], alma10: [pipewire-devel], alma10-kitten: [pipewire-devel], eln: [pipewire-devel], ubuntu: [libpipewire-0.3-dev], debian: [libpipewire-0.3-dev], opensuse-tumbleweed: [pipewire-devel], arch: [libpipewire]}
   gbm-dev: {el10: [mesa-libgbm-devel], alma10: [mesa-libgbm-devel], alma10-kitten: [mesa-libgbm-devel], eln: [mesa-libgbm-devel], ubuntu: [libgbm-dev], debian: [libgbm-dev], opensuse-tumbleweed: [libgbm-devel], arch: [mesa]}
