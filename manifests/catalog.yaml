@@ -11016,6 +11016,8 @@ packages:
         tideforge: packages/pop-launcher
       deb:
         tideforge: packages/pop-launcher
+      gpkg:
+        tideforge: packages/pop-launcher
     upstream:
       version: 1.10.0
       source: https://github.com/pop-os/launcher/archive/epoch-1.10.0.tar.gz
@@ -11025,6 +11027,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:

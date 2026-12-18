@@ -380,3 +380,15 @@ def test_cosmic_randr_renders_as_a_gentoo_cargo_leaf():
     assert "inherit cargo" in ebuild
     assert "dev-libs/wayland" in ebuild
     assert "pop-os/cosmic-randr" in ebuild
+
+
+def test_pop_launcher_renders_as_a_gentoo_cargo_leaf():
+    # #1253: launcher backend for cosmic-launcher, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/pop-launcher/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/pop-launcher/pop-launcher-1.10.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "pop-os/launcher" in ebuild

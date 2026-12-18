@@ -77,6 +77,9 @@ dependencies:
         - just
         - libegl1-mesa-dev
         - libudev-dev
+      gentoo:
+        - llvm-core/lld
+        - dev-build/just
   runtime:
     targets:
       el10:
@@ -90,6 +93,12 @@ dependencies:
         - fd-find
       ubuntu: []
       debian: []
+      # qalc backs the calc plugin and fd the find plugin; libxkbcommon is
+      # linked by the binary.
+      gentoo:
+        - x11-libs/libxkbcommon
+        - sci-libs/libqalculate
+        - sys-apps/fd
 files:
   common:
     - usr/bin/pop-launcher
@@ -105,3 +114,9 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - gentoo
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.10.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base
