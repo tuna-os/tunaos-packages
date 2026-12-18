@@ -32,6 +32,12 @@ build:
   environment:
     VERGEN_GIT_SHA: 28e257daa86643aee4166f192fb3e000ac3f7605
     VERGEN_GIT_COMMIT_DATE: 2026-09-15 21:51:15 +0200
+  targets:
+    gentoo:
+      commands:
+        # cargo.eclass builds into ${WORKDIR}/target; upstream's `make install`
+        # reads ./target/release, so keep the build output in the source tree.
+        - export CARGO_TARGET_DIR="$PWD/target"
   commands:
     - cargo build --release --offline --frozen
 dependencies:
