@@ -147,6 +147,10 @@ jobs:
         with:
           name: alma-cpu-proof-attempt-${{ github.run_attempt }}
           include-hidden-files: true
+          # Evidence for this run only; nothing downloads it later. About
+          # 65 MB a run on every pull request, so 90 days kept gigabytes
+          # (tuna-os/ci#19, #1315).
+          retention-days: 7
           path: |
             .factory/ci-cpu-*/artifacts/
             .factory/ci-cpu-*/metadata/
