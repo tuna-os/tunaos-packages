@@ -123,7 +123,11 @@ desktops:
     # neither granite nor libgranite.so.6 (tunaos-packages#1112).
     # papirus-icon-theme: tunaOS's niri icon theme. No loaded repository
     # ships it (same measurement, 2026-12-02).
-    sources: [{fedora_distgit: niri}, {upstream_rpm: https://github.com/outfoxxed/quickshell}, {upstream_rpm: https://github.com/AvengeMedia/DankMaterialShell}, {fedora_distgit: greetd}, {fedora_distgit: granite}, {fedora_distgit: papirus-icon-theme}]
+    # dms-greeter: the local greeter-payload spec. niri requires it, but
+    # Fedora does not carry it, so the measurement reports it under
+    # roots_absent_from_reference and never places it in a layer. Naming
+    # the spec directory puts it in `local-00` (tunaos-packages#1308).
+    sources: [{fedora_distgit: niri}, {upstream_rpm: https://github.com/outfoxxed/quickshell}, {upstream_rpm: https://github.com/AvengeMedia/DankMaterialShell}, {fedora_distgit: greetd}, {fedora_distgit: granite}, {fedora_distgit: papirus-icon-theme}, {local: src/hummingbird/dms-greeter}]
     required_packages: [niri, quickshell, dms, dms-cli, dms-greeter, greetd]
     install_packages: [niri, quickshell, dms, dms-cli, dms-greeter, greetd, swaylock, SwayNotificationCenter, waybar, fuzzel, swayidle, swaybg, wl-clipboard, xdg-desktop-portal-gnome, xdg-desktop-portal-gtk, xdg-user-dirs, pipewire, wireplumber, NetworkManager-tui, brightnessctl, playerctl, blueman, pavucontrol, gnome-keyring, gnome-keyring-pam, nautilus, granite, papirus-icon-theme]
   xfce:
