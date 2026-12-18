@@ -543,3 +543,11 @@ def test_cosmic_osk_renders_as_a_gentoo_cargo_leaf():
     assert "virtual/libudev" in ebuild
     assert "pop-os/cosmic-osk" in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_gentoo_maps_libinput_and_gbm_capabilities():
+    # #1253: cosmic-comp and friends need these capabilities on Gentoo.
+    catalog = yaml.safe_load((ROOT / "manifests/package-factory.yaml").read_text(encoding="utf-8"))["dependency_catalog"]
+    assert catalog["libinput-dev"]["gentoo"] == ["dev-libs/libinput"]
+    assert catalog["gbm-dev"]["gentoo"] == ["media-libs/mesa"]
+
