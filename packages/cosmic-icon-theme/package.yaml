@@ -40,9 +40,11 @@ install:
 verify:
   smoke: test -d /usr/share/icons/Cosmic
 # Gentoo COSMIC wave (#1253): fsvm88/cosmic-overlay spells this package
-# cosmic-base/cosmic-icons.
+# cosmic-base/cosmic-icons. The gentoo target is held back until the factory
+# builds waves (ATOMS) and pop-icon-theme is published: as a single-atom cell
+# its RDEPEND cannot resolve.
 outputs:
   gpkg:
     category: cosmic-base
     name: cosmic-icons
-targets: [el10, ubuntu, debian, alma10, alma10-kitten, gentoo]
+targets: [el10, ubuntu, debian, alma10, alma10-kitten]

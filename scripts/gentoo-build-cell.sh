@@ -42,9 +42,14 @@ EOF
 # sha256 already pinned, so the BLAKE2B/SHA512 lines describe the same
 # archives.
 for atom in "${atoms[@]}"; do
-  while IFS= read -r ebuild_path; do
+  mapfile -t ebuild_paths < <(find "/work/overlay/${atom}" -name '*.ebuild' 2>/dev/null | sort)
+  if ((${#ebuild_paths[@]} == 0)); then
+    echo "gentoo-build-cell: no ebuild rendered for ${atom}" >&2
+    exit 1
+  fi
+  for ebuild_path in "${ebuild_paths[@]}"; do
     DISTDIR=/work/distfiles ebuild "$ebuild_path" manifest
-  done < <(find "/work/overlay/${atom}" -name '*.ebuild' | sort)
+  done
 done
 targets=("${atoms[@]/%/::tunaos}")
 
