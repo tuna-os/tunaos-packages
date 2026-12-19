@@ -7,7 +7,9 @@
         "cosmic": {
           "leaks": [],
           "resolvable": false,
-          "roots_absent": [],
+          "roots_absent": [
+            "alsa-sof-firmware"
+          ],
           "unresolved": [
             "fprintd-pam",
             "glycin-libs(aarch-64)",
@@ -30,6 +32,7 @@
           "leaks": [],
           "resolvable": false,
           "roots_absent": [
+            "alsa-sof-firmware",
             "fprintd-pam",
             "gdm",
             "gnome-control-center",
@@ -253,6 +256,9 @@
           "resolvable": false,
           "roots_absent": [
             "gdm",
+            "xfce4-appfinder",
+            "xfce4-notifyd",
+            "xfce4-power-manager",
             "xfce4-settings",
             "xfdesktop",
             "xfwl4"
@@ -275,7 +281,7 @@
           ]
         }
       },
-      "measured_at": "2026-12-12T14:25:40.104097+00:00",
+      "measured_at": "2026-12-19T09:10:15.987009+00:00",
       "published_index": {
         "baseurl": "https://repo.tunaos.org/hummingbird/20251124-aarch64/",
         "primary_bytes": 2111670,
@@ -286,11 +292,11 @@
       },
       "target_index": {
         "baseurl": "https://packages.redhat.com/api/pulp-content/public-hummingbird/aarch64/",
-        "primary_bytes": 9603876,
-        "primary_href": "repodata/a3c036a2363ef1c2013b25aa2040d00a92ef03c3db92057597577295082a8093-primary.xml.gz",
-        "primary_sha256": "a3c036a2363ef1c2013b25aa2040d00a92ef03c3db92057597577295082a8093",
-        "primary_sha256_declared": "a3c036a2363ef1c2013b25aa2040d00a92ef03c3db92057597577295082a8093",
-        "revision": "1797082281"
+        "primary_bytes": 9885942,
+        "primary_href": "repodata/a54b159950d66ef0fbbfbf122bd099c1c8bda52b9a531e767ac05497f843ccef-primary.xml.gz",
+        "primary_sha256": "a54b159950d66ef0fbbfbf122bd099c1c8bda52b9a531e767ac05497f843ccef",
+        "primary_sha256_declared": "a54b159950d66ef0fbbfbf122bd099c1c8bda52b9a531e767ac05497f843ccef",
+        "revision": "1797652471"
       }
     },
     "x86_64": {
