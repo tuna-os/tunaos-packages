@@ -169,6 +169,7 @@ workflows:
     '.github/workflows/tiny-dfr-source-inputs.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/checkout@v7.0.1'
+        - 'actions/setup-python@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/tiny-dfr-source-publication.yml':
         - 'actions/checkout@v7.0.1'

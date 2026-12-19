@@ -5,7 +5,7 @@
 #
 # Same checks, same order of importance as lint.yml: pytest over tests/
 # (which also covers the unit-test PR jobs of alma-candidate-resume-ci,
-# alma-recipe-chain-ci and the two tiny-dfr workflows), yamllint, ShellCheck,
+# alma-recipe-chain-ci and tiny-dfr-source-publication), yamllint, ShellCheck,
 # workflow YAML syntax, build-order schema validation, BATS. Added because
 # they are seconds of offline work and otherwise cost a queued runner each:
 # actionlint, the Hummingbird desktop catalog check and factory-status
