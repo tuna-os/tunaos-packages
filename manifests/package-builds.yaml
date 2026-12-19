@@ -315,17 +315,6 @@ native_builds:
     source_paths: [src/hummingbird/, src/xfce-wayland/, src/gnome-51/, src/deps/]
     r2_path: hummingbird/20251124-x86_64
     canary_tiers: bootstrap-00
-    # #821: one job cannot hold the whole family inside the 360-minute limit.
-    # Each segment is its own cell (<id>-sN) with its own clock and its own
-    # partial; a re-run resumes that segment's own partial. Served-NVR
-    # skipping and publish convergence are not automated yet, see
-    # docs/PACKAGE_FACTORY.md 'chain_segments (#821)'.
-    chain_segments:
-      - bootstrap-00,bootstrap-01,bootstrap-02,bootstrap-03,bootstrap-04
-      - layer-00
-      - layer-01,layer-02,layer-03,layer-04,layer-05,layer-06,layer-07
-      - layer-08
-      - layer-09,layer-10,layer-11,layer-12,layer-13,layer-14,layer-15,layer-16,layer-17,layer-18,layer-19,layer-20,layer-21,local-00
   - id: hummingbird-aarch64
     family: hummingbird-desktops
     target: hummingbird
@@ -345,17 +334,6 @@ native_builds:
     source_paths: [src/hummingbird/, src/xfce-wayland/, src/gnome-51/, src/deps/]
     r2_path: hummingbird/20251124-aarch64
     canary_tiers: bootstrap-00
-    # #821: one job cannot hold the whole family inside the 360-minute limit.
-    # Each segment is its own cell (<id>-sN) with its own clock and its own
-    # partial; a re-run resumes that segment's own partial. Served-NVR
-    # skipping and publish convergence are not automated yet, see
-    # docs/PACKAGE_FACTORY.md 'chain_segments (#821)'.
-    chain_segments:
-      - bootstrap-00,bootstrap-01,bootstrap-02,bootstrap-03,bootstrap-04
-      - layer-00
-      - layer-01,layer-02,layer-03,layer-04,layer-05,layer-06,layer-07
-      - layer-08
-      - layer-09,layer-10,layer-11,layer-12,layer-13,layer-14,layer-15,layer-16,layer-17,layer-18,layer-19,layer-20,layer-21,local-00
   - id: fprintd-el10-x86_64
     family: fprintd
     target: el10

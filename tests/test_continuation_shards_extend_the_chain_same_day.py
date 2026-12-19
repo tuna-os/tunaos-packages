@@ -47,10 +47,8 @@ def plan(selector: str) -> list[list[dict]]:
 
 
 def test_full_chain_cells_continue_into_chained_shards():
-    shards = plan("family=gnome51")
-    # Chain segments (#821) are bounded slices with their own partials; like
-    # TIERS-scoped cells they do not continue.
-    base_ids = {c["id"] for c in shards[0] if not c.get("chain_id")}
+    shards = plan("family=hummingbird-desktops")
+    base_ids = {c["id"] for c in shards[0]}
     assert base_ids, "planner selected nothing — the fixture family moved"
     for index, suffix in ((1, "-c1"), (2, "-c2")):
         got = {c["id"]: c.get("base_id") for c in shards[index]}

@@ -60,10 +60,10 @@ only and is being retired (#439).
   open is the ceiling itself — every full run is cancelled at the 360-minute
   job limit (#412) and convergence needs automation (#401). A weekly
   `engine=build-chain` cron gives the desktops a scheduled run at all (#476);
-  the timeout is unresolved. The factory now splits the Hummingbird chains
-  into five segments per arch (#821); the fix stays open until real segment
-  wall times are confirmed under 6 h and the chain has converged through
-  publish. #629 proposes consuming utah-packages for GNOME
+  the timeout is unresolved. The resumable path is `build-chain-fanout.yml`
+  driven daily by `converge.yml` (#568, #578); the fix stays open until a
+  converge run shows every job under 6 h and the index converging. #629
+  proposes consuming utah-packages for GNOME
   and building the other desktops in the Fedora root.
 - **Desktop parity has no valid tracker.** #133 was closed COMPLETED on 08-11
   with its own unexamined list open; the confirmed defect (`marlin:kde` ships
@@ -90,7 +90,7 @@ transition; #488 carries the reasoning behind each row.
 | Priority | Item | Tracking | Status |
 |----------|------|----------|--------|
 | P0 | Desktop parity: successor tracker for the confirmed `marlin:kde` defect, and per-edition installed package sets so parity is diffable | #507, tunaos#1294 | 🔴 Open — #133 closed COMPLETED with the ask unmet |
-| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Broken — #406 closed *not planned*, root cause already fixed in #407; the ceiling is the live defect. The factory now splits the Hummingbird chains into five segments per arch (#821); stays open until real segment wall times are confirmed under 6 h and the chain has converged through publish |
+| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Broken — #406 closed *not planned*, root cause already fixed in #407; the ceiling is the live defect. The resumable path is `build-chain-fanout.yml` driven by `converge.yml` (#568, #578, #821); stays open until a converge run shows every job under 6 h and the index converging |
 | P0 | Finish the #430 transition in #488's order — step 3 and step 6's operational evidence remain | #488, #418, #426, #486 | 🟡 In progress — steps 1 (#483), 2 (#484), 4 (#487), and 5 (#485) are implemented |
 | P1 | aarch64 parity: resolve the two packaging decisions behind the red gnome cells | #480 | 🟡 In progress |
 | P1 | Retire COPR, including the personal unpinned COPR that Mock CI still depends on | #439, #391 | 🔴 Open |

@@ -94,37 +94,16 @@ For the bringup loop on a host that remembers between attempts, see
 [WARM-BUILDER.md](WARM-BUILDER.md). For the design, see
 [RFC 012](rfc/rfc012-request-driven-convergence.md).
 
-## chain_segments (#821)
+## Hummingbird and the 6-hour limit (#821)
 
-A declared cell's `chain_segments` expands into `<id>-sN` cells, each with its
-own tiers, partial artifact and 6 h clock. Segments do not get `-c1`/`-c2`
-continuations.
+The single-cell nightly chain runs as a build-0 -> `-c1` -> `-c2` series of
+continuation shards that share one `<id>-partial` artifact, so each job
+resumes where the last stopped.
 
-- A segment whose build deps come from an earlier segment fails or defers
-  until those packages are published, then heals on the next run.
-- A large segment (layer-00, layer-08) can defer at the soft deadline on its
-  first run and converges on the next run.
-- `plan-build-chain-publish.py` folds segments back into the declared cell,
-  because per-segment publishes to one `r2_path` would sync over each other.
-  Publish is therefore still one job per chain. An operator who needs bounded
-  publish jobs dispatches it with the existing `tiers` input, one segment's
-  tier list at a time.
-
-Known limits of the split. It bounds each nightly job. It does not yet
-automate convergence (#401):
-
-- `package-factory-cell.yml` does not set `CHAIN_SERVED_NVRS` or call
-  `list-served-nvrs.py`. A segment resumes only its own partial. It does not
-  skip packages the published index already serves.
-- The nightly does not publish. A segment cannot see RPMs built by an earlier
-  segment until an operator publishes them.
-- Nightly segments key and upload their partials as `<id>-sN` and
-  `<id>-sN-partial`. The publisher runs under the declared id, so its cache
-  restore and `restore-partial-chain-output.py` do not pick those artifacts
-  up. A whole-chain publish rebuilds from scratch. A `tiers` dispatch skips
-  the partial upload.
-- Without `-c1`/`-c2`, each segment gets one pass per run. The old whole
-  chain got three chained shards per run.
+The bounded, resumable full run is `build-chain-fanout.yml`: band shards run
+on hosted runners, each skips packages the published index already serves
+(`--served-nvrs`), and every wave publishes. `converge.yml` re-runs it daily
+until the open stack stage closes or stops moving.
 
 ## Upstream source policy
 

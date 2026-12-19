@@ -19,7 +19,6 @@ is the cron expression verbatim.
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -111,12 +110,6 @@ def test_the_weekly_covers_every_family_the_nightly_misses():
         cell["id"] for cell in manifest["native_builds"]
         if cell.get("enabled", True) is not False
     }
-    def parent(cell_id: str) -> str:
-        # chain_segments expand a cell into <id>-sN (#821).
-        return re.sub(r"-s\d+$", "", cell_id)
-
-    weekly = {parent(c) for c in weekly}
-    nightly = {parent(c) for c in nightly}
     assert enabled - (weekly | nightly) == set()
     # And it is genuinely wider than the nightly, or it would add nothing.
     assert weekly - nightly
