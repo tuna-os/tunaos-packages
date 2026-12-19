@@ -76,6 +76,11 @@ dependencies:
         - virtual/pkgconfig
         - dev-libs/wayland
         - virtual/libudev
+        - x11-libs/libxkbcommon
+        - dev-libs/libinput
+        - media-libs/fontconfig
+        - media-libs/freetype
+        - dev-libs/openssl
   runtime:
     targets:
       el10:
