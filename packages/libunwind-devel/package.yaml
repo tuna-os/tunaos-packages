@@ -55,6 +55,7 @@ dependencies:
     # its own complete toolchain.
     targets:
       el10: [gcc-c++, autoconf, automake, libtool]
+      eln: [gcc-c++, autoconf, automake, libtool]
       alma10: [gcc-c++, autoconf, automake, libtool]
       alma10-kitten: [gcc-c++, autoconf, automake, libtool]
       ubuntu: [build-essential, autoconf, automake, libtool]
@@ -81,4 +82,4 @@ verify:
   targets:
     ubuntu: {install_name: libunwind-dev}
     debian: {install_name: libunwind-dev}
-targets: [el10, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, eln, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]
