@@ -11,8 +11,12 @@ def validate(cells, transport, enabled, approved, seeds):
     if transport not in {'r2', 'oras', 'oras-bootstrap'}:
         raise ValueError('unknown distribution transport')
     if transport == 'r2':
-        if set(cells) & set(approved):
-            raise ValueError('ORAS-admitted cells cannot be seeded/published from R2')
+        admitted = sorted(set(cells) & set(approved))
+        if admitted:
+            raise ValueError(
+                'ORAS-admitted cells cannot be seeded/published from R2; dispatch with '
+                'distribution=oras and oras_seeds=' + json.dumps({c: 'sha256:...' for c in admitted})
+                + ' (cells: ' + ', '.join(admitted) + ')')
         return
     if transport == 'oras-bootstrap':
         # The one-time seed of an admitted cell that has no image yet. It has
