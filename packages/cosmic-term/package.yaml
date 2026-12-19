@@ -22,6 +22,9 @@ sources:
     extract: false
 build_system: custom
 build:
+  # Upstream Cargo.toml (epoch-1.9.0) declares rust-version = "1.93"; the EL
+  # targets get it from the alma10 deps below, Gentoo takes it as RUST_MIN_VER.
+  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -61,6 +64,13 @@ dependencies:
         - cargo
         - lld
         - just
+      trixie:
+        - pkg-config
+        - lld
+        - just
+      gentoo:
+        - llvm-core/lld
+        - dev-build/just
   runtime:
     targets:
       el10:
@@ -71,6 +81,11 @@ dependencies:
         - cosmic-icon-theme >= 1.9.0
       ubuntu: []
       debian: []
+      trixie: []
+      # The icon theme is a separate wave member; the binary links
+      # libxkbcommon. cosmic-icon-theme >= 1.9.0 is omitted on purpose so
+      # this standalone leaf cell resolves.
+      gentoo: [x11-libs/libxkbcommon]
 files:
   common:
     - usr/bin/cosmic-term
@@ -88,3 +103,11 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - trixie
+  - gentoo
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay is a packaging reference only. The
+# libxkbcommon-dev capability supplies the only Gentoo library atom.
+outputs:
+  gpkg:
+    category: cosmic-base

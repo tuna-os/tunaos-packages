@@ -147,3 +147,37 @@ def test_the_checker_runs_on_a_schedule_and_on_the_inputs_that_move_it():
     assert "scripts/check-hummingbird-installability.py" in body
     assert "GITHUB_STEP_SUMMARY" in body, "the report is the product; it must reach the summary"
     assert doc["permissions"] == {"contents": "read"}, "read-only; it publishes nothing"
+
+
+def test_workflow_resolves_x86_64_oras_image_for_static_check():
+    wf = ROOT / ".github" / "workflows" / "hummingbird-installability.yml"
+    doc = yaml.safe_load(wf.read_text(encoding="utf-8"))
+    check = doc["jobs"]["check"]
+    step = next(s for s in check["steps"] if "check-hummingbird-installability.py" in s.get("run", ""))
+    assert step["env"]["ARCH"] == "${{ matrix.arch }}"
+    assert step["env"]["OWNER"] == "${{ github.repository_owner }}"
+    assert "${{" not in step["run"]
+    assert "oci_repository.py resolve" in step["run"]
+    assert "tunaos-packages:hummingbird-x86_64" in step["run"]
+    assert "--published-index" in step["run"]
+
+
+def test_main_forwards_arch_to_primary_of_for_published_index(monkeypatch, tmp_path):
+    empty = {"packages": {}, "provides": {}, "provides_evr": {}, "files": set()}
+    seen: list[tuple[str, str]] = []
+
+    def fake_primary_of(url, cache, arch="x86_64"):
+        seen.append((url, arch))
+        return b"", {"baseurl": url, "revision": "test"}
+
+    monkeypatch.setattr(chk.gap, "primary_of", fake_primary_of)
+    monkeypatch.setattr(chk.gap, "parse_primary", lambda blob: empty)
+    monkeypatch.setattr(chk.gap, "consumed_indexes", lambda m, a, c: [])
+    assert chk.main([
+        "--arch", "aarch64",
+        "--target-index", "https://target/",
+        "--published-index", "oci://ghcr.io/tuna-os/tunaos-packages@sha256:" + "a" * 64,
+        "--desktop", "kde",
+        "--cache", str(tmp_path / "cache"),
+    ]) == 0
+    assert ("oci://ghcr.io/tuna-os/tunaos-packages@sha256:" + "a" * 64, "aarch64") in seen
