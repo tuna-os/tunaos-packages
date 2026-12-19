@@ -8,10 +8,11 @@ import re
 from pathlib import Path
 
 
-def validate(cell: str, digest: str, run: dict, repository: str) -> None:
+def validate(cell: str, digest: str | None, run: dict, repository: str) -> None:
+    """digest=None skips only the seed check (a 'current' seed validated after resolution)."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,95}", cell):
         raise ValueError("expected exactly one build-chain cell")
-    if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+    if digest is not None and not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
         raise ValueError("seed must be a sha256 digest, never a tag or empty seed")
     if run.get("repository", {}).get("full_name") != repository:
         raise ValueError("wave must come from this repository")
@@ -32,7 +33,7 @@ def validate(cell: str, digest: str, run: dict, repository: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cell", required=True)
-    parser.add_argument("--digest", required=True)
+    parser.add_argument("--digest", default=None)
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--repository", required=True)
     args = parser.parse_args()

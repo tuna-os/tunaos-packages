@@ -61,6 +61,17 @@ Whether it BOOTS is tunaOS's question, not this repo's. `.github/green-criteria.
 
 For the bringup loop on a host that keeps state between tries, see [WARM-BUILDER.md](WARM-BUILDER.md). For the design, see [RFC 012](rfc/rfc012-request-driven-convergence.md).
 
+## Hummingbird and the 6-hour limit (#821)
+
+The single-cell nightly chain runs as a build-0 -> `-c1` -> `-c2` series of
+continuation shards that share one `<id>-partial` artifact, so each job
+resumes where the last stopped.
+
+The bounded, resumable full run is `build-chain-fanout.yml`: band shards run
+on hosted runners, each skips packages the published index already serves
+(`--served-nvrs`), and every wave publishes. `converge.yml` re-runs it daily
+until the open stack stage closes or stops moving.
+
 ## Upstream source policy
 
 Bluefin, Aurora, Fedora dist-git, and other upstream projects are inputs for source and metadata only. Before you import a package, record its upstream commit or tag, license, patches, and target fit. TunaOS rebuilds the package itself; it never enables an upstream COPR, PPA, or binary repo in a built image.
