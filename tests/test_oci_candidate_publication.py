@@ -90,3 +90,32 @@ def test_seed_verification_precedes_mutation_and_uses_exact_identity():
     assert '"$rpm_arch" = "$arch"' in seed
     merge = next(s['run'] for s in steps if s.get('name', '').startswith('Sign and merge'))
     assert 'scripts/publish-rpm-wave.sh --staged staged --repo repo --subdir build-chain' in merge
+
+
+def test_current_seed_is_resolved_then_validated_and_still_fails_closed():
+    doc = workflow()
+    inputs = doc.get('on', doc.get(True))['workflow_dispatch']['inputs']
+    assert inputs['seed_digest']['default'] == 'current'
+    assert not inputs['seed_digest']['required'] and not inputs['wave_run_id']['required']
+    steps = doc['jobs']['candidate']['steps']
+    seed = next(s['run'] for s in steps if s.get('name', '').startswith('Verify and materialize'))
+    assert 'SEED_DIGEST="${current##*@}"' in seed
+    assert 'echo "SEED_DIGEST=$SEED_DIGEST" >> "$GITHUB_ENV"' in seed
+    assert seed.index('SEED_DIGEST="${current##*@}"') < seed.index('--digest "$SEED_DIGEST"') \
+        < seed.index('cosign verify')
+    assert 'test "${current##*@}" = "$SEED_DIGEST"' in seed
+    plan = next(s['run'] for s in steps if s.get('id') == 'plan')
+    assert 'publish-rpm-${CELL}' in plan and 'expired == false' in plan
+    assert 'test -n "$WAVE_RUN_ID"' in plan
+    download = next(s for s in steps if str(s.get('uses', '')).startswith('actions/download-artifact'))
+    assert download['with']['run-id'] == '${{ steps.plan.outputs.wave_run_id }}'
+    upload = next(s for s in steps if str(s.get('uses', '')).startswith('actions/upload-artifact'))
+    assert upload['with']['name'] == '${{ steps.publish.outputs.evidence_name }}'
+
+
+def test_current_seed_skips_only_the_seed_check_not_the_empty_seed_check():
+    candidate.validate('gnome50-el10-x86_64', None, run(), 'tuna-os/tunaos-packages')
+    with pytest.raises(ValueError):
+        candidate.validate('gnome50-el10-x86_64', '', run(), 'tuna-os/tunaos-packages')
+    with pytest.raises(ValueError):
+        candidate.validate('../x', None, run(), 'tuna-os/tunaos-packages')

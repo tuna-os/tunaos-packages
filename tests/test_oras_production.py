@@ -252,3 +252,17 @@ def test_the_bootstrap_href_guard(href, safe):
     script = f'href={href!r}\n{guard}\necho ok\n'
     result = subprocess.run(['bash', '-c', script], capture_output=True, text=True)
     assert (result.returncode == 0) is safe, result.stderr
+
+
+def test_r2_refusal_names_the_fix():
+    with pytest.raises(ValueError, match=r'distribution=oras and oras_seeds=.*cell'):
+        a.validate(['cell', 'free'], 'r2', 'true', ['cell'], {})
+
+
+def test_plan_job_reports_seed_digest_read_only():
+    doc = yaml.safe_load((ROOT / '.github/workflows/publish-build-chain-rpms.yml').read_text())
+    plan = doc['jobs']['plan']
+    assert plan['permissions'] == {'contents': 'read', 'packages': 'read'}
+    step = next(s for s in plan['steps'] if 'seed digest' in s.get('name', ''))
+    assert step['if'] == "${{ inputs.distribution != 'r2' }}"
+    assert '${{' not in step['run'] and 'push' not in step['run']

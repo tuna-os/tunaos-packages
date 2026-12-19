@@ -44,6 +44,7 @@ FORMAT_INPUTS = {
     "scripts/arch-verify-published.sh": {"pkg.tar.zst"},
     "scripts/gentoo-build-cell.sh": {"gpkg"},
     "scripts/gentoo-clean-install.sh": {"gpkg"},
+    "scripts/gentoo-files-check.sh": {"gpkg"},
 }
 NATIVE_INPUTS = build_chain_inputs.COMMON_INPUTS | build_chain_inputs.ALMA_INPUTS
 # build-chain.sh sources its backends from scripts/lib/build-chain/; a module

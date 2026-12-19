@@ -125,3 +125,33 @@ def test_the_workflow_runs_the_gate_on_what_moves_it():
         "advisory until a desktop first resolves; flipping it is a deliberate edit"
     )
     assert wf["permissions"] == {"contents": "read"}
+
+
+def test_the_gate_accepts_oci_published_index_and_extracts_repodata_only():
+    text = GATE.read_text()
+    assert "--published-index)" in text
+    assert "oci_repository.py" in text and "repodata" in text
+    assert 'published_baseurl="file:///published"' in text
+    assert '-v "$work/published:/published:ro,Z"' in text
+
+
+def test_the_gate_rejects_unpinned_oci_published_index():
+    import os
+    env = {**os.environ, "PATH": f"{pathlib.Path(sys.executable).parent}:{os.environ['PATH']}"}
+    proc = subprocess.run(
+        ["bash", str(GATE), "--published-index", "oci://ghcr.io/tuna-os/tunaos-packages:hummingbird-x86_64"],
+        capture_output=True, text=True, env=env,
+    )
+    assert proc.returncode != 0
+    assert "digest" in proc.stderr.lower()
+
+
+def test_the_workflow_passes_resolved_oras_published_index_to_container_gate():
+    wf = yaml.safe_load(WORKFLOW.read_text())
+    job = wf["jobs"]["container"]
+    step = next(s for s in job["steps"] if "check-hummingbird-installability-container.sh" in s.get("run", ""))
+    assert step["env"]["OWNER"] == "${{ github.repository_owner }}"
+    assert "${{" not in step["run"]
+    assert "oci_repository.py resolve" in step["run"]
+    assert "tunaos-packages:hummingbird-x86_64" in step["run"]
+    assert "--published-index" in step["run"]
