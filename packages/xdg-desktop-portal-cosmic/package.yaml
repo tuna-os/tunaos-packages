@@ -24,8 +24,6 @@ build_system: custom
 build:
   # Upstream needs rust 1.93; Gentoo takes it as RUST_MIN_VER only.
   rust_version: "1.93"
-  # Upstream needs rust 1.93; Gentoo takes it as RUST_MIN_VER only.
-  rust_version: "1.93"
   environment:
     VERGEN_GIT_SHA: 2f41161176368840c67e2de9b8a24786accb100c
     VERGEN_GIT_COMMIT_DATE: "2026-09-15 21:52:46 +0200"
