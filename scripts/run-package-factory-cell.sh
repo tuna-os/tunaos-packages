@@ -308,9 +308,12 @@ PY
           # transient or rate-limited fetches: 3 attempts, 10s then 30s apart.
           published_attempt=1
           while :; do
-            apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
+            published_rc=0
+            apt-get update > /tmp/apt-update.log 2>&1 || published_rc=$?
             cat /tmp/apt-update.log
-            grep -q "Failed to fetch" /tmp/apt-update.log || break
+            if [ "$published_rc" -eq 0 ] && ! grep -q "Failed to fetch" /tmp/apt-update.log; then
+              break
+            fi
             [ "$published_attempt" -ge 3 ] && break
             published_wait=10
             [ "$published_attempt" -eq 2 ] && published_wait=30
@@ -318,7 +321,7 @@ PY
             sleep "$published_wait"
             published_attempt=$((published_attempt + 1))
           done
-          if grep -q "Failed to fetch" /tmp/apt-update.log; then
+          if [ "$published_rc" -ne 0 ] || grep -q "Failed to fetch" /tmp/apt-update.log; then
             echo "ERROR: a declared published index could not be fetched (see above)." >&2
             echo "       The buildroot cannot see factory-built packages; failing here" >&2
             echo "       rather than later as an unexplained missing dependency." >&2
@@ -333,10 +336,11 @@ PY
               for probe_file in InRelease Release; do
                 echo "--- probe: apt-helper download-file ${published_url%/}/${probe_file} ---" >&2
                 rm -f "/tmp/probe-${probe_file}"
-                "$apt_helper" download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" >&2 2>&1
-                echo "probe exit status: $?" >&2
-              done || true
-            done || true
+                probe_rc=0
+                "$apt_helper" download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" >&2 2>&1 || probe_rc=$?
+                echo "probe exit status: $probe_rc" >&2
+              done
+            done
             exit 1
           fi
         fi
