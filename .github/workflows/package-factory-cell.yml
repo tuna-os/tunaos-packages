@@ -386,6 +386,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ matrix.base_id || matrix.id }}-alma-candidate-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.id }}
+          retention-days: 7
           path: .factory/${{ matrix.id }}/native-snapshot/
           if-no-files-found: error
       - name: Record a new ActionResult
