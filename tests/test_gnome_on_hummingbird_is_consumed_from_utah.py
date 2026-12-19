@@ -258,6 +258,30 @@ def test_consumed_indexes_fold_into_have(tmp_path, monkeypatch):
     assert gap.consumed_indexes(None, "x86_64", tmp_path) == []
 
 
+def test_consumed_indexes_skips_single_arch_oci_for_other_arch(tmp_path, monkeypatch):
+    class SingleAmd64(FakeRegistry):
+        def __call__(self, request, timeout=0):
+            url = request.full_url
+            self.hits.append(url)
+            if "/token?" in url:
+                return io.BytesIO(json.dumps({"token": "anon"}).encode())
+            if "/manifests/" in url:
+                return io.BytesIO(json.dumps({
+                    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                    "config": {"digest": "sha256:" + "d" * 64, "size": 2},
+                    "layers": [{"digest": "sha256:" + "c" * 64,
+                                "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip"}],
+                }).encode())
+            if url.endswith("/blobs/" + "sha256:" + "d" * 64):
+                return io.BytesIO(json.dumps({"architecture": "amd64", "os": "linux"}).encode())
+            raise AssertionError(f"unexpected fetch {url}")
+
+    monkeypatch.setattr(oci, "urlopen", SingleAmd64(b"", "sha256:" + "9c" * 32))
+    monkeypatch.setattr(gap, "_oci", lambda: oci)
+    measurement = {"consumed_indexes": [{"id": "utah-packages", "index": REF}]}
+    assert gap.consumed_indexes(measurement, "aarch64", tmp_path / "cache") == []
+
+
 def test_json_report_drops_private_consumed_index_sets(monkeypatch, capsys):
     empty = {"packages": {}, "provides": {}, "provides_evr": {}, "files": set()}
 
