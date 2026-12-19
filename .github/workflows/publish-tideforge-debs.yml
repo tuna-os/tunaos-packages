@@ -45,13 +45,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # SHARED with the other publishers: each replaces a served prefix with its
-  # local tree, so the destination matches the source, and two running at
-  # once can delete each other's packages (#124 / INCIDENT-repo-wipe-gnome).
-  group: publish-rpms
-  cancel-in-progress: false
-
 jobs:
   # Derive the matrix instead of hand-listing it (#479). A literal `include:`
   # cannot report a MISSING row -- a row nobody wrote looks exactly like a row
@@ -179,6 +172,14 @@ jobs:
   publish:
     needs: [plan, build]
     if: inputs.verify_run_id == '' && github.ref == 'refs/heads/main'
+    # SHARED with the other publishers: each replaces a served prefix with its
+    # local tree, so the destination matches the source, and two running at
+    # once can delete each other's packages (#124 / INCIDENT-repo-wipe-gnome).
+    # Held only on this job so the build matrix does not sit in the group's
+    # single pending slot and get cancelled by a newer publisher.
+    concurrency:
+      group: publish-rpms
+      cancel-in-progress: false
     permissions:
       contents: read
       # packages: write to pull/push a GHCR-routed prefix; id-token: write
