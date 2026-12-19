@@ -390,11 +390,29 @@ PY
     # recipe's sha256 are staged under the names the ebuild's SRC_URI gives
     # them, and the Manifest is written from those bytes.
     root="$out/gentoo"
-    python3 scripts/tideforge.py render "$recipe" --target "$target" --output "$root/overlay"
-    python3 scripts/fetch-tideforge-sources.py "$recipe" "$root/sources" \
-      --cache-dir "$HOME/.cache/tideforge/sources"
+    # A recipe that declares outputs.gpkg.wave is the head of a wave (#1253):
+    # its members render into the same overlay, and every member's sources are
+    # staged, so Portage builds the set in dependency order.
+    mapfile -t wave_recipes < <(python3 - "$recipe" <<'PY'
+import pathlib, sys
+sys.path.insert(0, "scripts")
+import tideforge
+for path in tideforge.gentoo_wave_recipes(pathlib.Path(sys.argv[1])):
+    print(path)
+PY
+)
     mkdir -p "$root/distfiles" "$root/artifacts"
-    atom=$(python3 - "$recipe" "$target" "$root/sources" "$root/distfiles" <<'PY'
+    atoms=()
+    for member in "${wave_recipes[@]}"; do
+      if [[ $member != "$recipe" ]]; then
+        python3 scripts/tideforge.py validate "$member"
+        python3 scripts/verify-tideforge-source.py "$member" --cache-dir "$HOME/.cache/tideforge/sources"
+      fi
+      python3 scripts/tideforge.py render "$member" --target "$target" --output "$root/overlay"
+      member_sources="$root/sources/$(basename "$(dirname "$member")")"
+      python3 scripts/fetch-tideforge-sources.py "$member" "$member_sources" \
+        --cache-dir "$HOME/.cache/tideforge/sources"
+      atom=$(python3 - "$member" "$target" "$member_sources" "$root/distfiles" <<'PY'
 import pathlib, shutil, sys
 sys.path.insert(0, "scripts")
 import tideforge
@@ -403,11 +421,13 @@ sources, distfiles = pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4])
 for index, source in enumerate(tideforge.source_entries(recipe, sys.argv[2])):
     shutil.copyfile(sources / tideforge.source_filename(source, index),
                     distfiles / tideforge.gentoo_distfile(recipe, source, index))
-print(f"{tideforge.gentoo_category(recipe)}/{recipe['name']}")
+print(tideforge.gentoo_atom(recipe))
 PY
 )
+      atoms+=("$atom")
+    done
     docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
-      --env ATOM="$atom" \
+      --env ATOMS="${atoms[*]}" \
       --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" \
       bash /scripts/gentoo-build-cell.sh
     cp "$root"/artifacts/*.gpkg.tar "$out/artifacts/"

@@ -45,26 +45,117 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The fast linters share one job: each takes seconds, and on a shared
-  # 60-job org queue five separate runners cost more in queue slots than the
-  # parallelism saves. Every step after the first runs unless the job was
-  # cancelled, so one failure still reports the rest.
-  lint:
-    name: Lint
+  # One job runs the linters and the Python tests. Lint used to be its own
+  # job: about 30 seconds of work that cost a second runner, its queue wait
+  # and its setup on every run (tuna-os/ci#21). The lint steps come last and
+  # run unless the job was cancelled, so a pytest failure still reports
+  # every linter, and any failing step still fails the job.
+  pytest:
+    name: Python Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
 
-      - name: Install pinned validation dependencies
+      - name: Read pinned consumer test source
+        id: consumer-source
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, re
+          from pathlib import Path
+          pin = json.loads(Path("tests/consumer-source.json").read_text())
+          assert pin["repository"] == "tuna-os/tunaOS"
+          assert re.fullmatch(r"[0-9a-f]{40}", pin["revision"])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("revision=" + pin["revision"] + "\n")
+          PYTHON
+
+      - name: Checkout exact consumer schemas and validators
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: tuna-os/tunaOS
+          ref: ${{ steps.consumer-source.outputs.revision }}
+          path: .test-deps/tunaos
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /schemas/
+            /scripts/contracts/
+            /required-targets.json
+            /.github/build-config.yml
+          persist-credentials: false
+
+      - name: Install dependencies
         run: python3 -m pip install -r requirements-ci.txt
 
+      - name: Install native CPU proof tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c debhelper fakeroot dpkg-dev make
+
+      - name: Run pytest
+        env:
+          PYTHONPATH: scripts:.
+          PYTHONDONTWRITEBYTECODE: '1'
+          TUNAOS_CONSUMER_ROOT: ${{ github.workspace }}/.test-deps/tunaos
+        run: |
+          echo "=== Python Tests ==="
+          FAILED=0
+          python3 -m pytest tests/ -n auto -v --tb=short || FAILED=1
+          exit $FAILED
+
+      - name: Restore raw Alma CPU inputs
+        id: alma-inputs
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ runner.temp }}/alma-cpu-inputs/sha256
+          key: alma-cpu-inputs-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/collect-alma-cpu-evidence.py', 'scripts/verify-alma-evtest-ci.sh') }}-trusted-default
+          restore-keys: |
+            alma-cpu-inputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/collect-alma-cpu-evidence.py', 'scripts/verify-alma-evtest-ci.sh') }}-trusted-default-
+
+      - name: Verify real signed Alma v2 CPU closure
+        env:
+          ALMA_CACHE_DIR: ${{ runner.temp }}/alma-cpu-inputs
+        run: |
+          set -euo pipefail
+          for target in alma10 alma10-kitten; do
+            TARGET="$target" bash scripts/verify-alma-evtest-ci.sh
+          done
+
+      - name: Save raw Alma CPU inputs from trusted default branch
+        if: success() && steps.alma-inputs.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ runner.temp }}/alma-cpu-inputs/sha256
+          key: ${{ steps.alma-inputs.outputs.cache-primary-key }}
+
+
+      - name: Preserve Alma CPU evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: alma-cpu-proof-attempt-${{ github.run_attempt }}
+          include-hidden-files: true
+          # Evidence for this run only; nothing downloads it later. About
+          # 65 MB a run on every pull request, so 90 days kept gigabytes
+          # (tuna-os/ci#19, #1315).
+          retention-days: 7
+          path: |
+            .factory/ci-cpu-*/artifacts/
+            .factory/ci-cpu-*/metadata/
+          if-no-files-found: warn
+
+      # The steps above leave the pinned tunaOS checkout in .test-deps/ and
+      # the Alma proof in .factory/; the linters skip both, which are not
+      # this repo's files.
       - name: Run yamllint
+        if: ${{ !cancelled() }}
         uses: ibiqlik/action-yamllint@v3.1.1
         with:
           file_or_dir: .
@@ -73,6 +164,8 @@ jobs:
             ignore: |
               src/
               wolfi/
+              .test-deps/
+              .factory/
             rules:
               line-length: disable
               document-start: disable
@@ -94,6 +187,8 @@ jobs:
           format: tty
           ignore_paths: >
             wolfi
+            .test-deps
+            .factory
             src/deps
             src/gnome-49
             src/gnome-50
@@ -156,108 +251,6 @@ jobs:
           done
           exit $FAILED
 
-  pytest:
-    name: Python Tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@v7.1.0
-        with:
-          python-version: '3.15'
-
-      - name: Read pinned consumer test source
-        id: consumer-source
-        run: |
-          python3 - <<'PYTHON'
-          import json, os, re
-          from pathlib import Path
-          pin = json.loads(Path("tests/consumer-source.json").read_text())
-          assert pin["repository"] == "tuna-os/tunaOS"
-          assert re.fullmatch(r"[0-9a-f]{40}", pin["revision"])
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write("revision=" + pin["revision"] + "\n")
-          PYTHON
-
-      - name: Checkout exact consumer schemas and validators
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: tuna-os/tunaOS
-          ref: ${{ steps.consumer-source.outputs.revision }}
-          path: .test-deps/tunaos
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /schemas/
-            /scripts/contracts/
-            /required-targets.json
-            /.github/build-config.yml
-          persist-credentials: false
-
-      - name: Install dependencies
-        run: python3 -m pip install -r requirements-ci.txt
-
-      - name: Install native CPU proof tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c debhelper fakeroot dpkg-dev make
-
-      - name: Run pytest
-        env:
-          PYTHONPATH: scripts:.
-          PYTHONDONTWRITEBYTECODE: '1'
-          TUNAOS_CONSUMER_ROOT: ${{ github.workspace }}/.test-deps/tunaos
-        run: |
-          echo "=== Python Tests ==="
-          FAILED=0
-          python3 -m pytest tests/ -v --tb=short || FAILED=1
-          exit $FAILED
-
-      - name: Restore raw Alma CPU inputs
-        id: alma-inputs
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: ${{ runner.temp }}/alma-cpu-inputs/sha256
-          key: alma-cpu-inputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/collect-alma-cpu-evidence.py', 'scripts/verify-alma-evtest-ci.sh') }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'trusted-default' }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            alma-cpu-inputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/collect-alma-cpu-evidence.py', 'scripts/verify-alma-evtest-ci.sh') }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'trusted-default' }}-
-            alma-cpu-inputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/collect-alma-cpu-evidence.py', 'scripts/verify-alma-evtest-ci.sh') }}-trusted-default-
-
-      - name: Verify real signed Alma v2 CPU closure
-        env:
-          ALMA_CACHE_DIR: ${{ runner.temp }}/alma-cpu-inputs
-        run: |
-          set -euo pipefail
-          for target in alma10 alma10-kitten; do
-            TARGET="$target" bash scripts/verify-alma-evtest-ci.sh
-          done
-
-      - name: Save raw Alma CPU inputs from trusted default branch
-        if: success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/cache/save@v6.1.0
-        with:
-          path: ${{ runner.temp }}/alma-cpu-inputs/sha256
-          key: ${{ steps.alma-inputs.outputs.cache-primary-key }}
-
-      - name: Save PR-local raw Alma CPU inputs
-        if: success() && github.event_name == 'pull_request'
-        uses: actions/cache/save@v6.1.0
-        with:
-          path: ${{ runner.temp }}/alma-cpu-inputs/sha256
-          key: ${{ steps.alma-inputs.outputs.cache-primary-key }}
-
-      - name: Preserve Alma CPU evidence
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: alma-cpu-proof-attempt-${{ github.run_attempt }}
-          include-hidden-files: true
-          path: |
-            .factory/ci-cpu-*/artifacts/
-            .factory/ci-cpu-*/metadata/
-          if-no-files-found: warn
-
       - name: Test summary
         if: always()
         run: |
@@ -276,7 +269,7 @@ jobs:
   required-checks:
     name: required-checks
     if: always()
-    needs: [lint, pytest]
+    needs: [pytest]
     runs-on: ubuntu-slim
     steps:
       - name: Verify all required jobs succeeded
