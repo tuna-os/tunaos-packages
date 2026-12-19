@@ -22,6 +22,9 @@ sources:
     extract: false
 build_system: custom
 build:
+  # Upstream Cargo.toml (epoch-1.9.0) declares rust-version = "1.93"; the EL
+  # targets get it from the alma10 deps below, Gentoo takes it as RUST_MIN_VER.
+  rust_version: "1.93"
   environment:
     VERGEN_GIT_SHA: b5cc19e351b82eed999097ced1ff267d27bf8e7a
     VERGEN_GIT_COMMIT_DATE: "2026-09-23 15:07:40 -0400"
@@ -46,6 +49,11 @@ dependencies:
       alma10-kitten: [tunaos-rust193 >= 1.93.0, lld, just, util-linux]
       ubuntu: [lld, just, util-linux]
       debian: [lld, just, util-linux]
+      gentoo: [llvm-core/lld, dev-build/just, sys-apps/util-linux]
+      # wayland and libxkbcommon come from the capabilities above.
+  runtime:
+    targets:
+      gentoo: [dev-libs/wayland, x11-libs/libxkbcommon]
 files:
   common:
     - usr/bin/cosmic-panel
@@ -54,4 +62,9 @@ install:
   commands: ["just rootdir={destdir} prefix=/usr install"]
 verify:
   smoke: test -x /usr/bin/cosmic-panel
-targets: [el10, ubuntu, debian, alma10, alma10-kitten]
+targets: [el10, ubuntu, debian, alma10, alma10-kitten, gentoo]
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base

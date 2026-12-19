@@ -92,7 +92,7 @@ script. To test a recipe with a changed script on your machine, run
 recipe that fails loses only its own packages and the run goes on (`KEEP_GOING=1`), so a red
 run keeps every package that built and passed its test. `build.sh` signs those seed packages again
 with the run's key (`SEEDED=1`). It starts no new recipe after 255 minutes (`BUDGET_MINUTES`), so
-a long run fails before the job timeout and still uploads what it built. The RPM, catalog and prose workflows of this repository do not run for `wolfi/`. Then it
+a long run fails before the job timeout and still uploads what it built. The RPM and catalog workflows of this repository do not run for `wolfi/`. Then it
 installs every package it built into `wolfi-base`, so a missing runtime dependency fails the
 check. It publishes nothing.
 
