@@ -1,0 +1,65 @@
+"""The published-index guard retries transient fetch failures (including a
+non-zero `apt-get update` exit) and, when it still fails, prints apt errors and
+apt-helper probes before the final exit 1. Runs the block lifted from the
+runner under `set -euo pipefail` with stub apt binaries."""
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+RUNNER = Path(__file__).resolve().parents[1] / "scripts" / "run-package-factory-cell.sh"
+
+
+def guard() -> str:
+    t = RUNNER.read_text(encoding="utf-8")
+    a = t.index('if [ "$published_n" -gt 0 ]; then')
+    b = t.index('cd "$(cat /work/source-dir)"', a)
+    return t[a:b]
+
+
+def run(mode: str):
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        bin_ = d / "bin"
+        bin_.mkdir()
+        counter = d / "count"
+        counter.write_text("0")
+        (bin_ / "apt-get").write_text(f"""#!/bin/bash
+n=$(cat {counter}); n=$((n+1)); echo $n > {counter}
+case "{mode}" in
+  transient) if [ $n -eq 1 ]; then echo "W: Failed to fetch http://x/InRelease"; exit 100; fi; echo ok;;
+  persistent) echo "Err:1 http://x InRelease boom"; echo "W: Failed to fetch http://x/InRelease"; exit 0;;
+esac
+""")
+        (bin_ / "sleep").write_text("#!/bin/bash\nexit 0\n")
+        (bin_ / "apt").write_text("#!/bin/bash\necho 'apt 9.9 (stub)'\n")
+        helper = d / "apt-helper"
+        helper.write_text("#!/bin/bash\necho \"helper $*\"; exit 7\n")
+        for f in list(bin_.iterdir()) + [helper]:
+            f.chmod(0o755)
+        src = guard().replace("/tmp/", f"{d}/").replace("/usr/lib/apt/apt-helper", str(helper))
+        script = f'PUBLISHED_INDEX="https://repo.example/sid/"\npublished_n=1\n{src}\necho REACHED_END\n'
+        env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}")
+        r = subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env,
+                           capture_output=True, text=True)
+        return r, int(counter.read_text())
+
+
+def test_nonzero_exit_then_success_is_retried():
+    r, n = run("transient")
+    assert r.returncode == 0 and "REACHED_END" in r.stdout
+    assert n == 2
+
+
+def test_persistent_failure_diagnoses_and_exits_1_last():
+    r, n = run("persistent")
+    assert r.returncode == 1 and "REACHED_END" not in r.stdout
+    assert n == 3
+    err = r.stderr
+    assert err.index("ERROR: a declared") < err.index("Err:1 http://x InRelease boom")
+    assert "apt 9.9" in err
+    assert "helper download-file https://repo.example/sid/InRelease" in err
+    assert "helper download-file https://repo.example/sid/Release " in err + " "
+    assert err.count("probe exit status: 7") == 2
