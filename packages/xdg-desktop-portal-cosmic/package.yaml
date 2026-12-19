@@ -24,6 +24,8 @@ build_system: custom
 build:
   # Upstream needs rust 1.93; Gentoo takes it as RUST_MIN_VER only.
   rust_version: "1.93"
+  # Upstream needs rust 1.93; Gentoo takes it as RUST_MIN_VER only.
+  rust_version: "1.93"
   environment:
     VERGEN_GIT_SHA: 2f41161176368840c67e2de9b8a24786accb100c
     VERGEN_GIT_COMMIT_DATE: "2026-09-15 21:52:46 +0200"
@@ -44,6 +46,7 @@ dependencies:
       alma10-kitten: [cargo, lld, just, util-linux, libxkbcommon-devel, wayland-devel, pipewire-devel, clang-devel, mesa-libEGL-devel, mesa-libgbm-devel, gstreamer1-devel, glib2-devel]
       ubuntu: [cargo, lld, just, util-linux, libxkbcommon-dev, libwayland-dev, libpipewire-0.3-dev, clang, libegl1-mesa-dev, libgbm-dev, libgstreamer1.0-dev, libglib2.0-dev]
       debian: [cargo, lld, just, util-linux, libxkbcommon-dev, libwayland-dev, libpipewire-0.3-dev, clang, libegl1-mesa-dev, libgbm-dev, libgstreamer1.0-dev, libglib2.0-dev]
+      trixie: [pkg-config, lld, just, util-linux, libxkbcommon-dev, libwayland-dev, libpipewire-0.3-dev, clang, libegl1-mesa-dev, libgbm-dev, libgstreamer1.0-dev, libglib2.0-dev]
       gentoo: [llvm-core/clang, llvm-core/lld, dev-build/just, sys-apps/util-linux, virtual/pkgconfig, x11-libs/libxkbcommon, dev-libs/wayland, media-video/pipewire, media-libs/mesa, media-libs/gstreamer, media-libs/gst-plugins-base, dev-libs/glib, x11-libs/libdrm, virtual/libudev, media-libs/libglvnd]
   runtime:
     targets:
@@ -55,6 +58,7 @@ dependencies:
       alma10-kitten: [cosmic-icon-theme >= 1.9.0]
       ubuntu: []
       debian: []
+      trixie: []
       # The icon theme is a separate wave member; keep this leaf cell standalone.
       gentoo: [x11-libs/libxkbcommon, dev-libs/wayland, media-video/pipewire, media-libs/mesa, media-libs/gstreamer, media-libs/gst-plugins-base, dev-libs/glib, x11-libs/libdrm, virtual/libudev, media-libs/libglvnd]
 files:
@@ -71,7 +75,7 @@ install:
   commands: ["just rootdir={destdir} prefix=/usr install"]
 verify:
   smoke: "test -x /usr/libexec/xdg-desktop-portal-cosmic && test -f /usr/share/xdg-desktop-portal/portals/cosmic.portal"
-targets: [el10, ubuntu, debian, alma10, alma10-kitten, gentoo]
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]
 # Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
 # vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
 outputs:

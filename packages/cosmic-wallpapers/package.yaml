@@ -28,6 +28,8 @@ dependencies:
         - make
       debian:
         - make
+      trixie:
+        - make
       gentoo:
         - sys-devel/make
 files:
@@ -44,6 +46,7 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - trixie
   - gentoo
 # Gentoo COSMIC wave (#1253): fsvm88/cosmic-overlay spells this package
 # cosmic-base/cosmic-wallpapers. Packaging reference only; the source stays
