@@ -14,7 +14,7 @@
 pkgname=xfconf
 pkgver=4.21.2
 pkgrel=1
-_commit=9e7a946bf05d81c20e77d594cee1dec6d8468e92
+_commit=b1bdf4959773c6c86b95f662e0317ccf3a626bf5
 pkgdesc="Xfce configuration daemon and library"
 arch=('x86_64')
 url="https://gitlab.xfce.org/xfce/xfconf"

@@ -589,7 +589,7 @@ jobs:
           sudo apt-get install -y -q createrepo-c rpm gpg gpgconf skopeo
       - name: Import GPG key
         id: import-gpg
-        uses: crazy-max/ghaction-import-gpg@v7.0.0
+        uses: crazy-max/ghaction-import-gpg@v7.1.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
@@ -935,7 +935,7 @@ jobs:
           path: staged
       - name: Import native signing key
         id: key
-        uses: crazy-max/ghaction-import-gpg@v7.0.0
+        uses: crazy-max/ghaction-import-gpg@v7.1.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
@@ -1043,7 +1043,7 @@ jobs:
           echo "EXCLUDE_FILE=$RUNNER_TEMP/withdrawn-excludes.txt" >> "$GITHUB_ENV"
       - name: Import native signing key
         id: key
-        uses: crazy-max/ghaction-import-gpg@v7.0.0
+        uses: crazy-max/ghaction-import-gpg@v7.1.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
