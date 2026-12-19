@@ -15090,6 +15090,19 @@ packages:
     referenced_by:
       - build-order-xfce.yml
       - manifests/package-builds.yaml
+  - name: xfsprogs
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: xfsprogs
+    upstream:
+      distgit: xfsprogs
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: xfwl4
     family: hummingbird-desktops
     packaging:

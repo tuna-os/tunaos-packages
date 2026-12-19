@@ -289,3 +289,13 @@ bootstrap:
     packages:
       - path: src/hummingbird/python-pytest-asyncio
         distgit: python-pytest-asyncio
+  # Not a desktop dependency: hummingbird:base hard-requires xfsprogs because
+  # `bootc install to-disk` execs mkfs.xfs from inside the image (#1252).
+  # x86_64 Hummingbird ships it, so the x86_64-measured gap never lists it,
+  # but the aarch64 index carries none -- so it is built on every leg and
+  # the aarch64 repository gains it.  On x86_64 the .bfin1 rebuild sorts
+  # below the target's own .hum1 and never shadows it.
+  - name: bootstrap-05
+    packages:
+      - path: src/hummingbird/xfsprogs
+        distgit: xfsprogs
