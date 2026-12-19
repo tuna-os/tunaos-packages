@@ -600,3 +600,17 @@ def test_cosmic_files_renders_as_a_gentoo_cargo_leaf():
     assert "just rootdir=${D} prefix=/usr install" in ebuild
     assert "cosmic-icon-theme" not in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_xdg_desktop_portal_cosmic_renders_as_a_gentoo_cargo_leaf():
+    # #1253: portal backend leaf of the COSMIC stack, built from vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/xdg-desktop-portal-cosmic/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/xdg-desktop-portal-cosmic/xdg-desktop-portal-cosmic-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "media-video/pipewire" in ebuild
+    assert "media-libs/gstreamer" in ebuild
+    assert "pop-os/xdg-desktop-portal-cosmic" in ebuild
+    assert "cosmic-icon-theme" not in ebuild
