@@ -91,7 +91,12 @@ concurrency:
   # of them running at once can delete each other's packages (#124 /
   # INCIDENT-repo-wipe-gnome). Serialising them is the only thing that makes
   # the pull-down/push-up dance safe.
-  group: publish-rpms
+  #
+  # A dry run publishes nothing (every publish step is gated on
+  # !inputs.dry_run), so it gets a group of its own. Left in the shared
+  # group, any queued publisher replaced it as the single PENDING entry
+  # and it was cancelled before it started (#1308).
+  group: ${{ inputs.dry_run && format('publish-rpms-dry-run-{0}', github.run_id) || 'publish-rpms' }}
   cancel-in-progress: false
 
 jobs:

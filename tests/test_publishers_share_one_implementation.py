@@ -61,7 +61,12 @@ def test_the_publisher_does_not_reimplement_the_rules(path) -> None:
 def test_both_publishers_share_one_concurrency_group() -> None:
     """The race guard. Distinct groups let them run together and sync over
     each other."""
-    groups = {p.name: doc(p)["concurrency"]["group"] for p in PUBLISHERS}
+    # Dry runs of the build-chain publisher get a per-run group (#1308); the
+    # non-dry branch of the expression is the shared lock.
+    groups = {
+        p.name: doc(p)["concurrency"]["group"].split("||")[-1].strip(" }'")
+        for p in PUBLISHERS
+    }
     assert len(set(groups.values())) == 1, (
         f"publishers are in different concurrency groups: {groups}"
     )
