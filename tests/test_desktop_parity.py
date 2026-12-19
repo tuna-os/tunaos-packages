@@ -401,7 +401,7 @@ def test_workflow_is_scheduled_and_locked() -> None:
     assert "pull_request" in triggers
     text = WORKFLOW_PATH.read_text(encoding="utf-8")
     assert "scripts/check-desktop-parity.py --check-structure" in text
-    assert "PyYAML" in text
+    assert text.count("pyyaml==6.0.3") == 2  # pinned in both jobs
     assert "desktop-parity-report" in text
 
     lock = yaml.safe_load(ACTIONS_LOCK_PATH.read_text(encoding="utf-8"))
