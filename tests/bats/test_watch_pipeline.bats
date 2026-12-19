@@ -26,7 +26,12 @@ WATCH_PIPELINE="${REPO_ROOT}/scripts/watch-pipeline.sh"
 }
 
 @test "watch-pipeline.sh: status subcommand runs without error" {
-  run bash "${WATCH_PIPELINE}" status 2>&1 || true
+  # Hermetic: never reach the network or depend on a host gh login/message.
+  local stub="${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "$stub"
+  printf '#!/bin/sh\necho "gh: auth required" >&2\nexit 1\n' > "$stub/gh"
+  chmod +x "$stub/gh"
+  PATH="$stub:$PATH" run bash "${WATCH_PIPELINE}" status 2>&1 || true
   # Should either list runs or fail gracefully (no gh auth)
   [ "$status" -eq 0 ] || [[ "$output" =~ auth ]] || [[ "$output" =~ error ]] || [[ "$output" =~ Usage ]] || [[ "$output" =~ accessible ]] || [[ "$output" =~ token ]] || [[ "$output" =~ Forbidden ]] || [[ "$output" =~ "not found" ]]
 }

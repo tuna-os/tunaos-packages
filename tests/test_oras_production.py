@@ -1,5 +1,6 @@
 """Opt-in production gates do not silently cut over or allow R2 backsliding."""
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -252,3 +253,45 @@ def test_the_bootstrap_href_guard(href, safe):
     script = f'href={href!r}\n{guard}\necho ok\n'
     result = subprocess.run(['bash', '-c', script], capture_output=True, text=True)
     assert (result.returncode == 0) is safe, result.stderr
+
+
+def test_r2_refusal_names_the_fix():
+    with pytest.raises(ValueError, match=r'distribution=oras and oras_seeds=.*cell'):
+        a.validate(['cell', 'free'], 'r2', 'true', ['cell'], {})
+
+
+def test_plan_job_reports_seed_digest_read_only():
+    doc = yaml.safe_load((ROOT / '.github/workflows/publish-build-chain-rpms.yml').read_text())
+    plan = doc['jobs']['plan']
+    assert plan['permissions'] == {'contents': 'read', 'packages': 'read'}
+    step = next(s for s in plan['steps'] if 'seed digest' in s.get('name', ''))
+    assert step['if'] == "${{ inputs.distribution != 'r2' }}"
+    assert '${{' not in step['run'] and 'push' not in step['run']
+
+
+def test_unadmitted_cell_is_named_with_the_fix():
+    with pytest.raises(ValueError, match=r'not admitted: arm .*distribution=r2'):
+        a.validate(['cell', 'arm'], 'oras', 'true', ['cell'], {})
+
+
+def test_not_enabled_has_its_own_message():
+    with pytest.raises(ValueError, match='not enabled'):
+        a.validate(['cell'], 'oras', '', ['cell'], {})
+
+
+def test_missing_seed_error_carries_the_live_digest(monkeypatch):
+    monkeypatch.setattr(a, 'live_digest', lambda cell: SEED)
+    with pytest.raises(ValueError) as e:
+        a.validate(['cell'], 'oras', 'true', ['cell'], {})
+    assert 'oras_seeds=' + json.dumps({'cell': SEED}) in str(e.value)
+
+
+def test_missing_seed_and_tag_hints_bootstrap(monkeypatch):
+    monkeypatch.setattr(a, 'live_digest', lambda cell: None)
+    with pytest.raises(ValueError, match='cell has no tag or could not be read; use distribution=oras-bootstrap'):
+        a.validate(['cell'], 'oras', 'true', ['cell'], {})
+
+
+def test_live_digest_returns_none_without_oras(monkeypatch):
+    monkeypatch.setenv('PATH', '/nonexistent')
+    assert a.live_digest('cell') is None
