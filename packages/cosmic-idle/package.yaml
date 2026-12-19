@@ -35,6 +35,7 @@ dependencies:
       alma10-kitten: [cargo, lld, just, libxkbcommon-devel, wayland-devel]
       ubuntu: [cargo, lld, just, libxkbcommon-dev, libwayland-dev]
       debian: [cargo, lld, just, libxkbcommon-dev, libwayland-dev]
+      trixie: [pkg-config, lld, just, libxkbcommon-dev, libwayland-dev]
       gentoo: [llvm-core/lld, dev-build/just, x11-libs/libxkbcommon, dev-libs/wayland]
   runtime:
     targets:
@@ -46,6 +47,7 @@ dependencies:
       alma10-kitten: [cosmic-icon-theme >= 1.9.0]
       ubuntu: []
       debian: []
+      trixie: []
       # Standalone leaf: the icon theme is a separate wave member, and the
       # binary links wayland and xkbcommon.
       gentoo: [x11-libs/libxkbcommon, dev-libs/wayland]
@@ -55,7 +57,7 @@ install:
   commands: ["just rootdir={destdir} prefix=/usr install"]
 verify:
   smoke: test -x /usr/bin/cosmic-idle
-targets: [el10, ubuntu, debian, alma10, alma10-kitten, gentoo]
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]
 # Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
 # vendor tarball; fsvm88/cosmic-overlay is a packaging reference only.
 outputs:
