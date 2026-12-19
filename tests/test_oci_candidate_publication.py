@@ -119,3 +119,15 @@ def test_current_seed_skips_only_the_seed_check_not_the_empty_seed_check():
         candidate.validate('gnome50-el10-x86_64', '', run(), 'tuna-os/tunaos-packages')
     with pytest.raises(ValueError):
         candidate.validate('../x', None, run(), 'tuna-os/tunaos-packages')
+
+
+def test_rpm_verification_is_unprivileged_and_fail_closed():
+    import re
+    text = (ROOT / '.github/workflows/publish-oci-candidate.yml').read_text()
+    assert 'sudo rpm' not in text
+    for line in text.splitlines():
+        if re.search(r'\brpm\b.*--import', line):
+            assert '--dbpath' in line, line
+        if re.search(r'\brpm\b.*(-qp|--checksig)', line):
+            assert '--dbpath' in line or '--nosignature' in line, line
+    assert "grep -q 'signatures OK$'" in text

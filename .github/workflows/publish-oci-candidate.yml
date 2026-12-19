@@ -134,13 +134,16 @@ jobs:
           test -s repo/repodata/repomd.xml
           test -s repo/repodata/repomd.xml.asc
           gpg --batch --import public.gpg
-          rpm --import public.gpg
+          trust=$(mktemp -d)
+          rpm --dbpath "$trust/rpm" --initdb
+          rpm --dbpath "$trust/rpm" --import public.gpg
           gpg --batch --verify repo/repodata/repomd.xml.asc repo/repodata/repomd.xml
           arch=$(jq -r '.include[0].architecture' <<< "$MATRIX")
           count=0
           while IFS= read -r -d '' rpm; do
-            rpm --checksig "$rpm"
-            rpm_arch=$(rpm -qp --qf '%{ARCH}' "$rpm")
+            sig=$(rpm --dbpath "$trust/rpm" --checksig "$rpm")
+            grep -q 'signatures OK$' <<< "$sig"
+            rpm_arch=$(rpm -qp --nosignature --qf '%{ARCH}' "$rpm")
             [[ "$rpm_arch" = "$arch" || "$rpm_arch" = noarch ]]
             count=$((count + 1))
           done < <(find repo -name '*.rpm' ! -name '*.src.rpm' -print0)
@@ -174,8 +177,8 @@ jobs:
           dist=$(bash scripts/build-chain.sh --manifest "$manifest" --print-dist)
           test -n "$dist"
           while IFS= read -r -d '' rpm; do
-            rpm_arch=$(rpm -qp --qf '%{ARCH}' "$rpm")
-            release=$(rpm -qp --qf '%{RELEASE}' "$rpm")
+            rpm_arch=$(rpm -qp --nosignature --qf '%{ARCH}' "$rpm")
+            release=$(rpm -qp --nosignature --qf '%{RELEASE}' "$rpm")
             [[ "$rpm_arch" = "$arch" || "$rpm_arch" = noarch ]]
             [[ "$release" = *"$dist" || "$release" = *"$dist".* ]]
           done < <(find staged -name '*.rpm' ! -name '*.src.rpm' -print0)
