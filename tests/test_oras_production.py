@@ -33,7 +33,9 @@ def test_workflow_separates_legacy_and_opt_in_paths():
     doc = yaml.safe_load((ROOT / '.github/workflows/publish-build-chain-rpms.yml').read_text())
     trigger = doc.get('on', doc.get(True))
     assert trigger['workflow_dispatch']['inputs']['distribution']['default'] == 'r2'
-    assert doc['concurrency'] == {'group': 'publish-rpms', 'cancel-in-progress': False}
+    assert doc['concurrency']['cancel-in-progress'] is False
+    assert "|| 'publish-rpms'" in doc['concurrency']['group']
+    assert 'publish-rpms-dry-run-' in doc['concurrency']['group']
     # R2 only on an explicit r2 dispatch; neither ORAS transport reaches it.
     assert "inputs.distribution == 'r2'" in doc['jobs']['publish']['if']
     assert "inputs.distribution == 'r2'" in doc['jobs']['verify']['if']
