@@ -1,0 +1,251 @@
+# Pipelines-as-Code: the pull-request half of .github/workflows/lint.yml's
+# "Python Tests" job (the job behind "required-checks"), run on the tuna-os
+# k3s cluster (namespace pac-tuna-os) instead of a GitHub-hosted runner.
+# PaC reports it as the check "Pipelines as Code CI / tunaos-packages-lint".
+#
+# Same checks, same order of importance as lint.yml: pytest over tests/
+# (which also covers the unit-test PR jobs of alma-candidate-resume-ci,
+# alma-recipe-chain-ci and tiny-dfr-source-publication), yamllint, ShellCheck,
+# workflow YAML syntax, build-order schema validation, BATS. Added because
+# they are seconds of offline work and otherwise cost a queued runner each:
+# actionlint, the Hummingbird desktop catalog check and factory-status
+# --check-structure.
+#
+# NOT here: "Verify real signed Alma v2 CPU closure". It pulls and runs
+# containers through a Docker daemon, which an unprivileged pod does not
+# have; it stays on GitHub as lint.yml's alma-cpu-proof job.
+#
+# Deliberately not path-filtered: a required check that does not run never
+# reports, and the PR can never merge (see the comment at the top of
+# lint.yml).
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: tunaos-packages-lint
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[pull_request]"
+    pipelinesascode.tekton.dev/on-target-branch: "[main]"
+    pipelinesascode.tekton.dev/cancel-in-progress: "true"
+    pipelinesascode.tekton.dev/max-keep-runs: "5"
+spec:
+  params:
+    - {name: repo_url, value: "{{ repo_url }}"}
+    - {name: revision, value: "{{ revision }}"}
+  taskRunTemplate:
+    serviceAccountName: pac-runner
+  timeouts:
+    pipeline: 40m
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: {requests: {storage: 2Gi}}
+    - name: cache
+      persistentVolumeClaim: {claimName: tunaos-packages-cache}
+  pipelineSpec:
+    params:
+      - {name: repo_url}
+      - {name: revision}
+    workspaces:
+      - {name: source}
+      - {name: cache}
+    tasks:
+      - name: lint
+        workspaces:
+          - {name: source, workspace: source}
+          - {name: cache, workspace: cache}
+        params:
+          - {name: repo_url, value: $(params.repo_url)}
+          - {name: revision, value: $(params.revision)}
+        taskSpec:
+          params:
+            - {name: repo_url}
+            - {name: revision}
+          workspaces:
+            - {name: source}
+            - {name: cache}
+          stepTemplate:
+            workingDir: $(workspaces.source.path)/repo
+            env:
+              - {name: CACHE, value: $(workspaces.cache.path)}
+              - {name: PIP_CACHE_DIR, value: $(workspaces.cache.path)/pip}
+              - {name: PIP_DISABLE_PIP_VERSION_CHECK, value: "1"}
+              - {name: PIP_ROOT_USER_ACTION, value: ignore}
+          steps:
+            - name: clone
+              image: mirror.gcr.io/library/python:3.15
+              computeResources:
+                requests: {cpu: 250m, memory: 256Mi}
+                limits: {cpu: "1", memory: 1Gi}
+              workingDir: $(workspaces.source.path)
+              env:
+                - {name: REPO, value: $(params.repo_url)}
+                - {name: REV, value: $(params.revision)}
+              script: |
+                #!/bin/bash
+                set -euo pipefail
+                git init -q repo
+                cd repo
+                # GitHub occasionally answers a fresh SHA with "not our ref";
+                # retry rather than fail the check on it.
+                for attempt in 1 2 3 4; do
+                  git fetch -q --depth 1 "$REPO" "$REV" && break
+                  [ "$attempt" = 4 ] && exit 1
+                  sleep $((attempt * 10))
+                done
+                git checkout -q FETCH_HEAD
+                git log -1 --oneline
+                # lint.yml's "Checkout exact consumer schemas and validators".
+                consumer=$(python3 - <<'PY'
+                import json, re
+                pin = json.load(open("tests/consumer-source.json"))
+                assert pin["repository"] == "tuna-os/tunaOS"
+                assert re.fullmatch(r"[0-9a-f]{40}", pin["revision"])
+                print(pin["revision"])
+                PY
+                )
+                git init -q .test-deps/tunaos
+                cd .test-deps/tunaos
+                git sparse-checkout set --no-cone /schemas/ /scripts/contracts/ /required-targets.json /.github/build-config.yml
+                for attempt in 1 2 3 4; do
+                  git fetch -q --depth 1 https://github.com/tuna-os/tunaOS "$consumer" && break
+                  [ "$attempt" = 4 ] && exit 1
+                  sleep $((attempt * 10))
+                done
+                git checkout -q FETCH_HEAD
+                echo "tunaOS consumer pin $consumer"
+            - name: checks
+              image: mirror.gcr.io/library/python:3.15
+              computeResources:
+                requests: {cpu: "2", memory: 2Gi}
+                limits: {cpu: "4", memory: 6Gi}
+              env:
+                - {name: PYTHONPATH, value: "scripts:."}
+                - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+                - {name: TUNAOS_CONSUMER_ROOT, value: $(workspaces.source.path)/repo/.test-deps/tunaos}
+                - {name: ACTIONLINT_VERSION, value: "1.7.12"}
+                - {name: YAMLLINT_VERSION, value: "1.37.1"}
+                # bats-core v1.12.0, the commit lint.yml pins.
+                - {name: BATS_COMMIT, value: 713504bc0224a19b3d7c7958c18dc07f64f54b44}
+              script: |
+                #!/bin/bash
+                set -uo pipefail
+                git config --global --add safe.directory '*'
+                failed=()
+                run() {
+                  local label=$1; shift
+                  echo "--- $label"
+                  local start=$SECONDS
+                  if "$@"; then
+                    echo "=== $label: ok ($((SECONDS - start))s)"
+                  else
+                    echo "=== $label: FAILED ($((SECONDS - start))s)"
+                    failed+=("$label")
+                  fi
+                }
+                set -e
+                # lint.yml's "Install native CPU proof tools", plus shellcheck
+                # (ludeeus/action-shellcheck brings its own on GitHub) and cargo
+                # (preinstalled on ubuntu-latest; test_prepare_tuna_desktop_release
+                # runs `cargo metadata --offline`).
+                mkdir -p "$CACHE/apt"
+                apt-get -o Dir::Cache::Archives="$CACHE/apt" -o DPkg::Lock::Timeout=300 -qq update
+                DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Cache::Archives="$CACHE/apt" \
+                  -o DPkg::Lock::Timeout=300 -qq install -y --no-install-recommends \
+                  rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c \
+                  debhelper fakeroot dpkg-dev make shellcheck jq cargo >/dev/null
+                python3 -m pip install -q -r requirements-ci.txt "yamllint==$YAMLLINT_VERSION"
+                # Tool binaries, fetched once into the cache volume.
+                mkdir -p "$CACHE/bin"
+                actionlint="$CACHE/bin/actionlint-$ACTIONLINT_VERSION"
+                if [ ! -x "$actionlint" ]; then
+                  tmp=$(mktemp -d)
+                  curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" | tar -xz -C "$tmp" actionlint
+                  mv "$tmp/actionlint" "$actionlint.$$" && mv "$actionlint.$$" "$actionlint"
+                fi
+                bats_root="$CACHE/bats-$BATS_COMMIT"
+                if [ ! -x "$bats_root/bin/bats" ]; then
+                  tmp="$CACHE/bats-tmp.$$"
+                  rm -rf "$tmp"
+                  git init -q "$tmp"
+                  timeout 120s git -C "$tmp" fetch -q --depth=1 https://github.com/bats-core/bats-core.git "$BATS_COMMIT"
+                  git -C "$tmp" checkout -q --detach FETCH_HEAD
+                  mv -T "$tmp" "$bats_root" 2>/dev/null || rm -rf "$tmp"
+                fi
+                "$bats_root/install.sh" /usr/local >/dev/null
+                set +e
+
+                run "Python Tests" python3 -m pytest tests/ -n 4 -v --tb=short -p no:cacheprovider
+
+                run "yamllint" yamllint -f parsable -d '{extends: default, ignore: [src/, wolfi/, .test-deps/, .factory/], rules: {line-length: disable, document-start: disable, truthy: disable, comments-indentation: disable, braces: {level: warning, max-spaces-inside: 1}, brackets: {level: warning, max-spaces-inside: 1}}}' .
+
+                # ludeeus/action-shellcheck: shell files by extension, plus
+                # extensionless executables with a shell shebang.
+                shellcheck_all() {
+                  local prune=(-path ./.git -o -path ./wolfi -o -path ./.test-deps -o -path ./.factory -o -path ./src/deps -o -path ./src/gnome-49 -o -path ./src/gnome-50)
+                  local files=()
+                  mapfile -d '' files < <(
+                    find . \( "${prune[@]}" \) -prune -o -type f \( -name '*.sh' -o -name '*.bash' -o -name '*.ksh' -o -name '.bashrc' -o -name '.bash_profile' -o -name '.bash_login' -o -name '.bash_logout' \) -print0
+                    find . \( "${prune[@]}" \) -prune -o -type f ! -name '*.*' -perm /111 -print0 |
+                      while IFS= read -r -d '' f; do head -n1 "$f" | grep -Eqs '^#! */[^ ]*/(env +)?(ba|k|da)?sh\b' && printf '%s\0' "$f"; done
+                  )
+                  echo "shellcheck: ${#files[@]} files"
+                  shellcheck --severity=warning --format=tty "${files[@]}"
+                }
+                run "ShellCheck" shellcheck_all
+
+                workflow_yamls() {
+                  local errors=0 f
+                  for f in .github/workflows/*.yml; do
+                    python3 -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" "$f" 2>/dev/null || { echo "  INVALID: $f"; errors=$((errors + 1)); }
+                  done
+                  return "$errors"
+                }
+                run "Workflow YAML syntax" workflow_yamls
+
+                build_orders() {
+                  shopt -s nullglob
+                  local files=(build-order*.yml .copr/build-order*.yml) f
+                  ((${#files[@]} > 0)) || return 1
+                  for f in "${files[@]}"; do
+                    [[ $f == *.generated.yml ]] && continue
+                    echo "  Checking: $f"
+                    python3 scripts/parse-build-order.py "$f" --validate || return 1
+                  done
+                }
+                run "build-order schema" build_orders
+
+                bats_all() {
+                  local rc=0 f
+                  # build-local.sh refuses to print its usage unless podman or
+                  # docker is on PATH (ubuntu-latest has docker). A stub that
+                  # only fails: nothing in BATS may actually run a container.
+                  local stub
+                  stub=$(mktemp -d)
+                  printf '#!/bin/sh\necho "docker: no container runtime in this pod" >&2\nexit 125\n' > "$stub/docker"
+                  chmod +x "$stub/docker"
+                  local PATH="$stub:$PATH"
+                  for f in tests/bats/*.bats; do
+                    [[ -f "$f" ]] || continue
+                    echo "  Running: $f"
+                    timeout 300 bats --formatter tap "$f" || rc=1
+                  done
+                  return "$rc"
+                }
+                run "BATS" bats_all
+
+                # actionlint.yml (its own shellcheck/pyflakes passes are off
+                # there too: -ignore shellcheck).
+                run "actionlint" "$actionlint" -shellcheck= -pyflakes= -ignore shellcheck
+                # validate-hummingbird-desktops.yml
+                run "Hummingbird desktop catalog" python3 scripts/validate-hummingbird-catalog.py manifests/hummingbird-desktops.yaml
+                # factory-status.yml's pull_request job
+                run "factory-status structure" python3 scripts/factory-status.py --check-structure
+
+                echo
+                if ((${#failed[@]})); then
+                  printf 'FAILED: %s\n' "${failed[@]}"
+                  exit 1
+                fi
+                echo "All checks passed"
