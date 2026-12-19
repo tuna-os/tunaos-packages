@@ -159,6 +159,13 @@ signature and solver gates. The code supplies the isolated RPM candidate and
 an opt-in branch for build-chain RPMs. The opt-in branch is live for the
 Hummingbird x86_64 cell only; the candidate rehearsal for that cell was
 dispatched as run 48456230885 (isolated candidate tag, no R2, live tag untouched).
+That run used a pinned seed that has since moved. The rehearsal can now be
+dispatched as `cell=hummingbird-x86_64` with defaults: `seed_digest=current`
+resolves the live tag's digest under the `publish-rpms` lock, then validates it
+and runs the same Cosign, GPG, RPM and native checks; an empty `wave_run_id`
+resolves the newest completed main publisher run with an unexpired artifact for
+the cell. An explicit digest keeps the stale-pin check. Evidence is uploaded as
+`oci-candidate-evidence-<cell>-<12 hex of the candidate digest>`.
 No other publisher, consumer pin, HTTP route or credential has changed.
 
 APT and Pacman remain native clients. Before cutover, materialize the verified
