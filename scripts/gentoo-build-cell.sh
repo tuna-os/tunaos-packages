@@ -62,7 +62,7 @@ targets=("${atoms[@]/%/::tunaos}")
 # an annotation); the tail of the job log only shows post-job cleanup.
 fail_emerge() {
   local step=$1 log
-  log=$(find /var/tmp/portage -name build.log -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
+  log=$(find /var/tmp/portage -name build.log ${marker:+-newer "$marker"} -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
   if [[ -n $log ]]; then
     tail -n 200 "$log" | tee /work/failure.log >&2
   else
@@ -80,6 +80,8 @@ fi
 # and --usepkg=n keep a binary of the same name from substituting for the
 # build under test.
 mkdir -p /work/binpkgs
+# Only a build.log written by this emerge counts as its failure cause.
+marker=$(mktemp)
 if ! DISTDIR=/work/distfiles PKGDIR=/work/binpkgs emerge --quiet-build=n --oneshot \
   --getbinpkg=n --usepkg=n --buildpkg "${targets[@]}"; then
   fail_emerge buildpkg

@@ -652,3 +652,25 @@ def test_fail_emerge_without_portage_dir_writes_failure_log(tmp_path):
     )
     assert result.returncode == 1
     assert "emerge onlydeps failed for a/b (no build.log)" in (tmp_path / "failure.log").read_text()
+
+
+def test_gpkg_branch_reports_failure_and_keeps_exit_status(tmp_path):
+    script = (ROOT / "scripts/run-package-factory-cell.sh").read_text()
+    start = script.index('    rm -f "$root/failure.log"')
+    end = script.index('exit "$status"', start)
+    end = script.index("\n    fi\n", end) + len("\n    fi\n")
+    body = script[start:end]
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "docker").write_text("#!/bin/sh\nprintf 'boom 100%%\\nline2\\n' > \"$FAKE_ROOT/failure.log\"\nexit 7\n")
+    (stub / "docker").chmod(0o755)
+    root = tmp_path / "root"
+    root.mkdir()
+    result = subprocess.run(
+        ["bash", "-c", f'set -eEuo pipefail; cd "{ROOT}"; root="$FAKE_ROOT"; image=img; atoms=(a/b); {body}\necho unreachable'],
+        capture_output=True, text=True,
+        env={"PATH": f"{stub}:/usr/bin:/bin", "FAKE_ROOT": str(root)},
+    )
+    assert result.returncode == 7
+    assert "unreachable" not in result.stdout
+    assert "::error title=gentoo build failed (a/b)::boom 100%25%0Aline2" in result.stdout

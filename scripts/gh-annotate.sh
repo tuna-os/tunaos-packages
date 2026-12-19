@@ -28,7 +28,7 @@ gh_report_failure() {
   if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
     {
       printf '### %s\n\n```\n' "$title"
-      tail -n 200 "$log" | sed 's/```/` ``/g'
+      tail -n 200 "$log" | sed 's/``/` `/g'
       printf '\n```\n'
     } >>"$GITHUB_STEP_SUMMARY"
   fi
