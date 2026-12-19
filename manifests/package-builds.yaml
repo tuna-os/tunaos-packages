@@ -316,8 +316,10 @@ native_builds:
     r2_path: hummingbird/20251124-x86_64
     canary_tiers: bootstrap-00
     # #821: one job cannot hold the whole family inside the 360-minute limit.
-    # Each segment is its own cell (<id>-sN): own clock, own partial, and a
-    # re-run skips whatever the published index already serves.
+    # Each segment is its own cell (<id>-sN) with its own clock and its own
+    # partial; a re-run resumes that segment's own partial. Served-NVR
+    # skipping and publish convergence are not automated yet, see
+    # docs/PACKAGE_FACTORY.md 'chain_segments (#821)'.
     chain_segments:
       - bootstrap-00,bootstrap-01,bootstrap-02,bootstrap-03,bootstrap-04
       - layer-00
@@ -344,8 +346,10 @@ native_builds:
     r2_path: hummingbird/20251124-aarch64
     canary_tiers: bootstrap-00
     # #821: one job cannot hold the whole family inside the 360-minute limit.
-    # Each segment is its own cell (<id>-sN): own clock, own partial, and a
-    # re-run skips whatever the published index already serves.
+    # Each segment is its own cell (<id>-sN) with its own clock and its own
+    # partial; a re-run resumes that segment's own partial. Served-NVR
+    # skipping and publish convergence are not automated yet, see
+    # docs/PACKAGE_FACTORY.md 'chain_segments (#821)'.
     chain_segments:
       - bootstrap-00,bootstrap-01,bootstrap-02,bootstrap-03,bootstrap-04
       - layer-00

@@ -223,8 +223,9 @@ def expand_chain_segments(cell: dict[str, Any], segments: Any) -> list[dict[str,
     360-minute job limit. Each segment is its own matrix cell with its own
     `tiers`, its own id (so its own partial artifact and action key) and its
     own clock, so a segment that defers or fails does not take the others
-    with it, and a re-run skips what the published index already serves
-    (`--served-nvrs`) and resumes the segment's own partial. `chain_id` keeps
+    with it, and a re-run resumes the segment's own partial. Served-NVR
+    skipping and publish convergence are not automated yet (see
+    docs/PACKAGE_FACTORY.md 'chain_segments (#821)'). `chain_id` keeps
     the original id so change ownership still resolves to the declared cell.
     """
     if not isinstance(segments, list) or not all(isinstance(t, str) and t for t in segments):

@@ -46,3 +46,55 @@ def test_a_tier_in_two_segments_is_refused():
 def test_segments_and_tiers_are_exclusive():
     with pytest.raises(ValueError):
         planner().expand_chain_segments({"id": "x", "tiers": "a"}, ["a"])
+
+
+def publisher():
+    spec = importlib.util.spec_from_file_location("pbcp", ROOT / "scripts" / "plan-build-chain-publish.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_publish_folds_segments_back_into_the_declared_cell():
+    import re
+
+    pub = publisher()
+    cells = pub.build_chain_cells()
+    for name in ("hummingbird-x86_64", "hummingbird-aarch64"):
+        assert name in cells
+    assert not [k for k in cells if re.search(r"-s\d+$", k)]
+    folded = cells["hummingbird-x86_64"]
+    assert not folded.get("tiers")
+    assert "chain_id" not in folded
+    selected, _ = pub.resolve(["hummingbird-x86_64"], cells)
+    assert [c["id"] for c in selected] == ["hummingbird-x86_64"]
+
+
+def _segments():
+    ppf = planner()
+    cell = {"id": "hummingbird-x86_64", "canary_tiers": "bootstrap-00"}
+    return ppf, ppf.expand_chain_segments(cell, ["a,b", "c"]), cell
+
+
+def _full(cells):
+    return [dict(c, engine="build-chain", target="t", format="rpm", architecture="x86_64") for c in cells]
+
+
+def test_bound_to_canary_tiers_keeps_only_the_first_segment():
+    ppf, segs, _ = _segments()
+    assert len(segs) == 2
+    out = ppf.bound_to_canary_tiers(_full(segs))
+    assert [c["id"] for c in out] == ["hummingbird-x86_64-canary"]
+
+
+def test_canary_cells_keeps_only_the_first_segment():
+    ppf, segs, _ = _segments()
+    out = ppf.canary_cells(_full(segs))
+    assert [c["id"] for c in out] == ["hummingbird-x86_64-canary"]
+
+
+def test_cell_identity_folds_segments_and_continuations():
+    ppf, segs, _ = _segments()
+    assert ppf.cell_identity(segs[1]) == "hummingbird-x86_64"
+    assert ppf.cell_identity({"id": "x-c1", "base_id": "x"}) == "x"
+    assert ppf.cell_identity({"id": "x-canary"}) == "x"
