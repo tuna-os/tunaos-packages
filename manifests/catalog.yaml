@@ -840,6 +840,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -863,6 +864,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -896,6 +898,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -916,6 +919,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -949,6 +953,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -972,6 +977,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1073,6 +1079,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1096,6 +1103,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1131,6 +1139,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1151,6 +1160,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1254,6 +1264,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1277,6 +1288,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1310,6 +1322,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1330,6 +1343,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1419,6 +1433,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1442,6 +1457,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1475,6 +1491,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1498,6 +1515,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1531,6 +1549,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1554,6 +1573,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1587,6 +1607,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1610,6 +1631,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1657,6 +1679,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1680,6 +1703,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1727,6 +1751,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1750,6 +1775,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1840,6 +1866,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1860,6 +1887,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1893,6 +1921,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1913,6 +1942,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1946,6 +1976,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1969,6 +2000,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2002,6 +2034,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2025,6 +2058,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2058,6 +2092,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2078,6 +2113,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2101,6 +2137,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - trixie
       - ubuntu
@@ -10994,6 +11031,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11017,6 +11055,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11064,6 +11103,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11087,6 +11127,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -14289,6 +14330,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -14309,6 +14351,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -15092,6 +15135,19 @@ packages:
     referenced_by:
       - build-order-xfce.yml
       - manifests/package-builds.yaml
+  - name: xfsprogs
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: xfsprogs
+    upstream:
+      distgit: xfsprogs
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: xfwl4
     family: hummingbird-desktops
     packaging:
@@ -15433,6 +15489,21 @@ packages:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: xwayland-satellite
+    family: queue-niri
+    packaging:
+      deb:
+        tideforge: packages/xwayland-satellite
+    upstream:
+      version: 0.8.3
+      source: https://github.com/Supreeeme/xwayland-satellite/archive/refs/tags/v0.8.3.tar.gz
+      sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
+    targets:
+      - debian
+      - trixie
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: xwayland-satellite
     family: tideforge
     packaging:
       deb:
@@ -15442,6 +15513,7 @@ packages:
       source: https://github.com/Supreeeme/xwayland-satellite/archive/refs/tags/v0.8.3.tar.gz
       sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
     targets:
+      - debian
       - trixie
     membership: runtime
     referenced_by:

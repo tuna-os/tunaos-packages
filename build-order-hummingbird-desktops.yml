@@ -77,6 +77,11 @@ tiers:
       - path: src/hummingbird/python-pytest-asyncio
         distgit: python-pytest-asyncio
 
+  - name: bootstrap-05
+    packages:
+      - path: src/hummingbird/xfsprogs
+        distgit: xfsprogs
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip

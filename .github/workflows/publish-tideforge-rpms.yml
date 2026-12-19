@@ -43,14 +43,6 @@ on:
         default: el10
         required: true
 
-concurrency:
-  # SHARED with publish-build-chain-rpms.yml, not a group of its own. Both
-  # publishers replace a served prefix with their local tree, so the
-  # destination matches the source -- two running at once can delete each
-  # other's packages (#124 / INCIDENT-repo-wipe-gnome).
-  group: publish-rpms
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -135,6 +127,15 @@ jobs:
   publish:
     needs: [plan, build]
     if: github.ref == 'refs/heads/main'
+    # SHARED with publish-build-chain-rpms.yml, not a group of its own. The
+    # lock protects the prefix-replacing publish step: publishers replace a
+    # served prefix with their local tree, so two running at once can delete
+    # each other's packages (#124 / INCIDENT-repo-wipe-gnome). Held on this
+    # job only (not the workflow) so the long build matrix does not sit in
+    # the group's single pending slot and get cancelled by a newer publisher.
+    concurrency:
+      group: publish-rpms
+      cancel-in-progress: false
     permissions:
       contents: read
       # packages: write to pull/push a GHCR-routed prefix; id-token: write
