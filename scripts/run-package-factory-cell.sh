@@ -304,12 +304,39 @@ PY
           # source as a warning and still exits 0, so the only way to notice
           # is to read it. A declared index that cannot be fetched is a
           # buildroot fault and must say so here, not as a missing package.
-          apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
-          cat /tmp/apt-update.log
+          # A parallel wave (25 cells) hits repo.tunaos.org at once, so retry
+          # transient or rate-limited fetches: 3 attempts, 10s then 30s apart.
+          published_attempt=1
+          while :; do
+            apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
+            cat /tmp/apt-update.log
+            grep -q "Failed to fetch" /tmp/apt-update.log || break
+            [ "$published_attempt" -ge 3 ] && break
+            published_wait=10
+            [ "$published_attempt" -eq 2 ] && published_wait=30
+            echo "WARN: published index fetch failed (attempt $published_attempt/3); retrying in ${published_wait}s" >&2
+            sleep "$published_wait"
+            published_attempt=$((published_attempt + 1))
+          done
           if grep -q "Failed to fetch" /tmp/apt-update.log; then
             echo "ERROR: a declared published index could not be fetched (see above)." >&2
             echo "       The buildroot cannot see factory-built packages; failing here" >&2
             echo "       rather than later as an unexplained missing dependency." >&2
+            # Evidence goes last so it lands in the job log tail. Every
+            # diagnostic is `|| true`: it must not change the exit path.
+            echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+            grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+            echo "--- apt version ---" >&2
+            apt --version >&2 || true
+            apt_helper=/usr/lib/apt/apt-helper
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              for probe_file in InRelease Release; do
+                echo "--- probe: apt-helper download-file ${published_url%/}/${probe_file} ---" >&2
+                rm -f "/tmp/probe-${probe_file}"
+                "$apt_helper" download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" >&2 2>&1
+                echo "probe exit status: $?" >&2
+              done || true
+            done || true
             exit 1
           fi
         fi
