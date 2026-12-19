@@ -1,0 +1,46 @@
+name: Measure Python Tests CI
+
+# Report-only: reads Actions history, publishes nothing but an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      cutover:
+        description: ISO timestamp of the xdist change (#1334 merge)
+        default: '2026-12-19T01:11:09Z'
+      days:
+        description: Days to measure on each side of the cutover
+        default: '7'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.15'
+
+      - name: Measure
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CUTOVER: ${{ inputs.cutover }}
+          DAYS: ${{ inputs.days }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 -I scripts/measure-python-tests-ci.py \
+            --repo "$REPO" --workflow lint.yml --job 'Python Tests' \
+            --cutover "$CUTOVER" --days "$DAYS" \
+            --json "$RUNNER_TEMP/python-tests-ci-measurement.json"
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: python-tests-ci-measurement
+          path: ${{ runner.temp }}/python-tests-ci-measurement.json
+          retention-days: 30
