@@ -433,10 +433,18 @@ PY
 )
       atoms+=("$atom")
     done
+    rm -f "$root/failure.log"
+    status=0
     docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env ATOMS="${atoms[*]}" \
       --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" \
-      bash /scripts/gentoo-build-cell.sh
+      bash /scripts/gentoo-build-cell.sh || status=$?
+    if ((status != 0)); then
+      # shellcheck source=scripts/gh-annotate.sh
+      source "$PWD/scripts/gh-annotate.sh"
+      gh_report_failure "gentoo build failed (${atoms[*]})" "$root/failure.log"
+      exit "$status"
+    fi
     cp "$root"/artifacts/*.gpkg.tar "$out/artifacts/"
     ;;
   *) echo "unsupported package format: $FORMAT" >&2; exit 2 ;;
