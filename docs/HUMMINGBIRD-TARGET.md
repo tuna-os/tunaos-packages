@@ -510,11 +510,15 @@ seed digest (or says to use `distribution=oras-bootstrap` if the tag is
 absent); pass it as `oras_seeds`. `distribution=r2` is refused for this cell by
 design.
 
-Open gap: hummingbird-installability reads `published_index` from the served
-prefix `repo.tunaos.org/hummingbird/20251124-<arch>/`
-(`manifests/package-factory.yaml`, routed to
-`tunaos-repo/hummingbird-20251124-*:current`), not from the ORAS image. An ORAS
-publish alone will not change its report until that is repointed.
+`hummingbird-installability.yml` resolves
+`ghcr.io/tuna-os/tunaos-packages:hummingbird-x86_64` to its immutable digest at
+runtime and passes `--published-index oci://...` to both
+`scripts/check-hummingbird-installability.py` (x86_64) and
+`scripts/check-hummingbird-installability-container.sh` (which extracts only
+`repository/repodata/`). `aarch64` stays on `published_index.aarch64`
+(`https://repo.tunaos.org/hummingbird/20251124-aarch64/`), and
+`manifests/package-factory.yaml` keeps `published_index.x86_64` as the HTTP
+prefix for buildroots and status consumers.
 
 Measured on 2026-11-14 on `hummingbird/20251124-x86_64`: 14,321 RPMs and 32 GB.
 The newest build of each (name, arch) without debug packages is 6,284 RPMs
