@@ -65,7 +65,11 @@ emerge --quiet-build --getbinpkg --jobs="$jobs" \
 # and --usepkg=n keep a binary of the same name from substituting for the
 # build under test.
 mkdir -p /work/binpkgs
-DISTDIR=/work/distfiles PKGDIR=/work/binpkgs emerge --quiet-build=n --oneshot \
-  --getbinpkg=n --usepkg=n --buildpkg "${targets[@]}"
+if ! DISTDIR=/work/distfiles PKGDIR=/work/binpkgs emerge --quiet-build=n --oneshot \
+  --getbinpkg=n --usepkg=n --buildpkg "${targets[@]}"; then
+  log=$(find /var/tmp/portage -name build.log -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)
+  [[ -z $log ]] || tail -n 200 "$log" >&2
+  exit 1
+fi
 
 find /work/binpkgs -name '*.gpkg.tar' -exec cp -t /work/artifacts {} +

@@ -551,3 +551,22 @@ def test_gentoo_maps_libinput_and_gbm_capabilities():
     assert catalog["libinput-dev"]["gentoo"] == ["dev-libs/libinput"]
     assert catalog["gbm-dev"]["gentoo"] == ["media-libs/mesa"]
 
+
+def _files_check(tmp_path, listing):
+    return subprocess.run(
+        ["bash", "-c", f'source "{ROOT}/scripts/gentoo-files-check.sh"; check_installed_files "$1"', "x", listing],
+        env={"ROOT_DIR": str(tmp_path), "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_files_check_expands_wildcard_paths(tmp_path):
+    icon = tmp_path / "usr/share/icons/hicolor/scalable/apps"
+    icon.mkdir(parents=True)
+    (icon / "app.svg").write_text("x")
+    wild = "usr/share/icons/hicolor/*/apps/app.svg"
+    assert _files_check(tmp_path, wild).returncode == 0
+    assert _files_check(tmp_path, "usr/share/icons/hicolor/*/apps/none.svg").returncode != 0
+    assert _files_check(tmp_path, "usr/share/icons/hicolor/scalable/apps/app.svg").returncode == 0
+    assert _files_check(tmp_path, "usr/missing").returncode != 0

@@ -88,15 +88,8 @@ for atom in "${atoms[@]}"; do
 done
 emerge --quiet-build --getbinpkg --usepkg --jobs="$(nproc)" "${atoms[@]}"
 
-missing=0
-while IFS= read -r path; do
-  [[ -n $path ]] || continue
-  if [[ ! -e /$path && ! -L /$path ]]; then
-    echo "ERROR: ${atoms[*]} did not install /$path" >&2
-    missing=1
-  fi
-done <<<"${FILES:-}"
-((missing == 0))
+source "$(dirname "${BASH_SOURCE[0]}")/gentoo-files-check.sh"
+check_installed_files "${FILES:-}"
 
 bash /smoke.sh
 
