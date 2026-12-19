@@ -82,6 +82,10 @@ tiers:
       - path: src/hummingbird/xfsprogs
         distgit: xfsprogs
 
+  - name: bootstrap-06
+    packages:
+      - path: src/deps/malcontent
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip
@@ -1260,8 +1264,6 @@ tiers:
       - path: src/hummingbird/libwnck3
         distgit: libwnck3
       - path: src/xfce-wayland/libxfce4ui
-      - path: src/deps/malcontent
-        bootstrap: true
       - path: src/hummingbird/mozc
         distgit: mozc
       - path: src/hummingbird/nanosvg

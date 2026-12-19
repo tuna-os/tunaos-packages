@@ -2,6 +2,13 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird malcontent declared as bootstrap-06 (2026-12-19)
+
+`src/deps/malcontent` moves from `layer-08` to its own declared tier
+`bootstrap-06`, beside `bootstrap-05` (xfsprogs), so a tiers-limited aarch64
+leg can build the two base-signal packages without the rest of layer-08
+(#1252). The spec is unchanged.
+
 ## Hummingbird Tuna runtime providers (2026-10-31)
 
 No TuneD dependency is removed. Its bootc kernel-argument fallback uses

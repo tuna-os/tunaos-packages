@@ -554,5 +554,10 @@ x86_64-measured gap never lists it, while the aarch64 index (2026-12-12
 measurement) carries none. It is therefore declared as `bootstrap-05` in
 `manifests/hummingbird-desktops.yaml` and built from Rawhide dist-git on
 every leg; the aarch64 publish gains it, which is the signal tunaOS watches.
-`malcontent` is covered by `layer-08`. Remaining for #1252: an
+`malcontent` (`libmalcontent-0.so.0`, needed by `hummingbird:base` and
+`flatpak`) is declared as `bootstrap-06` for the same reason, so it no longer
+sits in `layer-08`. Publish the aarch64 base signal with
+`tiers=bootstrap-05,bootstrap-06`, never a whole `layer-NN`: a whole layer
+queues x86_64-only packages (for example the Intel media stack) and adds
+desktop blockers that the installability ratchet refuses. Remaining for #1252: an
 aarch64-measured gap for the desktop closure, one desktop at a time.
