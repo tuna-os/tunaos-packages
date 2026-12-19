@@ -37,10 +37,16 @@ dependencies:
       alma10-kitten: [lld, just]
       ubuntu: [lld, just]
       debian: [lld, just]
+      gentoo: [llvm-core/lld, dev-build/just]
 files:
   common: [usr/bin/cosmic-randr]
 install:
   commands: ["just rootdir={destdir} prefix=/usr install"]
 verify:
   smoke: cosmic-randr --help
-targets: [el10, ubuntu, debian, alma10, alma10-kitten]
+targets: [el10, ubuntu, debian, alma10, alma10-kitten, gentoo]
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base
