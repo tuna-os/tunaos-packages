@@ -36,8 +36,10 @@ What must stay true, and is asserted below:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -55,14 +57,17 @@ def plan(changed: list[str] | None, canary: bool) -> list[dict]:
     if canary:
         cmd.append("--canary-common")
     if changed is not None:
-        tmp = ROOT / ".pytest-changed.txt"
-        tmp.write_text("\n".join(changed) + "\n", encoding="utf-8")
+        # Unique per call: a fixed path in the repo tree races under pytest-xdist.
+        fd, name = tempfile.mkstemp(prefix="pytest-changed-", suffix=".txt")
+        tmp = Path(name)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(changed) + "\n")
         cmd += ["--changed-files", str(tmp)]
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=ROOT).stdout
     finally:
         if changed is not None:
-            (ROOT / ".pytest-changed.txt").unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
     data = json.loads(out)
     return [c for m in data["matrices"] for c in json.loads(m)["include"]]
 

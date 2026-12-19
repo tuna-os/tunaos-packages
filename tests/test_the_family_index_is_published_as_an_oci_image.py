@@ -89,8 +89,8 @@ def test_the_layer_is_written_once_not_through_container_storage(steps):
     script = (ROOT / "scripts" / "publish-repo-oci-image.sh").read_text(encoding="utf-8")
     assert 'skopeo copy --authfile "${authfile}" --digestfile "${digestfile}"' in script
     assert "application/vnd.oci.image.layer.v1.tar" in script
-    assert _index(steps, "Sync up") < _index(steps, "Publish the family index as an OCI image"), (
-        "publish the image after the R2 sync-up, so digest and https name one index"
+    assert _index(steps, "Push the repo to GHCR") < _index(steps, "Publish the family index as an OCI image"), (
+        "publish the image after the served prefix is pushed, so digest and https name one index"
     )
 
 
@@ -111,12 +111,14 @@ def test_the_digest_is_what_consumers_are_told_to_pin(steps):
 
 def test_a_dry_run_publishes_nothing_in_either_channel(steps):
     for name in (
-        "Sync up",
         "Publish the family index as an OCI image",
         "Install cosign",
         "Sign the published image",
     ):
         assert _step(steps, name).get("if") == "${{ !inputs.dry_run }}", f"{name} runs on a dry run"
+    # The live origin is GHCR (docs/R2-GHCR-MIGRATION.md); its writer still
+    # needs a real run.
+    assert _step(steps, "Push the repo to GHCR").get("if") == "${{ !inputs.dry_run }}"
 
 
 def test_the_image_is_signed_by_digest(steps):
@@ -209,3 +211,36 @@ def test_an_index_without_repodata_is_refused(tmp_path):
     )
     assert result.returncode != 0
     assert "repomd.xml is missing" in result.stderr
+
+
+def test_oci_image_records_target_arch_not_runner_arch(tmp_path):
+    import json
+    import os
+    import subprocess
+
+    repo = tmp_path / "repo"
+    (repo / "repodata").mkdir(parents=True)
+    (repo / "repodata" / "repomd.xml").write_text("<repomd/>", encoding="utf-8")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    fake = bindir / "skopeo"
+    fake.write_text('#!/bin/sh\nprintf sha256:fake > "$5"\n', encoding="utf-8")
+    fake.chmod(0o755)
+    layout = tmp_path / "layout"
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "REPO_ARCH": "aarch64"}
+    subprocess.run(
+        ["bash", str(ROOT / "scripts" / "publish-repo-oci-image.sh"), str(repo),
+         "ghcr.io/example/x:t", str(tmp_path / "auth.json"), str(tmp_path / "digest"),
+         str(layout)],
+        check=True, env=env,
+    )
+    blobs = layout / "blobs" / "sha256"
+    index = json.loads((layout / "index.json").read_text(encoding="utf-8"))
+    manifest = json.loads((blobs / index["manifests"][0]["digest"][7:]).read_text(encoding="utf-8"))
+    config = json.loads((blobs / manifest["config"]["digest"][7:]).read_text(encoding="utf-8"))
+    assert config["architecture"] == "arm64"
+
+
+def test_publish_workflow_passes_matrix_arch_to_oci_image(steps):
+    oci = _step(steps, "Publish the family index as an OCI image")
+    assert oci["env"].get("REPO_ARCH") == "${{ matrix.architecture }}"

@@ -154,7 +154,7 @@ Do not keep a runtime shim or force an unrelated backport.
 Some upstream projects keep their own `debian/` directory.
 elementary keeps it on a `deb-packaging` branch of each repository.
 Pantheon uses this shape on grouper (tunaOS#5433).
-Use `outputs.deb.upstream_packaging` to rebuild that packaging unchanged:
+Use `outputs.deb.upstream_packaging` to rebuild that packaging:
 
 ```yaml
 version: "8.6.2"
@@ -223,11 +223,46 @@ Do not replace the Pantheon greeter with another greeter.
 
 Assembly stops if the release archive already contains `debian/`.
 It also stops if `debian/control` names another source, or if the source format differs.
-It also stops if the top changelog entry names another release.
-Tideforge adds one changelog entry and nothing else.
+It also stops if the first entry in the changelog names another release.
+
+Assembly then makes only these changes to the upstream `debian/` tree:
+
+- It adds one changelog entry.
+- It applies the patches of the recipe, if the recipe has them (see below).
+- It writes `TunaOS Package Factory <packages@tunaos.org>` as `Maintainer` in `debian/control`.
+  The upstream maintainer moves to `XSBC-Original-Maintainer`.
+  Assembly stops if `debian/control` does not name exactly one `Maintainer`.
+
 A quilt build uses the release-tag archive as its orig tarball.
 The cell builds the source package and then the binaries.
 It keeps both archives under `original-source/` as evidence.
+
+### Patches for upstream packaging
+
+Sometimes the upstream `debian/` tree is not correct for the target.
+For example, `gala.postinst` runs `gsettings`, but the upstream `Depends` field does not name `libglib2.0-bin`.
+A minimal install then fails with `gsettings: not found`.
+To correct it, add `patches` to `upstream_packaging`:
+
+```yaml
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: gala-deb-packaging-<commit>.tar.gz
+      patches:
+        - path: packages/gala/patches/0001-depend-on-libglib2.0-bin-for-postinst.patch
+          sha256: <SHA-256 of the patch file>
+```
+
+The validator and assembly enforce these rules:
+
+- Each entry has only `path` and `sha256`.
+- The patch is a `.patch` file in `packages/<name>/patches/`.
+- The SHA-256 value must agree with the file.
+- The patch can change only files in `debian/`. Do not patch the upstream source.
+- The patch must apply with `patch -p1` from the root of the extracted source.
 
 A recipe can only use build dependencies from the target archive or a published index.
 Verify installs the package from its own build and the published index only.

@@ -207,19 +207,17 @@ def test_package_factory_cell_has_cas_promotion_step():
     assert cell_workflow.is_file()
     data = yaml.safe_load(cell_workflow.read_text(encoding="utf-8"))
     build_steps = data["jobs"]["build"]["steps"]
-    step_names = [s.get("name", "") for s in build_steps]
-    assert any("Promote validated ActionResult and blobs to authoritative R2 CAS" in name for name in step_names)
-    step = next(s for s in build_steps if "Promote validated ActionResult and blobs to authoritative R2 CAS" in s.get("name", ""))
+    name = "Promote validated ActionResult and blobs to the local CAS layout"
+    step = next(s for s in build_steps if name in s.get("name", ""))
     assert "github.event_name == 'push'" in step.get("if", "")
     assert "github.ref == 'refs/heads/main'" in step.get("if", "")
+    assert "tideforge-action-cache.py promote" in step["run"]
 
 
-def test_promote_to_r2_cas_script_is_executable():
-    script = ROOT / "scripts" / "promote-to-r2-cas.sh"
-    assert script.is_file()
-    assert (script.stat().st_mode & 0o111) != 0, "promote-to-r2-cas.sh must be executable"
-    res = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
-    assert res.returncode == 0, f"syntax error in promote-to-r2-cas.sh: {res.stderr}"
+def test_package_factory_cell_does_not_touch_r2():
+    text = (ROOT / ".github" / "workflows" / "package-factory-cell.yml").read_text(encoding="utf-8")
+    for needle in ("R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ENDPOINT", "rclone", "promote-to-r2-cas"):
+        assert needle not in text, f"package-factory-cell.yml still references {needle}"
 
 
 def test_docs_and_roadmap_consistency():

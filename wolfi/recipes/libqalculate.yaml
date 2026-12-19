@@ -44,6 +44,27 @@ subpackages:
   - name: libqalculate-dev
     pipeline:
       - uses: split/dev
+    dependencies:
+      runtime:
+        # libqalculate's public headers include gmp.h and mpfr.h (Number.h), and libqalculate.pc
+        # names libxml-2.0 and icu: plasma-workspace stopped on "mpfr.h: No such file or
+        # directory" (tunaos-packages run 48670652466).
+        - gmp-dev
+        - icu-dev
+        - libqalculate
+        - libxml2-dev
+        - mpfr-dev
+    test:
+      environment:
+        contents:
+          packages:
+            - build-base
+            - busybox
+      pipeline:
+        - name: A program can include libqalculate's headers and link it
+          runs: |
+            printf '%s\n' '#include <libqalculate/qalculate.h>' 'int main() { return 0; }' > t.cpp
+            g++ -std=c++17 t.cpp -o t -lqalculate
 
 update:
   enabled: false

@@ -34,7 +34,9 @@ WAVE = REPO / "scripts" / "publish-rpm-wave.sh"
 GENERATOR = REPO / "scripts" / "generate-distributed-workflow.py"
 MANIFEST = REPO / "build-order-hummingbird-desktops.yml"
 # A sync whose SOURCE is the local tree, i.e. the upload, not the seed.
-SYNC_UP = re.compile(r'rclone sync "?(\$\{LOCAL_REPO\}|local-repo)/')
+# A sync-up is rclone, or repo-store.sh, which replaces the served prefix with
+# the tree in GHCR or R2 alike.
+SYNC_UP = re.compile(r'(rclone sync|repo-store\.sh up) "?(\$\{LOCAL_REPO\}|local-repo)/')
 
 
 def test_the_signer_exists_and_is_executable():
@@ -80,7 +82,7 @@ def test_the_wave_publisher_signs_through_the_shared_signer():
 
 
 def test_the_generated_publisher_signs_before_it_syncs_up(tmp_path):
-    """The generated workflow's upload is `rclone sync`, so it must sign first."""
+    """The generated workflow's upload replaces the served prefix, so it must sign first."""
     order = yaml.safe_load(MANIFEST.read_text())
     tiers = [t for t in order["tiers"] if t["name"].startswith(("bootstrap", "layer-0"))]
     src = tmp_path / "order.yml"
@@ -98,7 +100,7 @@ def test_the_generated_publisher_signs_before_it_syncs_up(tmp_path):
     runs = [s.get("run", "") for s in steps]
 
     signing = [i for i, r in enumerate(runs) if "sign-repomd.sh" in r]
-    uploading = [i for i, r in enumerate(runs) if "rclone sync local-repo/" in r]
+    uploading = [i for i, r in enumerate(runs) if SYNC_UP.search(r)]
     assert signing, "the publish job never signs repodata/repomd.xml"
     assert uploading, "the publish job never syncs local-repo up"
     assert min(signing) < min(uploading), (

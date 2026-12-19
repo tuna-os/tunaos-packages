@@ -1,0 +1,57 @@
+# QtKeychain for Qt 6 (libsecret backend). kate, ksshaskpass and plasma-nm need it
+# (tunaOS#5355). Wolfi does not have it.
+package:
+  name: qtkeychain
+  version: "0.18.0"
+  epoch: 0
+  description: Platform-independent Qt API for storing passwords securely
+  copyright:
+    - license: BSD-3-Clause
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - busybox
+      - cmake
+      - glib-dev
+      - libsecret-dev
+      - pkgconf
+      - qt6-qtbase-dev
+      - qt6-qttools-dev
+      - samurai
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/${{package.version}}.tar.gz
+      expected-sha256: 837af59f2b950760a73eff81ccae817f7d3051183b447438dc610bb984a41691
+
+  - uses: cmake/configure
+    with:
+      opts: -DBUILD_WITH_QT6=ON -DBUILD_TEST_APPLICATION=OFF -DLIBSECRET_SUPPORT=ON -DBUILD_TRANSLATIONS=ON
+
+  - uses: cmake/build
+
+  - uses: cmake/install
+
+  - uses: strip
+
+subpackages:
+  - name: qtkeychain-dev
+    pipeline:
+      - uses: split/dev
+    dependencies:
+      runtime:
+        - qt6-qtbase-dev
+
+update:
+  enabled: false
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - runs: test -f /usr/lib/libqt6keychain.so.1

@@ -1,0 +1,37 @@
+--- a/src/core/util.hpp
++++ b/src/core/util.hpp
+@@ -193,7 +193,9 @@
+ 	static Ref get(const Class* obj) { return obj->*member; }
+ 
+ 	static Ret set(Class* obj, Ref value) {
+-		if constexpr (signal == nullptr) {
++		// tunaOS: GCC 16 does not take "&Class::member != 0" as a constant expression. signal is
++		// nullptr or a member pointer, so test its type.
++		if constexpr (std::is_null_pointer_v<decltype(signal)>) {
+ 			if (MemberMetadata::get(obj) == value) return;
+ 			obj->*member = value;
+ 		} else {
+@@ -204,7 +206,9 @@
+ 	}
+ 
+ 	static Ret emitter(Class* obj) {
+-		if constexpr (signal != nullptr) {
++		// tunaOS: GCC 16 does not take "&Class::member != 0" as a constant expression. signal is
++		// nullptr or a member pointer, so test its type.
++		if constexpr (!std::is_null_pointer_v<decltype(signal)>) {
+ 			return DropEmitter(obj, &MemberMetadata::emitForObject);
+ 		}
+ 	}
+--- a/src/dbus/properties.hpp
++++ b/src/dbus/properties.hpp
+@@ -198,7 +198,9 @@
+ 		if (!result.isValid()) return result.error;
+ 		this->bindable()->setValue(std::move(result.value));
+ 
+-		if constexpr (updatedPtr != nullptr) {
++		// tunaOS: GCC 16 does not take "&Class::member != 0" as a constant expression. updatedPtr is
++		// nullptr or a member pointer, so test its type.
++		if constexpr (!std::is_null_pointer_v<decltype(updatedPtr)>) {
+ 			(this->owner()->*updatedPtr)();
+ 		}
+ 

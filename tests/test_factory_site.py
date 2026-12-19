@@ -267,7 +267,11 @@ def test_the_deploy_job_asks_for_exactly_the_pages_permissions():
 def test_a_deploy_in_flight_is_never_cancelled():
     import yaml
     flow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-    assert flow["concurrency"]["cancel-in-progress"] is False
+    # Only a pull request's run (which deploys nothing) may be cancelled, and
+    # only inside its own per-PR group; every deploying run shares `pages`.
+    assert flow["concurrency"]["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+    assert flow["concurrency"]["group"].endswith("|| 'pages' }}")
+    assert flow["jobs"]["deploy"]["if"] == "github.event_name != 'pull_request'"
 
 
 def test_pages_enables_itself_so_publishing_needs_no_settings_click():
@@ -283,3 +287,17 @@ def test_pages_enables_itself_so_publishing_needs_no_settings_click():
     assert configure[0]["with"]["enablement"] is True
     assert steps.index(configure[0]) < next(
         i for i, s in enumerate(steps) if "deploy-pages" in s.get("uses", ""))
+
+
+# --- publish() owns the output tree ----------------------------------------
+
+
+def test_publish_without_contents_writes_index_and_nojekyll_only(tmp_path):
+    out = tmp_path / "site"
+    written = site.publish(out, "<html></html>", None, CONTRACT,
+                           site.parse_iso(NOW))
+    assert written == 0
+    assert (out / "index.html").read_text(encoding="utf-8") == "<html></html>"
+    assert (out / ".nojekyll").read_text(encoding="utf-8") == ""
+    assert not (out / "packages.html").exists()
+    assert not (out / "repo").exists()

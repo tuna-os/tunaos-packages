@@ -5,10 +5,16 @@
 package:
   name: cosmic-panel
   version: "1.12.0"
-  epoch: 0
+  epoch: 1
   description: Panel for the COSMIC desktop
   copyright:
     - license: GPL-3.0-only
+  dependencies:
+    runtime:
+      # The panel dlopen()s libwayland-server.so.0 for the Wayland server it
+      # embeds for its applets; without it it panics at start (exit 101,
+      # tunaOS image-installer run 48323513107).
+      - wayland-libs-server
 
 vars:
   rust-version: "1.97"
@@ -60,3 +66,4 @@ test:
   pipeline:
     - runs: |
         test -x /usr/bin/cosmic-panel
+        test -e /usr/lib/libwayland-server.so.0

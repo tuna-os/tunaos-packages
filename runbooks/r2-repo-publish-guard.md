@@ -9,9 +9,10 @@ against a production repo path shows one of:
   packages, or 404s where it used to 200.
 * A published repo's package count drops sharply between two runs of the
   same workflow, with no corresponding package removal in this repository.
-* The `R2 Inventory` workflow (`.github/workflows/r2-inventory.yml`, manual
-  dispatch, read-only) reports 0 objects under a prefix that should be
-  populated.
+* A read-only listing of the prefix (`rclone lsf --recursive
+  r2:<bucket>/<path>/` from a maintainer machine) reports 0 objects where
+  the prefix should be populated. The `R2 Inventory` workflow that used to
+  do this was removed with the move off R2.
 
 ## Why this happens
 
@@ -31,8 +32,8 @@ incident (fixed in `f877c83`, PR #99).
 
 ## Immediate triage
 
-1. Confirm the blast radius with the read-only `R2 Inventory` workflow
-   (`.github/workflows/r2-inventory.yml`) — it only lists objects, it never
+1. Confirm the blast radius with a read-only listing (`rclone lsf
+   --recursive`) of the affected prefix — it only lists objects, it never
    writes, so it's always safe to run against production.
 2. Check whether the affected prefix is actually consumed by an image build
    (search `manifests/` and the desktop build scripts). A prefix with no
@@ -74,5 +75,3 @@ new or modified publish workflow.
 
 * `INCIDENT-repo-wipe-gnome.md` — full root-cause writeup for the GNOME 49/50
   wipe this runbook generalizes from.
-* `.github/workflows/r2-inventory.yml` — read-only bucket listing, safe to
-  run any time.

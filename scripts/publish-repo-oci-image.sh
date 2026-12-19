@@ -33,11 +33,12 @@ layout="${5:?layout dir}"
 	echo "::error::${src} is not a directory" >&2
 	exit 1
 }
-case "$(uname -m)" in
-x86_64) arch=amd64 ;;
-aarch64) arch=arm64 ;;
+target_arch="${REPO_ARCH:-$(uname -m)}"
+case "${target_arch}" in
+x86_64|amd64) arch=amd64 ;;
+aarch64|arm64) arch=arm64 ;;
 *)
-	echo "::error::unsupported runner architecture $(uname -m)" >&2
+	echo "::error::unsupported target architecture ${target_arch}" >&2
 	exit 1
 	;;
 esac

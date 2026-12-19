@@ -22,8 +22,10 @@ def test_reproducibility_workflow_structure():
 
     # Concurrency
     concurrency = doc.get("concurrency") or {}
-    assert concurrency.get("group") == "reproducibility-verifier"
-    assert concurrency.get("cancel-in-progress") is False
+    # Scheduled and dispatched runs share one group and are never cancelled;
+    # a pull request's run (no rebuild, no report) has a per-PR group of its own.
+    assert concurrency.get("group", "").endswith("|| 'reproducibility-verifier' }}")
+    assert concurrency.get("cancel-in-progress") == "${{ github.event_name == 'pull_request' }}"
 
     # Jobs
     jobs = doc.get("jobs") or {}

@@ -60,16 +60,26 @@ jobs:
         with: {python-version: "3.15"}
       - run: pip install --disable-pip-version-check PyYAML zstandard
       - name: Resolve desktop and retained roots over target + published
+        env:
+          ARCH: ${{ matrix.arch }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          python3 scripts/check-hummingbird-installability.py --arch "${{ matrix.arch }}" \
-            | tee installability-${{ matrix.arch }}.md
-          python3 scripts/check-hummingbird-installability.py --arch "${{ matrix.arch }}" --json \
-            > installability-${{ matrix.arch }}.json
+          published=()
+          if [ "$ARCH" = x86_64 ]; then
+            ref=$(python3 scripts/oci_repository.py resolve \
+              "ghcr.io/${OWNER,,}/tunaos-packages:hummingbird-x86_64")
+            echo "resolved ORAS published index for ${ARCH}: ${ref}"
+            published=(--published-index "$ref")
+          fi
+          python3 scripts/check-hummingbird-installability.py --arch "$ARCH" "${published[@]}" \
+            | tee "installability-${ARCH}.md"
+          python3 scripts/check-hummingbird-installability.py --arch "$ARCH" "${published[@]}" --json \
+            > "installability-${ARCH}.json"
           {
-            echo "### Hummingbird installability (${{ matrix.arch }})"
+            echo "### Hummingbird installability (${ARCH})"
             echo ""
-            cat installability-${{ matrix.arch }}.md
+            cat "installability-${ARCH}.md"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -93,9 +103,15 @@ jobs:
           persist-credentials: false
       - run: pip install --disable-pip-version-check PyYAML
       - name: Ask dnf, with the consumer's repositories and nothing else
+        env:
+          OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          bash scripts/check-hummingbird-installability-container.sh --report consumer-transaction.md
+          ref=$(python3 scripts/oci_repository.py resolve \
+            "ghcr.io/${OWNER,,}/tunaos-packages:hummingbird-x86_64")
+          echo "resolved ORAS published index for x86_64: ${ref}"
+          bash scripts/check-hummingbird-installability-container.sh \
+            --published-index "$ref" --report consumer-transaction.md
           cat consumer-transaction.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:

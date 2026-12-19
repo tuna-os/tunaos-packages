@@ -126,11 +126,13 @@ def test_a_package_that_does_not_target_arch_is_refused():
     assert "does not target arch" in result.stderr
 
 
-def test_the_sync_down_excludes_the_db_it_regenerates():
+def test_the_pull_down_drops_the_db_it_regenerates():
     """The db is rebuilt from the full package set; round-tripping a stale one
     risks publishing an index that disagrees with the payloads beside it."""
-    text = WORKFLOW.read_text(encoding="utf-8")
-    assert '--exclude "*.db*"' in text
+    spec = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    pull = next(step for step in spec["jobs"]["publish"]["steps"]
+                if step.get("name") == "Pull the existing repository from GHCR")
+    assert "rm -f repo/*.db* repo/*.files*" in pull["run"]
 
 
 def test_the_curated_default_wave_is_an_explicit_list():

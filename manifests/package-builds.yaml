@@ -373,6 +373,18 @@ native_builds:
     # 50m unfinished. hummingbird carried this from the start; the other
     # families were simply never given one.
     canary_tiers: fprint-core
+  - id: asahi-el10-aarch64
+    family: asahi
+    target: el10
+    architecture: aarch64
+    runner: ubuntu-24.04-arm
+    image: ghcr.io/tuna-os/mock-runner:centos-stream-10-aarch64
+    verify_image: quay.io/centos/centos:stream10
+    manifest: build-order-asahi-aarch64.yml
+    mock_config: centos-stream-10-ci-asahi-aarch64
+    source_paths: [src/asahi/]
+    r2_path: asahi/10-stream-aarch64
+    canary_tiers: asahi-runtime
 
   # Alma native rebuilds use isolated, signed v2/ARM mock buildroots.
   - id: gnome50-alma10-x86_64

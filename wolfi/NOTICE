@@ -127,3 +127,7 @@ Some recipes are derived from wolfi-dev/os (https://github.com/wolfi-dev/os), Co
 Inc., licensed under the Apache License, Version 2.0. The recipe header says what was changed.
 
   recipes/qt6-qtbase.yaml   wolfi-dev/os qt6-qtbase.yaml at 1e5f8d4b733f33d7b7d28a389af4b125fa23f27d
+
+Some recipes follow hecknt/wolfi-bootc (https://github.com/hecknt/wolfi-bootc), Apache License,
+Version 2.0, and name the file and commit in their first lines:
+  recipes/niri.yaml     hecknt/wolfi-bootc manifests/niri.yaml at 61d1a7fabdd6584362784066d9775a7e0b14a2a4

@@ -8,13 +8,30 @@
 package:
   name: greetd
   version: "0.10.3"
-  epoch: 0
+  epoch: 1
   description: Minimal and flexible login manager daemon
   copyright:
     - license: GPL-3.0-only
   dependencies:
     runtime:
       - linux-pam
+  # The greeter account (greetd.sysusers: greeter, in group video) must exist when the image is
+  # built: tunaOS's greetd-gtkgreet.sh looks it up with getent and writes it into config.toml.
+  # Wolfi runs no systemd-sysusers at install, so build job "wolffish / xfce" stopped with
+  # "no greetd greeter account found" (tunaOS build-wolffish run 47890637345). Apply the entry
+  # here, as an RPM scriptlet does. Without systemd-sysusers, systemd-sysusers.service makes the
+  # account at boot.
+  scriptlets:
+    post-install: |
+      #!/bin/sh
+      if command -v systemd-sysusers >/dev/null 2>&1; then
+        systemd-sysusers /usr/lib/sysusers.d/greetd.conf || true
+      fi
+    post-upgrade: |
+      #!/bin/sh
+      if command -v systemd-sysusers >/dev/null 2>&1; then
+        systemd-sysusers /usr/lib/sysusers.d/greetd.conf || true
+      fi
 
 vars:
   rust-version: "1.97"
@@ -72,6 +89,8 @@ test:
     contents:
       packages:
         - busybox
+        # systemd-sysusers, which the post-install scriptlet runs.
+        - systemd
   pipeline:
     - runs: |
         greetd --help 2>&1 | grep -qi usage || greetd --help
@@ -79,3 +98,21 @@ test:
         test -f /etc/pam.d/greetd
         test -f /usr/lib/systemd/system/greetd.service
         test -f /usr/lib/sysusers.d/greetd.conf
+        # What the post-install scriptlet runs (apko, which builds this test environment, runs no
+        # scriptlets): it makes the greeter account (tunaOS#5352).
+        # CI's test container runs without CAP_DAC_OVERRIDE, so root cannot open a mode-0000
+        # file: systemd-sysusers made the account, then "Failed to open /etc/gshadow: Permission
+        # denied", exit 1, and greeter was not in video (runs 47918143294, 47924089779). Give
+        # the shadow files mode 0600, then require a clean run and the membership greetd and
+        # cage need for DRM. On a failure, run it again with debug output.
+        [ -e /etc/shadow ] || : > /etc/shadow
+        [ -e /etc/gshadow ] || : > /etc/gshadow
+        chmod 0600 /etc/shadow /etc/gshadow
+        if ! systemd-sysusers /usr/lib/sysusers.d/greetd.conf; then
+          SYSTEMD_LOG_LEVEL=debug systemd-sysusers /usr/lib/sysusers.d/greetd.conf || true
+          ls -l /etc/passwd /etc/group /etc/shadow /etc/gshadow
+          exit 1
+        fi
+        grep -q "^greeter:" /etc/passwd
+        grep -E '^video:' /etc/group | grep -qw greeter
+        grep -qx 'm greeter video' /usr/lib/sysusers.d/greetd.conf

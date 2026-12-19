@@ -68,7 +68,7 @@ on:
         default: "8"
         type: string
       dry_run:
-        description: "Build and index but do not sync to R2"
+        description: "Build and index but do not publish"
         required: false
         default: false
         type: boolean
@@ -126,14 +126,16 @@ jobs:
     name: Wave 1
     needs: measure-1
     if: ${{ needs.measure-1.outputs.verdict == 'continue' }}
+    # build-chain-fanout.yml's publish job writes GHCR-routed prefixes, and
+    # a called workflow gets no more permissions than its caller grants.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     uses: $/.github/workflows/build-chain-fanout.yml
     secrets:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
     with:
       shards: ${{ inputs.shards || '8' }}
       dry_run: ${{ inputs.dry_run || false }}
@@ -176,14 +178,16 @@ jobs:
     name: Wave 2
     needs: measure-2
     if: ${{ !cancelled() && needs.measure-2.outputs.verdict == 'continue' }}
+    # build-chain-fanout.yml's publish job writes GHCR-routed prefixes, and
+    # a called workflow gets no more permissions than its caller grants.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     uses: $/.github/workflows/build-chain-fanout.yml
     secrets:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
     with:
       shards: ${{ inputs.shards || '8' }}
       dry_run: ${{ inputs.dry_run || false }}
@@ -223,14 +227,16 @@ jobs:
     name: Wave 3
     needs: measure-3
     if: ${{ !cancelled() && needs.measure-3.outputs.verdict == 'continue' }}
+    # build-chain-fanout.yml's publish job writes GHCR-routed prefixes, and
+    # a called workflow gets no more permissions than its caller grants.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     uses: $/.github/workflows/build-chain-fanout.yml
     secrets:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
     with:
       shards: ${{ inputs.shards || '8' }}
       dry_run: ${{ inputs.dry_run || false }}
@@ -283,6 +289,7 @@ jobs:
         run: bash .github/scripts/converge-report.sh
       - uses: actions/upload-artifact@v7.0.2
         with:
+          retention-days: 7
           name: converge-report
           path: |
             converge-report.md
