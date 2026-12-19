@@ -15,6 +15,7 @@ import importlib.util
 import json
 import pathlib
 import sys
+import tarfile
 from typing import Any
 
 import yaml
@@ -330,7 +331,69 @@ def compare_two_dirs(
     """Compare artifacts from two independent build directories."""
     artifacts_a = digest_artifacts_dir(dir_a, skip_dirs=EVIDENCE_DIRS)
     artifacts_b = digest_artifacts_dir(dir_b, skip_dirs=EVIDENCE_DIRS)
-    return compare_artifact_maps(artifacts_a, artifacts_b, action_key=action_key)
+    verdict = compare_artifact_maps(artifacts_a, artifacts_b, action_key=action_key)
+    member_diffs = {}
+    for mismatch in verdict["mismatches"]:
+        diff = diff_tar_members(
+            _find_artifact(dir_a, mismatch["name"]),
+            _find_artifact(dir_b, mismatch["name"]),
+        )
+        if diff is not None:
+            member_diffs[mismatch["name"]] = diff
+    if member_diffs:
+        verdict["member_diffs"] = member_diffs
+    return verdict
+
+
+def _find_artifact(artifact_dir: pathlib.Path, name: str) -> pathlib.Path | None:
+    for path in sorted(artifact_dir.rglob("*")):
+        if path.is_file() and not path.is_symlink() and action_cache.safe_artifact_name(path.name) == name:
+            return path
+    return None
+
+
+def _tar_member_records(path: pathlib.Path) -> dict[str, dict[str, Any]] | None:
+    """Per-member size, mtime and content digest of a plain tar, or None."""
+    if path is None or not path.name.endswith(".tar"):
+        return None
+    records: dict[str, dict[str, Any]] = {}
+    try:
+        with tarfile.open(path, "r:") as tar:
+            for member in tar:
+                record: dict[str, Any] = {"size": member.size, "mtime": member.mtime}
+                if member.isfile():
+                    handle = tar.extractfile(member)
+                    record["digest"] = action_cache.digest_bytes(handle.read()) if handle else ""
+                records[member.name] = record
+    except (tarfile.TarError, OSError):
+        return None
+    return records
+
+
+def diff_tar_members(path_a: pathlib.Path | None, path_b: pathlib.Path | None) -> dict[str, Any] | None:
+    """Name which members of two differing tars differ, and in what.
+
+    A gpkg is a tar of ``metadata.tar.zst`` and ``image.tar.zst``: knowing
+    which of them differs says whether the wall-clock lives in the metadata
+    or in the payload's file mtimes, without a container runtime to unpack
+    both builds by hand (tunaos-packages#1186). Returns None when either
+    file is not a readable plain tar.
+    """
+    members_a = _tar_member_records(path_a)
+    members_b = _tar_member_records(path_b)
+    if members_a is None or members_b is None:
+        return None
+    differing = []
+    for name in sorted(members_a.keys() & members_b.keys()):
+        a, b = members_a[name], members_b[name]
+        if a != b:
+            fields = sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
+            differing.append({"member": name, "fields": fields, "a": a, "b": b})
+    return {
+        "differing": differing,
+        "only_in_a": sorted(members_a.keys() - members_b.keys()),
+        "only_in_b": sorted(members_b.keys() - members_a.keys()),
+    }
 
 
 def compute_policy_report(
