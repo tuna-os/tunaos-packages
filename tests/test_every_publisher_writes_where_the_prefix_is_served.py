@@ -7,12 +7,14 @@ to a bucket nobody reads. Worse, it could sync down a stale R2 copy and push it
 over the live one. The build-chain and Tideforge publishers follow the map in
 their own steps (see
 test_tideforge_publishers_follow_ghcr_routes.py). The fanout publisher goes
-through .github/scripts/repo-store.sh, which asks the same map.
+through .github/scripts/repo-store.sh, which asks the same map, and refuses a
+prefix the map does not name rather than falling back to R2.
 
 Falsification: point fanout-publish-one.sh's sync-up back at
 `rclone sync ... r2:` and test_no_publisher_syncs_r2_directly fails; make
 repo-store.sh ignore the route and test_a_routed_prefix_never_reaches_rclone
-fails.
+fails; give repo-store.sh an R2 fallback again and
+test_an_unrouted_prefix_fails_closed fails.
 """
 import importlib.util
 import json
@@ -74,7 +76,7 @@ def test_a_pulled_tree_drops_what_the_sync_down_excluded(tmp_path):
 
 
 def fake_bin(tmp_path):
-    """rclone and oras stubs that log their arguments."""
+    """rclone, oras and cosign stubs that log their arguments."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "calls"
@@ -88,15 +90,25 @@ def fake_bin(tmp_path):
 def store(tmp_path, *args):
     bin_dir, log = fake_bin(tmp_path)
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "R2_BUCKET": "bluefin"}
+    # R2_BUCKET is set on purpose: an R2 fallback must not come back just
+    # because the variable happens to be present.
     result = subprocess.run(["bash", str(STORE), *args], env=env, cwd=ROOT,
                             capture_output=True, text=True)
     return result, (log.read_text() if log.exists() else "")
 
 
-def test_an_unrouted_prefix_still_syncs_r2(tmp_path):
-    _, calls = store(tmp_path, "down", "pacman/arch", str(tmp_path / "repo"),
-                     "--exclude", "*.db*")
-    assert calls.strip() == f"rclone sync r2:bluefin/pacman/arch/ {tmp_path / 'repo'} --exclude *.db*"
+@pytest.mark.parametrize("args", [
+    ("down", "unrouted/never-x86_64", "{repo}", "--exclude", "*.db*"),
+    ("up", "{repo}", "unrouted/never-x86_64"),
+])
+def test_an_unrouted_prefix_fails_closed(tmp_path, args):
+    """No route means no publish: never R2, and never exit 3, which callers
+    read as "nothing published yet" and carry on from an empty tree."""
+    (tmp_path / "repo").mkdir()
+    result, calls = store(tmp_path, *(a.format(repo=tmp_path / "repo") for a in args))
+    assert calls == "", f"an unrouted prefix reached a tool: {calls!r}"
+    assert result.returncode not in (0, 3)
+    assert "unrouted/never-x86_64 is not in GHCR_ROUTES" in result.stderr
 
 
 def test_a_routed_prefix_never_reaches_rclone(tmp_path):
@@ -134,3 +146,37 @@ def test_the_root_files_are_checked_against_what_is_served_before_a_push():
     check = text.index("A file still served from R2 must match the commit")
     assert check < text.index("Push, sign and verify")
     assert "cmp -s" in text and "https://repo.tunaos.org/${name}" in text
+
+
+def test_only_a_named_served_copy_may_be_replaced(tmp_path):
+    import yaml
+    wf = yaml.safe_load((ROOT / ".github/workflows/publish-repo-root-files.yml").read_text())
+    step = next(s for s in wf["jobs"]["publish"]["steps"]
+                if s.get("name") == "A file still served from R2 must match the commit")
+    script = step["run"]
+    (tmp_path / "root").mkdir()
+    (tmp_path / "root/public.gpg").write_text("key")
+    (tmp_path / "root/install.sh").write_text("new")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts/ghcr_repo_mirror.py").write_text("print('')\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    curl = bin_dir / "curl"
+    # The stub site serves the committed key and an old install.sh.
+    curl.write_text('#!/bin/sh\nfor a; do\n'
+                    '  case "$prev" in --output) out=$a;; esac\n'
+                    '  case "$a" in https://*) url=$a;; esac\n'
+                    '  prev=$a\ndone\n'
+                    'case "$url" in *public.gpg) printf key;; *) printf old;; esac > "$out"\n')
+    curl.chmod(0o755)
+    import hashlib
+    old_sha = hashlib.sha256(b"old").hexdigest()
+
+    def run(replace):
+        env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "REPLACE": replace}
+        return subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env,
+                              capture_output=True, text=True)
+
+    assert run("").returncode == 1
+    assert run(f"install.sh={'0' * 64}").returncode == 1
+    assert run(f"install.sh={old_sha}").returncode == 0

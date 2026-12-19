@@ -196,5 +196,5 @@ def test_every_publish_path_carries_a_reverse_dep_gate():
     assert "check-index-regression.py --format pacman" in joined
     names = [step.get("name") or "" for step in publish_steps]
     gate_at = next(i for i, n in enumerate(names) if "breaks the served" in n)
-    sync_up = next(i for i, n in enumerate(names) if n == "Sync up")
-    assert gate_at < sync_up, "the gate must run before anything syncs up"
+    push = next(i for i, n in enumerate(names) if n == "Push the repository to GHCR")
+    assert gate_at < push, "the gate must run before anything is pushed"

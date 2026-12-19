@@ -1,4 +1,4 @@
-# Publish Tideforge-built el10 RPMs to the R2-backed repos (#439).
+# Publish Tideforge-built el10 RPMs to the repos at repo.tunaos.org (#439).
 #
 # The rpm half of publish-tideforge-debs.yml, and the missing convergence
 # step of the package factory: cells verify cross-cell deps against the
@@ -45,14 +45,11 @@ on:
 
 concurrency:
   # SHARED with publish-build-chain-rpms.yml, not a group of its own. Both
-  # publishers `rclone sync` into the same bucket, and sync makes the
-  # destination match the source -- two running at once can delete each
+  # publishers replace a served prefix with their local tree, so the
+  # destination matches the source -- two running at once can delete each
   # other's packages (#124 / INCIDENT-repo-wipe-gnome).
   group: publish-rpms
   cancel-in-progress: false
-
-env:
-  R2_BUCKET: bluefin
 
 permissions:
   contents: read
@@ -146,18 +143,19 @@ jobs:
       id-token: write
     runs-on: ubuntu-latest
     strategy:
-      # Serial: both arches talk to the same bucket and rclone config; one
-      # at a time keeps the failure story readable (deb publisher precedent).
+      # Serial: one writer at a time; it also keeps the failure story
+      # readable (deb publisher precedent).
       max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.publish_matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # docs/R2-GHCR-MIGRATION.md: once workers/wrangler.toml routes this
-      # prefix to a GHCR artifact, that artifact is the repository. Read it
-      # and write it there, never R2, so the publisher and repo.tunaos.org
-      # always agree on one origin. Unrouted prefixes keep the R2 path.
+      # docs/R2-GHCR-MIGRATION.md: workers/wrangler.toml routes every package
+      # prefix to a GHCR artifact, and that artifact is the repository. Read
+      # it and write it there, so the publisher and repo.tunaos.org always
+      # agree on one origin. A prefix with no route fails closed; the mirror
+      # routes independently of the source and fails closed the same way.
       - name: Find where this prefix is served
         id: where
         env:
@@ -166,107 +164,55 @@ jobs:
         run: |
           set -euo pipefail
           ghcr=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_SRC")
+          if [ -z "$ghcr" ]; then
+            echo "::error::${MATRIX_SRC} is not in GHCR_ROUTES; add a route in workers/wrangler.toml before publishing"
+            exit 1
+          fi
           echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
-          echo "src=${MATRIX_SRC}" >> "$GITHUB_ENV"
-          echo "${MATRIX_SRC}/ is served from ${ghcr:-R2}"
+          echo "${MATRIX_SRC}/ is served from ghcr.io/${ghcr}"
           ghcr_mirror=""
           if [ -n "$MATRIX_MIRROR" ]; then
             ghcr_mirror=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_MIRROR")
-            echo "${MATRIX_MIRROR}/ (mirror) is served from ${ghcr_mirror:-R2}"
+            if [ -z "$ghcr_mirror" ]; then
+              echo "::error::${MATRIX_MIRROR} is not in GHCR_ROUTES; add a route in workers/wrangler.toml before publishing"
+              exit 1
+            fi
+            echo "${MATRIX_MIRROR}/ (mirror) is served from ghcr.io/${ghcr_mirror}"
           fi
           echo "ghcr_mirror=${ghcr_mirror}" >> "$GITHUB_OUTPUT"
       - name: Install tooling
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q createrepo-c rpm gpg gpgconf
-          rclone_installer=$(mktemp) && curl -fsSL -o "$rclone_installer" https://rclone.org/install.sh && sudo bash "$rclone_installer" && rm -f "$rclone_installer"
       - name: Import GPG key
         id: import-gpg
         uses: crazy-max/ghaction-import-gpg@v7.0.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
-      - name: Configure rpmsign and rclone
+      - name: Configure rpmsign
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
         run: |
           set -euo pipefail
           bash scripts/configure-rpm-signing.sh "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}"
-          mkdir -p ~/.config/rclone
-          umask 077
-          cat > ~/.config/rclone/rclone.conf << EOF
-          [r2]
-          type = s3
-          provider = Cloudflare
-          access_key_id = ${R2_ACCESS_KEY_ID}
-          secret_access_key = ${R2_SECRET_ACCESS_KEY}
-          endpoint = ${R2_ENDPOINT}
-          EOF
       - uses: $/.github/actions/install-oras
-        if: steps.where.outputs.ghcr != '' || steps.where.outputs.ghcr_mirror != ''
       - uses: sigstore/cosign-installer@v4.1.4
-        if: steps.where.outputs.ghcr != '' || steps.where.outputs.ghcr_mirror != ''
-      - name: Sync down the existing repo
-        if: steps.where.outputs.ghcr == ''
-        run: |
-          set -euo pipefail
-          mkdir -p repo
-          src="${MATRIX_SRC}"
-          echo "src=$src" >> "$GITHUB_ENV"
-          # NOT `|| true`. The sync-up later in this job makes the bucket MATCH
-          # repo/, so any object that failed to come down here is DELETED from
-          # the bucket there. Swallowing a partial sync-down is precisely how
-          # repo/10/x86_64 lost ~160 served package names between 2026-08-20
-          # and 2026-08-25 (#519) -- gdk-pixbuf2, harfbuzz, gnome-desktop3 and
-          # malcontent among them. Those are dependencies, not leaves, so dnf
-          # then reported gtk4 and 17 others as BROKEN rather than missing, and
-          # tunaOS shipped a hummingbird:gnome image containing no GNOME at all
-          # (410 packages: wallpapers and docs). Same shape as #124 /
-          # INCIDENT-repo-wipe-gnome, one prefix at a time.
-          #
-          # publish-rpm-wave.sh's NEVER SHRINK guard cannot catch this: it
-          # counts RPMs in the local tree, and these files were never synced
-          # down to be counted.
-          #
-          # rclone exit 3 is "directory not found" -- the legitimate
-          # first-publish case for a new prefix. Every other non-zero status is
-          # a real failure and must stop the job BEFORE the destructive
-          # sync-up, not after.
-          set +e
-          rclone sync "r2:${R2_BUCKET}/${src}/" repo/ --exclude "repodata/**"
-          _sync_rc=$?
-          set -e
-          if ((_sync_rc == 3)); then
-            echo "::notice::no existing objects at ${src} — treating as first publish"
-          elif ((_sync_rc != 0)); then
-            echo "::error::sync-down of ${src} failed (rclone rc=${_sync_rc}); refusing to continue — the sync-up in this job would DELETE every object that failed to come down"
-            exit 1
-          fi
-          # The #124 / INCIDENT-repo-wipe-gnome lesson: rclone sync makes the
-          # destination match the source, so an accidentally-partial local
-          # tree would DELETE the served repo. A prefix known to hold hundreds
-          # of packages refuses to continue from a suspiciously small
-          # download; a prefix this workflow CREATES starts empty by design
-          # and carries min_rpms 0, because a minimum would make the first
-          # publish impossible. The planner decides which is which.
-          min_rpms="${MATRIX_MIN_RPMS}"
-          if [ "${min_rpms:-0}" -gt 0 ]; then
-            count=$(find repo -name '*.rpm' | wc -l)
-            if [ "$count" -lt "$min_rpms" ]; then
-              echo "ERROR: only $count RPMs synced down from ${src}; expected at least ${min_rpms}; refusing to risk a repo wipe" >&2
-              exit 1
-            fi
-          fi
-        env:
-          MATRIX_SRC: ${{ matrix.src }}
-          MATRIX_MIN_RPMS: ${{ matrix.min_rpms }}
       # Fail closed: a routed prefix with no artifact stops the job here,
       # before anything could publish a tree that lost its old packages.
+      # NOT `|| true`. The push later in this job makes the prefix MATCH
+      # repo/, so anything that failed to come down here is DELETED there.
+      # Swallowing a partial sync-down is precisely how repo/10/x86_64 lost
+      # ~160 served package names between 2026-08-20 and 2026-08-25 (#519)
+      # -- gdk-pixbuf2, harfbuzz, gnome-desktop3 and malcontent among them.
+      # Same shape as #124 / INCIDENT-repo-wipe-gnome, one prefix at a time.
+      #
+      # A prefix known to hold hundreds of packages also refuses to continue
+      # from a suspiciously small download; a prefix this workflow CREATES
+      # starts empty by design and carries min_rpms 0, because a minimum
+      # would make the first publish impossible. The planner decides which
+      # is which.
       - name: Pull the existing repo from GHCR
-        if: steps.where.outputs.ghcr != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GHCR_REF: ${{ steps.where.outputs.ghcr }}
@@ -276,9 +222,9 @@ jobs:
           echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
           python3 scripts/ghcr_repo_mirror.py pull --destination repo \
             --repository "${GHCR_REF%:*}" --tag "${GHCR_REF##*:}"
-          # Same as the R2 sync-down: the signing step writes repodata afresh.
+          # The signing step writes repodata afresh.
           rm -rf repo/repodata
-          # The same NEVER-SHRINK floor the R2 sync-down enforces.
+          # The NEVER-SHRINK floor.
           min_rpms="${MATRIX_MIN_RPMS}"
           if [ "${min_rpms:-0}" -gt 0 ]; then
             count=$(find repo -name '*.rpm' | wc -l)
@@ -304,13 +250,7 @@ jobs:
           set -euo pipefail
           bash scripts/publish-rpm-wave.sh \
             --staged staged --repo repo --subdir tideforge
-      - name: Sync up
-        if: steps.where.outputs.ghcr == ''
-        run: |
-          set -euo pipefail
-          rclone sync repo/ "r2:${R2_BUCKET}/${src}/"
       - name: Push the repo to GHCR
-        if: steps.where.outputs.ghcr != ''
         env:
           COSIGN_YES: "true"
           GITHUB_TOKEN: ${{ github.token }}
@@ -329,13 +269,6 @@ jobs:
       # el10 x86_64 additionally mirrors into the legacy COPR prefix that
       # buildroots actually read. Only that one row declares a mirror; the
       # mirror routes independently of the source prefix.
-      - name: Sync up the mirror
-        if: matrix.mirror != '' && steps.where.outputs.ghcr_mirror == ''
-        env:
-          MATRIX_MIRROR: ${{ matrix.mirror }}
-        run: |
-          set -euo pipefail
-          rclone sync repo/ "r2:${R2_BUCKET}/${MATRIX_MIRROR}/"
       - name: Push the mirror to GHCR
         if: steps.where.outputs.ghcr_mirror != ''
         env:

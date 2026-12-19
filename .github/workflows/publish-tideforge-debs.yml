@@ -1,8 +1,9 @@
-# Publish Tideforge-built debs to the R2-backed apt repos (tunaOS#964).
+# Publish Tideforge-built debs to the apt repos at repo.tunaos.org (tunaOS#964).
 #
 # The deb half of what build.yml does for el10 RPMs. Design agreed on the
-# issue: flat apt repositories per distro at r2:bluefin/tideforge/<distro>/,
-# served as https://repo.tunaos.org/tideforge/<distro>/, with Packages.gz,
+# issue: flat apt repositories per distro at tideforge/<distro>/ (stored in
+# GHCR where workers/wrangler.toml's GHCR_ROUTES names it), served as
+# https://repo.tunaos.org/tideforge/<distro>/, with Packages.gz,
 # an apt-ftparchive Release, and a GPG-clearsigned InRelease. grouper
 # consumes the ubuntu repo, stingray the ubuntu-rolling one, flounder-sid the
 # debian-sid one — with ZERO third-party repos, which the verify job asserts
@@ -41,16 +42,12 @@ on:
         default: ''
         required: false
 
-env:
-  R2_BUCKET: bluefin
-
 permissions:
   contents: read
 
 concurrency:
-  # SHARED with the other publishers: they all rclone sync into the same
-  # bucket (and a GHCR-routed prefix has one writer for the same reason),
-  # and sync makes the destination match the source, so two running at
+  # SHARED with the other publishers: each replaces a served prefix with its
+  # local tree, so the destination matches the source, and two running at
   # once can delete each other's packages (#124 / INCIDENT-repo-wipe-gnome).
   group: publish-rpms
   cancel-in-progress: false
@@ -165,8 +162,8 @@ jobs:
           name: publish-deb-${{ matrix.distro }}-${{ matrix.package }}-${{ matrix.arch }}
           path: .factory/${{ matrix.cell_id }}/artifacts/*.deb
           # A build that produced nothing must fail here rather than upload an
-          # empty artifact: the publish job downloads the pool and `rclone
-          # sync`s it, and sync makes the destination match the source (#124).
+          # empty artifact: the publish job downloads the pool and pushes
+          # it, and the push makes the destination match the source (#124).
           if-no-files-found: error
           retention-days: 1
       - name: Retain the verified build identity
@@ -190,12 +187,11 @@ jobs:
       id-token: write
     runs-on: ubuntu-latest
     strategy:
-      # Serial, not parallel: the iterations sync against the same bucket
-      # prefix family and rclone config; one at a time keeps the failure
-      # story readable.
+      # Serial, not parallel: the iterations publish into the same prefix
+      # family; one at a time keeps the failure story readable.
       max-parallel: 1
       # Only the distros this wave actually built. Hard-coding both meant a
-      # narrowed wave would rclone sync an EMPTY tree over the other one's
+      # narrowed wave would push an EMPTY tree over the other one's
       # live repository -- the #124 repo-wipe shape.
       matrix:
         distro: ${{ fromJSON(needs.plan.outputs.distros) }}
@@ -203,10 +199,10 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # docs/R2-GHCR-MIGRATION.md: once workers/wrangler.toml routes this
-      # prefix to a GHCR artifact, that artifact is the repository. Read it
-      # and write it there, never R2, so the publisher and repo.tunaos.org
-      # always agree on one origin. Unrouted prefixes keep the R2 path.
+      # docs/R2-GHCR-MIGRATION.md: workers/wrangler.toml routes every package
+      # prefix to a GHCR artifact, and that artifact is the repository. Read
+      # it and write it there, so the publisher and repo.tunaos.org always
+      # agree on one origin. A prefix with no route fails closed.
       - name: Find where this prefix is served
         id: where
         env:
@@ -214,71 +210,30 @@ jobs:
         run: |
           set -euo pipefail
           ghcr=$(python3 scripts/ghcr_repo_mirror.py route --prefix "tideforge/${MATRIX_DISTRO}")
+          if [ -z "$ghcr" ]; then
+            echo "::error::tideforge/${MATRIX_DISTRO} is not in GHCR_ROUTES; add a route in workers/wrangler.toml before publishing"
+            exit 1
+          fi
           echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
-          echo "tideforge/${MATRIX_DISTRO}/ is served from ${ghcr:-R2}"
+          echo "tideforge/${MATRIX_DISTRO}/ is served from ghcr.io/${ghcr}"
       - name: Install tooling
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q apt-utils gpg gpgconf
-          rclone_installer=$(mktemp) && curl -fsSL -o "$rclone_installer" https://rclone.org/install.sh && sudo bash "$rclone_installer" && rm -f "$rclone_installer"
       - name: Import GPG key
         id: import-gpg
         uses: crazy-max/ghaction-import-gpg@v7.0.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
-      - name: Configure rclone for R2
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-        run: |
-          mkdir -p ~/.config/rclone
-          umask 077
-          cat > ~/.config/rclone/rclone.conf << EOF
-          [r2]
-          type = s3
-          provider = Cloudflare
-          access_key_id = ${R2_ACCESS_KEY_ID}
-          secret_access_key = ${R2_SECRET_ACCESS_KEY}
-          endpoint = ${R2_ENDPOINT}
-          EOF
       - uses: $/.github/actions/install-oras
-        if: steps.where.outputs.ghcr != ''
       - uses: sigstore/cosign-installer@v4.1.4
-        if: steps.where.outputs.ghcr != ''
-      - name: Sync down the existing repo
-        if: steps.where.outputs.ghcr == ''
-        run: |
-          set -euo pipefail
-          mkdir -p repo
-          # NOT `|| true`. The sync-up later in this job makes the bucket MATCH
-          # repo/, so any object that failed to come down here is DELETED from
-          # the bucket there. Swallowing a partial sync-down is precisely how
-          # repo/10/x86_64 lost ~160 served package names between 2026-08-20
-          # and 2026-08-25 (#519), which shipped a hummingbird:gnome image
-          # containing no GNOME. Same shape as #124 / INCIDENT-repo-wipe-gnome.
-          #
-          # rclone exit 3 is "directory not found" -- the legitimate
-          # first-publish case for a new prefix. Every other non-zero status is
-          # a real failure and must stop the job BEFORE the destructive
-          # sync-up, not after.
-          set +e
-          rclone sync "r2:${R2_BUCKET}/tideforge/${MATRIX_DISTRO}/" repo/
-          _sync_rc=$?
-          set -e
-          if ((_sync_rc == 3)); then
-            echo "::notice::no existing objects at tideforge/${MATRIX_DISTRO} — treating as first publish"
-          elif ((_sync_rc != 0)); then
-            echo "::error::sync-down of tideforge/${MATRIX_DISTRO} failed (rclone rc=${_sync_rc}); refusing to continue — the sync-up in this job would DELETE every object that failed to come down"
-            exit 1
-          fi
-        env:
-          MATRIX_DISTRO: ${{ matrix.distro }}
       # Fail closed: a routed prefix with no artifact stops the job here,
       # before anything could publish a tree that lost its old packages.
+      # NOT `|| true` (#519): the push later in this job makes the prefix
+      # MATCH repo/, so anything that failed to come down here would be
+      # DELETED there. Same shape as #124 / INCIDENT-repo-wipe-gnome.
       - name: Pull the existing repo from GHCR
-        if: steps.where.outputs.ghcr != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GHCR_REF: ${{ steps.where.outputs.ghcr }}
@@ -298,12 +253,12 @@ jobs:
           set -euo pipefail
           cd repo
           count=$(find pool -name '*.deb' | wc -l)
-          # The #124 lesson: never sync an empty tree over a published repo.
+          # The #124 lesson: never push an empty tree over a published repo.
           if [ "$count" -eq 0 ]; then
             echo "ERROR: no debs staged; refusing to publish an empty repo" >&2
             exit 1
           fi
-          # NEVER BREAK RDEPS, the deb leg: the synced-down Packages IS the
+          # NEVER BREAK RDEPS, the deb leg: the pulled-down Packages IS the
           # served dependency state. Keep it, regenerate, and refuse the
           # publish if anything the old index resolved no longer resolves
           # (scripts/check-index-regression.py; differential, so deps
@@ -327,15 +282,7 @@ jobs:
           gpg --batch --yes --export "${STEPS_IMPORT_GPG_OUTPUTS_KEYID}" > tideforge.gpg
         env:
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
-      - name: Sync up
-        if: steps.where.outputs.ghcr == ''
-        run: |
-          set -euo pipefail
-          rclone sync repo/ "r2:${R2_BUCKET}/tideforge/${MATRIX_DISTRO}/"
-        env:
-          MATRIX_DISTRO: ${{ matrix.distro }}
       - name: Push the repo to GHCR
-        if: steps.where.outputs.ghcr != ''
         env:
           COSIGN_YES: "true"
           GITHUB_TOKEN: ${{ github.token }}

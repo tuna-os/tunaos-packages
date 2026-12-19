@@ -24,7 +24,6 @@ on:
         default: ''
 
 env:
-  R2_BUCKET: bluefin
   LOCAL_REPO: ${{ github.workspace }}/local-repo
   MOCK_RUNNER_IMAGE: ghcr.io/tuna-os/mock-runner:centos-stream-10
 
@@ -51,7 +50,6 @@ jobs:
           sudo apt-get install -y -q \
             podman createrepo-c rpm python3-yaml \
             gpg gpgconf
-          rclone_installer=$(mktemp) && curl -fsSL -o "$rclone_installer" https://rclone.org/install.sh && sudo bash "$rclone_installer" && rm -f "$rclone_installer"
 
       - name: Cache CentOS Stream 10 container image
         id: cache-cs10
@@ -86,31 +84,15 @@ jobs:
         env:
           STEPS_IMPORT_GPG_OUTPUTS_KEYID: ${{ steps.import-gpg.outputs.keyid }}
 
-      - name: Configure rclone for R2
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          mkdir -p ~/.config/rclone
-          umask 077
-          cat > ~/.config/rclone/rclone.conf << EOF
-          [r2]
-          type = s3
-          provider = Cloudflare
-          access_key_id = ${R2_ACCESS_KEY_ID}
-          secret_access_key = ${R2_SECRET_ACCESS_KEY}
-          endpoint = https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com
-          EOF
-
       - name: Pull mock runner image
         env:
           MOCK_IMAGE: ${{ github.event.inputs.image || env.MOCK_RUNNER_IMAGE }}
         run: |
           podman pull "${MOCK_IMAGE}"
 
-      # A prefix routed in workers/wrangler.toml lives in GHCR; repo-store.sh
-      # reads and writes it with oras and signs it with cosign.
+      # Every package prefix is routed in workers/wrangler.toml and lives in
+      # GHCR; repo-store.sh reads and writes it with oras and signs it with
+      # cosign.
       - uses: $/.github/actions/install-oras
       - uses: sigstore/cosign-installer@v4.1.4
 
@@ -118,8 +100,8 @@ jobs:
         run: |
           mkdir -p "${LOCAL_REPO}"
           echo "Downloading the published repo (10-stream-x86_64)..."
-          # No `|| true`: the upload below is `rclone sync`, which deletes
-          # every published object missing from LOCAL_REPO. A failed seed
+          # No `|| true`: the upload below replaces the published prefix
+          # with exactly LOCAL_REPO, deleting every object missing from it. A failed seed
           # must stop the job, not publish a partial tree. See #627.
           rc=0
           bash .github/scripts/repo-store.sh down repo/10-stream-x86_64 "${LOCAL_REPO}/" \
@@ -162,7 +144,7 @@ jobs:
           find "${LOCAL_REPO}" -name "*.rpm" -newer "${LOCAL_REPO}/repodata/repomd.xml" \
             -exec rpmsign --addsign {} \;
           createrepo_c --update "${LOCAL_REPO}"
-          # The upload is `rclone sync`: without a fresh repomd.xml.asc it
+          # The upload replaces the prefix: without a fresh repomd.xml.asc it
           # deletes the served one and repo_gpgcheck=1 clients fail (#509).
           bash scripts/sign-repomd.sh "${LOCAL_REPO}"
 
@@ -171,7 +153,7 @@ jobs:
           RPM_COUNT=$(find "${LOCAL_REPO}" -name "*.rpm" ! -name "*.src.rpm" | wc -l)
           echo "RPMs in ${LOCAL_REPO}: ${RPM_COUNT}"
           if [ "${RPM_COUNT}" -eq 0 ] || [ ! -f "${LOCAL_REPO}/repodata/repomd.xml" ]; then
-            echo "::error::${LOCAL_REPO} has no RPMs or no repodata — refusing to sync. rclone sync makes the destination match its source EXACTLY, so this would DELETE the published repo rather than fail to update it. See INCIDENT-repo-wipe-gnome.md."
+            echo "::error::${LOCAL_REPO} has no RPMs or no repodata — refusing to publish. repo-store.sh up makes the published prefix match its source EXACTLY, so this would DELETE the published repo rather than fail to update it. See INCIDENT-repo-wipe-gnome.md."
             exit 1
           fi
 

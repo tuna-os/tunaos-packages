@@ -2,14 +2,15 @@
 # overlay that carries their ebuilds (ADR 0002).
 #
 # The gpkg leg of what publish-tideforge-{rpms,debs,arch}.yml do for their
-# formats. Two things land in R2:
+# formats. Two prefixes are published, each stored in GHCR where
+# workers/wrangler.toml's GHCR_ROUTES names it:
 #
-#   r2:bluefin/gentoo/binpkgs/<arch>/   Packages + <category>/<name>/*.gpkg.tar,
-#                                       served as https://repo.tunaos.org/gentoo/binpkgs/<arch>/
-#                                       (binrepos.conf sync-uri)
-#   r2:bluefin/gentoo/overlay/          tunaos-overlay.zip, every recipe that
-#                                       targets gentoo as an ebuild + Manifest
-#                                       (repos.conf sync-type = zipfile)
+#   gentoo/binpkgs/<arch>/   Packages + <category>/<name>/*.gpkg.tar,
+#                            served as https://repo.tunaos.org/gentoo/binpkgs/<arch>/
+#                            (binrepos.conf sync-uri)
+#   gentoo/overlay/          tunaos-overlay.zip, every recipe that
+#                            targets gentoo as an ebuild + Manifest
+#                            (repos.conf sync-type = zipfile)
 #
 # Dispatch-only. Publishing is a deliberate act, not a side effect of a merge;
 # the gate cells prove PRs, this workflow ships what main has.
@@ -27,15 +28,12 @@ on:
         default: ''
         required: false
 
-env:
-  R2_BUCKET: bluefin
-
 permissions:
   contents: read
 
 concurrency:
-  # SHARED with the other publishers: they all rclone sync into the same
-  # bucket, and sync makes the destination match the source, so two running at
+  # SHARED with the other publishers: each replaces a served prefix with its
+  # local tree, so the destination matches the source, and two running at
   # once can delete each other's packages (#124 / INCIDENT-repo-wipe-gnome).
   group: publish-rpms
   cancel-in-progress: false
@@ -135,17 +133,18 @@ jobs:
       id-token: write
     runs-on: ubuntu-latest
     strategy:
-      # Serial: the arches talk to the same bucket and rclone config.
+      # Serial: one writer at a time, like every other publisher.
       max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.publish_matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # docs/R2-GHCR-MIGRATION.md: once workers/wrangler.toml routes this
-      # prefix to a GHCR artifact, that artifact is the repository. Read it
-      # and write it there, never R2, so the publisher and repo.tunaos.org
-      # always agree on one origin. Unrouted prefixes keep the R2 path.
+      # docs/R2-GHCR-MIGRATION.md: workers/wrangler.toml routes every package
+      # prefix to a GHCR artifact, and that artifact is the repository. Read
+      # it and write it there, so the publisher and repo.tunaos.org always
+      # agree on one origin. A prefix with no route fails closed; the overlay
+      # routes independently of the binhost and fails closed the same way.
       - name: Find where this prefix is served
         id: where
         env:
@@ -154,72 +153,34 @@ jobs:
         run: |
           set -euo pipefail
           ghcr=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$MATRIX_SRC")
-          echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
-          echo "${MATRIX_SRC}/ is served from ${ghcr:-R2}"
           ghcr_overlay=$(python3 scripts/ghcr_repo_mirror.py route --prefix "$OVERLAY_SRC")
+          for pair in "${MATRIX_SRC}=${ghcr}" "${OVERLAY_SRC}=${ghcr_overlay}"; do
+            if [ -z "${pair#*=}" ]; then
+              echo "::error::${pair%%=*} is not in GHCR_ROUTES; add a route in workers/wrangler.toml before publishing"
+              exit 1
+            fi
+          done
+          echo "ghcr=${ghcr}" >> "$GITHUB_OUTPUT"
+          echo "${MATRIX_SRC}/ is served from ghcr.io/${ghcr}"
           echo "ghcr_overlay=${ghcr_overlay}" >> "$GITHUB_OUTPUT"
-          echo "${OVERLAY_SRC}/ (overlay) is served from ${ghcr_overlay:-R2}"
+          echo "${OVERLAY_SRC}/ (overlay) is served from ghcr.io/${ghcr_overlay}"
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
       - run: pip install pyyaml==6.0.3
-      - name: Install tooling
-        # Only rclone on the host; gpkg-sign and emaint run in the stage3.
-        run: rclone_installer=$(mktemp) && curl -fsSL -o "$rclone_installer" https://rclone.org/install.sh && sudo bash "$rclone_installer" && rm -f "$rclone_installer"
       - name: Pull the Gentoo image, retrying transient registry failures
         run: scripts/pull-container-image.sh "${NEEDS_PLAN_OUTPUTS_IMAGE}"
         env:
           NEEDS_PLAN_OUTPUTS_IMAGE: ${{ needs.plan.outputs.image }}
-      - name: Configure rclone for R2
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.config/rclone
-          umask 077
-          cat > ~/.config/rclone/rclone.conf << EOF
-          [r2]
-          type = s3
-          provider = Cloudflare
-          access_key_id = ${R2_ACCESS_KEY_ID}
-          secret_access_key = ${R2_SECRET_ACCESS_KEY}
-          endpoint = ${R2_ENDPOINT}
-          EOF
+      # gpkg-sign and emaint run in the stage3; the host needs only oras and
+      # cosign to pull and push the GHCR artifacts.
       - uses: $/.github/actions/install-oras
-        if: steps.where.outputs.ghcr != '' || steps.where.outputs.ghcr_overlay != ''
       - uses: sigstore/cosign-installer@v4.1.4
-        if: steps.where.outputs.ghcr != '' || steps.where.outputs.ghcr_overlay != ''
-      - name: Sync down the existing binhost
-        if: steps.where.outputs.ghcr == ''
-        run: |
-          set -euo pipefail
-          mkdir -p repo
-          # NOT `|| true`: the sync-up below makes the bucket MATCH repo/, so
-          # an object that failed to come down would be DELETED there (#519,
-          # #124). rclone exit 3 is "directory not found", the legitimate
-          # first-publish case; anything else stops the job before the sync-up.
-          set +e
-          rclone sync "r2:${R2_BUCKET}/${MATRIX_SRC}/" repo/
-          _sync_rc=$?
-          set -e
-          if ((_sync_rc == 3)); then
-            echo "::notice::no existing objects at ${MATRIX_SRC} — treating as first publish"
-          elif ((_sync_rc != 0)); then
-            echo "::error::sync-down of ${MATRIX_SRC} failed (rclone rc=${_sync_rc}); refusing to continue — the sync-up in this job would DELETE every object that failed to come down"
-            exit 1
-          fi
-          # The SERVED index, kept as the before-state for the regression
-          # gate below; the wave regenerates repo/Packages in place.
-          mkdir -p old
-          if [ -f repo/Packages ]; then cp repo/Packages old/Packages; fi
-        env:
-          MATRIX_SRC: ${{ matrix.src }}
       # Fail closed: a routed prefix with no artifact stops the job here,
       # before anything could publish a tree that lost its old packages.
+      # NOT `|| true` (#519, #124): the push below makes the prefix MATCH
+      # repo/, so anything that failed to come down would be DELETED there.
       - name: Pull the existing binhost from GHCR
-        if: steps.where.outputs.ghcr != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GHCR_REF: ${{ steps.where.outputs.ghcr }}
@@ -229,7 +190,7 @@ jobs:
           python3 scripts/ghcr_repo_mirror.py pull --destination repo \
             --repository "${GHCR_REF%:*}" --tag "${GHCR_REF##*:}"
           # The SERVED index, kept as the before-state for the regression
-          # gate below, exactly as the R2 sync-down keeps it.
+          # gate below; the wave regenerates repo/Packages in place.
           mkdir -p old
           if [ -f repo/Packages ]; then cp repo/Packages old/Packages; fi
           echo "pulled $(find repo -name '*.gpkg.tar' | wc -l) package(s) from ghcr.io/${GHCR_REF}"
@@ -290,15 +251,7 @@ jobs:
           set -euo pipefail
           python3 scripts/check-index-regression.py --format gpkg \
             --old old/Packages --new repo/Packages
-      - name: Sync up
-        if: steps.where.outputs.ghcr == ''
-        run: |
-          set -euo pipefail
-          rclone sync repo/ "r2:${R2_BUCKET}/${MATRIX_SRC}/"
-        env:
-          MATRIX_SRC: ${{ matrix.src }}
       - name: Push the binhost to GHCR
-        if: steps.where.outputs.ghcr != ''
         env:
           COSIGN_YES: "true"
           GITHUB_TOKEN: ${{ github.token }}
@@ -315,15 +268,7 @@ jobs:
             --repository "$repository" --digest "$digest"
           echo "### repo.tunaos.org origin updated: ghcr.io/${repository}@${digest}" >> "$GITHUB_STEP_SUMMARY"
       # The overlay routes independently of the binhost prefix.
-      - name: Sync up the overlay
-        if: steps.where.outputs.ghcr_overlay == ''
-        run: |
-          set -euo pipefail
-          rclone sync overlay-out/ "r2:${R2_BUCKET}/${NEEDS_PLAN_OUTPUTS_OVERLAY_SRC}/"
-        env:
-          NEEDS_PLAN_OUTPUTS_OVERLAY_SRC: ${{ needs.plan.outputs.overlay_src }}
       - name: Push the overlay to GHCR
-        if: steps.where.outputs.ghcr_overlay != ''
         env:
           COSIGN_YES: "true"
           GITHUB_TOKEN: ${{ github.token }}

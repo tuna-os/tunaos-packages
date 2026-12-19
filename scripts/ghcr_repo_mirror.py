@@ -12,7 +12,7 @@ manifest allows.
   pull    download <repository>:<tag> into an empty folder and verify it,
           then drop the files an --exclude pattern names
   route   print the <repository>:<tag> that GHCR_ROUTES gives a prefix, or
-          nothing when that prefix is still served from R2
+          nothing when the site does not serve that prefix
   served  download every file of <repository>:<tag> from <base-url>/<prefix>
           and check its SHA-256, so a routed prefix is proven end to end
 """
@@ -167,7 +167,7 @@ WRANGLER = Path(__file__).resolve().parents[1] / "workers" / "wrangler.toml"
 
 
 def route(prefix: str, wrangler: Path = WRANGLER) -> str:
-    """The GHCR artifact for this prefix in production, or "" for R2."""
+    """The GHCR artifact for this prefix in production, or "" when unrouted."""
     routes = json.loads(tomllib.loads(wrangler.read_text())["vars"]["GHCR_ROUTES"])
     key = prefix.strip("/")
     # A file name at the bucket root (public.gpg) is its own key, as in
@@ -180,8 +180,8 @@ def route(prefix: str, wrangler: Path = WRANGLER) -> str:
         return routes[key]
     # A route on a parent folder serves this prefix from an artifact that a
     # publisher of this prefix alone cannot write, and a route on a child
-    # folder serves part of what it would sync to R2. Either way its writes
-    # would never reach the site, so stop instead of answering "R2".
+    # folder serves part of what it would publish. Either way its writes
+    # would never reach the site, so stop instead of answering "unrouted".
     for other in routes:
         if other.endswith("/") and (key.startswith(other) or other.startswith(key)):
             raise SystemExit(f"{key} overlaps the GHCR route {other}: route the "
