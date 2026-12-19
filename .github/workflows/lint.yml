@@ -61,6 +61,8 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
 
       - name: Read pinned consumer test source
         id: consumer-source
@@ -105,7 +107,7 @@ jobs:
         run: |
           echo "=== Python Tests ==="
           FAILED=0
-          python3 -m pytest tests/ -v --tb=short || FAILED=1
+          python3 -m pytest tests/ -n auto -v --tb=short || FAILED=1
           exit $FAILED
 
       - name: Restore raw Alma CPU inputs

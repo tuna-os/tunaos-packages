@@ -25,7 +25,6 @@ New tests must stay xdist-safe: use `tmp_path` / `monkeypatch` rather than
 fixed paths, fixed ports, the repo working tree or global state, and do not
 depend on test order.
 
-CI is not switched over yet (agents may not edit `.github/workflows/`). A
-human should change the 'Run pytest' step in `.github/workflows/lint.yml` to
-`python3 -m pytest tests/ -n auto -v --tb=short`, and add `cache: pip` with
-`cache-dependency-path: requirements-ci.txt` to its `setup-python` step.
+CI runs the suite with `-n auto` (the 'Run pytest' step in
+`.github/workflows/lint.yml`) and caches pip downloads via `cache: pip` keyed on
+`requirements-ci.txt` in the `setup-python` step.
