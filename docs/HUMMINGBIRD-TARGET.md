@@ -545,3 +545,14 @@ indexes. They exclude indexes that serve only specific desktops.
 Regenerate the runtime closure with the command above. After the RPM release,
 rebuild both images. Check each image's `.packages` artifact for both firmware
 packages. Virtio audio does not exercise laptop firmware.
+
+## aarch64 base prerequisite: xfsprogs (#1252)
+
+`hummingbird:base` hard-requires `xfsprogs` (`bootc install to-disk` execs
+`mkfs.xfs` from inside the image). x86_64 Hummingbird ships it, so the
+x86_64-measured gap never lists it, while the aarch64 index (2026-12-12
+measurement) carries none. It is therefore declared as `bootstrap-05` in
+`manifests/hummingbird-desktops.yaml` and built from Rawhide dist-git on
+every leg; the aarch64 publish gains it, which is the signal tunaOS watches.
+`malcontent` is covered by `layer-08`. Remaining for #1252: an
+aarch64-measured gap for the desktop closure, one desktop at a time.

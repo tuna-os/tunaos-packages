@@ -199,3 +199,15 @@ def test_committed_aarch64_baseline_excludes_x86_64_consumed_indexes() -> None:
         entry.get("id") == "utah-packages"
         for entry in baseline["arches"]["x86_64"]["consumed_indexes"]
     )
+
+
+def test_xfsprogs_is_built_for_the_aarch64_base_image() -> None:
+    """hummingbird:base hard-requires xfsprogs (bootc install execs mkfs.xfs) and
+    the aarch64 index ships none. x86_64 already has it, so the x86_64-measured
+    gap drops it; it must be a declared bootstrap build instead (#1252)."""
+    catalog = yaml.safe_load((ROOT / "manifests" / "hummingbird-desktops.yaml").read_text())
+    declared = [p["distgit"] for t in catalog["bootstrap"] for p in t["packages"] if "distgit" in p]
+    assert "xfsprogs" in declared
+    order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text())
+    built = [p.get("distgit") for t in order["tiers"] if t["name"].startswith("bootstrap") for p in t["packages"]]
+    assert "xfsprogs" in built
