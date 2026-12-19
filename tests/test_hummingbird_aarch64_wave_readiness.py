@@ -211,3 +211,20 @@ def test_xfsprogs_is_built_for_the_aarch64_base_image() -> None:
     order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text())
     built = [p.get("distgit") for t in order["tiers"] if t["name"].startswith("bootstrap") for p in t["packages"]]
     assert "xfsprogs" in built
+
+
+def test_malcontent_is_a_declared_bootstrap_tier_built_once() -> None:
+    """hummingbird:base and flatpak need libmalcontent-0.so.0 on aarch64. It is
+    declared as its own bootstrap tier so a tiers-limited leg can publish it with
+    xfsprogs without queueing the rest of layer-08 (#1252)."""
+    catalog = yaml.safe_load((ROOT / "manifests" / "hummingbird-desktops.yaml").read_text())
+    declared = [p["path"] for t in catalog["bootstrap"] for p in t["packages"] if "path" in p]
+    assert "src/deps/malcontent" in declared
+    order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text())
+    tiers = [
+        t["name"]
+        for t in order["tiers"]
+        for p in t["packages"]
+        if p.get("path") == "src/deps/malcontent"
+    ]
+    assert tiers == ["bootstrap-06"]
