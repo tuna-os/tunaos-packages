@@ -237,3 +237,66 @@ def test_the_served_list_is_per_cell(publisher):
         "both arches share a runner-local /tmp in the matrix; one filename "
         "would let x86_64's list decide what aarch64 skips"
     )
+
+
+def test_fanout_plan_installs_pyyaml(fanout):
+    """plan-chain-shards.py -> parse-build-order.py imports yaml."""
+    steps = fanout["jobs"]["plan"]["steps"]
+    run_text = "\n".join(str(s.get("run", "")) for s in steps)
+    assert "pyyaml" in run_text.lower(), (
+        "plan invokes parse-build-order.py without installing PyYAML"
+    )
+
+
+def test_verify_downloads_staged_waves_and_passes_required_flags(fanout):
+    """verify-published-wave.py requires --served-url and --staged."""
+    steps = fanout["jobs"]["verify"]["steps"]
+    downloads = {
+        str((s.get("with") or {}).get("name", ""))
+        for s in steps
+        if "download-artifact" in str(s.get("uses", ""))
+    }
+    assert "fanout-repo-hummingbird-x86_64" in downloads
+    assert "fanout-repo-hummingbird-aarch64" in downloads
+
+    verify_step = next(
+        s for s in steps if "verify-published-wave.py" in str(s.get("run", ""))
+    )
+    run_text = verify_step["run"]
+    assert "--served-url" in run_text and "--staged" in run_text, (
+        "verify-published-wave.py rejects a bare positional URL with exit 2"
+    )
+
+
+def test_fanout_publish_one_skips_empty_arch_without_blocking_sibling(tmp_path):
+    """One converged/empty arch must not abort the publish job before the other arch runs."""
+    import os
+
+    staged = tmp_path / "staged-x86_64"
+    staged.mkdir()
+    (staged / "foo-1.0-1.bfin1.src.rpm").write_text("srpm")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    # Stub curl/oras/cosign to fail if reached: an empty binary stage must exit 0
+    # before pulling or pushing.
+    for tool in ("oras", "cosign"):
+        stub = bin_dir / tool
+        stub.write_text("#!/bin/sh\nexit 99\n")
+        stub.chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "REPO_PREFIX": "hummingbird/20251124-x86_64",
+        "STAGED": str(staged),
+        "TARGET": "hummingbird",
+        "DRY_RUN": "true",
+    }
+    proc = subprocess.run(
+        ["bash", str(ROOT / ".github" / "scripts" / "fanout-publish-one.sh")],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "skipping publish" in proc.stdout
