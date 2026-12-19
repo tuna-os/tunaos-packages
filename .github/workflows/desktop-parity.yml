@@ -60,7 +60,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.15"
-      - run: pip install --disable-pip-version-check --quiet PyYAML
+      - run: pip install --disable-pip-version-check --quiet pyyaml==6.0.3
       - name: Validate desktop parity contract structure
         run: python3 scripts/check-desktop-parity.py --check-structure
 
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.15"
-      - run: pip install --disable-pip-version-check --quiet PyYAML
+      - run: pip install --disable-pip-version-check --quiet pyyaml==6.0.3
       - name: Run desktop parity gate
         env:
           INPUT_VARIANT: ${{ inputs.variant }}
