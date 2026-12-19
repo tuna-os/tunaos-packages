@@ -1,4 +1,4 @@
-#!/usr/bin/env python3 -I
+#!/usr/bin/env -S python3 -I
 """Report-only before/after measurement of a CI job (default: Python Tests).
 
 Reads workflow runs and jobs from the GitHub API (GITHUB_TOKEN), splits them
@@ -164,14 +164,20 @@ def paged(url, key, token):
 
 
 def collect(repo, workflow, job_name, cutover, days, token):
-    lo = windows(cutover, days)["before"][0]
-    hi = windows(cutover, days)["after"][1]
-    created = f"{fmt_ts(lo)}..{fmt_ts(hi)}"
-    runs = paged(
-        f"{API}/repos/{repo}/actions/workflows/{workflow}/runs?created={created}",
-        "workflow_runs",
-        token,
-    )
+    win = windows(cutover, days)
+    runs = []
+    for name in ("before", "after"):
+        lo, hi = win[name]
+        created = f"{fmt_ts(lo)}..{fmt_ts(hi)}"
+        runs.extend(
+            paged(
+                f"{API}/repos/{repo}/actions/workflows/{workflow}/runs?created={created}",
+                "workflow_runs",
+                token,
+            )
+        )
+    seen = set()
+    runs = [r for r in runs if not (r["id"] in seen or seen.add(r["id"]))]
     split = split_runs(runs, cutover, days)
     jobs_by_run = {}
     for run in split["before"] + split["after"]:
