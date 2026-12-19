@@ -97,12 +97,40 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - uses: $/.github/actions/install-oras
+        if: ${{ inputs.distribution != 'r2' }}
+      - name: Report the live seed digest of each selected cell
+        if: ${{ inputs.distribution != 'r2' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CELLS: ${{ inputs.cells }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -uo pipefail
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin || true
+          owner="${OWNER,,}"
+          for cell in $(echo "$CELLS" | tr ',' ' '); do
+            if out=$(oras manifest fetch --descriptor "ghcr.io/$owner/tunaos-packages:$cell" 2>/dev/null) \
+               && digest=$(echo "$out" | jq -er .digest); then
+              line="$cell live seed digest: $digest"
+              echo "::notice::$line"
+              echo "$line" >> "$GITHUB_STEP_SUMMARY"
+            else
+              line="$cell has no tag; use distribution=oras-bootstrap"
+              echo "::notice::$line"
+              echo "$line" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
       - name: Resolve the requested cells
         id: plan
         env:
@@ -731,6 +759,7 @@ jobs:
           IMAGE: ghcr.io/${{ github.repository_owner }}/tunaos-packages
           TAG: ${{ matrix.id }}
           R2_PATH: ${{ matrix.r2_path }}
+          REPO_ARCH: ${{ matrix.architecture }}
         run: |
           set -euo pipefail
           image=$(echo "${IMAGE}" | tr '[:upper:]' '[:lower:]')

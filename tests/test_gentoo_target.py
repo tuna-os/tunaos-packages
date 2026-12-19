@@ -570,3 +570,33 @@ def test_files_check_expands_wildcard_paths(tmp_path):
     assert _files_check(tmp_path, "usr/share/icons/hicolor/*/apps/none.svg").returncode != 0
     assert _files_check(tmp_path, "usr/share/icons/hicolor/scalable/apps/app.svg").returncode == 0
     assert _files_check(tmp_path, "usr/missing").returncode != 0
+
+
+def test_gentoo_maps_remaining_cosmic_capabilities():
+    # #1253: capabilities needed by cosmic-comp, cosmic-applets,
+    # cosmic-settings-daemon, cosmic-greeter, and cosmic-initial-setup.
+    catalog = yaml.safe_load((ROOT / "manifests/package-factory.yaml").read_text(encoding="utf-8"))["dependency_catalog"]
+    assert catalog["cmake"]["gentoo"] == ["dev-build/cmake"]
+    assert catalog["pipewire-dev"]["gentoo"] == ["media-video/pipewire"]
+    assert catalog["pixman-dev"]["gentoo"] == ["x11-libs/pixman"]
+    assert catalog["libdisplay-info-dev"]["gentoo"] == ["media-libs/libdisplay-info"]
+    assert catalog["dbus-dev"]["gentoo"] == ["sys-apps/dbus"]
+    assert catalog["pam-dev"]["gentoo"] == ["sys-libs/pam"]
+
+
+def test_cosmic_files_renders_as_a_gentoo_cargo_leaf():
+    # #1253: file manager leaf of the COSMIC stack, built from vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-files/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-files/cosmic-files-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/glib:2" in ebuild
+    assert "virtual/pkgconfig" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-files" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    assert "cosmic-icon-theme" not in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
