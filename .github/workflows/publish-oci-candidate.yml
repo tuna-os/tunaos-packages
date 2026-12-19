@@ -8,12 +8,14 @@ on:
         required: true
         type: string
       seed_digest:
-        description: "Current signed family image digest (sha256:..., not a tag)"
-        required: true
+        description: "sha256:... digest to pin, or 'current' to resolve the live family tag's digest under the publish lock (never a bare tag)"
+        required: false
+        default: current
         type: string
       wave_run_id:
-        description: "Completed main build-chain publisher run with this cell's RPM artifact"
-        required: true
+        description: "Completed main build-chain publisher run with this cell's RPM artifact; empty resolves the newest such run"
+        required: false
+        default: ""
         type: string
 
 # Same lock as the live publishers: verify the current family tag while no
@@ -51,10 +53,30 @@ jobs:
         id: plan
         run: |
           set -euo pipefail
+          [[ "$CELL" =~ ^[a-z0-9][a-z0-9_-]{0,95}$ ]]
+          if [ -z "$WAVE_RUN_ID" ]; then
+            # Newest completed main workflow_dispatch publisher run that still
+            # has an unexpired RPM artifact for this cell. Fail if none.
+            while read -r id; do
+              n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/artifacts?name=publish-rpm-${CELL}" \
+                --jq '[.artifacts[] | select(.expired == false)] | length')
+              if [ "$n" -gt 0 ]; then WAVE_RUN_ID=$id; break; fi
+            done < <(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-build-chain-rpms.yml/runs?branch=main&event=workflow_dispatch&status=completed&per_page=50" \
+              --jq '.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure") | .id')
+            test -n "$WAVE_RUN_ID"
+          fi
           [[ "$WAVE_RUN_ID" =~ ^[0-9]+$ ]]
+          echo "wave_run_id=$WAVE_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "WAVE_RUN_ID=$WAVE_RUN_ID" >> "$GITHUB_ENV"
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${WAVE_RUN_ID}" > wave-run.json
-          python3 scripts/validate-oci-candidate.py --cell "$CELL" \
-            --digest "$SEED_DIGEST" --run wave-run.json --repository "$GITHUB_REPOSITORY"
+          # An explicit seed is validated now; 'current' is validated once resolved.
+          if [ "$SEED_DIGEST" = current ]; then
+            python3 scripts/validate-oci-candidate.py --cell "$CELL" \
+              --run wave-run.json --repository "$GITHUB_REPOSITORY"
+          else
+            python3 scripts/validate-oci-candidate.py --cell "$CELL" \
+              --digest "$SEED_DIGEST" --run wave-run.json --repository "$GITHUB_REPOSITORY"
+          fi
           python3 scripts/plan-build-chain-publish.py --cells "$CELL" --github-output "$GITHUB_OUTPUT"
       - name: Free runner disk and install tools
         run: |
@@ -84,7 +106,6 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tunaos-packages"
-          seed="${image}@${SEED_DIGEST}"
           mkdir -p "$DOCKER_CONFIG"
           echo "$GH_TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" \
             --password-stdin --authfile "$DOCKER_CONFIG/config.json"
@@ -92,7 +113,17 @@ jobs:
           # fall back to a tag, an empty tree, or an R2 download.
           podman pull --authfile "$DOCKER_CONFIG/config.json" "${image}:${CELL}"
           current=$(podman image inspect "${image}:${CELL}" --format '{{index .RepoDigests 0}}')
+          if [ "$SEED_DIGEST" = current ]; then
+            # The publish-rpms lock is held, so the tag cannot move under us.
+            SEED_DIGEST="${current##*@}"
+            echo "SEED_DIGEST=$SEED_DIGEST" >> "$GITHUB_ENV"
+            echo "Resolved current seed for $CELL: $SEED_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          fi
           test "${current##*@}" = "$SEED_DIGEST"
+          # Validate the digest after resolution: never a tag or empty seed.
+          python3 scripts/validate-oci-candidate.py --cell "$CELL" \
+            --digest "$SEED_DIGEST" --run wave-run.json --repository "$GITHUB_REPOSITORY"
+          seed="${image}@${SEED_DIGEST}"
           cosign verify "$seed" \
             --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/publish-build-chain-rpms.yml@refs/heads/main" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com > seed-signature.json
@@ -124,7 +155,7 @@ jobs:
         with:
           name: publish-rpm-${{ inputs.cell }}
           path: staged
-          run-id: ${{ inputs.wave_run_id }}
+          run-id: ${{ steps.plan.outputs.wave_run_id }}
           github-token: ${{ github.token }}
       - name: Import RPM signing key
         id: gpg
@@ -185,6 +216,9 @@ jobs:
           diff -qr repo "$ORAS_WORKDIR/roundtrip-repo"
           bash scripts/verify-native-rpm-repository.sh "$ORAS_WORKDIR/roundtrip-repo" "$arch"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          digest=$(cat candidate.digest)
+          hex=${digest#sha256:}
+          echo "evidence_name=oci-candidate-evidence-${CELL}-${hex:0:12}" >> "$GITHUB_OUTPUT"
           {
             echo '### Isolated OCI publication candidate'
             echo "Candidate: $ref"
@@ -195,7 +229,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: oci-candidate-evidence-${{ inputs.cell }}
+          retention-days: 30
+          name: ${{ steps.publish.outputs.evidence_name }}
           path: |
             wave-run.json
             seed-signature.json

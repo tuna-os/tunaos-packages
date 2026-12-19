@@ -52,6 +52,12 @@ dependencies:
         - cargo
         - lld
         - just
+      trixie:
+        - lld
+        - just
+      gentoo:
+        - llvm-core/lld
+        - dev-build/just
 files:
   common:
     - usr/bin/cosmic-screenshot
@@ -68,3 +74,10 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - trixie
+  - gentoo
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base
