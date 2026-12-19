@@ -211,3 +211,392 @@ def test_satisfies_speaks_pms_operators():
     assert binhost.satisfies("1.2.3-r2", "~", "1.2.3")
     assert binhost.satisfies("5.8.1", "=*", "5.8")
     assert not binhost.satisfies("5.80", "=*", "5.8")
+
+
+@pytest.mark.parametrize(
+    ("spdx", "expected"),
+    [
+        ("CC-BY-SA-4.0", "CC-BY-SA-4.0"),
+        ("MPL-2.0", "MPL-2.0"),
+        ("Apache-2.0 AND GPL-3.0-only AND MIT", "Apache-2.0 GPL-3 MIT"),
+        ("MIT OR Apache-2.0", "|| ( MIT Apache-2.0 )"),
+        ("Unknown-1.0", ""),
+        ("MIT AND Unknown-1.0", ""),
+    ],
+)
+def test_spdx_expressions_map_to_gentoo_licenses(spdx, expected):
+    assert tideforge.gentoo_license(spdx) == expected
+
+
+def test_gpkg_name_overrides_the_ebuild_atom():
+    recipe = dict(TUNA, outputs={"gpkg": {"category": "cosmic-base", "name": "cosmic-icons"}})
+    assert tideforge.gentoo_atom(recipe) == "cosmic-base/cosmic-icons"
+    assert tideforge.gentoo_pf(recipe) == "cosmic-icons-1.0.0_beta4"
+    assert tideforge.gentoo_atom(TUNA) == "gui-wm/tuna-desktop"
+    files = tideforge.render_ebuild(recipe, "gentoo")
+    assert "cosmic-base/cosmic-icons/cosmic-icons-1.0.0_beta4.ebuild" in files
+
+
+def test_a_meson_recipe_renders_an_eclass_ebuild():
+    recipe = copy.deepcopy(TUNA)
+    for key in ("sources", "build", "install", "outputs"):
+        recipe.pop(key, None)
+    recipe.update(
+        name="pop-icon-theme",
+        version="3.5.0",
+        license="CC-BY-SA-4.0",
+        build_system="meson",
+        source={"url": "https://github.com/pop-os/icon-theme/archive/v3.5.0.tar.gz",
+                "sha256": "0" * 64, "directory": "icon-theme-3.5.0"},
+        dependencies={},
+        outputs={"gpkg": {"category": "cosmic-base"}},
+    )
+    ebuild = tideforge.render_ebuild(recipe, "gentoo")["cosmic-base/pop-icon-theme/pop-icon-theme-3.5.0.ebuild"]
+    assert "inherit meson" in ebuild
+    assert "meson_src_configure" in ebuild and "meson_src_install" in ebuild
+    assert 'LICENSE="CC-BY-SA-4.0"' in ebuild
+    assert "TIDEFORGE_EOF" not in ebuild
+
+
+def _meson_recipe():
+    recipe = copy.deepcopy(TUNA)
+    for key in ("sources", "build", "install", "outputs"):
+        recipe.pop(key, None)
+    recipe.update(
+        name="pop-icon-theme",
+        version="3.5.0",
+        license="CC-BY-SA-4.0",
+        build_system="meson",
+        source={"url": "https://github.com/pop-os/icon-theme/archive/v3.5.0.tar.gz",
+                "sha256": "0" * 64, "directory": "icon-theme-3.5.0"},
+        dependencies={},
+        outputs={"gpkg": {"category": "cosmic-base"}},
+    )
+    return recipe
+
+
+def test_meson_options_are_quoted_into_emesonargs():
+    recipe = _meson_recipe()
+    recipe["build"] = {"meson_options": ["-Dfoo=a b", "-Dbar=enabled"]}
+    ebuild = tideforge.render_ebuild(recipe, "gentoo")["cosmic-base/pop-icon-theme/pop-icon-theme-3.5.0.ebuild"]
+    assert "local emesonargs=(" in ebuild
+    assert "'-Dfoo=a b'" in ebuild
+    assert "-Dbar=enabled" in ebuild
+
+
+def test_meson_ebuild_rejects_content_it_would_drop():
+    recipe = _meson_recipe()
+    recipe["build"] = {"prepare": ["echo hi"]}
+    with pytest.raises(SystemExit):
+        tideforge.render_ebuild(recipe, "gentoo")
+
+
+def test_cosmic_icon_wave_renders_with_in_wave_dependency():
+    """The first COSMIC wave members (#1253): meson pop-icon-theme and the
+    cosmic-icons atom, whose runtime dependency is the other wave member.
+    cosmic-icon-theme heads the wave that builds pop-icon-theme alongside it,
+    so the single cell can resolve its dependency."""
+    def load(name):
+        return yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text(encoding="utf-8"))
+    pop_recipe = load("pop-icon-theme")
+    tideforge.validate(pop_recipe, "gentoo")
+    pop = tideforge.render(pop_recipe, "gentoo")
+    assert "inherit meson" in pop["cosmic-base/pop-icon-theme/pop-icon-theme-3.5.0.ebuild"]
+    icons = load("cosmic-icon-theme")
+    assert "gentoo" in icons["targets"]
+    assert tideforge.gentoo_wave(icons) == ["pop-icon-theme"]
+    tideforge.validate(icons, "gentoo")
+    files = tideforge.render(icons, "gentoo")
+    ebuild = files["cosmic-base/cosmic-icons/cosmic-icons-1.10.0.ebuild"]
+    assert "cosmic-base/pop-icon-theme" in ebuild
+
+
+def test_cosmic_wallpapers_renders_as_a_gentoo_leaf():
+    # #1253: data-only leaf of the COSMIC stack, built from the upstream tarball.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-wallpapers/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-wallpapers/cosmic-wallpapers-1.9.0.ebuild"]
+    assert "sys-devel/make" in ebuild
+    assert "pop-os/cosmic-wallpapers" in ebuild
+
+
+def test_clean_install_accepts_a_wave_of_atoms():
+    # #1253: a COSMIC wave installs every member as a binary from one binhost.
+    script = (ROOT / "scripts/gentoo-clean-install.sh").read_text(encoding="utf-8")
+    assert 'ATOMS:-${ATOM:?' in script
+    assert 'emerge --pretend --getbinpkg --usepkg "${atoms[@]}"' in script
+    assert 'emerge --quiet-build --getbinpkg --usepkg --jobs="$(nproc)" "${atoms[@]}"' in script
+
+
+def test_gpkg_wave_names_sibling_recipes(tmp_path):
+    for name in ("head", "member"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "member" / "package.yaml").write_text("name: member\n")
+    head = dict(TUNA, name="head", outputs={"gpkg": {"category": "cosmic-base", "wave": ["member"]}})
+    assert tideforge.gentoo_wave(head) == ["member"]
+    head_path = tmp_path / "head" / "package.yaml"
+    head_path.write_text(yaml.safe_dump(head))
+    assert tideforge.gentoo_wave_recipes(head_path) == [head_path, tmp_path / "member" / "package.yaml"]
+    assert tideforge.gentoo_wave(TUNA) == []
+
+
+@pytest.mark.parametrize("wave", ["member", ["head"], ["a", "a"], [""]])
+def test_gpkg_wave_rejects_malformed_lists(wave):
+    recipe = dict(TUNA, name="head", outputs={"gpkg": {"category": "cosmic-base", "wave": wave}})
+    with pytest.raises(SystemExit):
+        tideforge.gentoo_wave(recipe)
+
+
+def test_gpkg_wave_rejects_a_missing_member(tmp_path):
+    (tmp_path / "head").mkdir()
+    head = dict(TUNA, name="head", outputs={"gpkg": {"category": "cosmic-base", "wave": ["ghost"]}})
+    head_path = tmp_path / "head" / "package.yaml"
+    head_path.write_text(yaml.safe_dump(head))
+    with pytest.raises(SystemExit):
+        tideforge.gentoo_wave_recipes(head_path)
+
+
+def test_cosmic_idle_renders_as_a_gentoo_cargo_leaf():
+    # #1253: Rust leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-idle/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-idle/cosmic-idle-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-idle" in ebuild
+
+
+def test_cosmic_randr_renders_as_a_gentoo_cargo_leaf():
+    # #1253: Rust leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-randr/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-randr/cosmic-randr-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/wayland" in ebuild
+    assert "pop-os/cosmic-randr" in ebuild
+
+
+def test_pop_launcher_renders_as_a_gentoo_cargo_leaf():
+    # #1253: launcher backend for cosmic-launcher, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/pop-launcher/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/pop-launcher/pop-launcher-1.10.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "pop-os/launcher" in ebuild
+
+
+def test_cosmic_notifications_renders_as_a_gentoo_cargo_leaf():
+    # #1253: Rust leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-notifications/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-notifications/cosmic-notifications-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-notifications" in ebuild
+
+
+def test_cosmic_bg_renders_as_a_gentoo_cargo_leaf():
+    # #1253: Rust leaf of the COSMIC stack that also links dav1d.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-bg/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-bg/cosmic-bg-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "media-libs/dav1d" in ebuild
+    assert "desktop-backgrounds-compat" not in ebuild
+    assert "pop-os/cosmic-bg" in ebuild
+    assert "v1/same-on-all" in ebuild
+    # Upstream's Cargo.toml rust-version; cargo.eclass defaults to 1.71.1.
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_term_renders_as_a_gentoo_cargo_leaf():
+    # #1253: terminal leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-term/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-term/cosmic-term-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    # libxkbcommon-dev capability resolves to the Gentoo atom.
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-term" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    # The icon theme is a separate wave member, not a dependency of this leaf.
+    assert "cosmic-icon-theme" not in ebuild
+    # Upstream's Cargo.toml rust-version; cargo.eclass defaults to 1.71.1.
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_screenshot_renders_as_a_gentoo_cargo_leaf():
+    # #1253: screenshot leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-screenshot/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-screenshot/cosmic-screenshot-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "llvm-core/lld" in ebuild
+    assert "pop-os/cosmic-screenshot" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+
+
+def test_cosmic_app_library_renders_as_a_gentoo_cargo_leaf():
+    # #1253: app library leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-app-library/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-app-library/cosmic-app-library-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/wayland" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-app-library" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    # The icon theme is a separate wave member, not a dependency of this leaf.
+    assert "cosmic-icon-theme" not in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_launcher_renders_as_a_gentoo_cargo_leaf():
+    # #1253: launcher leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-launcher/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-launcher/cosmic-launcher-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/wayland" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-launcher" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    # The icon theme and pop-launcher are separate wave members.
+    assert "cosmic-icon-theme" not in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_osd_renders_as_a_gentoo_cargo_leaf():
+    # #1253: on-screen display leaf of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-osd/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-osd/cosmic-osd-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/libinput" in ebuild
+    assert "media-video/pipewire" in ebuild
+    assert "media-libs/libpulse" in ebuild
+    assert "pop-os/cosmic-osd" in ebuild
+    assert "polkit-agent-helper-1=/usr/lib/polkit-1/polkit-agent-helper-1" in ebuild
+    # The icon theme is a separate wave member, not a dependency of this leaf.
+    assert "cosmic-icon-theme" not in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_panel_renders_as_a_gentoo_cargo_leaf():
+    # #1253: panel of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-panel/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-panel/cosmic-panel-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/wayland" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "pop-os/cosmic-panel" in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_cosmic_osk_renders_as_a_gentoo_cargo_leaf():
+    # #1253: on-screen keyboard of the COSMIC stack, built from the vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-osk/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-osk/cosmic-osk-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "virtual/libudev" in ebuild
+    assert "pop-os/cosmic-osk" in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_gentoo_maps_libinput_and_gbm_capabilities():
+    # #1253: cosmic-comp and friends need these capabilities on Gentoo.
+    catalog = yaml.safe_load((ROOT / "manifests/package-factory.yaml").read_text(encoding="utf-8"))["dependency_catalog"]
+    assert catalog["libinput-dev"]["gentoo"] == ["dev-libs/libinput"]
+    assert catalog["gbm-dev"]["gentoo"] == ["media-libs/mesa"]
+
+
+def _files_check(tmp_path, listing):
+    return subprocess.run(
+        ["bash", "-c", f'source "{ROOT}/scripts/gentoo-files-check.sh"; check_installed_files "$1"', "x", listing],
+        env={"ROOT_DIR": str(tmp_path), "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_files_check_expands_wildcard_paths(tmp_path):
+    icon = tmp_path / "usr/share/icons/hicolor/scalable/apps"
+    icon.mkdir(parents=True)
+    (icon / "app.svg").write_text("x")
+    wild = "usr/share/icons/hicolor/*/apps/app.svg"
+    assert _files_check(tmp_path, wild).returncode == 0
+    assert _files_check(tmp_path, "usr/share/icons/hicolor/*/apps/none.svg").returncode != 0
+    assert _files_check(tmp_path, "usr/share/icons/hicolor/scalable/apps/app.svg").returncode == 0
+    assert _files_check(tmp_path, "usr/missing").returncode != 0
+
+
+def test_gentoo_maps_remaining_cosmic_capabilities():
+    # #1253: capabilities needed by cosmic-comp, cosmic-applets,
+    # cosmic-settings-daemon, cosmic-greeter, and cosmic-initial-setup.
+    catalog = yaml.safe_load((ROOT / "manifests/package-factory.yaml").read_text(encoding="utf-8"))["dependency_catalog"]
+    assert catalog["cmake"]["gentoo"] == ["dev-build/cmake"]
+    assert catalog["pipewire-dev"]["gentoo"] == ["media-video/pipewire"]
+    assert catalog["pixman-dev"]["gentoo"] == ["x11-libs/pixman"]
+    assert catalog["libdisplay-info-dev"]["gentoo"] == ["media-libs/libdisplay-info"]
+    assert catalog["dbus-dev"]["gentoo"] == ["sys-apps/dbus"]
+    assert catalog["pam-dev"]["gentoo"] == ["sys-libs/pam"]
+
+
+def test_cosmic_files_renders_as_a_gentoo_cargo_leaf():
+    # #1253: file manager leaf of the COSMIC stack, built from vendored upstream source.
+    recipe = yaml.safe_load((ROOT / "packages/cosmic-files/package.yaml").read_text(encoding="utf-8"))
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-files/cosmic-files-1.9.0.ebuild"]
+    assert "inherit cargo" in ebuild
+    assert "dev-libs/glib:2" in ebuild
+    assert "virtual/pkgconfig" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "dev-build/just" in ebuild
+    assert "pop-os/cosmic-files" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    assert "cosmic-icon-theme" not in ebuild
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")

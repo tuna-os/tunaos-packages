@@ -26,6 +26,7 @@ point of the pin is that a measurement names the bytes it measured.
 """
 from __future__ import annotations
 
+import argparse
 import gzip
 import hashlib
 import io
@@ -33,6 +34,7 @@ import json
 import lzma
 import pathlib
 import re
+import sys
 import tarfile
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -40,6 +42,10 @@ import xml.etree.ElementTree as ET
 REF = re.compile(
     r"^oci://(?P<host>[^/]+)/(?P<path>[^@:]+)@(?P<digest>sha256:[0-9a-f]{64})$"
 )
+TAG_REF = re.compile(
+    r"^(?:oci://)?(?P<host>[^/]+)/(?P<path>[^@:]+):(?P<tag>[^@:\s]+)$"
+)
+DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 ACCEPT = ", ".join((
     "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.oci.image.index.v1+json",
@@ -57,6 +63,10 @@ REPODATA = "repository/repodata/"
 USER_AGENT = "tunaos-package-factory"
 
 urlopen = urllib.request.urlopen
+
+
+class MissingArchError(SystemExit):
+    """The OCI reference exists, but carries no manifest for the requested arch."""
 
 
 def parse_ref(ref: str) -> tuple[str, str, str]:
@@ -92,8 +102,8 @@ def manifest_for(host: str, path: str, digest: str, arch: str, token: str | None
     url = f"https://{host}/v2/{path}/manifests/{digest}"
     with _get(url, {"Accept": ACCEPT, **_auth(token)}) as r:
         doc = json.load(r)
+    wanted = PLATFORM.get(arch, arch)
     if doc.get("mediaType") in INDEX_TYPES or "manifests" in doc:
-        wanted = PLATFORM.get(arch, arch)
         chosen = None
         for entry in doc.get("manifests", []):
             platform = entry.get("platform") or {}
@@ -101,12 +111,21 @@ def manifest_for(host: str, path: str, digest: str, arch: str, token: str | None
                 chosen = entry
                 break
         if chosen is None:
-            raise SystemExit(f"{host}/{path}@{digest}: no {wanted} manifest in the index")
+            raise MissingArchError(f"{host}/{path}@{digest}: no {wanted} manifest in the index")
         with _get(f"https://{host}/v2/{path}/manifests/{chosen['digest']}",
                   {"Accept": ACCEPT, **_auth(token)}) as r:
             doc = json.load(r)
     if "layers" not in doc:
         raise SystemExit(f"{host}/{path}@{digest}: manifest has no layers")
+    config_desc = doc.get("config")
+    if isinstance(config_desc, dict) and config_desc.get("digest"):
+        with _get(f"https://{host}/v2/{path}/blobs/{config_desc['digest']}", _auth(token)) as r:
+            config = json.load(r)
+        config_arch = config.get("architecture")
+        if config_arch and config_arch != wanted:
+            raise MissingArchError(
+                f"{host}/{path}@{digest}: manifest is for {config_arch}, not {wanted}"
+            )
     return doc
 
 
@@ -206,6 +225,58 @@ def primary_of(ref: str, cache: pathlib.Path, arch: str = "x86_64") -> tuple[byt
     return primary, provenance
 
 
+def resolve_tag(image_ref: str) -> str:
+    """Resolve an immutable `oci://host/path@sha256:...` ref from a tag."""
+    match = TAG_REF.match(image_ref)
+    if not match:
+        raise SystemExit(
+            f"{image_ref}: expected host/path:tag (without @digest)"
+        )
+    host, path, tag = match["host"], match["path"], match["tag"]
+    token = pull_token(host, path)
+    url = f"https://{host}/v2/{path}/manifests/{tag}"
+    with _get(url, {"Accept": ACCEPT, **_auth(token)}) as r:
+        headers = getattr(r, "headers", None)
+        digest = headers.get("Docker-Content-Digest") if headers else None
+        body = r.read()
+    if not digest or not DIGEST_RE.match(digest):
+        digest = "sha256:" + hashlib.sha256(body).hexdigest()
+    ref = f"oci://{host}/{path}@{digest}"
+    parse_ref(ref)
+    return ref
+
+
+def _safe_member_target(
+    raw_name: str, prefix: str, dest_resolved: pathlib.Path,
+) -> tuple[str, str, pathlib.Path | None]:
+    if raw_name.startswith("/"):
+        return ("skip", raw_name, None)
+    name = raw_name
+    while name.startswith("./"):
+        name = name[2:]
+    if not name.startswith(prefix):
+        return ("ignore", "", None)
+    rel = name[len(prefix):]
+    if not rel or rel.endswith("/"):
+        return ("ignore", "", None)
+    target = dest_resolved / rel
+    try:
+        target.resolve().relative_to(dest_resolved)
+    except ValueError:
+        return ("skip", name, None)
+    return ("ok", rel, target)
+
+
+def _repodata_hrefs(repomd: bytes) -> set[str]:
+    root = ET.fromstring(repomd)
+    hrefs: set[str] = set()
+    for data in root.findall(f"{REPO_NS}data"):
+        loc = data.find(f"{REPO_NS}location")
+        if loc is not None and loc.get("href"):
+            hrefs.add(loc.get("href").split("repodata/", 1)[-1])
+    return hrefs
+
+
 def extract_tree(host: str, path: str, manifest: dict, token: str | None,
                  dest: pathlib.Path, prefix: str = "repository/") -> dict:
     """Stream every layer and write members under `prefix` into `dest`.
@@ -217,6 +288,7 @@ def extract_tree(host: str, path: str, manifest: dict, token: str | None,
     and counted, never written. Returns {files, skipped, layers}.
     """
     dest.mkdir(parents=True, exist_ok=True)
+    dest_resolved = dest.resolve()
     files = 0
     skipped: list[str] = []
     for layer in manifest["layers"]:
@@ -224,24 +296,13 @@ def extract_tree(host: str, path: str, manifest: dict, token: str | None,
         with _get(url, _auth(token)) as response:
             with tarfile.open(fileobj=response, mode="r|*") as tar:
                 for member in tar:
-                    if member.name.startswith("/"):
-                        skipped.append(member.name)
+                    kind, rel_or_name, target = _safe_member_target(
+                        member.name, prefix, dest_resolved,
+                    )
+                    if kind == "skip":
+                        skipped.append(rel_or_name)
                         continue
-                    name = member.name
-                    while name.startswith("./"):
-                        name = name[2:]
-                    if not name.startswith(prefix):
-                        continue
-                    rel = name[len(prefix):]
-                    if not rel or rel.endswith("/"):
-                        continue
-                    target = dest / rel
-                    try:
-                        target.resolve().relative_to(dest.resolve())
-                    except ValueError:
-                        skipped.append(name)
-                        continue
-                    if not member.isfile():
+                    if kind != "ok" or not member.isfile() or target is None:
                         continue
                     target.parent.mkdir(parents=True, exist_ok=True)
                     with tar.extractfile(member) as src, open(target, "wb") as out:
@@ -249,6 +310,54 @@ def extract_tree(host: str, path: str, manifest: dict, token: str | None,
                     files += 1
     return {"files": files, "skipped": skipped,
             "layers": [layer["digest"] for layer in manifest["layers"]]}
+
+
+def extract_repodata(host: str, path: str, manifest: dict, token: str | None,
+                     dest: pathlib.Path) -> dict:
+    """Materialise repository/repodata/ into `dest/repodata/`, stopping before payload layers."""
+    repodata_dir = dest / "repodata"
+    repodata_dir.mkdir(parents=True, exist_ok=True)
+    repodata_resolved = repodata_dir.resolve()
+    files = 0
+    skipped: list[str] = []
+    layers: list[str] = []
+    written: set[str] = set()
+    expected: set[str] | None = None
+    for layer in manifest["layers"]:
+        layers.append(layer["digest"])
+        url = f"https://{host}/v2/{path}/blobs/{layer['digest']}"
+        with _get(url, _auth(token)) as response:
+            with tarfile.open(fileobj=response, mode="r|*") as tar:
+                for member in tar:
+                    kind, rel_or_name, target = _safe_member_target(
+                        member.name, REPODATA, repodata_resolved,
+                    )
+                    if kind == "skip":
+                        skipped.append(rel_or_name)
+                        continue
+                    if kind != "ok" or not member.isfile() or target is None:
+                        continue
+                    data = tar.extractfile(member).read()
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(data)
+                    files += 1
+                    written.add(rel_or_name)
+                    if rel_or_name == "repomd.xml":
+                        expected = _repodata_hrefs(data)
+        if "repomd.xml" in written and expected is not None and expected <= written:
+            break
+    return {"files": files, "skipped": skipped, "layers": layers}
+
+
+def repodata_of(ref: str, dest: pathlib.Path, arch: str = "x86_64") -> dict:
+    """Fetch only repodata/ from a digest-pinned OCI repository image."""
+    host, path, digest = parse_ref(ref)
+    token = pull_token(host, path)
+    manifest = manifest_for(host, path, digest, arch, token)
+    stats = extract_repodata(host, path, manifest, token, dest)
+    if not (dest / "repodata" / "repomd.xml").is_file():
+        raise SystemExit(f"{ref}: no {REPODATA}repomd.xml in any layer")
+    return stats
 
 
 def make_layer(files: dict[str, bytes]) -> bytes:
@@ -261,3 +370,24 @@ def make_layer(files: dict[str, bytes]) -> bytes:
             info.size = len(data)
             tar.addfile(info, io.BytesIO(data))
     return buffer.getvalue()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    res = sub.add_parser("resolve", help="resolve host/path:tag to oci://host/path@sha256:...")
+    res.add_argument("image_ref")
+    repo = sub.add_parser("repodata", help="extract repodata/ from an oci://...@sha256:... image")
+    repo.add_argument("ref")
+    repo.add_argument("--out", type=pathlib.Path, required=True)
+    repo.add_argument("--arch", default="x86_64")
+    args = parser.parse_args(argv)
+    if args.cmd == "resolve":
+        print(resolve_tag(args.image_ref))
+        return 0
+    repodata_of(args.ref, args.out, args.arch)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

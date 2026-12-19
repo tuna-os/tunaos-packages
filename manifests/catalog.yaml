@@ -54,45 +54,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: NetworkManager-openconnect
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: NetworkManager-openconnect
-    upstream:
-      distgit: NetworkManager-openconnect
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: NetworkManager-openvpn
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: NetworkManager-openvpn
-    upstream:
-      distgit: NetworkManager-openvpn
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: NetworkManager-ssh
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: NetworkManager-ssh
-    upstream:
-      distgit: NetworkManager-ssh
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: PackageKit-Qt
     family: hummingbird-desktops
     packaging:
@@ -147,19 +108,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: abseil-cpp
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: abseil-cpp
-    upstream:
-      distgit: abseil-cpp
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: accounts-qml-module
     family: hummingbird-desktops
     packaging:
@@ -173,6 +121,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: accountsservice
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: accountsservice
+    upstream:
+      distgit: accountsservice
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: acpid
     family: hummingbird-desktops
     packaging:
@@ -180,6 +141,32 @@ packages:
         distgit: acpid
     upstream:
       distgit: acpid
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: adw-gtk3-theme
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: adw-gtk3-theme
+    upstream:
+      distgit: adw-gtk3-theme
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: adwaita-fonts
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: adwaita-fonts
+    upstream:
+      distgit: adwaita-fonts
     targets:
       - hummingbird
     membership: runtime
@@ -206,6 +193,58 @@ packages:
         distgit: adwaita-icon-theme-legacy
     upstream:
       distgit: adwaita-icon-theme-legacy
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: alsa-firmware
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: alsa-firmware
+    upstream:
+      distgit: alsa-firmware
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: alsa-sof-firmware
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: alsa-sof-firmware
+    upstream:
+      distgit: alsa-sof-firmware
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: alsa-tools
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: alsa-tools
+    upstream:
+      distgit: alsa-tools
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: anaconda
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: anaconda
+    upstream:
+      distgit: anaconda
     targets:
       - hummingbird
     membership: runtime
@@ -297,6 +336,19 @@ packages:
         distgit: atkmm
     upstream:
       distgit: atkmm
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: augeas
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: augeas
+    upstream:
+      distgit: augeas
     targets:
       - hummingbird
     membership: runtime
@@ -626,6 +678,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -745,6 +798,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: containerd
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: containerd
+    upstream:
+      distgit: containerd
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: cosmic-app-library
     family: hummingbird-desktops
     packaging:
@@ -785,6 +851,8 @@ packages:
         tideforge: packages/cosmic-app-library
       deb:
         tideforge: packages/cosmic-app-library
+      gpkg:
+        tideforge: packages/cosmic-app-library
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-app-library/archive/epoch-1.9.0.tar.gz
@@ -794,6 +862,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -891,6 +960,8 @@ packages:
         tideforge: packages/cosmic-bg
       deb:
         tideforge: packages/cosmic-bg
+      gpkg:
+        tideforge: packages/cosmic-bg
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-bg/archive/epoch-1.9.0.tar.gz
@@ -900,6 +971,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1012,6 +1084,8 @@ packages:
         tideforge: packages/cosmic-files
       deb:
         tideforge: packages/cosmic-files
+      gpkg:
+        tideforge: packages/cosmic-files
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-files/archive/epoch-1.9.0.tar.gz
@@ -1021,6 +1095,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1120,6 +1195,8 @@ packages:
         tideforge: packages/cosmic-icon-theme
       deb:
         tideforge: packages/cosmic-icon-theme
+      gpkg:
+        tideforge: packages/cosmic-icon-theme
     upstream:
       version: 1.10.0
       source: https://github.com/pop-os/cosmic-icons/archive/epoch-1.10.0.tar.gz
@@ -1129,6 +1206,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1187,6 +1265,8 @@ packages:
         tideforge: packages/cosmic-idle
       deb:
         tideforge: packages/cosmic-idle
+      gpkg:
+        tideforge: packages/cosmic-idle
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-idle/archive/epoch-1.9.0.tar.gz
@@ -1196,6 +1276,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1293,6 +1374,8 @@ packages:
         tideforge: packages/cosmic-launcher
       deb:
         tideforge: packages/cosmic-launcher
+      gpkg:
+        tideforge: packages/cosmic-launcher
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-launcher/archive/epoch-1.9.0.tar.gz
@@ -1302,6 +1385,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1346,6 +1430,8 @@ packages:
         tideforge: packages/cosmic-notifications
       deb:
         tideforge: packages/cosmic-notifications
+      gpkg:
+        tideforge: packages/cosmic-notifications
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-notifications/archive/epoch-1.9.0.tar.gz
@@ -1355,6 +1441,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1399,6 +1486,8 @@ packages:
         tideforge: packages/cosmic-osd
       deb:
         tideforge: packages/cosmic-osd
+      gpkg:
+        tideforge: packages/cosmic-osd
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-osd/archive/epoch-1.9.0.tar.gz
@@ -1408,6 +1497,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1452,6 +1542,8 @@ packages:
         tideforge: packages/cosmic-osk
       deb:
         tideforge: packages/cosmic-osk
+      gpkg:
+        tideforge: packages/cosmic-osk
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-osk/archive/epoch-1.9.0.tar.gz
@@ -1461,6 +1553,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1505,6 +1598,8 @@ packages:
         tideforge: packages/cosmic-panel
       deb:
         tideforge: packages/cosmic-panel
+      gpkg:
+        tideforge: packages/cosmic-panel
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-panel/archive/epoch-1.9.0.tar.gz
@@ -1514,6 +1609,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1572,6 +1668,8 @@ packages:
         tideforge: packages/cosmic-randr
       deb:
         tideforge: packages/cosmic-randr
+      gpkg:
+        tideforge: packages/cosmic-randr
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-randr/archive/epoch-1.9.0.tar.gz
@@ -1581,6 +1679,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1639,6 +1738,8 @@ packages:
         tideforge: packages/cosmic-screenshot
       deb:
         tideforge: packages/cosmic-screenshot
+      gpkg:
+        tideforge: packages/cosmic-screenshot
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-screenshot/archive/epoch-1.9.0.tar.gz
@@ -1648,6 +1749,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1855,6 +1957,8 @@ packages:
         tideforge: packages/cosmic-term
       deb:
         tideforge: packages/cosmic-term
+      gpkg:
+        tideforge: packages/cosmic-term
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-term/archive/epoch-1.9.0.tar.gz
@@ -1864,6 +1968,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1908,6 +2013,8 @@ packages:
         tideforge: packages/cosmic-wallpapers
       deb:
         tideforge: packages/cosmic-wallpapers
+      gpkg:
+        tideforge: packages/cosmic-wallpapers
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-wallpapers/archive/epoch-1.9.0.tar.gz
@@ -1917,6 +2024,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2097,6 +2205,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2121,6 +2230,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2133,6 +2243,19 @@ packages:
         distgit: dconf
     upstream:
       distgit: dconf
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: ddcutil
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: ddcutil
+    upstream:
+      distgit: ddcutil
     targets:
       - hummingbird
     membership: runtime
@@ -2222,6 +2345,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2246,11 +2370,25 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: distrobox
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: distrobox
+    upstream:
+      distgit: distrobox
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: dmidecode
     family: hummingbird-desktops
     packaging:
@@ -2359,6 +2497,21 @@ packages:
     referenced_by:
       - .github/workflows/package-factory.yml
   - name: dms-greeter
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/hummingbird/dms-greeter
+    upstream:
+      version: 1.5.2
+      source: '%{url}/releases/download/v%{version}/dms-qml.tar.gz'
+      spec: src/hummingbird/dms-greeter/dms-greeter.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: dms-greeter
     family: queue-niri
     packaging:
       rpm:
@@ -2451,6 +2604,19 @@ packages:
         distgit: dotconf
     upstream:
       distgit: dotconf
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: double-conversion
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: double-conversion
+    upstream:
+      distgit: double-conversion
     targets:
       - hummingbird
     membership: runtime
@@ -2552,6 +2718,19 @@ packages:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: evtest
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: evtest
+    upstream:
+      distgit: evtest
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: evtest
     family: tideforge
     packaging:
       rpm:
@@ -2633,6 +2812,19 @@ packages:
         distgit: f45-backgrounds
     upstream:
       distgit: f45-backgrounds
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: fastfetch
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: fastfetch
+    upstream:
+      distgit: fastfetch
     targets:
       - hummingbird
     membership: runtime
@@ -2732,6 +2924,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: flatpak-xdg-utils
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: flatpak-xdg-utils
+    upstream:
+      distgit: flatpak-xdg-utils
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: flite
     family: hummingbird-desktops
     packaging:
@@ -2824,19 +3029,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: freerdp
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: freerdp
-    upstream:
-      distgit: freerdp
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: fribidi
     family: hummingbird-desktops
     packaging:
@@ -2896,6 +3088,19 @@ packages:
         distgit: fxload
     upstream:
       distgit: fxload
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: fzf
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: fzf
+    upstream:
+      distgit: fzf
     targets:
       - hummingbird
     membership: runtime
@@ -3073,6 +3278,21 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-gnome51.yml
+      - manifests/package-builds.yaml
+  - name: gdm
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/gdm
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/gdm/%{major_version}/gdm-%{tarball_version}.tar.xz
+      spec: src/gnome-51/gdm/gdm.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: gdm
     family: queue-gnome
@@ -3290,6 +3510,19 @@ packages:
     membership: runtime
     referenced_by:
       - manifests/target-queues/gnome.yaml
+  - name: glibc
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: glibc
+    upstream:
+      distgit: glibc
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: glibmm2.4
     family: hummingbird-desktops
     packaging:
@@ -3380,19 +3613,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: gnome-backgrounds
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: gnome-backgrounds
-    upstream:
-      distgit: gnome-backgrounds
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: gnome-bluetooth
     family: hummingbird-desktops
     packaging:
@@ -3400,32 +3620,6 @@ packages:
         distgit: gnome-bluetooth
     upstream:
       distgit: gnome-bluetooth
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: gnome-browser-connector
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: gnome-browser-connector
-    upstream:
-      distgit: gnome-browser-connector
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: gnome-color-manager
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: gnome-color-manager
-    upstream:
-      distgit: gnome-color-manager
     targets:
       - hummingbird
     membership: runtime
@@ -3466,6 +3660,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: gnome-control-center
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/gnome-control-center
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/%{name}/51/%{name}-%{tarball_version}.tar.xz
+      spec: src/gnome-51/gnome-control-center/gnome-control-center.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: gnome-desktop3
     family: gnome50
     packaging:
@@ -3500,13 +3709,15 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
-  - name: gnome-disk-utility
+  - name: gnome-desktop3
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: gnome-disk-utility
+        native: src/gnome-51/gnome-desktop3
     upstream:
-      distgit: gnome-disk-utility
+      version: '51.0'
+      source: https://download.gnome.org/sources/gnome-desktop/51/gnome-desktop-%{tarball_version}.tar.xz
+      spec: src/gnome-51/gnome-desktop3/gnome-desktop3.spec
     targets:
       - hummingbird
     membership: runtime
@@ -3560,21 +3771,6 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
-  - name: gnome-initial-setup
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        native: src/gnome-51/gnome-initial-setup
-    upstream:
-      version: '51.0'
-      source: https://download.gnome.org/sources/%{name}/%{major_version}/%{name}-%{tarball_version}.tar.xz
-      spec: src/gnome-51/gnome-initial-setup/gnome-initial-setup.spec
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: gnome-keyring
     family: hummingbird-desktops
     packaging:
@@ -3582,19 +3778,6 @@ packages:
         distgit: gnome-keyring
     upstream:
       distgit: gnome-keyring
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: gnome-menus
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: gnome-menus
-    upstream:
-      distgit: gnome-menus
     targets:
       - hummingbird
     membership: runtime
@@ -3616,13 +3799,13 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: gnome-remote-desktop
+  - name: gnome-ponytail-daemon
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: gnome-remote-desktop
+        distgit: gnome-ponytail-daemon
     upstream:
-      distgit: gnome-remote-desktop
+      distgit: gnome-ponytail-daemon
     targets:
       - hummingbird
     membership: runtime
@@ -3662,6 +3845,21 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-gnome51.yml
+      - manifests/package-builds.yaml
+  - name: gnome-session
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/gnome-session
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/%{name}/%{gnome_major_version}/%{name}-%{gnome_tarball_version}.tar.xz
+      spec: src/gnome-51/gnome-session/gnome-session.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: gnome-session
     family: queue-gnome
@@ -3707,6 +3905,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: gnome-settings-daemon
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/gnome-settings-daemon
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/%{name}/%{gnome_major_version}/%{name}-%{gnome_tarball_version}.tar.xz
+      spec: src/gnome-51/gnome-settings-daemon/gnome-settings-daemon.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: gnome-shell
     family: gnome50
     packaging:
@@ -3742,6 +3955,21 @@ packages:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
   - name: gnome-shell
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/gnome-shell
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/gnome-shell/%{major_version}/%{name}-%{tarball_version}.tar.xz
+      spec: src/gnome-51/gnome-shell/gnome-shell.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: gnome-shell
     family: queue-gnome
     packaging:
       deb: {}
@@ -3751,6 +3979,19 @@ packages:
     membership: runtime
     referenced_by:
       - manifests/target-queues/gnome.yaml
+  - name: gnome-shell-extension-gsconnect
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: gnome-shell-extension-gsconnect
+    upstream:
+      distgit: gnome-shell-extension-gsconnect
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: gnome-shell-extensions
     family: hummingbird-desktops
     packaging:
@@ -3764,41 +4005,13 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: gnome-system-monitor
+  - name: gnome-tweaks
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: gnome-system-monitor
+        distgit: gnome-tweaks
     upstream:
-      distgit: gnome-system-monitor
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: gnome-user-docs
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: gnome-user-docs
-    upstream:
-      distgit: gnome-user-docs
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: gnome-user-share
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        native: src/deps/gnome-user-share
-    upstream:
-      version: '48.1'
-      source: https://download.gnome.org/sources/%{name}/48/%{name}-%{tarball_version}.tar.xz
-      spec: src/deps/gnome-user-share/gnome-user-share.spec
+      distgit: gnome-tweaks
     targets:
       - hummingbird
     membership: runtime
@@ -3911,6 +4124,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: google-noto-sans-cjk-vf-fonts
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: google-noto-sans-cjk-vf-fonts
+    upstream:
+      distgit: google-noto-sans-cjk-vf-fonts
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: gpsd
     family: hummingbird-desktops
     packaging:
@@ -3983,6 +4209,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -4007,6 +4234,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -4058,6 +4286,21 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-gnome51.yml
+      - manifests/package-builds.yaml
+  - name: gsettings-desktop-schemas
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/gsettings-desktop-schemas
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/%{name}/51/%{name}-%{tarball_version}.tar.xz
+      spec: src/gnome-51/gsettings-desktop-schemas/gsettings-desktop-schemas.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: gsl
     family: hummingbird-desktops
@@ -4333,6 +4576,21 @@ packages:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
   - name: gtk4
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/gtk4
+    upstream:
+      version: 4.24.0
+      source: https://download.gnome.org/sources/gtk/%{gnome_major_minor_version}/gtk-%{version}.tar.xz
+      spec: src/gnome-51/gtk4/gtk4.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: gtk4
     family: queue-gnome
     packaging:
       deb: {}
@@ -4474,6 +4732,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: gum
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: gum
+    upstream:
+      distgit: gum
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: gupnp
     family: hummingbird-desktops
     packaging:
@@ -4494,6 +4765,19 @@ packages:
         distgit: gupnp-igd
     upstream:
       distgit: gupnp-igd
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: gvfs
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: gvfs
+    upstream:
+      distgit: gvfs
     targets:
       - hummingbird
     membership: runtime
@@ -4599,19 +4883,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: hplip
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: hplip
-    upstream:
-      distgit: hplip
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: hunspell
     family: hummingbird-desktops
     packaging:
@@ -4703,6 +4974,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: ibus-unikey
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: ibus-unikey
+    upstream:
+      distgit: ibus-unikey
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: iceauth
     family: hummingbird-desktops
     packaging:
@@ -4710,6 +4994,19 @@ packages:
         distgit: iceauth
     upstream:
       distgit: iceauth
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: igt-gpu-tools
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: igt-gpu-tools
+    upstream:
+      distgit: igt-gpu-tools
     targets:
       - hummingbird
     membership: runtime
@@ -4789,19 +5086,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: inih
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: inih
-    upstream:
-      distgit: inih
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: iniparser
     family: hummingbird-desktops
     packaging:
@@ -4833,6 +5117,19 @@ packages:
       - build-order.yml
       - manifests/package-builds.yaml
   - name: input-remapper
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: input-remapper
+    upstream:
+      distgit: input-remapper
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: input-remapper
     family: tideforge
     packaging:
       rpm:
@@ -4851,6 +5148,19 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: intel-gmmlib
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: intel-gmmlib
+    upstream:
+      distgit: intel-gmmlib
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: intel-media-driver-free
     family: hummingbird-desktops
     packaging:
@@ -4858,6 +5168,32 @@ packages:
         distgit: intel-media-driver-free
     upstream:
       distgit: intel-media-driver-free
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: intel-mediasdk
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: intel-mediasdk
+    upstream:
+      distgit: intel-mediasdk
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: intel-vpl-gpu-rt
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: intel-vpl-gpu-rt
+    upstream:
+      distgit: intel-vpl-gpu-rt
     targets:
       - hummingbird
     membership: runtime
@@ -5199,6 +5535,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: isomd5sum
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: isomd5sum
+    upstream:
+      distgit: isomd5sum
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: iw
     family: hummingbird-desktops
     packaging:
@@ -5206,6 +5555,19 @@ packages:
         distgit: iw
     upstream:
       distgit: iw
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: jack-audio-connection-kit
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: jack-audio-connection-kit
+    upstream:
+      distgit: jack-audio-connection-kit
     targets:
       - hummingbird
     membership: runtime
@@ -5232,6 +5594,19 @@ packages:
         distgit: json-glib
     upstream:
       distgit: json-glib
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: jxrlib
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: jxrlib
+    upstream:
+      distgit: jxrlib
     targets:
       - hummingbird
     membership: runtime
@@ -6534,6 +6909,21 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: langtable
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/hummingbird/langtable
+    upstream:
+      version: 0.0.71
+      source: https://github.com/mike-fabian/langtable/releases/download/%{version}/%{name}-%{version}.tar.gz
+      spec: src/hummingbird/langtable/langtable.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: layer-shell-qt
     family: hummingbird-desktops
     packaging:
@@ -6829,6 +7219,21 @@ packages:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
   - name: libadwaita
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/libadwaita
+    upstream:
+      version: 1.10.0
+      source: https://download.gnome.org/sources/%{name}/%{gnome_major_minor_version}/%{name}-%{gnome_tarball_version}.tar.xz
+      spec: src/gnome-51/libadwaita/libadwaita.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libadwaita
     family: queue-gnome
     packaging:
       deb: {}
@@ -6845,6 +7250,19 @@ packages:
         distgit: libao
     upstream:
       distgit: libao
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libappindicator
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libappindicator
+    upstream:
+      distgit: libappindicator
     targets:
       - hummingbird
     membership: runtime
@@ -6890,6 +7308,32 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: libatasmart
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libatasmart
+    upstream:
+      distgit: libatasmart
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libayatana-appindicator
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libayatana-appindicator
+    upstream:
+      distgit: libayatana-appindicator
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: libayatana-ido
     family: hummingbird-desktops
     packaging:
@@ -6910,6 +7354,19 @@ packages:
         distgit: libayatana-indicator
     upstream:
       distgit: libayatana-indicator
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libblockdev
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libblockdev
+    upstream:
+      distgit: libblockdev
     targets:
       - hummingbird
     membership: runtime
@@ -6942,6 +7399,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: libburn
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libburn
+    upstream:
+      distgit: libburn
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: libbytesize
     family: hummingbird-desktops
     packaging:
@@ -6949,6 +7419,19 @@ packages:
         distgit: libbytesize
     upstream:
       distgit: libbytesize
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libcamera
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libcamera
+    upstream:
+      distgit: libcamera
     targets:
       - hummingbird
     membership: runtime
@@ -7007,6 +7490,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: libconfig
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libconfig
+    upstream:
+      distgit: libconfig
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: libcue
     family: hummingbird-desktops
     packaging:
@@ -7014,6 +7510,45 @@ packages:
         distgit: libcue
     upstream:
       distgit: libcue
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libdaemon
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libdaemon
+    upstream:
+      distgit: libdaemon
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libdatrie
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libdatrie
+    upstream:
+      distgit: libdatrie
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libdb
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libdb
+    upstream:
+      distgit: libdb
     targets:
       - hummingbird
     membership: runtime
@@ -7126,6 +7661,21 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: libebur128
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/deps/libebur128
+    upstream:
+      version: 1.2.6
+      source: '%{url}/archive/v%{version}.tar.gz#/%{name}-%{version}.tar.gz'
+      spec: src/deps/libebur128/libebur128.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: libei
     family: gnome50
     packaging:
@@ -7208,6 +7758,19 @@ packages:
         distgit: libexif
     upstream:
       distgit: libexif
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libffado
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libffado
+    upstream:
+      distgit: libffado
     targets:
       - hummingbird
     membership: runtime
@@ -7415,19 +7978,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: libgphoto2
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: libgphoto2
-    upstream:
-      distgit: libgphoto2
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: libgsf
     family: hummingbird-desktops
     packaging:
@@ -7506,13 +8056,13 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: libhandy
+  - name: libheif
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: libhandy
+        distgit: libheif
     upstream:
-      distgit: libhandy
+      distgit: libheif
     targets:
       - hummingbird
     membership: runtime
@@ -7534,13 +8084,13 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: libieee1284
+  - name: libiec61883
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: libieee1284
+        distgit: libiec61883
     upstream:
-      distgit: libieee1284
+      distgit: libiec61883
     targets:
       - hummingbird
     membership: runtime
@@ -7580,6 +8130,32 @@ packages:
         distgit: libinput
     upstream:
       distgit: libinput
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libisoburn
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libisoburn
+    upstream:
+      distgit: libisoburn
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libisofs
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libisofs
+    upstream:
+      distgit: libisofs
     targets:
       - hummingbird
     membership: runtime
@@ -7672,6 +8248,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: libldac
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/deps/libldac
+    upstream:
+      version: '%{sonamebase}.0.2.3'
+      source: '%{url}/releases/download/v%{version}/%{archivename}-%{version}.tar.gz'
+      spec: src/deps/libldac/libldac.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: libliftoff
     family: hummingbird-desktops
     packaging:
@@ -7705,19 +8296,6 @@ packages:
         distgit: libmanette
     upstream:
       distgit: libmanette
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: libmbim
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: libmbim
-    upstream:
-      distgit: libmbim
     targets:
       - hummingbird
     membership: runtime
@@ -7901,6 +8479,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: libnvme
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libnvme
+    upstream:
+      distgit: libnvme
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: libogg
     family: hummingbird-desktops
     packaging:
@@ -8070,32 +8661,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: libqmi
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: libqmi
-    upstream:
-      distgit: libqmi
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: libqrtr-glib
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: libqrtr-glib
-    upstream:
-      distgit: libqrtr-glib
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: librabbitmq
     family: hummingbird-desktops
     packaging:
@@ -8103,6 +8668,45 @@ packages:
         distgit: librabbitmq
     upstream:
       distgit: librabbitmq
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libratbag
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libratbag
+    upstream:
+      distgit: libratbag
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libraw1394
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libraw1394
+    upstream:
+      distgit: libraw1394
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libreport
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libreport
+    upstream:
+      distgit: libreport
     targets:
       - hummingbird
     membership: runtime
@@ -8167,6 +8771,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -8310,6 +8915,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: libteam
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libteam
+    upstream:
+      distgit: libteam
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: libtevent
     family: hummingbird-desktops
     packaging:
@@ -8317,6 +8935,19 @@ packages:
         distgit: libtevent
     upstream:
       distgit: libtevent
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libthai
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libthai
+    upstream:
+      distgit: libthai
     targets:
       - hummingbird
     membership: runtime
@@ -8381,6 +9012,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -8412,6 +9044,32 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: libva
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libva
+    upstream:
+      distgit: libva
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: libva-utils
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: libva-utils
+    upstream:
+      distgit: libva-utils
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: libvdpau
     family: hummingbird-desktops
     packaging:
@@ -8432,19 +9090,6 @@ packages:
         distgit: libvisual
     upstream:
       distgit: libvisual
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: libvncserver
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: libvncserver
-    upstream:
-      distgit: libvncserver
     targets:
       - hummingbird
     membership: runtime
@@ -8733,13 +9378,13 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: libxml2_2.13
+  - name: libxml++30
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: libxml2_2.13
+        distgit: libxml++30
     upstream:
-      distgit: libxml2_2.13
+      distgit: libxml++30
     targets:
       - hummingbird
     membership: runtime
@@ -8832,6 +9477,32 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: livesys-scripts
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: livesys-scripts
+    upstream:
+      distgit: livesys-scripts
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: llvm
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: llvm
+    upstream:
+      distgit: llvm
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: lm_sensors
     family: hummingbird-desktops
     packaging:
@@ -8894,19 +9565,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: lockdev
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: lockdev
-    upstream:
-      distgit: lockdev
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: lpcnetfreedv
     family: hummingbird-desktops
     packaging:
@@ -8914,6 +9572,32 @@ packages:
         distgit: lpcnetfreedv
     upstream:
       distgit: lpcnetfreedv
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: lsof
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: lsof
+    upstream:
+      distgit: lsof
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: lttng-ust
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: lttng-ust
+    upstream:
+      distgit: lttng-ust
     targets:
       - hummingbird
     membership: runtime
@@ -8954,6 +9638,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: malcontent
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/deps/malcontent
+    upstream:
+      version: 0.14.0
+      source: https://tecnocode.co.uk/downloads/%{name}/%{name}-%{version}.tar.xz
+      spec: src/deps/malcontent/malcontent.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: maya-calendar
     family: tideforge
     packaging:
@@ -8968,6 +9667,19 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: mdadm
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: mdadm
+    upstream:
+      distgit: mdadm
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: mesa
     family: hummingbird-desktops
     packaging:
@@ -8975,6 +9687,19 @@ packages:
         distgit: mesa
     upstream:
       distgit: mesa
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: mesa-libGLU
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: mesa-libGLU
+    upstream:
+      distgit: mesa-libGLU
     targets:
       - hummingbird
     membership: runtime
@@ -9041,21 +9766,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: mod_dnssd
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        native: src/deps/mod_dnssd
-    upstream:
-      version: '0.6'
-      source: https://0pointer.de/lennart/projects/mod_dnssd/%{name}-%{version}.tar.gz
-      spec: src/deps/mod_dnssd/mod_dnssd.spec
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: mousepad
     family: hummingbird-desktops
     packaging:
@@ -9088,6 +9798,19 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-xfce.yml
+      - manifests/package-builds.yaml
+  - name: mozc
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: mozc
+    upstream:
+      distgit: mozc
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: mozilla-filesystem
     family: hummingbird-desktops
@@ -9225,6 +9948,21 @@ packages:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
   - name: mutter
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/mutter
+    upstream:
+      version: 50~beta
+      source: http://download.gnome.org/sources/%{name}/%{major_version}/%{name}-%{tarball_version}.tar.xz
+      spec: src/gnome-51/mutter/mutter-rawhide.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: mutter
     family: queue-gnome
     packaging:
       deb: {}
@@ -9309,19 +10047,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: net-snmp
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: net-snmp
-    upstream:
-      distgit: net-snmp
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: network-manager-applet
     family: hummingbird-desktops
     packaging:
@@ -9354,6 +10079,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -9392,6 +10118,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -9416,6 +10143,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -9454,19 +10182,6 @@ packages:
         distgit: ntfs-3g
     upstream:
       distgit: ntfs-3g
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: oath-toolkit
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: oath-toolkit
-    upstream:
-      distgit: oath-toolkit
     targets:
       - hummingbird
     membership: runtime
@@ -9525,19 +10240,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: openconnect
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: openconnect
-    upstream:
-      distgit: openconnect
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: opencore-amr
     family: hummingbird-desktops
     packaging:
@@ -9577,13 +10279,26 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: openvpn
+  - name: openrgb
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: openvpn
+        distgit: openrgb
     upstream:
-      distgit: openvpn
+      distgit: openrgb
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: openssl
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: openssl
+    upstream:
+      distgit: openssl
     targets:
       - hummingbird
     membership: runtime
@@ -9772,6 +10487,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: pango
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/deps/pango
+    upstream:
+      version: 1.58.2
+      source: https://download.gnome.org/sources/%{name}/1.58/%{name}-%{version}.tar.xz
+      spec: src/deps/pango/pango.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: pangomm
     family: hummingbird-desktops
     packaging:
@@ -9898,6 +10628,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: parted
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: parted
+    upstream:
+      distgit: parted
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: passim
     family: hummingbird-desktops
     packaging:
@@ -9950,32 +10693,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: pcsc-lite
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: pcsc-lite
-    upstream:
-      distgit: pcsc-lite
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: pinentry
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: pinentry
-    upstream:
-      distgit: pinentry
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: pipewire
     family: gnome50
     packaging:
@@ -10010,26 +10727,15 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
-  - name: pixman
+  - name: pipewire
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: pixman
+        native: src/deps/pipewire
     upstream:
-      distgit: pixman
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: pkcs11-helper
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: pkcs11-helper
-    upstream:
-      distgit: pkcs11-helper
+      version: '%{majorversion}.%{minorversion}.%{microversion}'
+      source: https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/%{gitcommit}/pipewire-%{shortcommit}.tar.gz
+      spec: src/deps/pipewire/pipewire.spec
     targets:
       - hummingbird
     membership: runtime
@@ -10123,6 +10829,19 @@ packages:
         distgit: plasma-keyboard
     upstream:
       distgit: plasma-keyboard
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: plasma-milou
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: plasma-milou
+    upstream:
+      distgit: plasma-milou
     targets:
       - hummingbird
     membership: runtime
@@ -10318,6 +11037,8 @@ packages:
         tideforge: packages/pop-icon-theme
       deb:
         tideforge: packages/pop-icon-theme
+      gpkg:
+        tideforge: packages/pop-icon-theme
     upstream:
       version: 3.5.0
       source: https://github.com/pop-os/icon-theme/archive/v3.5.0.tar.gz
@@ -10327,6 +11048,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -10385,6 +11107,8 @@ packages:
         tideforge: packages/pop-launcher
       deb:
         tideforge: packages/pop-launcher
+      gpkg:
+        tideforge: packages/pop-launcher
     upstream:
       version: 1.10.0
       source: https://github.com/pop-os/launcher/archive/epoch-1.10.0.tar.gz
@@ -10394,6 +11118,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - ubuntu
     membership: runtime
     referenced_by:
@@ -10525,6 +11250,45 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: pygobject3
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: pygobject3
+    upstream:
+      distgit: pygobject3
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: pykickstart
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: pykickstart
+    upstream:
+      distgit: pykickstart
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: pyparted
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: pyparted
+    upstream:
+      distgit: pyparted
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: python-aiohappyeyeballs
     family: hummingbird-desktops
     packaging:
@@ -10603,6 +11367,32 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: python-attrs
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-attrs
+    upstream:
+      distgit: python-attrs
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: python-blivet
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-blivet
+    upstream:
+      distgit: python-blivet
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: python-bugzilla
     family: hummingbird-desktops
     packaging:
@@ -10610,6 +11400,19 @@ packages:
         distgit: python-bugzilla
     upstream:
       distgit: python-bugzilla
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: python-cffi
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-cffi
+    upstream:
+      distgit: python-cffi
     targets:
       - hummingbird
     membership: runtime
@@ -10655,13 +11458,13 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: python-configobj
+  - name: python-crypt-r
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: python-configobj
+        distgit: python-crypt-r
     upstream:
-      distgit: python-configobj
+      distgit: python-crypt-r
     targets:
       - hummingbird
     membership: runtime
@@ -10858,6 +11661,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: python-iso639
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-iso639
+    upstream:
+      distgit: python-iso639
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: python-linux-procfs
     family: hummingbird-desktops
     packaging:
@@ -10884,13 +11700,26 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: python-oauthlib
+  - name: python-meh
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: python-oauthlib
+        distgit: python-meh
     upstream:
-      distgit: python-oauthlib
+      distgit: python-meh
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: python-packaging
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-packaging
+    upstream:
+      distgit: python-packaging
     targets:
       - hummingbird
     membership: runtime
@@ -10904,6 +11733,19 @@ packages:
         distgit: python-pam
     upstream:
       distgit: python-pam
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: python-pid
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-pid
+    upstream:
+      distgit: python-pid
     targets:
       - hummingbird
     membership: runtime
@@ -10949,6 +11791,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: python-pycparser
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-pycparser
+    upstream:
+      distgit: python-pycparser
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: python-pydantic
     family: hummingbird-desktops
     packaging:
@@ -10956,19 +11811,6 @@ packages:
         distgit: python-pydantic
     upstream:
       distgit: python-pydantic
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: python-pydantic-core
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: python-pydantic-core
-    upstream:
-      distgit: python-pydantic-core
     targets:
       - hummingbird
     membership: runtime
@@ -11027,6 +11869,58 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: python-requests
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-requests
+    upstream:
+      distgit: python-requests
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: python-requests-file
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-requests-file
+    upstream:
+      distgit: python-requests-file
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: python-requests-ftp
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-requests-ftp
+    upstream:
+      distgit: python-requests-ftp
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: python-simpleline
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-simpleline
+    upstream:
+      distgit: python-simpleline
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: python-smartypants
     family: gnome50
     packaging:
@@ -11061,6 +11955,32 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: python-systemd
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-systemd
+    upstream:
+      distgit: python-systemd
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: python-tenacity
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-tenacity
+    upstream:
+      distgit: python-tenacity
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: python-trove-classifiers
     family: hummingbird-desktops
     packaging:
@@ -11068,6 +11988,19 @@ packages:
         distgit: python-trove-classifiers
     upstream:
       distgit: python-trove-classifiers
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: python-typing-extensions
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-typing-extensions
+    upstream:
+      distgit: python-typing-extensions
     targets:
       - hummingbird
     membership: runtime
@@ -11173,6 +12106,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: python-xkbregistry
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python-xkbregistry
+    upstream:
+      distgit: python-xkbregistry
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: python3-evdev
     family: gnome50
     packaging:
@@ -11206,6 +12152,19 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: python3.15
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: python3.15
+    upstream:
+      distgit: python3.15
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: pytz
     family: hummingbird-desktops
     packaging:
@@ -11304,6 +12263,19 @@ packages:
         distgit: qt6-qt5compat
     upstream:
       distgit: qt6-qt5compat
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: qt6-qtbase
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: qt6-qtbase
+    upstream:
+      distgit: qt6-qtbase
     targets:
       - hummingbird
     membership: runtime
@@ -11768,6 +12740,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: rust-just
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: rust-just
+    upstream:
+      distgit: rust-just
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: rust-matugen
     family: hummingbird-desktops
     packaging:
@@ -11807,26 +12792,26 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: sane-airscan
+  - name: satyr
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: sane-airscan
+        distgit: satyr
     upstream:
-      distgit: sane-airscan
+      distgit: satyr
     targets:
       - hummingbird
     membership: runtime
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: sane-backends
+  - name: sbc
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: sane-backends
+        distgit: sbc
     upstream:
-      distgit: sane-backends
+      distgit: sbc
     targets:
       - hummingbird
     membership: runtime
@@ -12071,6 +13056,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: slitherer
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: slitherer
+    upstream:
+      distgit: slitherer
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: snowball
     family: hummingbird-desktops
     packaging:
@@ -12143,6 +13141,19 @@ packages:
         distgit: soxr
     upstream:
       distgit: soxr
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: spandsp
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: spandsp
+    upstream:
+      distgit: spandsp
     targets:
       - hummingbird
     membership: runtime
@@ -12222,6 +13233,19 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: squashfs-tools
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: squashfs-tools
+    upstream:
+      distgit: squashfs-tools
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: sratom
     family: hummingbird-desktops
     packaging:
@@ -12242,32 +13266,6 @@ packages:
         distgit: srt
     upstream:
       distgit: srt
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: sshpass
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: sshpass
-    upstream:
-      distgit: sshpass
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: sso-mib
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: sso-mib
-    upstream:
-      distgit: sso-mib
     targets:
       - hummingbird
     membership: runtime
@@ -12295,19 +13293,6 @@ packages:
         distgit: startup-notification
     upstream:
       distgit: startup-notification
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: stoken
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: stoken
-    upstream:
-      distgit: stoken
     targets:
       - hummingbird
     membership: runtime
@@ -12347,6 +13332,19 @@ packages:
         distgit: swaylock
     upstream:
       distgit: swaylock
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: switcheroo-control
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: switcheroo-control
+    upstream:
+      distgit: switcheroo-control
     targets:
       - hummingbird
     membership: runtime
@@ -12754,19 +13752,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: usbmuxd
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: usbmuxd
-    upstream:
-      distgit: usbmuxd
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: uupd
     family: tideforge
     packaging:
@@ -12857,13 +13842,13 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: vpnc-script
+  - name: volume_key
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: vpnc-script
+        distgit: volume_key
     upstream:
-      distgit: vpnc-script
+      distgit: volume_key
     targets:
       - hummingbird
     membership: runtime
@@ -13030,6 +14015,19 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: waypipe
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: waypipe
+    upstream:
+      distgit: waypipe
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: webkitgtk
     family: hummingbird-desktops
     packaging:
@@ -13043,6 +14041,32 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: webrtc-audio-processing
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: webrtc-audio-processing
+    upstream:
+      distgit: webrtc-audio-processing
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: wireguard-tools
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: wireguard-tools
+    upstream:
+      distgit: wireguard-tools
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: wireplumber
     family: hummingbird-desktops
     packaging:
@@ -13050,6 +14074,19 @@ packages:
         distgit: wireplumber
     upstream:
       distgit: wireplumber
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: wl-clipboard
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: wl-clipboard
+    upstream:
+      distgit: wl-clipboard
     targets:
       - hummingbird
     membership: runtime
@@ -13238,6 +14275,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: xdg-desktop-portal
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/xdg-desktop-portal
+    upstream:
+      version: 1.22.1
+      source: https://github.com/flatpak/xdg-desktop-portal/releases/download/%{version}/%{name}-%{version}.tar.xz
+      spec: src/gnome-51/xdg-desktop-portal/xdg-desktop-portal.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: xdg-desktop-portal-cosmic
     family: hummingbird-desktops
     packaging:
@@ -13327,6 +14379,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: xdg-desktop-portal-gnome
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/xdg-desktop-portal-gnome
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/%{name}/51/%{name}-%{tarball_version}.tar.xz
+      spec: src/gnome-51/xdg-desktop-portal-gnome/xdg-desktop-portal-gnome.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: xdg-desktop-portal-gtk
     family: hummingbird-desktops
     packaging:
@@ -13349,6 +14416,19 @@ packages:
       version: 6.7.3
       source: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz
       spec: src/hummingbird/xdg-desktop-portal-kde/xdg-desktop-portal-kde.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: xdg-terminal-exec
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: xdg-terminal-exec
+    upstream:
+      distgit: xdg-terminal-exec
     targets:
       - hummingbird
     membership: runtime
@@ -13427,6 +14507,21 @@ packages:
         distgit: xfce-polkit
     upstream:
       distgit: xfce-polkit
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: xfce4-appfinder
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfce4-appfinder
+    upstream:
+      version: 4.21.1
+      source: https://archive.xfce.org/src/xfce/xfce4-appfinder/4.21/xfce4-appfinder-%{version}.tar.xz
+      spec: src/xfce-wayland/xfce4-appfinder/xfce4-appfinder.spec
     targets:
       - hummingbird
     membership: runtime
@@ -13560,6 +14655,21 @@ packages:
       - build-order-xfce.yml
       - manifests/package-builds.yaml
   - name: xfce4-notifyd
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfce4-notifyd
+    upstream:
+      version: 0.9.7
+      source: https://archive.xfce.org/src/apps/xfce4-notifyd/0.9/xfce4-notifyd-%{version}.tar.bz2
+      spec: src/xfce-wayland/xfce4-notifyd/xfce4-notifyd.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: xfce4-notifyd
     family: xfce
     packaging:
       rpm:
@@ -13609,6 +14719,21 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-xfce.yml
+      - manifests/package-builds.yaml
+  - name: xfce4-power-manager
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/xfce-wayland/xfce4-power-manager
+    upstream:
+      version: 4.21.1
+      source: https://archive.xfce.org/src/xfce/xfce4-power-manager/4.21/xfce4-power-manager-%{version}.tar.xz
+      spec: src/xfce-wayland/xfce4-power-manager/xfce4-power-manager.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: xfce4-power-manager
     family: xfce
@@ -14339,32 +15464,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: yelp
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: yelp
-    upstream:
-      distgit: yelp
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: yelp-xsl
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: yelp-xsl
-    upstream:
-      distgit: yelp-xsl
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: yq
     family: gnome50
     packaging:
@@ -14406,6 +15505,19 @@ packages:
         distgit: yyjson
     upstream:
       distgit: yyjson
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: zenity
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: zenity
+    upstream:
+      distgit: zenity
     targets:
       - hummingbird
     membership: runtime

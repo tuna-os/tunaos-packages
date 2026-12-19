@@ -196,6 +196,40 @@ def test_missing_arch_without_allow_empty_fails(tmp_path, monkeypatch):
     assert rc != 0
 
 
+def test_single_arch_manifest_for_wrong_arch_triggers_allow_empty(tmp_path, monkeypatch):
+    """utah-packages is a single-arch amd64 manifest, not an OCI index.
+
+    Asking for aarch64 must detect config.architecture == amd64 and fall back
+    to --allow-empty instead of extracting x86_64 RPMs into an aarch64 root.
+    """
+    class SingleAmd64(FakeRegistry):
+        def __call__(self, request, timeout=0):
+            url = request.full_url
+            self.hits.append(url)
+            if "/token?" in url:
+                return io.BytesIO(json.dumps({"token": "anon"}).encode())
+            if "/manifests/" in url:
+                return io.BytesIO(json.dumps({
+                    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                    "config": {"digest": "sha256:" + "d" * 64, "size": 2},
+                    "layers": [{"digest": "sha256:" + "c" * 64,
+                                "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip"}],
+                }).encode())
+            if url.endswith("/blobs/" + "sha256:" + "d" * 64):
+                return io.BytesIO(json.dumps({"architecture": "amd64", "os": "linux"}).encode())
+            raise AssertionError(f"unexpected fetch {url}")
+
+    monkeypatch.setattr(oci, "urlopen", SingleAmd64(b"", "sha256:" + "9c" * 32))
+    out = tmp_path / "utah"
+    assert run_mat(monkeypatch, ["--ref", REF, "--arch", "aarch64",
+                                 "--out", str(out), "--allow-empty"]) == 0
+    assert json.loads((out / ".provenance.json").read_text())["empty"] is True
+
+    # Without --allow-empty, a single-arch mismatch fails closed.
+    assert run_mat(monkeypatch, ["--ref", REF, "--arch", "aarch64",
+                                 "--out", str(tmp_path / "utah-strict")]) != 0
+
+
 def test_chain_band_mounts_utah_only_for_hummingbird():
     text = (ROOT / ".github" / "workflows" / "chain-band.yml").read_text()
     assert "UTAH_REPO_DIR" in text
