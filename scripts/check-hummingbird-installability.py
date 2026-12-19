@@ -400,7 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     published_url = args.published_index or target["published_index"][args.arch]
 
     target_blob, target_prov = gap.primary_of(target_url, args.cache)
-    published_blob, published_prov = gap.primary_of(published_url, args.cache)
+    published_blob, published_prov = gap.primary_of(published_url, args.cache, args.arch)
     target_index = gap.parse_primary(target_blob)
     published_index = gap.parse_primary(published_blob)
     if args.consumed_indexes:

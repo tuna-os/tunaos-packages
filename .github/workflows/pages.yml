@@ -35,6 +35,9 @@ on:
       - "manifests/package-factory.yaml"
       - "manifests/package-builds.yaml"
       - "scripts/render-factory-site.py"
+      - "scripts/site_shell.py"
+      - "scripts/factory_status_view.py"
+      - "scripts/repository_browser_view.py"
       - ".github/workflows/pages.yml"
   # Structure check only on a PR: renders the page and fails if the renderer
   # cannot read the current data. No deploy -- a PR must not be able to
@@ -45,6 +48,9 @@ on:
       - "manifests/package-factory.yaml"
       - "manifests/package-builds.yaml"
       - "scripts/render-factory-site.py"
+      - "scripts/site_shell.py"
+      - "scripts/factory_status_view.py"
+      - "scripts/repository_browser_view.py"
       - ".github/workflows/pages.yml"
   # Refreshes the package browser against the live repo; see the note above.
   schedule:

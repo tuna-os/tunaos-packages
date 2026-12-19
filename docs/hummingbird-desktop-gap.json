@@ -7301,10 +7301,16 @@
         "xfce4-settings",
         "xfdesktop",
         "xfwm4",
-        "xfwm4-themes"
+        "xfwm4-themes",
+        "xfce4-notifyd",
+        "xfce4-power-manager",
+        "xfce4-appfinder"
       ],
       "roots_absent_from_reference": [
-        "xfwl4"
+        "xfwl4",
+        "xfce4-notifyd",
+        "xfce4-power-manager",
+        "xfce4-appfinder"
       ],
       "roots_already_in_target": [],
       "roots_missing_from_target": [
@@ -7327,7 +7333,10 @@
         "xfce4-settings",
         "xfdesktop",
         "xfwm4",
-        "xfwm4-themes"
+        "xfwm4-themes",
+        "xfce4-notifyd",
+        "xfce4-power-manager",
+        "xfce4-appfinder"
       ],
       "source_packages_to_build": [
         "ModemManager",
