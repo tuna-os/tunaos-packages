@@ -84,8 +84,8 @@ def test_size_zero_builds_the_whole_set(planner, cells):
     assert plan(planner, cells, changed) == plan(planner, cells, changed, size=0, seed=5)
 
 
-def test_the_cli_applies_the_rotation():
-    tmp = ROOT / ".pytest-rr-changed.txt"
+def test_the_cli_applies_the_rotation(tmp_path):
+    tmp = tmp_path / "changed.txt"
     tmp.write_text("scripts/build-chain.sh\n", encoding="utf-8")
     try:
         out = subprocess.run(

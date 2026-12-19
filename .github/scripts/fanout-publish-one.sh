@@ -16,6 +16,11 @@ set -euo pipefail
 
 : "${REPO_PREFIX:?}" "${STAGED:?}"
 
+if [[ -z "$(find "$STAGED" -name '*.rpm' ! -name '*.src.rpm' -print -quit 2>/dev/null)" ]]; then
+    echo "::notice::no binary RPMs staged for ${REPO_PREFIX} -- skipping publish"
+    exit 0
+fi
+
 repo="repo-${REPO_PREFIX//\//-}"
 mkdir -p "$repo"
 
