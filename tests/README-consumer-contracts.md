@@ -28,3 +28,10 @@ depend on test order.
 CI runs the suite with `-n auto` (the 'Run pytest' step in
 `.github/workflows/lint.yml`) and caches pip downloads via `cache: pip` keyed on
 `requirements-ci.txt` in the `setup-python` step.
+
+To measure the effect (job-minutes, failure rate, wall time, peak slots, 7 days
+before vs after the #1334 cutover), dispatch the report-only workflow
+`measure-python-tests-ci.yml` (Actions tab, or
+`gh workflow run measure-python-tests-ci.yml`) once the window has closed. It
+runs `scripts/measure-python-tests-ci.py`, writes the table to the job summary
+and uploads the JSON as an artifact.
