@@ -363,3 +363,96 @@ def test_gnome_consumed_firmware_does_not_hide_cosmic_build_roots():
     assert gnome_evr["firmware(abi)"] == {"1-1", "2-1"}
     assert cosmic_evr == target_evr == {"firmware(abi)": {"1-1"}}
     assert target == {"systemd"}
+
+
+def test_resolve_tag_returns_immutable_oci_ref_from_header_or_body(monkeypatch):
+    import hashlib
+
+    manifest_bytes = json.dumps({"schemaVersion": 2, "layers": []}).encode()
+    body_digest = "sha256:" + hashlib.sha256(manifest_bytes).hexdigest()
+    header_digest = "sha256:" + "d" * 64
+
+    class FakeResponse(io.BytesIO):
+        def __init__(self, data: bytes, headers: dict | None = None):
+            super().__init__(data)
+            self.headers = headers or {}
+
+    def make_registry(headers):
+        def fake_urlopen(request, timeout=0):
+            url = request.full_url
+            if "/token?" in url:
+                return FakeResponse(json.dumps({"token": "anon"}).encode())
+            assert url == "https://ghcr.io/v2/tuna-os/tunaos-packages/manifests/hummingbird-x86_64"
+            return FakeResponse(manifest_bytes, headers)
+        return fake_urlopen
+
+    monkeypatch.setattr(oci, "urlopen", make_registry({"Docker-Content-Digest": header_digest}))
+    assert oci.resolve_tag("ghcr.io/tuna-os/tunaos-packages:hummingbird-x86_64") == (
+        f"oci://ghcr.io/tuna-os/tunaos-packages@{header_digest}"
+    )
+
+    monkeypatch.setattr(oci, "urlopen", make_registry({}))
+    assert oci.resolve_tag("oci://ghcr.io/tuna-os/tunaos-packages:hummingbird-x86_64") == (
+        f"oci://ghcr.io/tuna-os/tunaos-packages@{body_digest}"
+    )
+
+    for bad in ("ghcr.io/tuna-os/tunaos-packages", "ghcr.io/tuna-os/tunaos-packages@sha256:" + "a" * 64):
+        with pytest.raises(SystemExit):
+            oci.resolve_tag(bad)
+
+
+def test_repodata_of_stops_after_metadata_layer_in_two_layer_image(tmp_path, monkeypatch):
+    primary_gz = gzip.compress(PRIMARY_XML)
+    import hashlib
+    sha = hashlib.sha256(primary_gz).hexdigest()
+    primary_name = f"{sha}-primary.xml.gz"
+    filelists_gz = gzip.compress(b"<filelists/>")
+    fl_sha = hashlib.sha256(filelists_gz).hexdigest()
+    fl_name = f"{fl_sha}-filelists.xml.gz"
+    repomd_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<repomd xmlns="http://linux.duke.edu/metadata/repo"><revision>1</revision>\n'
+        f'<data type="primary"><checksum type="sha256">{sha}</checksum>'
+        f'<location href="repodata/{primary_name}"/></data>\n'
+        f'<data type="filelists"><checksum type="sha256">{fl_sha}</checksum>'
+        f'<location href="repodata/{fl_name}"/></data>\n'
+        '</repomd>'
+    ).encode()
+    meta_layer = oci.make_layer({
+        f"repository/repodata/{primary_name}": primary_gz,
+        f"repository/repodata/{fl_name}": filelists_gz,
+        "repository/repodata/repomd.xml": repomd_xml,
+        "repository/repodata/../escape": b"bad",
+    })
+    meta_digest = "sha256:" + "1" * 64
+    payload_digest = "sha256:" + "2" * 64
+    hits: list[str] = []
+
+    def fake_urlopen(request, timeout=0):
+        url = request.full_url
+        hits.append(url)
+        if "/token?" in url:
+            return io.BytesIO(json.dumps({"token": "anon"}).encode())
+        if "/manifests/" in url:
+            return io.BytesIO(json.dumps({
+                "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                "layers": [
+                    {"digest": meta_digest, "mediaType": "application/vnd.oci.image.layer.v1.tar"},
+                    {"digest": payload_digest, "mediaType": "application/vnd.oci.image.layer.v1.tar"},
+                ],
+            }).encode())
+        if url.endswith(f"/blobs/{meta_digest}"):
+            return io.BytesIO(meta_layer)
+        if url.endswith(f"/blobs/{payload_digest}"):
+            raise AssertionError("payload layer must not be fetched when layer 0 carries all repodata")
+        raise AssertionError(f"unexpected fetch {url}")
+
+    monkeypatch.setattr(oci, "urlopen", fake_urlopen)
+    dest = tmp_path / "published"
+    stats = oci.repodata_of(REF, dest)
+    assert stats["files"] == 3
+    assert (dest / "repodata" / "repomd.xml").read_bytes() == repomd_xml
+    assert (dest / "repodata" / primary_name).read_bytes() == primary_gz
+    assert (dest / "repodata" / fl_name).read_bytes() == filelists_gz
+    assert not (dest / "escape").exists()
+    assert not any(payload_digest in h for h in hits)
