@@ -1,4 +1,4 @@
-"""Validate the Debian 13 (trixie) Niri, xwayland-satellite, and Wave-1 DMS recipes."""
+"""Validate the Debian 13 (trixie) Niri, xwayland-satellite, and cpptrace recipes."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import tideforge  # noqa: E402
 
-WAVE_ONE = ("niri", "xwayland-satellite", "cpptrace-devel", "dgop", "danksearch")
+WAVE_ONE = ("niri", "xwayland-satellite", "cpptrace-devel")
 
 
 def _load_recipe(name: str) -> dict:
@@ -65,11 +65,25 @@ def test_cpptrace_trixie_verifies_under_libcpptrace_dev() -> None:
     assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == "libcpptrace-dev"
 
 
-def test_go_capability_resolves_for_trixie_recipes() -> None:
-    """dgop and danksearch resolve the go capability to golang-go on trixie."""
+def test_trixie_excludes_go_recipes_without_go_125_toolchain() -> None:
+    """dgop and danksearch (go 1.25.0) must not target trixie while go maps to Debian 13's 1.24."""
+    go_catalog = tideforge.load_dependency_catalog()["go"]
+    assert go_catalog.get("trixie") != ["golang-go"], (
+        "trixie main ships golang-go 2:1.24~2 (Go 1.24), which cannot build go >= 1.25 modules offline"
+    )
     for name in ("dgop", "danksearch"):
         recipe = _load_recipe(name)
-        assert tideforge.target_dependencies(recipe, "trixie") == ["golang-go"]
+        assert "trixie" not in recipe["targets"], (
+            f"{name} requires Go >= 1.25 and must not target trixie without a Go >= 1.25 toolchain"
+        )
+    for recipe_path in sorted((ROOT / "packages").glob("*/package.yaml")):
+        if recipe_path.parent.name.startswith("_"):
+            continue
+        recipe = tideforge.load_yaml(recipe_path)
+        if recipe.get("build_system") == "go" and "trixie" in (recipe.get("targets") or []):
+            assert tideforge.target_dependencies(recipe, "trixie") != ["golang-go"], (
+                f"{recipe['name']} targets trixie with unversioned golang-go (1.24)"
+            )
 
 
 def test_deb_publish_planner_plans_trixie_wave_one_for_both_arches() -> None:

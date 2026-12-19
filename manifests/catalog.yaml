@@ -2227,7 +2227,6 @@ packages:
       - debian
       - el10
       - opensuse-tumbleweed
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2366,7 +2365,6 @@ packages:
       - debian
       - el10
       - opensuse-tumbleweed
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
