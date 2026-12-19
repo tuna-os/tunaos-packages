@@ -600,3 +600,29 @@ def test_cosmic_files_renders_as_a_gentoo_cargo_leaf():
     assert "just rootdir=${D} prefix=/usr install" in ebuild
     assert "cosmic-icon-theme" not in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_gh_report_failure_escapes_annotation(tmp_path):
+    log = tmp_path / "failure.log"
+    log.write_text("100% broken\nsecond line\r\nthird\n")
+    summary = tmp_path / "summary.md"
+    result = subprocess.run(
+        ["bash", "-c", f'source "{ROOT}/scripts/gh-annotate.sh"; gh_report_failure "gentoo build failed (a/b)" "$1"', "x", str(log)],
+        env={"PATH": "/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(summary)},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    lines = result.stdout.splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("::error title=gentoo build failed (a/b)::")
+    assert lines[0].endswith("100%25 broken%0Asecond line%0D%0Athird")
+    assert "100% broken" in summary.read_text()
+
+
+def test_gh_report_failure_without_log_is_silent(tmp_path):
+    result = subprocess.run(
+        ["bash", "-c", f'source "{ROOT}/scripts/gh-annotate.sh"; gh_report_failure t "$1"', "x", str(tmp_path / "none")],
+        env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
+    )
+    assert result.returncode == 0 and result.stdout == ""

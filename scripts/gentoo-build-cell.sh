@@ -58,8 +58,23 @@ targets=("${atoms[@]/%/::tunaos}")
 # one). Keep respect-use enabled, like guppy's desktop stage (its base
 # bootstrap alone disables it): otherwise this stage3 takes abi_x86_32 and
 # elogind builds that cannot resolve against the installed systemd world.
-emerge --quiet-build --getbinpkg --jobs="$jobs" \
-  --load-average="$jobs" --onlydeps --with-bdeps=y "${targets[@]}"
+# On failure, record the cause in /work/failure.log (the caller turns it into
+# an annotation); the tail of the job log only shows post-job cleanup.
+fail_emerge() {
+  local step=$1 log
+  log=$(find /var/tmp/portage -name build.log -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)
+  if [[ -n $log ]]; then
+    tail -n 200 "$log" | tee /work/failure.log >&2
+  else
+    echo "gentoo-build-cell: emerge ${step} failed for ${atoms[*]} (no build.log)" | tee /work/failure.log >&2
+  fi
+  exit 1
+}
+
+if ! emerge --quiet-build --getbinpkg --jobs="$jobs" \
+  --load-average="$jobs" --onlydeps --with-bdeps=y "${targets[@]}"; then
+  fail_emerge onlydeps
+fi
 
 # The package itself, from source and only into /work/binpkgs: --getbinpkg=n
 # and --usepkg=n keep a binary of the same name from substituting for the
@@ -67,9 +82,7 @@ emerge --quiet-build --getbinpkg --jobs="$jobs" \
 mkdir -p /work/binpkgs
 if ! DISTDIR=/work/distfiles PKGDIR=/work/binpkgs emerge --quiet-build=n --oneshot \
   --getbinpkg=n --usepkg=n --buildpkg "${targets[@]}"; then
-  log=$(find /var/tmp/portage -name build.log -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)
-  [[ -z $log ]] || tail -n 200 "$log" >&2
-  exit 1
+  fail_emerge buildpkg
 fi
 
 find /work/binpkgs -name '*.gpkg.tar' -exec cp -t /work/artifacts {} +
