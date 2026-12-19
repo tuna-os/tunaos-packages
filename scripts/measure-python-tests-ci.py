@@ -14,7 +14,7 @@ import os
 import statistics
 import sys
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 API = "https://api.github.com"
 
@@ -26,7 +26,7 @@ def parse_ts(value):
 
 
 def fmt_ts(dt):
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def windows(cutover, days):
@@ -78,12 +78,7 @@ def percentile(values, pct):
 
 def summarize(runs, jobs_by_run, job_name, days):
     """Aggregate one window. jobs_by_run maps run id -> list of job dicts."""
-    jobs = [
-        j
-        for run in runs
-        for j in jobs_by_run.get(run["id"], [])
-        if j.get("name") == job_name
-    ]
+    jobs = [j for run in runs for j in jobs_by_run.get(run["id"], []) if j.get("name") == job_name]
     durations = [s for s in map(job_seconds, jobs) if s is not None]
     completed = [j for j in jobs if j.get("conclusion") in ("success", "failure")]
     failures = [j for j in completed if j["conclusion"] == "failure"]
@@ -144,11 +139,14 @@ def render(report):
 
 
 def api_get(url, token):
-    req = urllib.request.Request(url, headers={
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        **({"Authorization": f"Bearer {token}"} if token else {}),
-    })
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            **({"Authorization": f"Bearer {token}"} if token else {}),
+        },
+    )
     with urllib.request.urlopen(req, timeout=60) as resp:
         return json.load(resp)
 
@@ -171,16 +169,21 @@ def collect(repo, workflow, job_name, cutover, days, token):
     created = f"{fmt_ts(lo)}..{fmt_ts(hi)}"
     runs = paged(
         f"{API}/repos/{repo}/actions/workflows/{workflow}/runs?created={created}",
-        "workflow_runs", token)
+        "workflow_runs",
+        token,
+    )
     split = split_runs(runs, cutover, days)
     jobs_by_run = {}
     for run in split["before"] + split["after"]:
         jobs_by_run[run["id"]] = paged(
-            f"{API}/repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest",
-            "jobs", token)
+            f"{API}/repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest", "jobs", token
+        )
     return {
-        "repo": repo, "workflow": workflow, "job": job_name,
-        "cutover": fmt_ts(cutover), "days": days,
+        "repo": repo,
+        "workflow": workflow,
+        "job": job_name,
+        "cutover": fmt_ts(cutover),
+        "days": days,
         "before": summarize(split["before"], jobs_by_run, job_name, days),
         "after": summarize(split["after"], jobs_by_run, job_name, days),
     }
@@ -197,9 +200,10 @@ def main(argv=None):
     args = p.parse_args(argv)
     cutover = parse_ts(args.cutover)
     if cutover.tzinfo is None:
-        cutover = cutover.replace(tzinfo=timezone.utc)
-    report = collect(args.repo, args.workflow, args.job, cutover, args.days,
-                     os.environ.get("GITHUB_TOKEN"))
+        cutover = cutover.replace(tzinfo=UTC)
+    report = collect(
+        args.repo, args.workflow, args.job, cutover, args.days, os.environ.get("GITHUB_TOKEN")
+    )
     table = render(report)
     print(table)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

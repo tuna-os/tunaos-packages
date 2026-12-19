@@ -3,14 +3,14 @@
 import importlib.util
 import json
 import pathlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "measure-python-tests-ci.py"
 _spec = importlib.util.spec_from_file_location("measure_ci", SCRIPT)
 m = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(m)
 
-CUT = datetime(2026, 12, 19, 1, 0, 0, tzinfo=timezone.utc)
+CUT = datetime(2026, 12, 19, 1, 0, 0, tzinfo=UTC)
 
 
 def job(start, end, conclusion="success", name="Python Tests"):
@@ -32,13 +32,15 @@ def test_window_split():
 
 def test_failure_rate_excludes_cancelled_and_skipped():
     runs = [{"id": 1, "created_at": "2026-12-20T00:00:00Z", "updated_at": "2026-12-20T00:10:00Z"}]
-    jobs = {1: [
-        job("2026-12-20T00:00:00Z", "2026-12-20T00:10:00Z", "failure"),
-        job("2026-12-20T00:00:00Z", "2026-12-20T00:05:00Z", "success"),
-        job("2026-12-20T00:00:00Z", "2026-12-20T00:01:00Z", "cancelled"),
-        job("2026-12-20T00:00:00Z", "2026-12-20T00:00:00Z", "skipped"),
-        job("2026-12-20T00:00:00Z", "2026-12-20T00:30:00Z", "failure", name="Other"),
-    ]}
+    jobs = {
+        1: [
+            job("2026-12-20T00:00:00Z", "2026-12-20T00:10:00Z", "failure"),
+            job("2026-12-20T00:00:00Z", "2026-12-20T00:05:00Z", "success"),
+            job("2026-12-20T00:00:00Z", "2026-12-20T00:01:00Z", "cancelled"),
+            job("2026-12-20T00:00:00Z", "2026-12-20T00:00:00Z", "skipped"),
+            job("2026-12-20T00:00:00Z", "2026-12-20T00:30:00Z", "failure", name="Other"),
+        ]
+    }
     r = m.summarize(runs, jobs, "Python Tests", 7)
     assert r["jobs"] == 4
     assert r["completed"] == 2 and r["failed"] == 1
@@ -70,8 +72,14 @@ def test_minutes_and_empty_window():
 
 
 def test_render_is_markdown(tmp_path):
-    rep = {"job": "Python Tests", "workflow": "lint.yml", "cutover": "c", "days": 7,
-           "before": m.summarize([], {}, "x", 7), "after": m.summarize([], {}, "x", 7)}
+    rep = {
+        "job": "Python Tests",
+        "workflow": "lint.yml",
+        "cutover": "c",
+        "days": 7,
+        "before": m.summarize([], {}, "x", 7),
+        "after": m.summarize([], {}, "x", 7),
+    }
     out = m.render(rep)
     assert "| Metric | Before | After |" in out
     f = tmp_path / "r.json"
