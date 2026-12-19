@@ -626,3 +626,29 @@ def test_gh_report_failure_without_log_is_silent(tmp_path):
         env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
     )
     assert result.returncode == 0 and result.stdout == ""
+
+
+def test_gh_report_failure_escapes_title_and_fences(tmp_path):
+    log = tmp_path / "failure.log"
+    log.write_text("a ``` b\n")
+    summary = tmp_path / "summary.md"
+    result = subprocess.run(
+        ["bash", "-c", f'source "{ROOT}/scripts/gh-annotate.sh"; gh_report_failure "x: a,b" "$1"', "x", str(log)],
+        env={"PATH": "/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(summary)},
+        capture_output=True, text=True,
+    )
+    assert result.stdout.startswith("::error title=x%3A a%2Cb::")
+    assert "a ` `` b" in summary.read_text()
+
+
+def test_fail_emerge_without_portage_dir_writes_failure_log(tmp_path):
+    script = (ROOT / "scripts/gentoo-build-cell.sh").read_text()
+    start = script.index("fail_emerge() {")
+    body = script[start:script.index("\n}\n", start) + 3]
+    body = body.replace("/var/tmp/portage", str(tmp_path / "missing")).replace("/work/failure.log", str(tmp_path / "failure.log"))
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail; atoms=(a/b); {body}\nfail_emerge onlydeps'],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 1
+    assert "emerge onlydeps failed for a/b (no build.log)" in (tmp_path / "failure.log").read_text()

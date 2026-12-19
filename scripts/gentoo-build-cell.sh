@@ -62,7 +62,7 @@ targets=("${atoms[@]/%/::tunaos}")
 # an annotation); the tail of the job log only shows post-job cleanup.
 fail_emerge() {
   local step=$1 log
-  log=$(find /var/tmp/portage -name build.log -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)
+  log=$(find /var/tmp/portage -name build.log -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
   if [[ -n $log ]]; then
     tail -n 200 "$log" | tee /work/failure.log >&2
   else
