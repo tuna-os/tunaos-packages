@@ -359,16 +359,19 @@ case ${FORMAT:?} in
     # No overlay in the verify image: the package can only arrive as the
     # gpkg this cell built, and every path files.common lists must be on
     # disk afterwards (Portage compresses docs unless the ebuild exempts them).
+    # A wave (outputs.gpkg.wave, #1253) installs every member together.
     gentoo=$(python3 - "$recipe" <<'PY'
 import json, pathlib, sys
 sys.path.insert(0, "scripts")
 import tideforge
-recipe = tideforge.load_yaml(pathlib.Path(sys.argv[1]))
-print(json.dumps({"atom": f"{tideforge.gentoo_category(recipe)}/{recipe['name']}",
-                  "files": "\n".join(path.lstrip("/") for path in recipe["files"]["common"])}))
+recipes = [tideforge.load_yaml(path)
+           for path in tideforge.gentoo_wave_recipes(pathlib.Path(sys.argv[1]))]
+print(json.dumps({"atoms": " ".join(tideforge.gentoo_atom(item) for item in recipes),
+                  "files": "\n".join(path.lstrip("/") for item in recipes
+                                     for path in item["files"]["common"])}))
 PY
 )
-    docker run --rm --env ATOM="$(jq -r .atom <<<"$gentoo")" --env BINHOST=/artifacts \
+    docker run --rm --env ATOMS="$(jq -r .atoms <<<"$gentoo")" --env BINHOST=/artifacts \
       --env FILES="$(jq -r .files <<<"$gentoo")" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" bash /scripts/gentoo-clean-install.sh
