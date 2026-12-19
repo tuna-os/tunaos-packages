@@ -2102,6 +2102,7 @@ packages:
       - debian
       - el10
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -10142,6 +10143,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -15430,6 +15432,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: xwayland-satellite
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/xwayland-satellite
+    upstream:
+      version: 0.8.3
+      source: https://github.com/Supreeeme/xwayland-satellite/archive/refs/tags/v0.8.3.tar.gz
+      sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: yq
     family: gnome50
     packaging:
