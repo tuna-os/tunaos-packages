@@ -26,6 +26,7 @@ dependencies:
       alma10-kitten: [meson]
       ubuntu: [meson]
       debian: [meson]
+      trixie: [meson]
       gentoo: []
   runtime:
     targets:
@@ -46,4 +47,4 @@ verify:
 outputs:
   gpkg:
     category: cosmic-base
-targets: [el10, ubuntu, debian, alma10, alma10-kitten, gentoo]
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]
