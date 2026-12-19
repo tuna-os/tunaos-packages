@@ -300,6 +300,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: factory-plan-${{ steps.plan.outputs.batch_index }}-attempt${{ github.run_attempt }}
+          retention-days: 14
           path: factory-plan.json
       - name: Dispatch remaining pinned batches
         if: steps.plan.outputs.batch_count != '1' && steps.plan.outputs.batch_index == '0' && steps.plan.outputs.count != '0'
@@ -313,6 +314,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: factory-batch-dispatch-attempt${{ github.run_attempt }}
+          retention-days: 14
           path: factory-batch-dispatch.json
           if-no-files-found: error
 
@@ -473,4 +475,5 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: factory-batch-result-${{ needs.plan.outputs.batch_index }}-attempt${{ github.run_attempt }}
+          retention-days: 14
           path: factory-batch-result.json
