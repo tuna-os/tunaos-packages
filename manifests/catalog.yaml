@@ -9828,7 +9828,7 @@ packages:
       rpm:
         native: src/deps/mozjs140
     upstream:
-      version: 140.13.0
+      version: 140.17.0
       source: https://ftp.mozilla.org/pub/firefox/releases/%{version}esr/source/firefox-%{version}esr.source.tar.xz
       spec: src/deps/mozjs140/mozjs140.spec
     targets:
@@ -9845,7 +9845,7 @@ packages:
       rpm:
         native: src/deps/mozjs140
     upstream:
-      version: 140.13.0
+      version: 140.17.0
       source: https://ftp.mozilla.org/pub/firefox/releases/%{version}esr/source/firefox-%{version}esr.source.tar.xz
       spec: src/deps/mozjs140/mozjs140.spec
     targets:
@@ -9862,7 +9862,7 @@ packages:
       rpm:
         native: src/deps/mozjs140
     upstream:
-      version: 140.13.0
+      version: 140.17.0
       source: https://ftp.mozilla.org/pub/firefox/releases/%{version}esr/source/firefox-%{version}esr.source.tar.xz
       spec: src/deps/mozjs140/mozjs140.spec
     targets:
