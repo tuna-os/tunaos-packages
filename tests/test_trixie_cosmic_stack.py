@@ -84,14 +84,14 @@ def test_trixie_desktop_capabilities_resolve_to_trixie_names() -> None:
 
 
 def test_cosmic_queue_declares_trixie_with_wave_one_roots() -> None:
-    """The COSMIC target queue declares a trixie queue covering all 21 Wave-1 roots."""
+    """The COSMIC target queue declares a trixie queue covering all 25 roots (Waves 1-4)."""
     queues = yaml.safe_load((ROOT / "manifests" / "target-queues" / "cosmic.yaml").read_text())["queues"]
     trixie = queues["trixie"]
     assert trixie["format"] == "deb"
     assert trixie["implementation"] == "tideforge-debian"
     assert trixie["suite"] == "trixie"
-    assert set(trixie["roots"]) == set(WAVE_ONE)
-    assert len(trixie["roots"]) == 21
+    assert set(trixie["roots"]) == ALL_COSMIC_ROOTS
+    assert len(trixie["roots"]) == 25
     assert {"container-build", "apt-stage-install", "greetd-login", "cosmic-session-smoke"} <= set(
         trixie["gates"]
     )
@@ -203,3 +203,20 @@ def test_wave_one_trixie_build_fixes():
                 "usr/share/metainfo/com.system76.CosmicAppLibrary.metainfo.xml",
                 "usr/share/icons/hicolor/scalable/apps/com.system76.CosmicAppLibrary.svg"):
         assert "{destdir}/" + dst in joined
+
+
+def test_waves_two_to_four_target_trixie_with_rust_capability():
+    """Waves 2-4 declare trixie, resolve Rust via rustc-web/cargo-web, never bare cargo."""
+    for name in ("cosmic-icon-theme", "cosmic-comp", "cosmic-launcher", "cosmic-session"):
+        recipe = _load_recipe(name)
+        assert "trixie" in recipe["targets"], name
+        tideforge.validate(recipe, "trixie")
+        rendered = tideforge.render_deb(recipe, "trixie")
+        assert f"({recipe['version']}-{recipe.get('release', 1)}) trixie;" in rendered["debian/changelog"]
+        build_deps = tideforge.target_dependencies(recipe, "trixie")
+        assert "cargo" not in build_deps, name
+        if name != "cosmic-icon-theme":
+            assert "rustc-web" in build_deps and "cargo-web" in build_deps, name
+    comp = tideforge.target_dependencies(_load_recipe("cosmic-comp"), "trixie")
+    for dep in ("libdisplay-info-dev", "libinput-dev", "libgbm-dev", "libseat-dev"):
+        assert dep in comp
