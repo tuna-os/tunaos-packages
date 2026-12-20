@@ -86,6 +86,7 @@ dependencies:
         - libpulse-dev
         - libegl1-mesa-dev
         - clang
+        - libxkbcommon-dev
       debian:
         - cargo
         - lld
@@ -94,6 +95,7 @@ dependencies:
         - libpulse-dev
         - libegl1-mesa-dev
         - clang
+        - libxkbcommon-dev
       trixie:
         - pkg-config
         - lld
@@ -102,6 +104,7 @@ dependencies:
         - libpulse-dev
         - libegl1-mesa-dev
         - clang
+        - libxkbcommon-dev
   runtime:
     targets:
       el10:
