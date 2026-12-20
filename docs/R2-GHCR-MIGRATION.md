@@ -157,10 +157,10 @@ Labels for format, target and architecture describe scope, not native
 validation. Callers must use the planner for their format and retain its
 signature and solver gates. The code supplies the isolated RPM candidate and
 an opt-in branch for build-chain RPMs. The opt-in branch is live for the
-Hummingbird x86_64 cell only; the candidate rehearsal for that cell was
-dispatched as run 48456230885 (isolated candidate tag, no R2, live tag untouched).
-That run used a pinned seed that has since moved. The rehearsal can now be
-dispatched as `cell=hummingbird-x86_64` with defaults: `seed_digest=current`
+Hummingbird x86_64 cell only. The first candidate rehearsal for that cell,
+run 48456230885, used a pinned seed and failed at the RPM key import, before any
+OCI step. The rehearsal now takes `cell=hummingbird-x86_64` with defaults:
+`seed_digest=current`
 resolves the live tag's digest under the `publish-rpms` lock, then validates it
 and runs the same Cosign, GPG, RPM and native checks; an empty `wave_run_id`
 resolves the newest completed main publisher run with an unexpired artifact for
@@ -168,6 +168,38 @@ the cell, and only waves whose `publish-oras` job for that cell succeeded (the l
 ORAS publisher accepted them). The rehearsal merges the wave like the live ORAS publisher (hold back breaking builds, prune to current builds, then the unchanged reverse-dependency gate) on `ubuntu-24.04`. An explicit digest keeps the stale-pin check. Evidence is uploaded as
 `oci-candidate-evidence-<cell>-<12 hex of the candidate digest>`.
 No other publisher, consumer pin, HTTP route or credential has changed.
+
+#### Hummingbird x86_64 rehearsal receipt
+
+- Run [50672652465](https://github.com/tuna-os/tunaos-packages/actions/runs/50672652465),
+  `publish-oci-candidate.yml` on `main`, dispatched 2026-12-20 with
+  `cell=hummingbird-x86_64`, `seed_digest=current` and an empty `wave_run_id`.
+  Its single job, `candidate`, concluded success.
+- The wave resolved to publisher run 48186472228 (head
+  `e4e23fa17341772655b2a7e414089f51f70de101`).
+- The seed was the live `hummingbird-x86_64` tag digest, resolved under the
+  `publish-rpms` lock and recorded in the step summary and `seed-signature.json`.
+- Evidence artifact: `oci-candidate-evidence-hummingbird-x86_64-98dd6dec7f34`.
+  The candidate digest starts with `sha256:98dd6dec7f34`; the full digest is in
+  the artifact's `candidate.digest` file. Retention is 30 days (expires around
+  2027-01-19).
+
+The publish step runs under `set -euo pipefail`, so success proves: the
+candidate was pushed to the isolated tag
+`hummingbird-x86_64-candidate-50672652465-1`; it was Cosign-signed and verified
+against the `publish-oci-candidate.yml@refs/heads/main` identity
+(`candidate-signature.json`); it was pulled back by digest; `diff -qr` against
+the staged repo was clean; and `scripts/verify-native-rpm-repository.sh` passed
+on the round-trip tree. There were no R2 calls and the live tag was untouched.
+
+Limits: this qualifies full-size upload, download and extraction for the
+Hummingbird x86_64 family only, at about 6.9 GB uncompressed. It does not cover
+the larger `hummingbird-aarch64` layer (about 19.5 GB), which needs its own
+rehearsal with `ORAS_MAX_LAYER_BYTES` set explicitly. It is not
+install-qualified and not a production cutover. The next gate is a
+fresh-consumer pull of exact signed digests with R2 paths denied, through a full
+image build and boot. Further cells, production rollout and any R2 deletion
+still need separate owner authorization.
 
 APT and Pacman remain native clients. Before cutover, materialize the verified
 tree as a local repository or get approval for a compatible HTTP origin.
