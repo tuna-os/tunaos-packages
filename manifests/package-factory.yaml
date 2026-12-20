@@ -311,10 +311,10 @@ targets:
     suites: [sid]
     architectures: [amd64, arm64]
     r2_path: apt/debian/{suite}/{arch}
-    # Same shape as ubuntu's: the served tideforge debian-sid repo, amd64 only.
-    published_index:
-      amd64: https://repo.tunaos.org/tideforge/debian-sid/
-      arm64: https://repo.tunaos.org/tideforge/debian-sid/
+    # The tideforge debian-sid flat repo is not fetchable from the runners, and
+    # no COSMIC Debian build-dep comes from it. Pending until the first
+    # verified publish of the COSMIC wave (issue #1270), then re-declared.
+    published_index_pending: [amd64, arm64]
     repository: apt
     probe_image: docker.io/library/debian:sid
   trixie:
