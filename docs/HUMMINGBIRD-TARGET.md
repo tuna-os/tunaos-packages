@@ -555,8 +555,11 @@ measurement) carries none. It is therefore declared as `bootstrap-05` in
 `manifests/hummingbird-desktops.yaml` and built from Rawhide dist-git on
 every leg; the aarch64 publish gains it, which is the signal tunaOS watches.
 `malcontent` (`libmalcontent-0.so.0`, needed by `hummingbird:base` and
-`flatpak`) is declared as `bootstrap-06` for the same reason, so it no longer
-sits in `layer-08`. Publish the aarch64 base signal with
+`flatpak`) is declared as `bootstrap-06` for the same reason, as a separate
+`-Dui=disabled` pass (`src/hummingbird/malcontent-bootstrap`, Release 3). The
+full `-Dui=enabled` `src/deps/malcontent` (Release 4) stays in `layer-08`; the
+build skips a `*-bootstrap` package whenever the index already serves that
+package at an equal or higher EVR, so the bootstrap never overwrites it. Publish the aarch64 base signal with
 `tiers=bootstrap-05,bootstrap-06`, never a whole `layer-NN`: a whole layer
 queues x86_64-only packages (for example the Intel media stack) and adds
 desktop blockers that the installability ratchet refuses. Remaining for #1252: an
