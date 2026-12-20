@@ -1013,7 +1013,6 @@ packages:
       - alma10-kitten
       - debian
       - el10
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1034,7 +1033,6 @@ packages:
       - alma10-kitten
       - debian
       - el10
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1196,7 +1194,6 @@ packages:
       - alma10-kitten
       - debian
       - el10
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1220,7 +1217,6 @@ packages:
       - debian
       - el10
       - gentoo
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1381,7 +1377,6 @@ packages:
       - alma10-kitten
       - debian
       - el10
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1405,7 +1400,6 @@ packages:
       - debian
       - el10
       - gentoo
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1817,7 +1811,6 @@ packages:
       - alma10-kitten
       - debian
       - el10
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1838,7 +1831,6 @@ packages:
       - alma10-kitten
       - debian
       - el10
-      - trixie
       - ubuntu
     membership: runtime
     referenced_by:

@@ -93,8 +93,10 @@ queues:
     format: deb
     implementation: tideforge-debian
     suite: trixie
-    # All 25 roots: Wave 1 (21 leaves), cosmic-icon-theme (Wave 2),
-    # cosmic-comp and cosmic-launcher (Wave 3), cosmic-session (Wave 4).
-    # Waves 2-4 build only after Wave 1 is published to tideforge/debian-trixie.
-    roots: [pop-icon-theme, cosmic-icon-theme, cosmic-comp, cosmic-launcher, cosmic-session, pop-launcher, cosmic-bg, cosmic-idle, cosmic-notifications, cosmic-osd, cosmic-panel, cosmic-randr, cosmic-settings-daemon, cosmic-settings, cosmic-greeter, xdg-desktop-portal-cosmic, cosmic-app-library, cosmic-applets, cosmic-files, cosmic-screenshot, cosmic-term, cosmic-wallpapers, cosmic-workspaces, cosmic-initial-setup, cosmic-osk]
+    # Wave 1 leaf roots only; cosmic-icon-theme (Wave 2), cosmic-comp and
+    # cosmic-launcher (Wave 3), and cosmic-session (Wave 4) join after Wave 1
+    # is published to tideforge/debian-trixie (test_catalog_completeness
+    # requires every queue root to already declare the target in package.yaml).
+    # Widening Waves 2-4 is the next PR, after Wave 1 is confirmed published (#1259).
+    roots: [pop-icon-theme, pop-launcher, cosmic-bg, cosmic-idle, cosmic-notifications, cosmic-osd, cosmic-panel, cosmic-randr, cosmic-settings-daemon, cosmic-settings, cosmic-greeter, xdg-desktop-portal-cosmic, cosmic-app-library, cosmic-applets, cosmic-files, cosmic-screenshot, cosmic-term, cosmic-wallpapers, cosmic-workspaces, cosmic-initial-setup, cosmic-osk]
     gates: [container-build, apt-stage-install, greetd-login, cosmic-session-smoke]
