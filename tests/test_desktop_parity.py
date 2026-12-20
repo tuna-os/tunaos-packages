@@ -34,7 +34,7 @@ def _factory() -> dict:
 def test_contract_structure_is_valid_against_package_factory() -> None:
     errors = parity.validate_contract_structure(_contract(), _factory())
     assert errors == []
-    assert _contract()["enforcement"] == "report-only"
+    assert _contract()["enforcement"] == "blocking"
 
 
 def test_marlin_kde_regression_shape_fails_all_three_checks() -> None:
@@ -435,3 +435,51 @@ def test_report_json_leads_with_summary_and_failure_maps(tmp_path: Path) -> None
     assert report["failing_editions"] == {"marlin:kde": edition["failures"]}
     assert edition["failures"]
     assert report["unmeasured_editions"] == {}
+
+
+def test_blocking_mode_does_not_fail_on_unmeasured_editions(tmp_path: Path) -> None:
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "usr/share/tunaos").mkdir(parents=True)
+    base_file = tmp_path / "base.txt"
+    base_file.write_text("\n".join(f"pkg-{i}" for i in range(20)), encoding="utf-8")
+    (rootfs / "usr/share/wayland-sessions").mkdir(parents=True)
+    (rootfs / "usr/share/wayland-sessions/plasma.desktop").write_text(
+        "[Desktop Entry]\nName=Plasma\n", encoding="utf-8"
+    )
+    # Empty package database: edition cannot be measured, so it must not block.
+    (rootfs / "usr/share/tunaos/packages.json").write_text(
+        json.dumps({"packages": []}), encoding="utf-8"
+    )
+    report_json = tmp_path / "report.json"
+    rc = parity.main([
+        "--variant", "marlin",
+        "--desktop", "kde",
+        "--image-root", str(rootfs),
+        "--base-packages-file", str(base_file),
+        "--mode", "blocking",
+        "--report-json", str(report_json),
+    ])
+    report = json.loads(report_json.read_text(encoding="utf-8"))
+    assert report["summary"]["failed"] == 0
+    assert report["summary"]["unmeasured"] == 1
+    assert rc == 0
+
+
+def test_default_contract_mode_blocks_marlin_kde_regression(tmp_path: Path) -> None:
+    """The scheduled run uses --mode contract; the shipped contract must block."""
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "usr/share/tunaos").mkdir(parents=True)
+    (rootfs / "usr/share/wayland-sessions").mkdir(parents=True)
+    base_file = tmp_path / "base.txt"
+    base_file.write_text("\n".join(f"pkg-{i}" for i in range(20)), encoding="utf-8")
+    (rootfs / "usr/share/tunaos/packages.json").write_text(
+        json.dumps({"packages": [{"name": f"pkg-{i}"} for i in range(10)]}),
+        encoding="utf-8",
+    )
+    rc = parity.main([
+        "--variant", "marlin",
+        "--desktop", "kde",
+        "--image-root", str(rootfs),
+        "--base-packages-file", str(base_file),
+    ])
+    assert rc == 1

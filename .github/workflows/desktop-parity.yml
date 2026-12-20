@@ -7,8 +7,9 @@ name: Desktop Parity Gate
 #   2. Desktop session file is present.
 #   3. Edition's core desktop package set is installed.
 #
-# Runs in report-only mode first (per manifests/desktop-parity.yaml) and
-# graduates to blocking once consecutive runs establish a clean baseline.
+# Enforcement is read from manifests/desktop-parity.yaml, where it is
+# blocking: a measured edition that fails goes red. Unmeasured editions are
+# reported but do not block.
 
 on:
   schedule:

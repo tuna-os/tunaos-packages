@@ -31,8 +31,13 @@ The checker lives in `scripts/check-desktop-parity.py`.
 ## Enforcement schedule
 
 The workflow `.github/workflows/desktop-parity.yml` runs daily and by manual dispatch.
-It starts in `report-only` mode to verify all published editions against the contract.
-After consecutive clean runs, maintainers can flip `enforcement: blocking` in `manifests/desktop-parity.yaml`.
+The gate is now **blocking** (`enforcement: blocking` in `manifests/desktop-parity.yaml`),
+so the daily scheduled run (which uses `--mode contract`) goes red when any measured edition fails.
+Unmeasured editions are reported but do not block; a live audit with zero measured editions still exits 2.
+To revert, set `enforcement: report-only`.
+
+The 2026-12-20 audit was the clean baseline: 0 failed, 55 passed, 21 unmeasured.
+`marlin:kde`, the defect that motivated #822, passes in that audit, and this gate is its regression oracle.
 
 ## Desktop contracts
 
