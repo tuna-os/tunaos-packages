@@ -329,9 +329,13 @@ targets:
     suites: [trixie]
     architectures: [amd64, arm64]
     r2_path: apt/debian/{suite}/{arch}
-    published_index:
-      amd64: https://repo.tunaos.org/tideforge/debian-trixie/
-      arm64: https://repo.tunaos.org/tideforge/debian-trixie/
+    # The tideforge debian-trixie flat repo
+    # (https://repo.tunaos.org/tideforge/debian-trixie/) cannot be fetched
+    # from the build runners, and no Wave-1 COSMIC build-dep comes from it.
+    # Pending until the first verified Wave-1 publish lands (issue #1259); it
+    # is re-declared before Wave 2 (cosmic-icon-theme needs pop-icon-theme
+    # from it).
+    published_index_pending: [amd64, arm64]
     repository: apt
     probe_image: docker.io/library/debian:trixie
   noble:

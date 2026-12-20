@@ -163,3 +163,18 @@ def test_probe_target_dependencies_supports_trixie_dry_run() -> None:
     assert {"rustc-web", "cargo-web", "pkg-config", "libwayland-dev", "libxkbcommon-dev"} <= set(
         report["dependencies"]
     )
+
+
+def test_trixie_published_index_is_pending_for_both_arches() -> None:
+    """The trixie flat repo is unreachable from build runners (#1259): both
+    arches are pending and no live published_index is declared."""
+    manifest = yaml.safe_load((ROOT / "manifests" / "package-factory.yaml").read_text())
+    target = manifest["targets"]["trixie"]
+    assert "published_index" not in target
+    assert sorted(target["published_index_pending"]) == ["amd64", "arm64"]
+    for arch in ("amd64", "arm64"):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "published_index.py"), "trixie", arch, "--join"],
+            capture_output=True, text=True, check=False,
+        )
+        assert result.returncode == 0 and result.stdout.strip() == ""
