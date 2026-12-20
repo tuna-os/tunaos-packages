@@ -727,6 +727,9 @@ jobs:
         env:
           MATRIX_ARCHITECTURE: ${{ matrix.architecture }}
           MATRIX_ID: ${{ matrix.id }}
+      - name: Install cosign
+        if: ${{ !inputs.dry_run }}
+        uses: sigstore/cosign-installer@v4.1.4
       - name: Push the repo to GHCR
         if: ${{ !inputs.dry_run }}
         env:
@@ -812,9 +815,6 @@ jobs:
             echo
             echo "The same index is served at https://repo.tunaos.org/${R2_PATH}/ for installed systems."
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Install cosign
-        if: ${{ !inputs.dry_run }}
-        uses: sigstore/cosign-installer@v4.1.4
       - name: Sign the published image
         if: ${{ !inputs.dry_run }}
         env:
