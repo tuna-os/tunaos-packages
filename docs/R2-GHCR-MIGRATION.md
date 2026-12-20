@@ -420,6 +420,13 @@ starts it on `127.0.0.1:8735` when it is not already up.
   the GHCR bytes equal the committed `public.gpg`. apt keeps `signed-by`,
   pacman keeps `SigLevel = Required`, and portage keeps `verify-signature`.
 
+- **Installed systems.** `contrib/install.sh` installs the shim as
+  `tunaos-repo-shim.service` (`127.0.0.1:8735`, `DynamicUser`, pinned to the
+  key it installs), the key at `/etc/pki/rpm-gpg/RPM-GPG-KEY-tunaos` after a
+  fingerprint check, and a repo file with `gpgcheck=1` and
+  `repo_gpgcheck=1`. tunaOS images update with bootc, not dnf, and do not need
+  it.
+
 tunaOS image builds use the same shim (tunaOS ADR 0019). Publish to GHCR
 only, and verify against GHCR through the shim. Do not add an R2 or
 `repo.tunaos.org` fallback.

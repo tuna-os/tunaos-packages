@@ -1,31 +1,34 @@
 #!/usr/bin/env bash
 #
-# TunaOS GNOME 49 RPM Repository
+# TunaOS GNOME 49 RPM repository for CentOS Stream 10, served from GHCR.
 #
 # Usage:
-#   curl -sSL https://repo.tunaos.org/gnome49/install.sh | sudo bash
+#   curl -sSL https://raw.githubusercontent.com/tuna-os/tunaos-packages/main/contrib/install-gnome49.sh | sudo bash
 #
+# repo.tunaos.org is gone. contrib/install.sh --shim-only installs the signing
+# key (after a fingerprint check) and the local GHCR shim on 127.0.0.1:8735.
 set -euo pipefail
 
-REPO_URL="https://repo.tunaos.org/gnome49/10-stream-x86_64"
+SOURCE="${SOURCE:-https://raw.githubusercontent.com/tuna-os/tunaos-packages/main}"
+REPO_URL="http://127.0.0.1:8735/gnome49/10-stream-x86_64"
 REPO_NAME="tunaos-gnome49"
-GPG_KEY_URL="https://repo.tunaos.org/public.gpg"
 GPG_KEY_PATH="/etc/pki/rpm-gpg/RPM-GPG-KEY-tunaos"
 
 install_gpg_key() {
-    echo "Installing GPG key..."
-    curl -sSLo "${GPG_KEY_PATH}" "${GPG_KEY_URL}"
-    rpm --import "${GPG_KEY_PATH}" 2>/dev/null || true
+    echo "Installing the GPG key and the GHCR repository shim..."
+    curl -fsSL "$SOURCE/contrib/install.sh" | SOURCE="$SOURCE" bash -s -- --shim-only
 }
 
 install_repo_file() {
+    # repo_gpgcheck=0: the gnome49 prefix publishes no repomd.xml.asc.
+    # gpgcheck=1 still verifies every RPM against the tuna-os key.
     cat > "/etc/yum.repos.d/${REPO_NAME}.repo" << EOF
 [${REPO_NAME}]
 name=TunaOS GNOME 49 for CentOS Stream 10
 baseurl=${REPO_URL}/
 enabled=1
 gpgcheck=1
-gpgkey=${GPG_KEY_URL}
+gpgkey=file://${GPG_KEY_PATH}
 repo_gpgcheck=0
 metadata_expire=3600
 priority=10
