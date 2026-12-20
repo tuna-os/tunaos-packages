@@ -98,7 +98,7 @@ jobs:
           set -euo pipefail
           except=()
           if [ "${INPUTS_TARGET}" = hummingbird ]; then
-            pip install -q pyyaml zstandard
+            pip install -q -r requirements-ci.txt
             python3 scripts/check-hummingbird-installability.py \
               --arch "${INPUTS_ARCHITECTURE}" --print-rebuild-names \
               > /tmp/rebuild-names.txt
@@ -127,7 +127,7 @@ jobs:
           ALLOW_EMPTY: ${{ inputs.architecture == 'aarch64' }}
         run: |
           set -euo pipefail
-          pip install -q pyyaml
+          pip install -q -r requirements-ci.txt
           if [ -f /tmp/utah-root/.provenance.json ]; then
             echo "utah repo cache hit"
             exit 0

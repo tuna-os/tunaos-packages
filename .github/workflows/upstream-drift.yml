@@ -77,7 +77,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: pip install --disable-pip-version-check PyYAML
+      - run: pip install --disable-pip-version-check -r requirements-ci.txt
 
       - name: Which targets has upstream moved past
         id: check
@@ -131,7 +131,7 @@ jobs:
       # measure-target-gap.py imports the decompressor lazily. The first
       # scheduled run of the previous workflow (32017727489) died on exactly
       # this import.
-      - run: pip install --disable-pip-version-check PyYAML zstandard
+      - run: pip install --disable-pip-version-check --require-hashes -r requirements-publish.txt
 
       - name: Re-measure ${{ matrix.target }} against live upstream
         run: |

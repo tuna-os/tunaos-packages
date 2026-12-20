@@ -36,6 +36,26 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
+  # The #1037 install gate, report-only. It reads every workflow's run steps
+  # and reports a PyPI or npm install that does not meet the level its job
+  # runs at. It is not a required check: the pytest suite runs the same
+  # script with --strict, so this job reports first without making a
+  # repository red on day one. Move a repository to required by fixing the
+  # sites the report names, then relying on the pytest check.
+  job-installs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.15'
+      - run: python3 -m pip install --require-hashes -r requirements-publish.txt
+      - run: python3 scripts/check-job-installs.py
+
   # Security lint for workflows. Fails on any finding.
   zizmor:
     runs-on: ubuntu-latest

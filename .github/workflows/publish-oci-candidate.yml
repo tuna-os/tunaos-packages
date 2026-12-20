@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: '3.15'
       - name: Install validation dependencies
-        run: python3 -m pip install -r requirements-ci.txt
+        run: python3 -m pip install --require-hashes -r requirements-publish.txt
       - name: Validate the requested wave and cell
         id: plan
         run: |

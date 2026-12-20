@@ -323,7 +323,7 @@ jobs:
           set -euo pipefail
           seed=$(jq -er --arg cell "$MATRIX_ID" '.[$cell] | select(type == "string")' <<< "$SEEDS")
           [[ "$seed" =~ ^sha256:[a-f0-9]{64}$ ]]
-          pip install -q -r requirements-publish.txt
+          pip install -q --require-hashes -r requirements-publish.txt
           python3 scripts/materialize-consumed-repo.py \
             --ref "oci://ghcr.io/${OWNER,,}/tunaos-packages@${seed}" \
             --arch "$ARCH" --out /tmp/tunaos-root --cache-dir /tmp/oci-cache-tunaos
@@ -346,7 +346,7 @@ jobs:
           set -euo pipefail
           except=()
           if [[ "$TARGET" == hummingbird ]]; then
-            pip install -q -r requirements-publish.txt
+            pip install -q --require-hashes -r requirements-publish.txt
             published=()
             [[ -n "${SERVED_INDEX:-}" ]] && published=(--published-index "$SERVED_INDEX")
             python3 scripts/check-hummingbird-installability.py --arch "$ARCH" \
@@ -370,7 +370,7 @@ jobs:
           ALLOW_EMPTY: ${{ matrix.architecture == 'aarch64' }}
         run: |
           set -euo pipefail
-          pip install -q -r requirements-publish.txt
+          pip install -q --require-hashes -r requirements-publish.txt
           pin=$(python3 scripts/factory_contract.py consumed-index hummingbird utah-packages)
           echo "utah pin: $pin arch: $UTAH_ARCH"
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
@@ -678,7 +678,7 @@ jobs:
       - name: Plan withdrawn-package excludes
         run: |
           set -euo pipefail
-          pip install -q -r requirements-publish.txt
+          pip install -q --require-hashes -r requirements-publish.txt
           python3 scripts/plan-withdrawn-excludes.py \
             --target "${MATRIX_TARGET}" --out /tmp/withdrawn-excludes.txt
         env:
@@ -709,7 +709,7 @@ jobs:
         if: ${{ matrix.target == 'hummingbird' }}
         run: |
           set -euo pipefail
-          pip install -q -r requirements-publish.txt
+          pip install -q --require-hashes -r requirements-publish.txt
           python3 scripts/check-hummingbird-installability.py \
             --arch "${MATRIX_ARCHITECTURE}" \
             --published-index "file://${PWD}/repo" \
@@ -904,7 +904,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: python3 -m pip install -r requirements-ci.txt
+      - run: python3 -m pip install --require-hashes -r requirements-publish.txt
       - name: Require explicit production admission and seed
         env:
           ENABLED: ${{ vars.ORAS_PRODUCTION_ENABLED }}
@@ -1007,7 +1007,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: python3 -m pip install -r requirements-ci.txt -r requirements-publish.txt
+      - run: python3 -m pip install --require-hashes -r requirements-publish.txt
       - name: Require explicit production admission and a source run
         env:
           ENABLED: ${{ vars.ORAS_PRODUCTION_ENABLED }}
