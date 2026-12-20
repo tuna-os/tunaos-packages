@@ -1194,7 +1194,7 @@ def consumer_binding_inputs(
             or target["cpuBaseline"] != baseline
             or ("asahi" in tokens and "t2" in tokens)
             or (scope == "apple-silicon" and platform != "linux/arm64")
-            or (scope == "apple-t2" and platform != "linux/arm64")
+            or (scope == "apple-t2" and platform == "linux/arm64")
             or (platform == "linux/amd64/v2" and target["variant"] not in {"albacore", "yellowfin"})
             or (platform == "linux/amd64" and target["variant"] in {"albacore", "yellowfin"})
         ):
@@ -1364,10 +1364,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "field":
-            if args.field not in view_fields(args.view) and args.field not in {
-                "target_index",
-                "consumed_indexes",
-            }:
+            if args.field not in view_fields(args.view) and not (
+                args.view == "verification"
+                and args.field in {"target_index", "consumed_indexes"}
+            ):
                 raise ContractError(
                     f"field {args.field!r} is not owned or exposed by {args.view} view"
                 )

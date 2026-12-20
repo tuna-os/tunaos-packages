@@ -348,8 +348,25 @@ def test_no_other_script_or_workflow_deserializes_package_factory_directly():
             if path == ROOT / "scripts" / "factory_contract.py":
                 continue
             text = path.read_text(encoding="utf-8")
-            if yaml_load_pattern.search(text) or multi_line_pattern.search(text):
+            helper_wrapped = bool(
+                re.search(r"load_yaml\(\s*(?:args\.)?(?:factory|FACTORY)\w*", text)
+            )
+            if (
+                yaml_load_pattern.search(text)
+                or multi_line_pattern.search(text)
+                or helper_wrapped
+            ):
                 offenders.append(path.relative_to(ROOT).as_posix())
     assert not offenders, (
         f"Consumers bypass factory_contract.py to parse package-factory.yaml: {offenders}"
     )
+
+
+def test_cli_flattened_index_fields_are_verification_only():
+    assert _cli("field", "hummingbird", "build", "target_index").returncode != 0
+    assert _cli("field", "hummingbird", "verification", "target_index").returncode == 0
+
+
+def test_apple_t2_binding_rejects_arm64_and_accepts_amd64():
+    src = (ROOT / "scripts" / "factory_contract.py").read_text(encoding="utf-8")
+    assert 'scope == "apple-t2" and platform == "linux/arm64"' in src

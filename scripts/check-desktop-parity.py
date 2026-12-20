@@ -35,6 +35,10 @@ from concurrent.futures import ThreadPoolExecutor
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+import factory_contract  # noqa: E402
+
 DEFAULT_CONTRACT = ROOT / "manifests" / "desktop-parity.yaml"
 DEFAULT_FACTORY = ROOT / "manifests" / "package-factory.yaml"
 DEFAULT_PROVENANCE_URL = (
@@ -55,6 +59,17 @@ def load_yaml(path: pathlib.Path) -> dict:
     if not isinstance(data, dict):
         raise ValueError(f"{path}: expected YAML mapping")
     return data
+
+
+def load_factory(path: pathlib.Path) -> dict:
+    """Return the factory's consumer adapters via the typed contract boundary."""
+    contract = factory_contract.load_contract(path)
+    return {
+        "consumer_adapters": {
+            variant: adapter.as_dict()
+            for variant, adapter in contract.consumer_adapters.items()
+        }
+    }
 
 
 def variant_managers(factory: dict, contract: dict) -> dict[str, str]:
@@ -649,7 +664,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     contract = load_yaml(args.contract)
-    factory = load_yaml(args.factory)
+    factory = load_factory(args.factory)
     errors = validate_contract_structure(contract, factory)
     if errors:
         for err in errors:
