@@ -5,10 +5,11 @@
 #   2. Desktop session file is present under wayland-sessions or xsessions.
 #   3. Core desktop package set for that edition's package manager is installed.
 #
-# Enforcement starts in report-only mode and graduates to blocking once
-# consecutive scheduled runs establish a clean baseline.
+# The gate is blocking as of the 2026-12-20 clean baseline: 0 failed,
+# 55 passed, 21 unmeasured. Unmeasured editions are reported but do not block.
+# To revert, set enforcement: report-only.
 schema: 1
-enforcement: report-only
+enforcement: blocking
 
 rules:
   min_package_delta_above_base: 0
