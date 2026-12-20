@@ -85,6 +85,10 @@ jobs:
       # The installability checker names those packages; withholding them
       # from the skip list is what makes the next wave rebuild them in the
       # root they belong to.
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: List what the published index already serves
         env:
           INPUTS_TARGET: ${{ inputs.target }}

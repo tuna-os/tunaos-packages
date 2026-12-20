@@ -126,6 +126,9 @@ done
 
 published_baseurl="${PUBLISHED_INDEX}"
 published_mounts=()
+# The served host is gone: read the published index from GHCR through the
+# local shim (docs/R2-GHCR-MIGRATION.md); the probe runs with --network host.
+published_baseurl="$(bash "${ROOT}/scripts/ghcr-repo-shim.sh" map "$published_baseurl")"
 if [[ "$PUBLISHED_INDEX" == oci://* ]]; then
 	echo "==> extracting published repodata from ${PUBLISHED_INDEX}"
 	python3 "${ROOT}/scripts/oci_repository.py" repodata "$PUBLISHED_INDEX" \
@@ -200,7 +203,7 @@ INSIDE
 
 echo "==> ${PROBE_IMAGE}"
 set +e
-podman run --rm \
+podman run --rm --network host \
 	-v "$work:/work:Z" \
 	-v "$work/consumed:/consumed:ro,Z" \
 	${published_mounts[@]+"${published_mounts[@]}"} \

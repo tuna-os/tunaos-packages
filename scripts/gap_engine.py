@@ -123,6 +123,22 @@ def target_measurement(
     return measurement
 
 
+SERVED_HOST = "https://repo.tunaos.org/"
+SHIM = "http://127.0.0.1:8735/"
+
+
+def via_shim(url: str) -> str:
+    """repo.tunaos.org is gone: read its paths from GHCR through the local
+    shim (docs/R2-GHCR-MIGRATION.md), starting it if needed."""
+    if not url.startswith(SERVED_HOST):
+        return url
+    import subprocess
+    import sys
+    subprocess.run(["bash", str(pathlib.Path(__file__).with_name("ghcr-repo-shim.sh")), "ensure"],
+                   check=True, stdout=sys.stderr)
+    return SHIM + url[len(SERVED_HOST):]
+
+
 def fetch(url: str, cache: pathlib.Path) -> bytes:
     # A local tree is never cached: the publish gate indexes `repo/` with
     # createrepo_c and then asks this engine about it in the same process
@@ -140,7 +156,7 @@ def fetch(url: str, cache: pathlib.Path) -> bytes:
     # with 403 while curl from the same host gets 200. Measured, not
     # assumed. Same agent string bump-github-release-recipe.py sends.
     request = urllib.request.Request(
-        url, headers={"User-Agent": "tunaos-package-factory"})
+        via_shim(url), headers={"User-Agent": "tunaos-package-factory"})
     with urllib.request.urlopen(request, timeout=300) as response:
         data = response.read()
     cache.mkdir(parents=True, exist_ok=True)

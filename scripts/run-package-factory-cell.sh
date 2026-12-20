@@ -97,13 +97,16 @@ case ${FORMAT:?} in
     # prefix, and xfwl4's BuildRequires only resolve from the second. URLs
     # never contain whitespace, so word-splitting in the container is safe.
     published_index="$(python3 scripts/published_index.py "$target" "${ARCHITECTURE:-}" --join)"
+    # repo.tunaos.org is gone: read it from GHCR through the local shim; the
+    # containers that read it run with --network host (docs/R2-GHCR-MIGRATION.md).
+    published_index="$(bash "$(dirname "${BASH_SOURCE[0]}")/ghcr-repo-shim.sh" map "$published_index")"
     root="$out/rpm"
     python3 scripts/tideforge.py render "$recipe" --target "$target" --output "$root/rpmbuild/SPECS"
     mkdir -p "$root/rpmbuild"/{BUILD,BUILDROOT,RPMS,SOURCES,SRPMS}
     python3 scripts/fetch-tideforge-sources.py "$recipe" "$root/rpmbuild/SOURCES" \
       --cache-dir "$HOME/.cache/tideforge/sources"
     if [[ $target == opensuse-tumbleweed ]]; then
-      docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+      docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
         --volume "$PWD/scripts:/scripts:ro" \
         --volume "$root:/work" "$image" bash -lc '
@@ -146,7 +149,7 @@ case ${FORMAT:?} in
       mkdir -p "$out/artifacts/buildroots"
       cp -a "$root/evidence" "$out/artifacts/buildroots/alma"
     else
-      docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+      docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
@@ -239,6 +242,9 @@ case ${FORMAT:?} in
     # distro's archive and a cross-cell BuildRequires was unsatisfiable by
     # construction.
     published_index="$(python3 scripts/published_index.py "$target" "${ARCHITECTURE:-}" --join)"
+    # repo.tunaos.org is gone: read it from GHCR through the local shim; the
+    # containers that read it run with --network host (docs/R2-GHCR-MIGRATION.md).
+    published_index="$(bash "$(dirname "${BASH_SOURCE[0]}")/ghcr-repo-shim.sh" map "$published_index")"
     python3 scripts/tideforge.py render "$recipe" --target "$target" --output "$root/rendered"
     python3 scripts/assemble-deb-source-tree.py "$recipe" "$root" "$target"
     native_deb_source="$(python3 - "$recipe" <<'PY'
@@ -250,7 +256,7 @@ deb = recipe.get("outputs", {}).get("deb", {})
 print("1" if "native_source" in deb else "upstream" if "upstream_packaging" in deb else "0")
 PY
 )"
-    docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+    docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
       --volume "$root:/work" "$image" bash -lc '

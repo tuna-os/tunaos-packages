@@ -27,6 +27,10 @@ system_repos="$(python3 scripts/factory_contract.py field "${TARGET:-}" verifica
 # factory builds and serves at rpm/el10/{arch} (#482). It had already been
 # hoisted once, past the rpm branch, for the same reason on deb.
 published_index="$(python3 scripts/published_index.py "$TARGET" "${ARCHITECTURE:-}" --join)"
+# repo.tunaos.org is gone: read the published indexes from GHCR through the
+# local shim (docs/R2-GHCR-MIGRATION.md). The containers below that read them
+# run with --network host to reach it.
+published_index="$(bash "$(dirname "${BASH_SOURCE[0]}")/ghcr-repo-shim.sh" map "$published_index")"
 
 if [[ ${ENGINE:?} == build-chain ]]; then
   mapfile -d '' rpms < <(find "$artifacts" -type f -name '*.rpm' ! -name '*.src.rpm' -print0)
@@ -34,7 +38,7 @@ if [[ ${ENGINE:?} == build-chain ]]; then
   docker run --rm --entrypoint /bin/bash --volume "$artifacts:/artifacts:ro" \
     --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
     /scripts/lint-generated-rpm.sh /artifacts
-  docker run --rm --entrypoint /bin/bash \
+  docker run --rm --network host --entrypoint /bin/bash \
     --env TARGET="${TARGET:?}" --env SYSTEM_REPOS="$system_repos" \
     --env PUBLISHED_INDEX="$published_index" \
     --volume "$artifacts:/artifacts:ro" "${IMAGE:?}" -lc '
@@ -240,7 +244,7 @@ case ${FORMAT:?} in
     docker run --rm --entrypoint /bin/bash --volume "$artifacts:/artifacts:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
       /scripts/lint-generated-rpm.sh /artifacts
-    docker run --rm --entrypoint /bin/bash --env INSTALL_NAME="$install_name" \
+    docker run --rm --network host --entrypoint /bin/bash --env INSTALL_NAME="$install_name" \
       --env PUBLISHED_INDEX="$published_index" --env SYSTEM_REPOS="$system_repos" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" -lc '
@@ -295,7 +299,7 @@ case ${FORMAT:?} in
     docker run --rm --volume "$artifacts:/artifacts:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
       bash /scripts/lint-generated-deb.sh /artifacts
-    docker run --rm --env INSTALL_NAME="$install_name" \
+    docker run --rm --network host --env INSTALL_NAME="$install_name" \
       --env PUBLISHED_INDEX="$published_index" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
       "${IMAGE:?}" bash -lc '
