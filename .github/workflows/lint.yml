@@ -226,7 +226,6 @@ jobs:
           echo "| Workflow Syntax | completed |" >> "$GITHUB_STEP_SUMMARY"
           echo "| BATS Tests | completed |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Python Tests | completed |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Auto-QA tuner | completed |" >> "$GITHUB_STEP_SUMMARY"
 
   # The Auto-QA policy is data, but it is not inert: this job runs the
   # dependency-free tuner against its tests and holds the committed

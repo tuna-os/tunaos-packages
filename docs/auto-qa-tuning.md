@@ -70,7 +70,6 @@ a gate points at a workflow that does not exist.
 | `lint` | `lint.yml` |
 | `actions-security` | `actions-security.yml` |
 | `workflow-lint` | `actionlint.yml` |
-| `prose` | `ste.yml` |
 | `gap-drift` | `gap-drift.yml` |
 
 ## Test
