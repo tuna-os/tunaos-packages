@@ -77,6 +77,11 @@ tiers:
       - path: src/hummingbird/python-pytest-asyncio
         distgit: python-pytest-asyncio
 
+  - name: bootstrap-05
+    packages:
+      - path: src/hummingbird/xfsprogs
+        distgit: xfsprogs
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip
@@ -1616,5 +1621,9 @@ tiers:
 
   - name: local-00
     packages:
+      - path: src/hummingbird/dms-greeter
       - path: src/xfce-wayland/xfwl4
+      - path: src/xfce-wayland/xfce4-notifyd
+      - path: src/xfce-wayland/xfce4-power-manager
+      - path: src/xfce-wayland/xfce4-appfinder
       - path: src/hummingbird/tuna-desktop

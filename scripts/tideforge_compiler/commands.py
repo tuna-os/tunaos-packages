@@ -46,6 +46,12 @@ def cmake_options(recipe: Mapping[str, Any] | NormalizedRecipe) -> str:
     return " ".join(options)
 
 
+def meson_options_list(recipe: Mapping[str, Any] | NormalizedRecipe) -> list[str]:
+    """Meson -D options as individual, unjoined items."""
+    meson_options(recipe)
+    return [str(item) for item in _raw_recipe(recipe).get("build", {}).get("meson_options", [])]
+
+
 def meson_options(recipe: Mapping[str, Any] | NormalizedRecipe) -> str:
     raw = _raw_recipe(recipe)
     options = raw.get("build", {}).get("meson_options", [])

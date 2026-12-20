@@ -8,6 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+import factory_contract
 import yaml
 
 from .errors import fail
@@ -51,7 +52,11 @@ def _load_manifest(targets_path: Path | None = None) -> dict[str, Any]:
     cached = _MANIFEST_CACHE.get(path)
     if cached is not None and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
         return cached[2]
-    data = load_yaml(path)
+    try:
+        data = factory_contract.load_contract(path).as_dict()
+    except factory_contract.ContractError as error:
+        fail(str(error))
+        raise AssertionError("unreachable") from error
     _MANIFEST_CACHE[path] = (stat.st_mtime_ns, stat.st_size, data)
     return data
 
@@ -90,7 +95,7 @@ def resolve_capabilities(
         if capability not in resolved_catalog:
             fail(f"unknown dependency capability: {capability}")
         target_packages = resolved_catalog[capability].get(target)
-        if not isinstance(target_packages, list) or not target_packages:
+        if not target_packages:
             fail(f"dependency capability {capability} has no mapping for {target}")
         packages.extend(target_packages)
     return packages

@@ -150,6 +150,13 @@ case ${FORMAT:?} in
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
+          # bootc-derived images (eln-bootc) make /root a symlink to
+          # /var/roothome, which does not exist in a plain container. Go and
+          # cargo then die creating their caches under $HOME with
+          # "mkdir /root: file exists" (PR 1083 danksearch/niri on ELN).
+          if [[ -L /root && ! -e /root ]]; then
+            mkdir -p "$(readlink -m /root)"
+          fi
           dnf -y install rpm-build
           # builddep (and config-manager for el10) is a plugin. dnf4 (el10)
           # gets it from dnf-plugins-core; dnf5 gets it from dnf5-plugins.
@@ -297,12 +304,61 @@ PY
           # source as a warning and still exits 0, so the only way to notice
           # is to read it. A declared index that cannot be fetched is a
           # buildroot fault and must say so here, not as a missing package.
-          apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
-          cat /tmp/apt-update.log
-          if grep -q "Failed to fetch" /tmp/apt-update.log; then
-            echo "ERROR: a declared published index could not be fetched (see above)." >&2
+          # A parallel wave (25 cells) hits repo.tunaos.org at once, so retry
+          # transient or rate-limited fetches: 3 attempts, 10s then 30s apart.
+          published_attempt=1
+          while :; do
+            published_rc=0
+            apt-get update > /tmp/apt-update.log 2>&1 || published_rc=$?
+            cat /tmp/apt-update.log
+            if [ "$published_rc" -eq 0 ] && ! grep -q "Failed to fetch" /tmp/apt-update.log; then
+              break
+            fi
+            [ "$published_attempt" -ge 3 ] && break
+            published_wait=10
+            [ "$published_attempt" -eq 2 ] && published_wait=30
+            echo "WARN: published index fetch failed (attempt $published_attempt/3); retrying in ${published_wait}s" >&2
+            sleep "$published_wait"
+            published_attempt=$((published_attempt + 1))
+          done
+          if [ "$published_rc" -ne 0 ] || grep -q "Failed to fetch" /tmp/apt-update.log; then
+            # Classify: only a failure on a declared published index is a
+            # published-index fault. Failures on the distro archive alone are
+            # transient mirror trouble and must not blame the index.
+            : > /tmp/apt-published-patterns
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              printf "%s\n" "${published_url%/}" >> /tmp/apt-published-patterns
+            done
+            published_failed=0
+            grep -E "Failed to fetch|^Err:" /tmp/apt-update.log > /tmp/apt-failed-lines || true
+            if [ -s /tmp/apt-published-patterns ] && grep -qF -f /tmp/apt-published-patterns /tmp/apt-failed-lines; then
+              published_failed=1
+            fi
+            if [ "$published_failed" -eq 0 ]; then
+              echo "ERROR: the distro archive could not be fetched after 3 attempts (transient mirror fault, not a recipe or published-index problem)" >&2
+              echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+              grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+              exit 1
+            fi
+            echo "ERROR: a declared published index could not be fetched (see below)." >&2
             echo "       The buildroot cannot see factory-built packages; failing here" >&2
             echo "       rather than later as an unexplained missing dependency." >&2
+            # Evidence goes last so it lands in the job log tail. Every
+            # diagnostic is `|| true`: it must not change the exit path.
+            echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+            grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+            echo "--- apt version ---" >&2
+            apt --version >&2 || true
+            apt_helper=/usr/lib/apt/apt-helper
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              for probe_file in InRelease Release; do
+                echo "--- probe: apt-helper download-file ${published_url%/}/${probe_file} ---" >&2
+                rm -f "/tmp/probe-${probe_file}"
+                probe_rc=0
+                "$apt_helper" download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" >&2 2>&1 || probe_rc=$?
+                echo "probe exit status: $probe_rc" >&2
+              done
+            done
             exit 1
           fi
         fi
@@ -390,11 +446,29 @@ PY
     # recipe's sha256 are staged under the names the ebuild's SRC_URI gives
     # them, and the Manifest is written from those bytes.
     root="$out/gentoo"
-    python3 scripts/tideforge.py render "$recipe" --target "$target" --output "$root/overlay"
-    python3 scripts/fetch-tideforge-sources.py "$recipe" "$root/sources" \
-      --cache-dir "$HOME/.cache/tideforge/sources"
+    # A recipe that declares outputs.gpkg.wave is the head of a wave (#1253):
+    # its members render into the same overlay, and every member's sources are
+    # staged, so Portage builds the set in dependency order.
+    mapfile -t wave_recipes < <(python3 - "$recipe" <<'PY'
+import pathlib, sys
+sys.path.insert(0, "scripts")
+import tideforge
+for path in tideforge.gentoo_wave_recipes(pathlib.Path(sys.argv[1])):
+    print(path)
+PY
+)
     mkdir -p "$root/distfiles" "$root/artifacts"
-    atom=$(python3 - "$recipe" "$target" "$root/sources" "$root/distfiles" <<'PY'
+    atoms=()
+    for member in "${wave_recipes[@]}"; do
+      if [[ $member != "$recipe" ]]; then
+        python3 scripts/tideforge.py validate "$member"
+        python3 scripts/verify-tideforge-source.py "$member" --cache-dir "$HOME/.cache/tideforge/sources"
+      fi
+      python3 scripts/tideforge.py render "$member" --target "$target" --output "$root/overlay"
+      member_sources="$root/sources/$(basename "$(dirname "$member")")"
+      python3 scripts/fetch-tideforge-sources.py "$member" "$member_sources" \
+        --cache-dir "$HOME/.cache/tideforge/sources"
+      atom=$(python3 - "$member" "$target" "$member_sources" "$root/distfiles" <<'PY'
 import pathlib, shutil, sys
 sys.path.insert(0, "scripts")
 import tideforge
@@ -403,13 +477,23 @@ sources, distfiles = pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4])
 for index, source in enumerate(tideforge.source_entries(recipe, sys.argv[2])):
     shutil.copyfile(sources / tideforge.source_filename(source, index),
                     distfiles / tideforge.gentoo_distfile(recipe, source, index))
-print(f"{tideforge.gentoo_category(recipe)}/{recipe['name']}")
+print(tideforge.gentoo_atom(recipe))
 PY
 )
+      atoms+=("$atom")
+    done
+    rm -f "$root/failure.log"
+    status=0
     docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
-      --env ATOM="$atom" \
+      --env ATOMS="${atoms[*]}" \
       --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" \
-      bash /scripts/gentoo-build-cell.sh
+      bash /scripts/gentoo-build-cell.sh || status=$?
+    if ((status != 0)); then
+      # shellcheck source=scripts/gh-annotate.sh
+      source "$PWD/scripts/gh-annotate.sh"
+      gh_report_failure "gentoo build failed (${atoms[*]})" "$root/failure.log"
+      exit "$status"
+    fi
     cp "$root"/artifacts/*.gpkg.tar "$out/artifacts/"
     ;;
   *) echo "unsupported package format: $FORMAT" >&2; exit 2 ;;

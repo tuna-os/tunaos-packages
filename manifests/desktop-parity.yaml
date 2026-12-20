@@ -1,0 +1,163 @@
+# Minimal, falsifiable desktop parity contract per published edition (#822).
+#
+# Every published desktop edition must satisfy three checks against its base:
+#   1. Package count >= base image package count (non-empty databases on both).
+#   2. Desktop session file is present under wayland-sessions or xsessions.
+#   3. Core desktop package set for that edition's package manager is installed.
+#
+# Enforcement starts in report-only mode and graduates to blocking once
+# consecutive scheduled runs establish a clean baseline.
+schema: 1
+enforcement: report-only
+
+rules:
+  min_package_delta_above_base: 0
+  require_session_file: true
+  require_core_packages: true
+
+# Variant publish mappings where GHCR repository or tag differs from <variant>:<tag>.
+publish_mappings:
+  bonito-rawhide:
+    repo: bonito
+    tag_suffix: rawhide
+  flounder-sid:
+    repo: flounder
+    tag_suffix: sid
+
+# Variants published outside manifests/package-factory.yaml consumer_adapters.
+extra_variants:
+  wolffish:
+    manager: apk
+
+desktops:
+  gnome:
+    session_globs:
+      - /usr/share/wayland-sessions/*gnome*.desktop
+      - /usr/share/wayland-sessions/ubuntu*.desktop
+    core_components:
+      shell:
+        default: [gnome-shell]
+      session:
+        default: [gnome-session, gnome-session-wayland-session]
+        apt: [gnome-session, ubuntu-session]
+      compositor:
+        default: [mutter]
+        apt: [mutter, mutter-common-bin, libmutter-18-0, libmutter-16-0, libmutter-14-0]
+      display_manager:
+        default: [gdm]
+        apt: [gdm, gdm3]
+      file_manager:
+        default: [nautilus]
+      gvfs:
+        default: [gvfs]
+        apt: [gvfs, gvfs-daemons]
+      keyring:
+        default: [gnome-keyring, oo7-daemon]
+      portal:
+        default: [xdg-desktop-portal-gnome]
+
+  kde:
+    session_globs:
+      - /usr/share/wayland-sessions/*plasma*.desktop
+    core_components:
+      shell:
+        default: [plasma-desktop]
+        zypper: [plasma6-desktop, plasma-desktop]
+        apt: [plasma-desktop, kde-plasma-desktop]
+        portage: [plasma-desktop, plasma-meta]
+      workspace:
+        default: [plasma-workspace]
+        zypper: [plasma6-workspace, plasma-workspace]
+        apt: [plasma-workspace, kde-plasma-desktop]
+        portage: [plasma-workspace, plasma-meta]
+      compositor:
+        default: [kwin]
+        dnf: [kwin, kwin-wayland]
+        zypper: [kwin6, kwin]
+        apt: [kwin-wayland, kwin-common, kwin]
+        portage: [kwin, plasma-meta]
+      display_manager:
+        default: [sddm, plasmalogin, plasma-login-manager]
+      file_manager:
+        default: [dolphin]
+      terminal:
+        default: [konsole]
+      portal:
+        default: [xdg-desktop-portal-kde]
+        zypper: [xdg-desktop-portal-kde6, xdg-desktop-portal-kde]
+
+  cosmic:
+    session_globs:
+      - /usr/share/wayland-sessions/*cosmic*.desktop
+    core_components:
+      compositor:
+        default: [cosmic-comp]
+      session:
+        default: [cosmic-session]
+      file_manager:
+        default: [cosmic-files]
+      display_manager:
+        default: [cosmic-greeter, greetd]
+      portal:
+        default: [xdg-desktop-portal-cosmic]
+
+  niri:
+    session_globs:
+      - /usr/share/wayland-sessions/*niri*.desktop
+    core_components:
+      compositor:
+        default: [niri]
+      display_manager:
+        default: [greetd, dms-greeter]
+      keyring:
+        default: [gnome-keyring, oo7-daemon]
+      portal:
+        default: [xdg-desktop-portal-gnome, xdg-desktop-portal-gtk]
+
+  xfce:
+    session_globs:
+      - /usr/share/xsessions/*xfce*.desktop
+      - /usr/share/wayland-sessions/*xfce*.desktop
+    core_components:
+      session:
+        default: [xfce4-session]
+        portage: [xfce4-session, xfce4-meta]
+      compositor_or_wm:
+        default: [xfwm4, xfwl4]
+        portage: [xfwm4, xfwl4, xfce4-meta]
+      file_manager:
+        default: [thunar]
+        dnf: [thunar, Thunar]
+      display_manager:
+        default: [lightdm, greetd, gdm, gdm3]
+      portal:
+        default: [xdg-desktop-portal-gtk]
+
+  pantheon:
+    session_globs:
+      - /usr/share/xsessions/pantheon*.desktop
+      - /usr/share/wayland-sessions/pantheon*.desktop
+    core_components:
+      compositor:
+        default: [gala]
+      display_manager:
+        default: [lightdm]
+      file_manager:
+        default: [pantheon-files]
+      portal:
+        default: [xdg-desktop-portal-gtk]
+
+  tuna:
+    session_globs:
+      - /usr/share/wayland-sessions/tuna.desktop
+    core_components:
+      session_package:
+        default: [tuna-desktop]
+      shell:
+        default: [gnome-shell]
+      display_manager:
+        default: [gdm, gdm3]
+      file_manager:
+        default: [nautilus]
+      portal:
+        default: [xdg-desktop-portal-gnome]

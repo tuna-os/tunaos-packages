@@ -22,6 +22,9 @@ sources:
     extract: false
 build_system: custom
 build:
+  # Upstream Cargo.toml (epoch-1.9.0) declares rust-version = "1.93"; the EL
+  # targets get it from the alma10 deps below, Gentoo takes it as RUST_MIN_VER.
+  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -33,13 +36,15 @@ build:
   commands: ["just polkit-agent-helper-1=/usr/lib/polkit-1/polkit-agent-helper-1 build-release --offline --frozen"]
 dependencies:
   build:
-    capabilities: [rust]
+    capabilities: [rust, pkg-config]
     targets:
       el10: [cargo, clang, clang-devel, just, libinput-devel, libxkbcommon-devel, lld, pipewire-devel, pulseaudio-libs-devel, systemd-devel, wayland-devel]
       alma10: [tunaos-rust193 >= 1.93.0, cargo, clang, clang-devel, just, libinput-devel, libxkbcommon-devel, lld, pipewire-devel, pulseaudio-libs-devel, systemd-devel, wayland-devel]
       alma10-kitten: [tunaos-rust193 >= 1.93.0, cargo, clang, clang-devel, just, libinput-devel, libxkbcommon-devel, lld, pipewire-devel, pulseaudio-libs-devel, systemd-devel, wayland-devel]
       ubuntu: [cargo, clang, just, libinput-dev, libxkbcommon-dev, lld, libpipewire-0.3-dev, libpulse-dev, libsystemd-dev, libwayland-dev]
       debian: [cargo, clang, just, libinput-dev, libxkbcommon-dev, lld, libpipewire-0.3-dev, libpulse-dev, libsystemd-dev, libwayland-dev]
+      trixie: [pkg-config, clang, just, libinput-dev, libxkbcommon-dev, lld, libpipewire-0.3-dev, libpulse-dev, libsystemd-dev, libwayland-dev]
+      gentoo: [llvm-core/clang, llvm-core/lld, dev-build/just, dev-libs/libinput, x11-libs/libxkbcommon, media-video/pipewire, media-libs/libpulse, virtual/libudev, dev-libs/wayland]
   runtime:
     targets:
       # cosmic-icon-theme is TunaOS-built and ships in neither deb archive;
@@ -50,10 +55,18 @@ dependencies:
       alma10-kitten: [cosmic-icon-theme >= 1.9.0, pulseaudio-utils]
       ubuntu: [pulseaudio-utils]
       debian: [pulseaudio-utils]
+      trixie: [pulseaudio-utils]
+      # The icon theme is a separate wave member; libpulse ships pactl.
+      gentoo: [dev-libs/libinput, x11-libs/libxkbcommon, media-video/pipewire, media-libs/libpulse, virtual/libudev, dev-libs/wayland, sys-auth/polkit]
 files:
   common: [usr/bin/cosmic-osd]
 install:
   commands: ["just rootdir={destdir} prefix=/usr install"]
 verify:
   smoke: test -x /usr/bin/cosmic-osd
-targets: [el10, ubuntu, debian, alma10, alma10-kitten]
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base

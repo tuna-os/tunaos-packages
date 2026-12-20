@@ -33,6 +33,12 @@ def doc(path):
     return yaml.safe_load(path.read_text())
 
 
+def lock(path):
+    """The publish-rpms lock: workflow-level, or on the publish job only."""
+    d = doc(path)
+    return d.get("concurrency") or d["jobs"]["publish"]["concurrency"]
+
+
 @pytest.mark.parametrize("path", PUBLISHERS, ids=lambda p: p.name)
 def test_the_publisher_calls_the_shared_script(path) -> None:
     body = path.read_text()
@@ -61,7 +67,12 @@ def test_the_publisher_does_not_reimplement_the_rules(path) -> None:
 def test_both_publishers_share_one_concurrency_group() -> None:
     """The race guard. Distinct groups let them run together and sync over
     each other."""
-    groups = {p.name: doc(p)["concurrency"]["group"] for p in PUBLISHERS}
+    # Dry runs of the build-chain publisher get a per-run group (#1308); the
+    # non-dry branch of the expression is the shared lock.
+    groups = {
+        p.name: str(lock(p)["group"]).split("||")[-1].strip(" }'")
+        for p in PUBLISHERS
+    }
     assert len(set(groups.values())) == 1, (
         f"publishers are in different concurrency groups: {groups}"
     )
@@ -70,7 +81,7 @@ def test_both_publishers_share_one_concurrency_group() -> None:
 @pytest.mark.parametrize("path", PUBLISHERS, ids=lambda p: p.name)
 def test_the_publisher_does_not_cancel_in_progress(path) -> None:
     """Cancelling mid-sync leaves the bucket half-written."""
-    assert doc(path)["concurrency"]["cancel-in-progress"] is False
+    assert lock(path)["cancel-in-progress"] is False
 
 
 def test_the_wave_script_is_executable_and_self_documenting() -> None:
