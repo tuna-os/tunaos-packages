@@ -34,6 +34,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import factory_contract  # noqa: E402
 from factory_status_view import *  # noqa: E402,F401,F403
 from factory_status_view import render  # noqa: E402
 from repository_browser_view import *  # noqa: E402,F401,F403
@@ -90,10 +91,11 @@ def main(argv: list[str] | None = None) -> int:
     contents = (load(args.repo_contents)
                 if args.repo_contents and args.repo_contents.is_file()
                 else None)
-    page = render(load(args.status), load(args.contract), load(args.cells),
+    contract = factory_contract.load_contract(args.contract)
+    page = render(load(args.status), contract, load(args.cells),
                   now, contents)
 
-    written = publish(args.out, page, contents, load(args.contract), now)
+    written = publish(args.out, page, contents, contract, now)
     if contents is not None:
         print(f"wrote {written} package-browser pages")
     print(f"wrote {args.out / 'index.html'} ({len(page)} bytes)")

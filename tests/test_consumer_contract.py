@@ -446,7 +446,12 @@ def test_ci_uses_the_recorded_consumer_revision_and_pinned_tools():
     assert 're.fullmatch' in source['run']
     install = next(step for step in steps if step.get('name') == 'Install dependencies')
     assert '-r requirements-ci.txt' in install['run']
-    assert all('==' in line for line in (ROOT / 'requirements-ci.txt').read_text().splitlines())
+    requirement_lines = [
+        line for line in (ROOT / 'requirements-ci.txt').read_text().splitlines()
+        if line and not line[0].isspace() and not line.startswith('#')
+    ]
+    assert requirement_lines
+    assert all('==' in line for line in requirement_lines)
     runner = next(step for step in steps if step.get('name') == 'Run pytest')
     assert runner['env']['TUNAOS_CONSUMER_ROOT'] == '${{ github.workspace }}/.test-deps/tunaos'
     assert runner['env']['PYTHONDONTWRITEBYTECODE'] == '1'

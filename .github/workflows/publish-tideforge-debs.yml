@@ -45,13 +45,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # SHARED with the other publishers: each replaces a served prefix with its
-  # local tree, so the destination matches the source, and two running at
-  # once can delete each other's packages (#124 / INCIDENT-repo-wipe-gnome).
-  group: publish-rpms
-  cancel-in-progress: false
-
 jobs:
   # Derive the matrix instead of hand-listing it (#479). A literal `include:`
   # cannot report a MISSING row -- a row nobody wrote looks exactly like a row
@@ -114,7 +107,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: pip install pyyaml
+      - run: pip install pyyaml==6.0.4
       - name: Restore the content-addressed source cache
         uses: $/.github/actions/tideforge-source-cache
         with:
@@ -179,6 +172,14 @@ jobs:
   publish:
     needs: [plan, build]
     if: inputs.verify_run_id == '' && github.ref == 'refs/heads/main'
+    # SHARED with the other publishers: each replaces a served prefix with its
+    # local tree, so the destination matches the source, and two running at
+    # once can delete each other's packages (#124 / INCIDENT-repo-wipe-gnome).
+    # Held only on this job so the build matrix does not sit in the group's
+    # single pending slot and get cancelled by a newer publisher.
+    concurrency:
+      group: publish-rpms
+      cancel-in-progress: false
     permissions:
       contents: read
       # packages: write to pull/push a GHCR-routed prefix; id-token: write
@@ -345,12 +346,16 @@ jobs:
           # this run's artifacts.
           run-id: ${{ inputs.verify_run_id || github.run_id }}
           github-token: ${{ inputs.verify_run_id != '' && github.token || '' }}
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: Install from the published repo with no third-party sources
         env:
           # The wave's binary package names for this distro, from the plan
           # (each recipe's verify install_name for the target).
           PACKAGES: ${{ matrix.install }}
-          URL: https://repo.tunaos.org/tideforge/${{ matrix.distro }}/
+          URL: http://127.0.0.1:8735/tideforge/${{ matrix.distro }}/
           EVIDENCE_DIR: /evidence
           KEYRING: /keys/tunaos-public.gpg
           MATRIX_IMAGE: ${{ matrix.image }}
@@ -361,7 +366,7 @@ jobs:
           # file named .gpg ("unsupported filetype"), and gpg --keyring
           # cannot read it either, so mount a binary keyring (#951).
           gpg --dearmor < public.gpg > "$RUNNER_TEMP/tunaos-public.gpg"
-          docker run --rm --env PACKAGES --env URL --env EVIDENCE_DIR --env KEYRING \
+          docker run --rm --network host --env PACKAGES --env URL --env EVIDENCE_DIR --env KEYRING \
             --volume "$PWD/scripts:/scripts:ro" \
             --volume "$RUNNER_TEMP/tunaos-public.gpg:/keys/tunaos-public.gpg:ro" \
             --volume "$PWD/evidence:/evidence" \

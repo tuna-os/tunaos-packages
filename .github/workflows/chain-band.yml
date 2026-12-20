@@ -85,6 +85,10 @@ jobs:
       # The installability checker names those packages; withholding them
       # from the skip list is what makes the next wave rebuild them in the
       # root they belong to.
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: List what the published index already serves
         env:
           INPUTS_TARGET: ${{ inputs.target }}
@@ -94,7 +98,7 @@ jobs:
           set -euo pipefail
           except=()
           if [ "${INPUTS_TARGET}" = hummingbird ]; then
-            pip install -q pyyaml zstandard
+            pip install -q -r requirements-ci.txt
             python3 scripts/check-hummingbird-installability.py \
               --arch "${INPUTS_ARCHITECTURE}" --print-rebuild-names \
               > /tmp/rebuild-names.txt
@@ -123,12 +127,12 @@ jobs:
           ALLOW_EMPTY: ${{ inputs.architecture == 'aarch64' }}
         run: |
           set -euo pipefail
-          pip install -q pyyaml
+          pip install -q -r requirements-ci.txt
           if [ -f /tmp/utah-root/.provenance.json ]; then
             echo "utah repo cache hit"
             exit 0
           fi
-          pin=$(python3 -c 'import yaml; print(yaml.safe_load(open("manifests/package-factory.yaml"))["targets"]["hummingbird"]["gap_measurement"]["consumed_indexes"][0]["index"])')
+          pin=$(python3 scripts/factory_contract.py consumed-index hummingbird utah-packages)
           echo "utah pin: $pin arch: $UTAH_ARCH"
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
           [ "$ALLOW_EMPTY" = "true" ] && args+=(--allow-empty)
