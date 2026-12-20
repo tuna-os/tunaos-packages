@@ -32,6 +32,9 @@ BuildRequires:  meson
 BuildRequires:  cmake
 BuildRequires:  git
 BuildRequires:  gcc
+BuildRequires:  itstool
+BuildRequires:  desktop-file-utils
+BuildRequires:  libappstream-glib
 BuildRequires:  pkgconfig(gobject-introspection-1.0)
 BuildRequires:  pkgconfig(dbus-1)
 BuildRequires:  pkgconfig(polkit-gobject-1)
