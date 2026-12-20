@@ -473,7 +473,9 @@ def test_cosmic_app_library_renders_as_a_gentoo_cargo_leaf():
     assert "x11-libs/libxkbcommon" in ebuild
     assert "dev-build/just" in ebuild
     assert "pop-os/cosmic-app-library" in ebuild
-    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    # Direct installs (not `just install`): trixie's just cannot parse the justfile.
+    assert "just rootdir=${D}" not in ebuild
+    assert "install -Dm0755 target/release/cosmic-app-library ${D}/usr/bin/cosmic-app-library" in ebuild
     # The icon theme is a separate wave member, not a dependency of this leaf.
     assert "cosmic-icon-theme" not in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
