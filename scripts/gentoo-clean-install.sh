@@ -32,6 +32,8 @@ cat >> /etc/portage/make.conf <<EOF
 FEATURES="-ipc-sandbox -network-sandbox -pid-sandbox"
 MAKEOPTS="-j$(nproc)"
 EOF
+mkdir -p /etc/portage
+printf '%s\n' "${atoms[@]%%/*}" | sort -u >> /etc/portage/categories
 
 if [[ ! -d $binhost ]]; then
   # The consumer's trust path: getuto seeds /etc/portage/gnupg with Gentoo's

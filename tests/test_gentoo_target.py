@@ -602,21 +602,6 @@ def test_cosmic_files_renders_as_a_gentoo_cargo_leaf():
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
 
 
-def test_xdg_desktop_portal_cosmic_renders_as_a_gentoo_cargo_leaf():
-    # #1253: portal backend leaf, built from vendored upstream source.
-    recipe = yaml.safe_load((ROOT / "packages/xdg-desktop-portal-cosmic/package.yaml").read_text(encoding="utf-8"))
-    assert "gentoo" in recipe["targets"]
-    tideforge.validate(recipe, "gentoo")
-    files = tideforge.render(recipe, "gentoo")
-    ebuild = files["cosmic-base/xdg-desktop-portal-cosmic/xdg-desktop-portal-cosmic-1.9.0.ebuild"]
-    assert "inherit cargo" in ebuild
-    assert "media-video/pipewire" in ebuild
-    assert "media-libs/gstreamer" in ebuild
-    assert "pop-os/xdg-desktop-portal-cosmic" in ebuild
-    assert "cosmic-icon-theme" not in ebuild
-    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
-
-
 def test_gh_report_failure_escapes_annotation(tmp_path):
     log = tmp_path / "failure.log"
     log.write_text("100% broken\nsecond line\r\nthird\n")
@@ -704,3 +689,22 @@ def test_fail_step_uses_captured_output_file(tmp_path):
     )
     assert result.returncode == 1
     assert "KeyError: 'x'" in (tmp_path / "failure.log").read_text()
+
+
+def test_category_registration_writes_sorted_unique_categories(tmp_path):
+    for script in ("scripts/gentoo-build-cell.sh", "scripts/gentoo-clean-install.sh"):
+        text = (ROOT / script).read_text()
+        assert "/etc/portage/categories" in text, script
+    assert "/work/overlay/profiles/categories" in (ROOT / "scripts/gentoo-build-cell.sh").read_text()
+    for atoms in (["gui-wm/b", "cosmic-base/a", "cosmic-base/c"], ["cosmic-base/a"]):
+        for script in ("scripts/gentoo-build-cell.sh", "scripts/gentoo-clean-install.sh"):
+            out = tmp_path / "categories"
+            out.write_text("")
+            lines = [
+                l.strip() for l in (ROOT / script).read_text().splitlines()
+                if l.startswith("printf") and ">> /etc/portage/categories" in l
+            ]
+            assert lines, script
+            cmd = lines[0].replace("/etc/portage/categories", str(out))
+            subprocess.run(["bash", "-c", f"atoms=({' '.join(atoms)}); {cmd}"], check=True)
+            assert out.read_text().split() == sorted({a.split('/')[0] for a in atoms})

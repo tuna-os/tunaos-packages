@@ -37,6 +37,12 @@ cat > /etc/portage/repos.conf/tunaos.conf <<'EOF'
 location = /work/overlay
 EOF
 
+# Custom overlay categories (cosmic-base, ...) are not in ::gentoo's
+# profiles/categories; without them Portage cannot load the ebuild metadata.
+mkdir -p /work/overlay/profiles /etc/portage
+printf '%s\n' "${atoms[@]%%/*}" | sort -u > /work/overlay/profiles/categories
+printf '%s\n' "${atoms[@]%%/*}" | sort -u >> /etc/portage/categories
+
 # On failure, record the cause in /work/failure.log (the caller turns it into
 # an annotation); the tail of the job log only shows post-job cleanup.
 # fail_step <step> [captured-output-file]: a non-empty file wins, else the
