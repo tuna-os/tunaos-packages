@@ -7,9 +7,9 @@ import importlib.util
 import io
 import json
 import os
+import pathlib
 import re
 import subprocess
-import pathlib
 import tarfile
 
 import yaml
