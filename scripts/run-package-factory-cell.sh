@@ -322,7 +322,25 @@ PY
             published_attempt=$((published_attempt + 1))
           done
           if [ "$published_rc" -ne 0 ] || grep -q "Failed to fetch" /tmp/apt-update.log; then
-            echo "ERROR: a declared published index could not be fetched (see above)." >&2
+            # Classify: only a failure on a declared published index is a
+            # published-index fault. Failures on the distro archive alone are
+            # transient mirror trouble and must not blame the index.
+            : > /tmp/apt-published-patterns
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              printf "%s\n" "${published_url%/}" >> /tmp/apt-published-patterns
+            done
+            published_failed=0
+            grep -E "Failed to fetch|^Err:" /tmp/apt-update.log > /tmp/apt-failed-lines || true
+            if [ -s /tmp/apt-published-patterns ] && grep -qF -f /tmp/apt-published-patterns /tmp/apt-failed-lines; then
+              published_failed=1
+            fi
+            if [ "$published_failed" -eq 0 ]; then
+              echo "ERROR: the distro archive could not be fetched after 3 attempts (transient mirror fault, not a recipe or published-index problem)" >&2
+              echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+              grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+              exit 1
+            fi
+            echo "ERROR: a declared published index could not be fetched (see below)." >&2
             echo "       The buildroot cannot see factory-built packages; failing here" >&2
             echo "       rather than later as an unexplained missing dependency." >&2
             # Evidence goes last so it lands in the job log tail. Every
