@@ -300,7 +300,7 @@ PY
         for published_url in ${PUBLISHED_INDEX:-}; do
           printf "deb [trusted=yes] %s ./\n" "$published_url" \
             > "/etc/apt/sources.list.d/tunaos-published-${published_n}.list"
-          published_host=$(printf "%s" "$published_url" | sed -E "s#^[a-z]+://([^/]+).*#\\1#")
+          published_host=$(printf "%s" "$published_url" | sed -E "s#^[a-z]+://([^/:]+).*#\\1#")
           printf "Package: *\nPin: origin \"%s\"\nPin-Priority: 100\n" "$published_host" \
             > "/etc/apt/preferences.d/tunaos-published-${published_n}.pref"
           published_n=$((published_n + 1))
