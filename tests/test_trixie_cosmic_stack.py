@@ -178,3 +178,20 @@ def test_trixie_published_index_is_pending_for_both_arches() -> None:
             capture_output=True, text=True, check=False,
         )
         assert result.returncode == 0 and result.stdout.strip() == ""
+
+
+def test_wave_one_trixie_build_fixes():
+    """Run 50601200090 failures: missing -dev packages and old trixie just."""
+    root = Path(__file__).resolve().parent.parent / "packages"
+
+    def recipe(name):
+        return yaml.safe_load((root / name / "package.yaml").read_text())
+
+    greeter = recipe("cosmic-greeter")["dependencies"]["build"]["targets"]
+    for target in ("debian", "trixie", "ubuntu"):
+        assert "libdav1d-dev" in greeter[target]
+    applets = recipe("cosmic-applets")["dependencies"]["build"]["targets"]
+    for target in ("debian", "trixie"):
+        assert "libxkbcommon-dev" in applets[target]
+    install = recipe("cosmic-app-library")["install"]["commands"]
+    assert any("cargo::clean" in c and c.startswith("sed ") for c in install)
