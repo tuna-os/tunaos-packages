@@ -330,17 +330,17 @@ PY
               printf "%s\n" "${published_url%/}" >> /tmp/apt-published-patterns
             done
             published_failed=0
-            grep -E "Failed to fetch|^Err:" /tmp/apt-update.log \
-              | grep -qF -f /tmp/apt-published-patterns && published_failed=1
+            grep -E "Failed to fetch|^Err:" /tmp/apt-update.log > /tmp/apt-failed-lines || true
+            if [ -s /tmp/apt-published-patterns ] && grep -qF -f /tmp/apt-published-patterns /tmp/apt-failed-lines; then
+              published_failed=1
+            fi
             if [ "$published_failed" -eq 0 ]; then
-              echo "--- apt errors (/tmp/apt-update.log) ---" >&2
-              grep -E "Failed to fetch|^Err:|^W:|^E:" /tmp/apt-update.log >&2 || true
               echo "ERROR: the distro archive could not be fetched after 3 attempts (transient mirror fault, not a recipe or published-index problem)" >&2
+              echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+              grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
               exit 1
             fi
-            echo "--- apt errors (/tmp/apt-update.log) ---" >&2
-            grep -E "Failed to fetch|^Err:|^W:|^E:" /tmp/apt-update.log >&2 || true
-            echo "ERROR: a declared published index could not be fetched (see above)." >&2
+            echo "ERROR: a declared published index could not be fetched (see below)." >&2
             echo "       The buildroot cannot see factory-built packages; failing here" >&2
             echo "       rather than later as an unexplained missing dependency." >&2
             # Evidence goes last so it lands in the job log tail. Every

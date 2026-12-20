@@ -30,7 +30,8 @@ def run(mode: str):
 n=$(cat {counter}); n=$((n+1)); echo $n > {counter}
 case "{mode}" in
   transient) if [ $n -eq 1 ]; then echo "W: Failed to fetch http://x/InRelease"; exit 100; fi; echo ok;;
-  persistent) echo "Err:1 http://x InRelease boom"; echo "W: Failed to fetch http://x/InRelease"; exit 0;;
+  persistent) echo "Err:1 https://repo.example/sid ./ InRelease boom"; echo "W: Failed to fetch https://repo.example/sid/./InRelease"; exit 0;;
+  archive) echo "Err:1 http://deb.debian.org/debian sid InRelease boom"; echo "W: Failed to fetch http://deb.debian.org/debian/dists/sid/InRelease"; exit 0;;
 esac
 """)
         (bin_ / "sleep").write_text("#!/bin/bash\nexit 0\n")
@@ -58,8 +59,18 @@ def test_persistent_failure_diagnoses_and_exits_1_last():
     assert r.returncode == 1 and "REACHED_END" not in r.stdout
     assert n == 3
     err = r.stderr
-    assert err.index("ERROR: a declared") < err.index("Err:1 http://x InRelease boom")
+    assert err.index("ERROR: a declared") < err.index("Err:1 https://repo.example/sid ./ InRelease boom")
     assert "apt 9.9" in err
     assert "helper download-file https://repo.example/sid/InRelease" in err
     assert "helper download-file https://repo.example/sid/Release " in err + " "
     assert err.count("probe exit status: 7") == 2
+
+
+def test_archive_only_failure_is_not_blamed_on_the_index():
+    r, n = run("archive")
+    assert r.returncode == 1 and "REACHED_END" not in r.stdout
+    assert n == 3
+    err = r.stderr
+    assert err.index("the distro archive could not be fetched") < err.index(
+        "Err:1 http://deb.debian.org/debian sid")
+    assert "ERROR: a declared" not in err
