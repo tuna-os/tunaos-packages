@@ -56,6 +56,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 import factory_contract  # noqa: E402
+
 _spec = importlib.util.spec_from_file_location("gap_engine", ROOT / "scripts" / "gap_engine.py")
 gap = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gap)

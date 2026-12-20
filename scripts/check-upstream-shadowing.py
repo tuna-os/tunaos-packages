@@ -92,7 +92,7 @@ def arch_of(r2_path: str, override: str | None = None) -> str:
 
 
 def targets_to_check(
-    factory: dict | Any, only: str | None = None
+    factory: dict, only: str | None = None
 ) -> list[tuple[str, dict]]:
     """Targets declaring both a served prefix and an upstream index."""
     out = []

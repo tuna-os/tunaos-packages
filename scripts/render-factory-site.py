@@ -34,13 +34,13 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import factory_contract  # noqa: E402
 from factory_status_view import *  # noqa: E402,F401,F403
 from factory_status_view import render  # noqa: E402
 from repository_browser_view import *  # noqa: E402,F401,F403
 from repository_browser_view import write_browser  # noqa: E402
 from site_shell import *  # noqa: E402,F401,F403
 from site_shell import load, parse_iso  # noqa: E402
-import factory_contract  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 

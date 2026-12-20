@@ -9,7 +9,6 @@ import pathlib
 import re
 
 from site_shell import (  # noqa: F401
-    targets_map,
     INDEX_FILE,
     STALE_AFTER_DAYS,
     baseurl,
@@ -19,6 +18,7 @@ from site_shell import (  # noqa: F401
     pill,
     shell,
     stamp,
+    targets_map,
     thousands,
 )
 

@@ -9,9 +9,8 @@ import html
 import json
 import pathlib
 
-import yaml
-
 import factory_contract
+import yaml
 
 # How old a measurement may be before the page stops presenting it as current.
 # Matches the ::warning threshold in scripts/factory-status.py so the page and

@@ -7,7 +7,6 @@ from __future__ import annotations
 import datetime as dt
 
 from site_shell import (  # noqa: F401
-    targets_map,
     STALE_AFTER_DAYS,
     STATE_ICONS,
     baseurl,
@@ -17,6 +16,7 @@ from site_shell import (  # noqa: F401
     pill,
     stamp,
     style,
+    targets_map,
     thousands,
 )
 
