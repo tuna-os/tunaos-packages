@@ -213,8 +213,8 @@ def test_waves_two_to_four_trixie_dependency_blocks_are_ready_but_not_scheduled(
         assert "trixie" not in recipe["targets"], name
         assert name not in queue["roots"], name
         deps = recipe["dependencies"]["build"]["targets"]
-        assert "trixie" in deps or name == "cosmic-launcher", name
-    for name in ("cosmic-comp", "cosmic-session"):
+        assert "trixie" in deps, name
+    for name in ("cosmic-comp", "cosmic-launcher", "cosmic-session"):
         build = _load_recipe(name)["dependencies"]["build"]["targets"]["trixie"]
         assert "cargo" not in build, name
     comp = _load_recipe("cosmic-comp")["dependencies"]["build"]["targets"]["trixie"]
