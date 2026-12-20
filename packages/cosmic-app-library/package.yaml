@@ -53,32 +53,25 @@ dependencies:
       el10:
         - cargo
         - lld
-        - just
       alma10:
         - tunaos-rust193 >= 1.93.0
         - cargo
         - lld
-        - just
       alma10-kitten:
         - tunaos-rust193 >= 1.93.0
         - cargo
         - lld
-        - just
       ubuntu:
         - cargo
         - lld
-        - just
       debian:
         - cargo
         - lld
-        - just
       trixie:
         - pkg-config
         - lld
-        - just
       gentoo:
         - llvm-core/lld
-        - dev-build/just
   runtime:
     targets:
       el10:

@@ -471,7 +471,7 @@ def test_cosmic_app_library_renders_as_a_gentoo_cargo_leaf():
     assert "inherit cargo" in ebuild
     assert "dev-libs/wayland" in ebuild
     assert "x11-libs/libxkbcommon" in ebuild
-    assert "dev-build/just" in ebuild
+    assert "dev-build/just" not in ebuild
     assert "pop-os/cosmic-app-library" in ebuild
     # Direct installs (not `just install`): trixie's just cannot parse the justfile.
     assert "just rootdir=${D}" not in ebuild

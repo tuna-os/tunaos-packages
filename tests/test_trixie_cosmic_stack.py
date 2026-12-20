@@ -190,6 +190,7 @@ def test_wave_one_trixie_build_fixes():
     greeter = recipe("cosmic-greeter")["dependencies"]["build"]["targets"]
     for target in ("debian", "trixie", "ubuntu"):
         assert "libdav1d-dev" in greeter[target]
+        assert "libclang-dev" in greeter[target]
     applets = recipe("cosmic-applets")["dependencies"]["build"]["targets"]
     for target in ("debian", "trixie", "ubuntu"):
         assert "libxkbcommon-dev" in applets[target]

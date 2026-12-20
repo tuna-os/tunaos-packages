@@ -39,9 +39,9 @@ dependencies:
       el10: [cargo, lld, wayland-devel, clang-devel, libxkbcommon-devel, just, libudev-devel, libinput-devel, libdav1d-devel]
       alma10: [tunaos-rust193 >= 1.93.0, cargo, lld, wayland-devel, clang-devel, libxkbcommon-devel, just, libudev-devel, libinput-devel, libdav1d-devel]
       alma10-kitten: [tunaos-rust193 >= 1.93.0, cargo, lld, wayland-devel, clang-devel, libxkbcommon-devel, just, libudev-devel, libinput-devel, libdav1d-devel]
-      ubuntu: [cargo, lld, libwayland-dev, clang, libxkbcommon-dev, just, libudev-dev, libinput-dev, libdav1d-dev]
-      debian: [cargo, lld, libwayland-dev, clang, libxkbcommon-dev, just, libudev-dev, libinput-dev, libdav1d-dev]
-      trixie: [pkg-config, lld, libwayland-dev, clang, libxkbcommon-dev, just, libudev-dev, libinput-dev, libdav1d-dev]
+      ubuntu: [cargo, lld, libwayland-dev, clang, libclang-dev, libxkbcommon-dev, just, libudev-dev, libinput-dev, libdav1d-dev]
+      debian: [cargo, lld, libwayland-dev, clang, libclang-dev, libxkbcommon-dev, just, libudev-dev, libinput-dev, libdav1d-dev]
+      trixie: [pkg-config, lld, libwayland-dev, clang, libclang-dev, libxkbcommon-dev, just, libudev-dev, libinput-dev, libdav1d-dev]
   runtime:
     targets:
       # No greetd-selinux on EL10 (Fedora-only policy package, unresolvable
