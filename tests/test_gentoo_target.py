@@ -701,8 +701,8 @@ def test_category_registration_writes_sorted_unique_categories(tmp_path):
             out = tmp_path / "categories"
             out.write_text("")
             lines = [
-                l.strip() for l in (ROOT / script).read_text().splitlines()
-                if l.startswith("printf") and ">> /etc/portage/categories" in l
+                ln.strip() for ln in (ROOT / script).read_text().splitlines()
+                if ln.startswith("printf") and ">> /etc/portage/categories" in ln
             ]
             assert lines, script
             cmd = lines[0].replace("/etc/portage/categories", str(out))
