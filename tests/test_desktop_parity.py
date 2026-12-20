@@ -28,7 +28,7 @@ def _contract() -> dict:
 
 
 def _factory() -> dict:
-    return parity.load_yaml(FACTORY_PATH)
+    return parity.load_factory(FACTORY_PATH)
 
 
 def test_contract_structure_is_valid_against_package_factory() -> None:

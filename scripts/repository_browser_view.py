@@ -18,6 +18,7 @@ from site_shell import (  # noqa: F401
     pill,
     shell,
     stamp,
+    targets_map,
     thousands,
 )
 
@@ -135,13 +136,14 @@ def render_missing_indexes(contents: dict, contract: dict) -> str:
     still undeclared -- so the page showed five targets and implied that was
     all of them. A gap is a finding; it gets a row."""
     shown = {row["target"] for row in contents.get("indexes", [])}
-    missing = [t for t in sorted(contract.get("targets") or {})
+    targets = targets_map(contract)
+    missing = [t for t in sorted(targets)
                if t not in shown]
     if not missing:
         return ""
     items = "".join(
         f"<li><strong>{esc(t)}</strong> <span class=\"dim\">"
-        f"{esc((contract['targets'][t] or {}).get('format', 'rpm'))}</span>"
+        f"{esc((targets[t] or {}).get('format', 'rpm'))}</span>"
         "</li>" for t in missing)
     return (
         "<h2>Declared, but not listed here</h2>"
