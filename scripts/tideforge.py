@@ -69,7 +69,28 @@ GENTOO_LICENSES = {
     "LGPL-2.1-or-later": "LGPL-2.1+",
     "MIT": "MIT",
     "Apache-2.0": "Apache-2.0",
+    "MPL-2.0": "MPL-2.0",
+    "CC-BY-SA-4.0": "CC-BY-SA-4.0",
 }
+
+
+def gentoo_license(expression: str) -> str:
+    """A recipe's SPDX expression as an ebuild LICENSE value.
+
+    `A AND B` is Gentoo's plain `A B` (every license applies); `A OR B` is
+    the `|| ( A B )` group. A name with no mapping returns an empty string so
+    the caller reports it. Parentheses are not supported.
+    """
+    expression = str(expression).strip()
+    if "(" in expression or ")" in expression:
+        return ""
+    if " OR " in expression:
+        if " AND " in expression:
+            return ""
+        names = [GENTOO_LICENSES.get(part.strip()) for part in expression.split(" OR ")]
+        return "" if not all(names) else f"|| ( {' '.join(names)} )"
+    names = [GENTOO_LICENSES.get(part.strip()) for part in expression.split(" AND ")]
+    return "" if not all(names) else " ".join(names)
 
 
 def gentoo_version(version: str) -> str:
@@ -89,11 +110,59 @@ def gentoo_version(version: str) -> str:
     return f"{match['base']}_{match['kind']}{match['number']}"
 
 
+def gentoo_name(recipe: dict) -> str:
+    """The ebuild's package name: `outputs.gpkg.name`, else the recipe name.
+
+    Gentoo spells some COSMIC packages differently from the recipe
+    (`cosmic-icon-theme` is `cosmic-base/cosmic-icons`).
+    """
+    name = recipe.get("outputs", {}).get("gpkg", {}).get("name", recipe["name"])
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9+_-]*", name):
+        fail("outputs.gpkg.name must be a Gentoo package name such as cosmic-icons")
+    return name
+
+
+def gentoo_atom(recipe: dict) -> str:
+    return f"{gentoo_category(recipe)}/{gentoo_name(recipe)}"
+
+
+def gentoo_wave(recipe: dict) -> list[str]:
+    """`outputs.gpkg.wave`: sibling recipes built into the same cell (#1253).
+
+    A COSMIC session package depends on other COSMIC packages that no binhost
+    carries, so a one-recipe cell cannot resolve it. The recipe that declares a
+    wave is the cell's head: the members render into its overlay and emerge
+    together, and Portage orders them.
+    """
+    wave = recipe.get("outputs", {}).get("gpkg", {}).get("wave", [])
+    if not isinstance(wave, list) or not all(
+        isinstance(item, str) and re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", item) for item in wave
+    ):
+        fail("outputs.gpkg.wave must be a list of recipe names")
+    if len(set(wave)) != len(wave):
+        fail("outputs.gpkg.wave must not repeat recipes")
+    if recipe["name"] in wave:
+        fail("outputs.gpkg.wave must not list the recipe itself")
+    return wave
+
+
+def gentoo_wave_recipes(recipe_path: Path) -> list[Path]:
+    """The head recipe's path, then each wave member's `packages/<name>/package.yaml`."""
+    recipe = load_yaml(recipe_path)
+    paths = [recipe_path]
+    for name in gentoo_wave(recipe):
+        member = recipe_path.parent.parent / name / "package.yaml"
+        if not member.is_file():
+            fail(f"outputs.gpkg.wave names {name}, but {member} does not exist")
+        paths.append(member)
+    return paths
+
+
 def gentoo_pf(recipe: dict) -> str:
     """`${PF}`: the PV plus `-rN` for a recipe release above 1."""
     release = int(recipe.get("release", 1))
     suffix = f"-r{release - 1}" if release > 1 else ""
-    return f"{recipe['name']}-{gentoo_version(recipe['version'])}{suffix}"
+    return f"{gentoo_name(recipe)}-{gentoo_version(recipe['version'])}{suffix}"
 
 
 def gentoo_category(recipe: dict) -> str:
@@ -295,6 +364,12 @@ def cmake_options(recipe: dict) -> str:
     ):
         fail("build.cmake_options must be a list of CMake -D options")
     return " ".join(options)
+
+
+def meson_options_list(recipe: dict) -> list[str]:
+    options = recipe.get("build", {}).get("meson_options", [])
+    meson_options(recipe)
+    return [str(item) for item in options]
 
 
 def meson_options(recipe: dict) -> str:
@@ -1188,11 +1263,13 @@ def validate(recipe: dict, target: str | None = None) -> None:
         # Everything the ebuild renderer would otherwise refuse at build time.
         gentoo_category(recipe)
         gentoo_version(recipe["version"])
-        if str(recipe["license"]) not in GENTOO_LICENSES:
+        gentoo_name(recipe)
+        gentoo_wave(recipe)
+        if not gentoo_license(recipe["license"]):
             fail(f"license {recipe['license']!r} has no Gentoo mapping in GENTOO_LICENSES")
-        if recipe["build_system"] != "custom":
-            fail("a gpkg target needs build_system: custom "
-                 "(the only one the ebuild renderer supports)")
+        if recipe["build_system"] not in GENTOO_BUILD_SYSTEMS:
+            fail(f"a gpkg target needs build_system: {' or '.join(sorted(GENTOO_BUILD_SYSTEMS))} "
+                 "(the only ones the ebuild renderer supports)")
     if not recipe["files"].get("common"):
         fail("files.common must list installed paths")
     validate_deb_packages(recipe)
@@ -2055,6 +2132,7 @@ package() {{
 
 
 GENTOO_REPO_NAME = "tunaos"
+GENTOO_BUILD_SYSTEMS = {"custom", "meson"}
 # Directories Portage compresses at install time (FEATURES=docompress). A path
 # a recipe lists under files.common must stay at that exact path, as on every
 # other format, so the ones under these get `docompress -x`.
@@ -2084,12 +2162,13 @@ def render_ebuild(recipe: dict, target: str) -> dict[str, str]:
     CC, linker and LDFLAGS). `provides` has no Gentoo equivalent and is not
     rendered.
     """
-    if recipe["build_system"] != "custom":
-        fail(f"{target}: the ebuild renderer supports build_system: custom only")
+    if recipe["build_system"] not in GENTOO_BUILD_SYSTEMS:
+        fail(f"{target}: the ebuild renderer supports build_system: custom or meson only")
+    meson = recipe["build_system"] == "meson"
     name = recipe["name"]
     category = gentoo_category(recipe)
     pf = gentoo_pf(recipe)
-    license_name = GENTOO_LICENSES.get(str(recipe["license"]))
+    license_name = gentoo_license(recipe["license"])
     if not license_name:
         fail(f"license {recipe['license']!r} has no Gentoo license mapping in GENTOO_LICENSES")
     capabilities = recipe.get("dependencies", {}).get("build", {}).get("capabilities", [])
@@ -2124,17 +2203,19 @@ def render_ebuild(recipe: dict, target: str) -> dict[str, str]:
             unpack_lines.append(f"install -Dm0644 {distfile} {destination} || die")
     if uses_cargo:
         unpack_lines.append("cargo_gen_config")
-    build = "\n".join(filter(None, [
-        prepare_commands(recipe),
-        build_environment_exports(recipe),
-        cargo_config_commands(recipe),
-        custom_commands(recipe, "build", target=target),
-    ]))
-    install = "\n".join(filter(None, [
-        custom_commands(recipe, "install", "${D}", target),
-        install_commands(recipe, "${D}"),
-        install_directories(recipe, "${D}"),
-    ]))
+    build = install = ""
+    if not meson:
+        build = "\n".join(filter(None, [
+            prepare_commands(recipe),
+            build_environment_exports(recipe),
+            cargo_config_commands(recipe),
+            custom_commands(recipe, "build", target=target),
+        ]))
+        install = "\n".join(filter(None, [
+            custom_commands(recipe, "install", "${D}", target),
+            install_commands(recipe, "${D}"),
+            install_directories(recipe, "${D}"),
+        ]))
     for script in (build, install):
         if re.search(r"^TIDEFORGE_EOF$", script, re.MULTILINE):
             fail("a build or install command collides with the ebuild heredoc delimiter")
@@ -2147,6 +2228,37 @@ def render_ebuild(recipe: dict, target: str) -> dict[str, str]:
     runner = "cargo_env bash" if uses_cargo else "bash"
     rust_lines = f'RUST_MIN_VER="{minimum_rust}"\n' if minimum_rust else ""
     inherit_line = "inherit cargo\n\n" if uses_cargo else ""
+    if meson:
+        if uses_cargo:
+            fail("a meson ebuild cannot also inherit cargo")
+        ignored = [
+            label for label, value in (
+                ("build.prepare", prepare_commands(recipe)),
+                ("build.environment", build_environment_exports(recipe)),
+                ("install.commands", recipe.get("install", {}).get("commands")),
+                ("install.files", install_commands(recipe, "${D}")),
+                ("install.directories", install_directories(recipe, "${D}")),
+            ) if value
+        ]
+        if ignored:
+            fail(
+                "a meson ebuild installs only through meson_src_install and would "
+                f"silently drop: {', '.join(ignored)}"
+            )
+        inherit_line = "inherit meson\n\n"
+        options = "".join(f"\n\t\t{shlex.quote(o)}" for o in meson_options_list(recipe))
+        configure_body = f"local emesonargs=({options}{chr(10) + chr(9) if options else ''})\n\tmeson_src_configure"
+        compile_body, install_body = "meson_src_compile", "meson_src_install"
+    else:
+        configure_body = ":"
+        compile_body = (
+            f'{runner} -euo pipefail <<\'TIDEFORGE_EOF\' || die "build commands failed"\n'
+            f"{build}\nTIDEFORGE_EOF"
+        )
+        install_body = (
+            "env D=\"${D}\" bash -euo pipefail <<'TIDEFORGE_EOF' || die \"install commands failed\"\n"
+            f"{install}\nTIDEFORGE_EOF"
+        )
     docompress = f"\n\tdocompress -x {' '.join(keep_uncompressed)}" if keep_uncompressed else ""
     unpack_body = "\n\t".join(unpack_lines)
     ebuild = f"""# Generated by Tideforge from packages/{name}/package.yaml.
@@ -2174,13 +2286,11 @@ src_unpack() {{
 }}
 
 src_configure() {{
-	:
+	{configure_body}
 }}
 
 src_compile() {{
-	{runner} -euo pipefail <<'TIDEFORGE_EOF' || die "build commands failed"
-{build}
-TIDEFORGE_EOF
+	{compile_body}
 }}
 
 src_test() {{
@@ -2188,15 +2298,13 @@ src_test() {{
 }}
 
 src_install() {{
-	env D="${{D}}" bash -euo pipefail <<'TIDEFORGE_EOF' || die "install commands failed"
-{install}
-TIDEFORGE_EOF{docompress}
+	{install_body}{docompress}
 }}
 """
     return {
         "profiles/repo_name": f"{GENTOO_REPO_NAME}\n",
         "metadata/layout.conf": "masters = gentoo\nthin-manifests = true\nsign-manifests = false\n",
-        f"{category}/{name}/{pf}.ebuild": ebuild,
+        f"{category}/{gentoo_name(recipe)}/{pf}.ebuild": ebuild,
     }
 
 

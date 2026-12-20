@@ -74,7 +74,7 @@ def plan(packages: list[str], arches: list[str] | None) -> dict:
                 "runner": RUNNERS[arch],
                 "image": image,
                 "category": recipe["outputs"]["gpkg"]["category"],
-                "atom": f"{recipe['outputs']['gpkg']['category']}/{recipe['name']}",
+                "atom": tideforge.gentoo_atom(recipe),
                 "cell_id": factory_contract.tideforge_cell_id(package, TARGET, arch),
             })
 

@@ -148,3 +148,15 @@ def test_an_unfetchable_published_index_fails_the_cell():
     block = deb_block()
     assert "Failed to fetch" in block
     assert block.index("Failed to fetch") < block.index("apt-get build-dep -y")
+
+
+def test_published_index_update_is_retried_and_error_is_gated_on_the_index():
+    """A distro-archive hiccup must not be reported as a published-index
+    fault: the message is gated on a failing line matching PUBLISHED_INDEX."""
+    block = deb_block()
+    assert "published_attempt" in block and "-ge 3" in block
+    gate = block.index("grep -qF -f /tmp/apt-published-patterns")
+    index_error = block.index("The buildroot cannot see factory-built packages")
+    archive_error = block.index("the distro archive could not be fetched")
+    assert gate < archive_error < index_error
+    assert block.index("published_failed=1") < index_error

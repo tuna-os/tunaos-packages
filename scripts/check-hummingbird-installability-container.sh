@@ -19,7 +19,7 @@
 #
 # Usage:
 #   scripts/check-hummingbird-installability-container.sh [--desktop d ...]
-#       [--fail-on-unresolved] [--report FILE.md]
+#       [--published-index URL] [--fail-on-unresolved] [--report FILE.md]
 # Requires podman and python3 (+PyYAML) on the host; runs x86_64 only, the
 # arch the consumed repositories exist for.
 set -euo pipefail
@@ -30,16 +30,22 @@ CATALOG="${ROOT}/manifests/hummingbird-desktops.yaml"
 ARCH=x86_64
 
 desktops=()
+published_index_override=""
 fail_on_unresolved=0
 report=""
 while (($#)); do
 	case "$1" in
 	--desktop) desktops+=("$2"); shift 2 ;;
+	--published-index) published_index_override="$2"; shift 2 ;;
 	--fail-on-unresolved) fail_on_unresolved=1; shift ;;
 	--report) report="$2"; shift 2 ;;
 	*) echo "unknown argument: $1" >&2; exit 2 ;;
 	esac
 done
+if [[ "$published_index_override" == oci://* ]]; then
+	python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import oci_repository; oci_repository.parse_ref(sys.argv[2])' \
+		"${ROOT}/scripts" "$published_index_override"
+fi
 if ((${#desktops[@]} == 0)); then
 	mapfile -t desktops < <(python3 "${ROOT}/scripts/hummingbird-desktop-roots.py" --list --catalog "$CATALOG")
 fi
@@ -74,10 +80,17 @@ while read -r line; do
 	CONSUMED\ *) read -r _ id ref <<<"$line"; consumed_ref["$id"]="$ref" ;;
 	esac
 done < <(read_contract)
+if [[ -n "$published_index_override" ]]; then
+	PUBLISHED_INDEX="$published_index_override"
+fi
 [[ -n "$PROBE_IMAGE" && -n "$TARGET_INDEX" && -n "$PUBLISHED_INDEX" ]] || {
 	echo "ERROR: hummingbird contract is missing probe_image / target_index / published_index" >&2
 	exit 2
 }
+if [[ "$PUBLISHED_INDEX" == oci://* ]]; then
+	python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import oci_repository; oci_repository.parse_ref(sys.argv[2])' \
+		"${ROOT}/scripts" "$PUBLISHED_INDEX"
+fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -111,6 +124,16 @@ for id in "${!consumed_ref[@]}"; do
 	}
 done
 
+published_baseurl="${PUBLISHED_INDEX}"
+published_mounts=()
+if [[ "$PUBLISHED_INDEX" == oci://* ]]; then
+	echo "==> extracting published repodata from ${PUBLISHED_INDEX}"
+	python3 "${ROOT}/scripts/oci_repository.py" repodata "$PUBLISHED_INDEX" \
+		--out "$work/published" --arch "$ARCH"
+	published_baseurl="file:///published"
+	published_mounts=(-v "$work/published:/published:ro,Z")
+fi
+
 {
 	echo "[public-hummingbird-${ARCH}-rpms]"
 	echo "name=public-hummingbird-${ARCH}-rpms"
@@ -122,7 +145,7 @@ done
 	echo
 	echo "[tunaos-hummingbird]"
 	echo "name=tunaos-hummingbird (published prefix)"
-	echo "baseurl=${PUBLISHED_INDEX}"
+	echo "baseurl=${published_baseurl}"
 	echo "enabled=1"
 	# Signature checking is install-desktop.sh's job on a real build; this
 	# transaction never installs anything, and a missing key must not read as
@@ -180,6 +203,7 @@ set +e
 podman run --rm \
 	-v "$work:/work:Z" \
 	-v "$work/consumed:/consumed:ro,Z" \
+	${published_mounts[@]+"${published_mounts[@]}"} \
 	"$PROBE_IMAGE" bash /work/inside.sh "${desktops[@]}" | tee "$work/table.md"
 rc=${PIPESTATUS[0]}
 set -e

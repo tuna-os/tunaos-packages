@@ -15,7 +15,7 @@ build:
     VERGEN_GIT_SHA: d6c60281508ef6b20db712612dad256d0b44b4fb
     VERGEN_GIT_COMMIT_DATE: 2026-08-21 11:49:16 -0600
   commands:
-    - make install DESTDIR={destdir} prefix=/usr
+    - ":"
 dependencies:
   build:
     targets:
@@ -29,6 +29,10 @@ dependencies:
         - make
       debian:
         - make
+      trixie:
+        - make
+      gentoo:
+        - sys-devel/make
 files:
   common:
     - usr/share/backgrounds/cosmic
@@ -43,3 +47,12 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - trixie
+  - gentoo
+# Gentoo COSMIC wave (#1253): fsvm88/cosmic-overlay spells this package
+# cosmic-base/cosmic-wallpapers. Packaging reference only; the source stays
+# the upstream pop-os tarball at 1.9.0. The build step is a no-op because the
+# Gentoo renderer has no {destdir} at compile time; install does the work.
+outputs:
+  gpkg:
+    category: cosmic-base
