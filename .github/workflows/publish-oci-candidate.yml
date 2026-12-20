@@ -33,7 +33,7 @@ permissions:
 jobs:
   candidate:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       CELL: ${{ inputs.cell }}
@@ -187,9 +187,16 @@ jobs:
             [[ "$release" = *"$dist" || "$release" = *"$dist".* ]]
           done < <(find staged -name '*.rpm' ! -name '*.src.rpm' -print0)
           bash scripts/configure-rpm-signing.sh "$KEY_ID"
+          # Same merge sequence as the live ORAS publisher: hold back builds
+          # that would break served packages, keep one current build each.
+          python3 scripts/hold-back-breaking-builds.py --repo repo --staged staged --held held
+          python3 scripts/select-current-rpms.py prune --repo repo --staged staged
           # Same empty-wave, reverse-dependency, supersession, never-shrink
           # and repomd-signature guards as production. No foreign eviction.
           bash scripts/publish-rpm-wave.sh --staged staged --repo repo --subdir build-chain
+          held_count=0
+          if [ -d held ]; then held_count=$(find held -name '*.rpm' | wc -l); fi
+          echo "Held back $held_count RPMs that would break served packages." >> "$GITHUB_STEP_SUMMARY"
       - name: Push and sign an isolated candidate digest
         id: publish
         env:
@@ -205,7 +212,7 @@ jobs:
           available=$(df -B1 --output=avail "$ORAS_WORKDIR" | tail -n 1)
           test "$available" -gt "$((repo_bytes * 2 + 1073741824))"
           python3 scripts/oras_distribution.py prepare --repository repo --layout "$ORAS_WORKDIR/candidate-layout" \
-            --format rpm --target "$CELL" --architecture "$arch" > candidate.digest
+            --format rpm --target "$CELL" --architecture "$arch" --metadata-layer > candidate.digest
           # OCI image media types retain COPY --from compatibility. Never oras push
           # a generic artifact where current image consumers expect a rootfs.
           oras cp --from-oci-layout "$ORAS_WORKDIR/candidate-layout:repository" "${image}:${tag}"
