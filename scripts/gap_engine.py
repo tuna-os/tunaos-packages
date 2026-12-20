@@ -42,6 +42,9 @@ import xml.etree.ElementTree as ET
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+import factory_contract  # noqa: E402
 
 COMMON = "{http://linux.duke.edu/metadata/common}"
 RPM = "{http://linux.duke.edu/metadata/rpm}"
@@ -64,7 +67,9 @@ def _load_rpm_vercmp():
 RPM_VERCMP = _load_rpm_vercmp()
 
 
-def target_measurement(factory: dict, target_id: str) -> dict:
+def target_measurement(
+    factory: dict | factory_contract.FactoryContract, target_id: str
+) -> dict:
     """Return one target's declared gap-measurement contract.
 
     The desktop manifest remains the target-specific *roots* declaration. Its
@@ -72,6 +77,29 @@ def target_measurement(factory: dict, target_id: str) -> dict:
     exactly the per-family drift RFC 011 removes. A target enabled through the
     generic entry point declares those inputs next to its target contract.
     """
+    if isinstance(factory, factory_contract.FactoryContract):
+        target_contract = factory.targets.get(target_id)
+        if target_contract is None:
+            raise SystemExit(f"unknown factory target: {target_id}")
+        reporting = target_contract.reporting
+        if reporting.repository != "rpm-md":
+            raise SystemExit(
+                f"{target_id}: gap measurement currently supports rpm-md only"
+            )
+        if reporting.gap_measurement is None:
+            raise SystemExit(
+                f"{target_id}: no gap_measurement contract; add roots_manifest, "
+                "target_index and reference_index before enabling this target"
+            )
+        measurement = reporting.gap_measurement.as_dict()
+        required = ("roots_manifest", "target_index", "reference_index")
+        missing = [key for key in required if not measurement.get(key)]
+        if missing:
+            raise SystemExit(
+                f"{target_id}: incomplete gap_measurement contract: missing "
+                f"{', '.join(missing)}"
+            )
+        return measurement
     target = factory.get("targets", {}).get(target_id)
     if target is None:
         raise SystemExit(f"unknown factory target: {target_id}")
@@ -136,16 +164,20 @@ def decompress(name: str, data: bytes) -> bytes:
     return data
 
 
+_OCI_MODULE = None
+
+
 def _oci():
     """scripts/oci_repository.py, loaded by path: scripts/ is not a package,
     and every consumer of this engine loads IT by path too."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(
-        "oci_repository", pathlib.Path(__file__).resolve().parent / "oci_repository.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    global _OCI_MODULE
+    if _OCI_MODULE is None:
+        spec = importlib.util.spec_from_file_location(
+            "oci_repository", pathlib.Path(__file__).resolve().parent / "oci_repository.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _OCI_MODULE = module
+    return _OCI_MODULE
 
 
 def primary_of(baseurl: str, cache: pathlib.Path, arch: str = "x86_64") -> tuple[bytes, dict]:
@@ -726,12 +758,19 @@ def consumed_indexes(measurement: dict | None, arch: str, cache: pathlib.Path) -
     Each entry is {id, index[, note]} where `index` is an https:// rpm-md
     baseurl or an oci://…@sha256:… reference; `$arch` is substituted. Returns
     one dict per entry with its provenance, binary count, capabilities, and
-    capability EVRs for the caller to fold in.
+    capability EVRs for the caller to fold in. An OCI repository that publishes
+    no manifest for `arch` (e.g. x86_64-only utah-packages on aarch64) is
+    skipped rather than polluting `arch` with foreign-arch binaries.
     """
+    missing_arch = getattr(_oci(), "MissingArchError", ())
     out = []
     for spec in (measurement or {}).get("consumed_indexes") or []:
         url = spec["index"].replace("$arch", arch).replace("$basearch", arch)
-        blob, provenance = primary_of(url, cache, arch)
+        try:
+            blob, provenance = primary_of(url, cache, arch)
+        except missing_arch as exc:
+            print(f"consumed     {spec['id']}: skipped for {arch} ({exc})", file=sys.stderr)
+            continue
         index = parse_primary(blob)
         out.append({
             "id": spec["id"],
@@ -900,7 +939,10 @@ def main() -> None:
     # this replaces lasted long enough to name the engine after them).
     measurement = None
     if args.target:
-        factory = yaml.safe_load(args.factory.read_text(encoding="utf-8"))
+        try:
+            factory = factory_contract.load_contract(args.factory)
+        except factory_contract.ContractError as error:
+            raise SystemExit(str(error)) from error
         measurement = target_measurement(factory, args.target)
     if not measurement and not args.catalog:
         raise SystemExit(

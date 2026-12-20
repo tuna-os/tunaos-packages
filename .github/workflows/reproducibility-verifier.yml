@@ -185,6 +185,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
+          retention-days: 7
           name: verifier-${{ matrix.id }}
           path: .verifier/${{ matrix.id }}/verification.json
           if-no-files-found: ignore

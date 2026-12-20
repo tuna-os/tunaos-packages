@@ -13,13 +13,7 @@ test -d "$artifacts"
 # packages fail the gate on deps the image serves fine — run 32382594650
 # failed every cosmic el10 cell on EPEL-served gnome-icon-theme/libdav1d.so.7.
 # Empty for targets that declare none; only the dnf paths consume it today.
-system_repos="$(python3 - "${TARGET:-}" <<'PY'
-import pathlib, sys, yaml
-d = yaml.safe_load(pathlib.Path("manifests/package-factory.yaml").read_text()) or {}
-t = d.get("targets", {}).get(sys.argv[1]) or {}
-print(" ".join(t.get("system_repositories") or []))
-PY
-)"
+system_repos="$(python3 scripts/factory_contract.py field "${TARGET:-}" verification system_repositories --join --allow-missing)"
 
 # The target contract's `published_index` (served read URL, distinct from
 # `r2_path`) is added as a lower-priority repo so the local cell artifacts win
@@ -337,11 +331,45 @@ case ${FORMAT:?} in
             > "/etc/apt/preferences.d/tunaos-published-${published_n}.pref"
           published_n=$((published_n + 1))
         done
-        apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
-        cat /tmp/apt-update.log
-        if grep -q "Failed to fetch" /tmp/apt-update.log; then
-          echo "ERROR: a declared published index could not be fetched (see above)." >&2
-          exit 1
+        if [ "$published_n" -gt 0 ]; then
+          # Retry transient or rate-limited fetches (a parallel wave hits
+          # repo.tunaos.org at once): 3 attempts, 10s then 30s apart. Same
+          # guard as run-package-factory-cell.sh.
+          published_attempt=1
+          while :; do
+            published_rc=0
+            apt-get update > /tmp/apt-update.log 2>&1 || published_rc=$?
+            cat /tmp/apt-update.log
+            if [ "$published_rc" -eq 0 ] && ! grep -q "Failed to fetch" /tmp/apt-update.log; then
+              break
+            fi
+            [ "$published_attempt" -ge 3 ] && break
+            published_wait=10
+            [ "$published_attempt" -eq 2 ] && published_wait=30
+            echo "WARN: published index fetch failed (attempt $published_attempt/3); retrying in ${published_wait}s" >&2
+            sleep "$published_wait"
+            published_attempt=$((published_attempt + 1))
+          done
+          if [ "$published_rc" -ne 0 ] || grep -q "Failed to fetch" /tmp/apt-update.log; then
+            echo "ERROR: a declared published index could not be fetched (see below)." >&2
+            echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+            grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+            echo "--- apt version ---" >&2
+            apt --version >&2 || true
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              for probe_file in InRelease Release; do
+                echo "--- probe: apt-helper download-file ${published_url%/}/${probe_file} ---" >&2
+                rm -f "/tmp/probe-${probe_file}"
+                probe_rc=0
+                /usr/lib/apt/apt-helper download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" >&2 2>&1 || probe_rc=$?
+                echo "probe exit status: $probe_rc" >&2
+              done
+            done
+            exit 1
+          fi
+        else
+          apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
+          cat /tmp/apt-update.log
         fi
         apt-get install -y "$INSTALL_NAME"
         dpkg-query -W "$INSTALL_NAME"
@@ -359,16 +387,19 @@ case ${FORMAT:?} in
     # No overlay in the verify image: the package can only arrive as the
     # gpkg this cell built, and every path files.common lists must be on
     # disk afterwards (Portage compresses docs unless the ebuild exempts them).
+    # A wave (outputs.gpkg.wave, #1253) installs every member together.
     gentoo=$(python3 - "$recipe" <<'PY'
 import json, pathlib, sys
 sys.path.insert(0, "scripts")
 import tideforge
-recipe = tideforge.load_yaml(pathlib.Path(sys.argv[1]))
-print(json.dumps({"atom": f"{tideforge.gentoo_category(recipe)}/{recipe['name']}",
-                  "files": "\n".join(path.lstrip("/") for path in recipe["files"]["common"])}))
+recipes = [tideforge.load_yaml(path)
+           for path in tideforge.gentoo_wave_recipes(pathlib.Path(sys.argv[1]))]
+print(json.dumps({"atoms": " ".join(tideforge.gentoo_atom(item) for item in recipes),
+                  "files": "\n".join(path.lstrip("/") for item in recipes
+                                     for path in item["files"]["common"])}))
 PY
 )
-    docker run --rm --env ATOM="$(jq -r .atom <<<"$gentoo")" --env BINHOST=/artifacts \
+    docker run --rm --env ATOMS="$(jq -r .atoms <<<"$gentoo")" --env BINHOST=/artifacts \
       --env FILES="$(jq -r .files <<<"$gentoo")" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" bash /scripts/gentoo-clean-install.sh

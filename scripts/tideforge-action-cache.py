@@ -35,6 +35,12 @@ FORMAT_RENDERERS = {
     "pkg.tar.zst": ("scripts/arch-native-policy.sh",),
     "gpkg": ("scripts/gentoo-build-cell.sh",),
 }
+FORMAT_COMPILER_BACKENDS = {
+    "deb": "scripts/tideforge_compiler/backends/deb.py",
+    "rpm": "scripts/tideforge_compiler/backends/rpm.py",
+    "pkg.tar.zst": "scripts/tideforge_compiler/backends/pkgbuild.py",
+    "gpkg": "scripts/tideforge_compiler/backends/ebuild.py",
+}
 
 
 def canonical_json(value: Any) -> bytes:
@@ -89,9 +95,36 @@ def load_factory(path: pathlib.Path) -> dict[str, Any]:
     return data
 
 
+def load_contract(
+    path: pathlib.Path, *, allow_unknown_schema: bool = True
+) -> factory_contract.FactoryContract:
+    try:
+        return factory_contract.load_contract(
+            path, allow_unknown_schema=allow_unknown_schema
+        )
+    except factory_contract.ContractError as exc:
+        raise SystemExit(str(exc)) from exc
+
+
 def target_inputs(
-    factory: dict[str, Any], target_id: str, capabilities: Iterable[str] = ()
+    factory: dict[str, Any] | factory_contract.FactoryContract,
+    target_id: str,
+    capabilities: Iterable[str] = (),
 ) -> dict[str, Any]:
+    if isinstance(factory, factory_contract.FactoryContract):
+        target = factory.targets.get(target_id)
+        if target is None:
+            raise SystemExit(f"unknown factory target: {target_id}")
+        resolved = {}
+        for name in sorted(set(capabilities)):
+            try:
+                resolved[name] = list(factory.capability(name, target_id))
+            except factory_contract.ContractError as exc:
+                raise SystemExit(str(exc)) from exc
+        return {
+            "contract": factory_contract.build_view(target),
+            "dependency_capabilities": resolved,
+        }
     try:
         target = factory["targets"][target_id]
     except (KeyError, TypeError) as exc:
@@ -142,7 +175,7 @@ def relative_recipe_path(recipe: pathlib.Path, root: pathlib.Path) -> str:
 def action_inputs(args: argparse.Namespace) -> dict[str, Any]:
     root = pathlib.Path(args.root)
     recipe = pathlib.Path(args.recipe)
-    factory = load_factory(pathlib.Path(args.factory))
+    factory = load_contract(pathlib.Path(args.factory), allow_unknown_schema=False)
     recipe_data = load_factory(recipe)
     selected = target_inputs(factory, args.target, recipe_capabilities(recipe_data))
     target = selected["contract"]
@@ -152,6 +185,18 @@ def action_inputs(args: argparse.Namespace) -> dict[str, Any]:
         raise SystemExit("SOURCE_DATE_EPOCH must be a positive integer")
 
     renderers = renderer_paths(target)
+    compiler_dir = root / "scripts" / "tideforge_compiler"
+    if compiler_dir.is_dir():
+        compiler_inputs = sorted(
+            path.relative_to(root).as_posix() for path in compiler_dir.glob("*.py")
+        )
+        backends_init = compiler_dir / "backends" / "__init__.py"
+        if backends_init.is_file():
+            compiler_inputs.append(backends_init.relative_to(root).as_posix())
+        backend_module = FORMAT_COMPILER_BACKENDS.get(str(target.get("format")))
+        if backend_module and (root / backend_module).is_file():
+            compiler_inputs.append(backend_module)
+        renderers += tuple(compiler_inputs)
     if args.target in {"alma10", "alma10-kitten"}:
         renderers += ("scripts/run-alma-rpm.sh", "scripts/alma-compiler-policy.sh", "scripts/target_platform.py")
     renderer_digests = {}
@@ -189,7 +234,7 @@ def action_inputs(args: argparse.Namespace) -> dict[str, Any]:
 
 def native_action_inputs(args: argparse.Namespace) -> dict[str, Any]:
     root = pathlib.Path(args.root)
-    factory = load_factory(pathlib.Path(args.factory))
+    factory = load_contract(pathlib.Path(args.factory), allow_unknown_schema=True)
     # Native build-order manifests do not consume Tideforge's dependency
     # capability catalog, so catalog edits must not invalidate native queues.
     selected = target_inputs(factory, args.target)
@@ -233,7 +278,7 @@ def native_action_inputs(args: argparse.Namespace) -> dict[str, Any]:
         raise SystemExit(f"native input must be inside repository root: {manifest_path}") from exc
     inputs.append({
         "path": manifest_relative,
-        "digest": digest_json({"schema": factory.get("schema"), "target": selected}),
+        "digest": digest_json({"schema": factory.schema_version, "target": selected}),
     })
     contracts = []
     if args.dependency_tree:
@@ -293,7 +338,11 @@ def native_action_inputs(args: argparse.Namespace) -> dict[str, Any]:
     return attach_consumer_inputs(result, args, factory)
 
 
-def attach_consumer_inputs(result: dict, args: argparse.Namespace, factory: dict) -> dict:
+def attach_consumer_inputs(
+    result: dict,
+    args: argparse.Namespace,
+    factory: dict | factory_contract.FactoryContract,
+) -> dict:
     path = getattr(args, "consumer_bindings", None)
     if path:
         document = consumer_contract.read_json(path)

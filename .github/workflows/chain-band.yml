@@ -128,7 +128,7 @@ jobs:
             echo "utah repo cache hit"
             exit 0
           fi
-          pin=$(python3 -c 'import yaml; print(yaml.safe_load(open("manifests/package-factory.yaml"))["targets"]["hummingbird"]["gap_measurement"]["consumed_indexes"][0]["index"])')
+          pin=$(python3 scripts/factory_contract.py consumed-index hummingbird utah-packages)
           echo "utah pin: $pin arch: $UTAH_ARCH"
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
           [ "$ALLOW_EMPTY" = "true" ] && args+=(--allow-empty)
@@ -189,6 +189,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
+          retention-days: 7
           name: fanout-new-${{ inputs.cell_id }}-b${{ inputs.band_index }}-s${{ strategy.job-index }}
           path: /tmp/shard-new/
           if-no-files-found: warn
@@ -231,6 +232,7 @@ jobs:
           echo "cumulative RPMs after band ${{ inputs.band_index }}: $(find repo -maxdepth 1 -name '*.rpm' | wc -l)"
       - uses: actions/upload-artifact@v7.0.2
         with:
+          retention-days: 7
           name: fanout-repo-${{ inputs.cell_id }}
           path: repo/
           overwrite: true
