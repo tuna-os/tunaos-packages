@@ -46,6 +46,7 @@ dependencies:
       alma10-kitten: [tunaos-rust193 >= 1.93.0, lld, make, libglvnd-devel, libseat-devel]
       ubuntu: [lld, make, libegl1-mesa-dev, libseat-dev]
       debian: [lld, make, libegl1-mesa-dev, libseat-dev]
+      trixie: [lld, make, libegl1-mesa-dev, libseat-dev]
   runtime:
     targets:
       el10: [libseat, libwayland-server, xorg-x11-server-Xwayland, cosmic-icon-theme >= 1.9.0]
@@ -55,6 +56,7 @@ dependencies:
       # name suffices here because the gate stages the matching artifact.
       ubuntu: [libseat1, libwayland-server0, xwayland, cosmic-icon-theme]
       debian: [libseat1, libwayland-server0, xwayland, cosmic-icon-theme]
+      trixie: [libseat1, libwayland-server0, xwayland, cosmic-icon-theme]
 files:
   common:
     - usr/bin/cosmic-comp

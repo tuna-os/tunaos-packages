@@ -203,3 +203,19 @@ def test_wave_one_trixie_build_fixes():
                 "usr/share/metainfo/com.system76.CosmicAppLibrary.metainfo.xml",
                 "usr/share/icons/hicolor/scalable/apps/com.system76.CosmicAppLibrary.svg"):
         assert "{destdir}/" + dst in joined
+
+
+def test_waves_two_to_four_trixie_dependency_blocks_are_ready_but_not_scheduled():
+    """Waves 2-4 carry trixie deps (rust capability, no bare cargo) but stay unscheduled until Wave 1 is published."""
+    queue = yaml.safe_load((ROOT / "manifests" / "target-queues" / "cosmic.yaml").read_text())["queues"]["trixie"]
+    for name in ("cosmic-icon-theme", "cosmic-comp", "cosmic-launcher", "cosmic-session"):
+        recipe = _load_recipe(name)
+        assert "trixie" not in recipe["targets"], name
+        assert name not in queue["roots"], name
+        deps = recipe["dependencies"]["build"]["targets"]
+        assert "trixie" in deps, name
+    for name in ("cosmic-comp", "cosmic-launcher", "cosmic-session"):
+        build = _load_recipe(name)["dependencies"]["build"]["targets"]["trixie"]
+        assert "cargo" not in build, name
+    comp = _load_recipe("cosmic-comp")["dependencies"]["build"]["targets"]["trixie"]
+    assert "libseat-dev" in comp

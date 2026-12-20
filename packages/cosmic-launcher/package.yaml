@@ -71,6 +71,9 @@ dependencies:
         - cargo
         - lld
         - just
+      trixie:
+        - lld
+        - just
       gentoo:
         - llvm-core/lld
         - dev-build/just
@@ -87,6 +90,7 @@ dependencies:
         - cosmic-icon-theme >= 1.9.0
       ubuntu: [pop-launcher, cosmic-icon-theme (>= 1.9.0)]
       debian: [pop-launcher, cosmic-icon-theme (>= 1.9.0)]
+      trixie: [pop-launcher, cosmic-icon-theme (>= 1.9.0)]
       # pop-launcher and cosmic-icon-theme are separate wave members; omitted
       # so this standalone leaf cell resolves.
       gentoo: [dev-libs/wayland, x11-libs/libxkbcommon]
