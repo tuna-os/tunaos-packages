@@ -305,6 +305,13 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.publish_matrix) }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: Install the published wave from the served repo
         env:
           PACKAGES: ${{ inputs.packages }}
@@ -313,8 +320,9 @@ jobs:
           MATRIX_IMAGE: ${{ matrix.image }}
         run: |
           set -euo pipefail
-          url="${MATRIX_SERVED}"
-          docker run --rm --env PACKAGES --env TARGET --env URL="$url" "${MATRIX_IMAGE}" bash -lc '
+          # matrix.served names the repository; read it through the shim.
+          url="${MATRIX_SERVED/#https:\/\/repo.tunaos.org\//http://127.0.0.1:8735/}"
+          docker run --rm --network host --env PACKAGES --env TARGET --env URL="$url" "${MATRIX_IMAGE}" bash -lc '
             set -euo pipefail
             if [[ "$TARGET" == opensuse-tumbleweed ]]; then
               zypper --non-interactive addrepo --no-gpgcheck --priority 200 "$URL" tunaos

@@ -9,7 +9,7 @@ evidence=${EVIDENCE_DIR:?EVIDENCE_DIR is required}
 keyring=${KEYRING:-/keys/tunaos-public.gpg}
 
 case "$url" in
-    https://repo.tunaos.org/tideforge/*/) ;;
+    http://127.0.0.1:8735/tideforge/*/) ;; # the GHCR shim (scripts/ghcr-repo-shim.sh)
     *) echo "unexpected served repository: $url" >&2; exit 1 ;;
 esac
 [ -s "$keyring" ] || { echo "missing pinned repository key: $keyring" >&2; exit 1; }

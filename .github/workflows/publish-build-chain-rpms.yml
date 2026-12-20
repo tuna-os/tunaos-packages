@@ -331,6 +331,10 @@ jobs:
             echo "TUNAOS_REPO_DIR=/tmp/tunaos-root"
             echo "SERVED_INDEX=file:///tmp/tunaos-root/repository/"
           } >> "$GITHUB_ENV"
+      - name: Serve the tunaOS repositories from GHCR
+        if: steps.verdict.outputs.hit != 'true'
+        # repo.tunaos.org is gone (docs/R2-GHCR-MIGRATION.md).
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: List what the published index already serves
         if: steps.verdict.outputs.hit != 'true'
         env:
@@ -351,7 +355,7 @@ jobs:
             except=(--except-names /tmp/rebuild-names-"${MATRIX_ID}".txt)
           fi
           python3 scripts/list-served-nvrs.py \
-            "${SERVED_INDEX:-https://repo.tunaos.org/${R2_PATH}/}" "${except[@]}" \
+            "${SERVED_INDEX:-http://127.0.0.1:8735/${R2_PATH}/}" "${except[@]}" \
             > /tmp/served-nvrs-"${MATRIX_ID}".txt
           echo "served NVRs for ${MATRIX_ID}: $(wc -l < /tmp/served-nvrs-"${MATRIX_ID}".txt)"
       # Hummingbird's mock config resolves utah-shipped BuildRequires (gtk4,
@@ -860,11 +864,15 @@ jobs:
         with:
           name: publish-rpm-${{ matrix.id }}
           path: staged
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: Assert every published package is in the served index
         run: |
           set -euo pipefail
           python3 scripts/verify-published-wave.py \
-            --served-url "https://repo.tunaos.org/${MATRIX_R2_PATH}/" \
+            --served-url "http://127.0.0.1:8735/${MATRIX_R2_PATH}/" \
             --staged staged
         env:
           MATRIX_R2_PATH: ${{ matrix.r2_path }}
