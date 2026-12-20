@@ -248,6 +248,14 @@ def test_malcontent_bootstrap_pass_is_declared_and_full_build_stays_in_layer_08(
                "MalcontentControl.service", "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)"):
         assert ui not in boot
 
+    def brs(spec: str) -> set[str]:
+        return set(re.findall(r"^BuildRequires:\s*(\S+)", spec, re.M))
+
+    ui_brs = {"pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(appstream)",
+              "pkgconfig(flatpak)", "pkgconfig(gnome-desktop-4)"}
+    assert (brs(full) - ui_brs) <= brs(boot)  # meson probes more than the UI libs
+    assert not (brs(boot) & ui_brs)
+
 
 def test_bootstrap_skip_guard_skips_when_a_higher_release_is_served(tmp_path) -> None:
     sources = ROOT / "scripts/lib/build-chain/sources.sh"

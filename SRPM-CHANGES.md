@@ -17,6 +17,14 @@ flatpak, and is unchanged. `check_package_exists` skips any `*-bootstrap`
 package when the index already serves the same binary package at an EVR >= its
 own, so the lower-release bootstrap never overwrites the full build.
 
+## Hummingbird malcontent bootstrap BuildRequires fix (2026-12-20)
+
+The bootstrap spec's `meson setup` failed on aarch64 because it omitted
+`itstool`, `desktop-file-utils` and `libappstream-glib`, which meson probes
+even with `-Dui=disabled`. Its BuildRequires are now the full spec's minus only
+gtk4, libadwaita-1, appstream, flatpak and gnome-desktop-4 (#1252). Release
+stays 3; `src/deps/malcontent` is untouched.
+
 ## Hummingbird Tuna runtime providers (2026-10-31)
 
 No TuneD dependency is removed. Its bootc kernel-argument fallback uses
