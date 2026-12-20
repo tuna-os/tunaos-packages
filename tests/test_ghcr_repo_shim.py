@@ -53,3 +53,25 @@ def test_the_shim_pins_the_committed_key():
     ensure = (ROOT / "scripts" / "ghcr-repo-shim.sh").read_text()
     assert '--pin-key "$here/../public.gpg"' in ensure
     assert "--bind 127.0.0.1" in ensure
+
+
+def test_python_fetches_map_the_dead_host_to_the_shim(monkeypatch):
+    spec = importlib.util.spec_from_file_location("gap_engine", ROOT / "scripts" / "gap_engine.py")
+    gap = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gap)
+    calls = []
+    monkeypatch.setattr("subprocess.run", lambda *a, **k: calls.append(a))
+    assert gap.via_shim("https://repo.tunaos.org/rpm/eln/x86_64/repodata/repomd.xml") == \
+        SHIM + "rpm/eln/x86_64/repodata/repomd.xml"
+    assert calls, "the shim is started before the first mapped fetch"
+    assert gap.via_shim("https://example.org/x") == "https://example.org/x"
+
+
+def test_cell_containers_that_read_published_indexes_reach_the_shim():
+    for name in ("run-package-factory-cell.sh", "verify-package-factory-cell.sh"):
+        text = (ROOT / "scripts" / name).read_text()
+        assert 'ghcr-repo-shim.sh" map "$published_index"' in text, name
+        for block in text.split("docker run")[1:]:
+            head = block[:300]
+            if 'PUBLISHED_INDEX="$published_index"' in head and "--hostname" not in head:
+                assert head.lstrip().startswith("--rm --network host"), f"{name}: {head[:80]}"

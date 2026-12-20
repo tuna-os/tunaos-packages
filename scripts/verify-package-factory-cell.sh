@@ -299,7 +299,7 @@ case ${FORMAT:?} in
     docker run --rm --volume "$artifacts:/artifacts:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
       bash /scripts/lint-generated-deb.sh /artifacts
-    docker run --rm --env INSTALL_NAME="$install_name" \
+    docker run --rm --network host --env INSTALL_NAME="$install_name" \
       --env PUBLISHED_INDEX="$published_index" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
       "${IMAGE:?}" bash -lc '
