@@ -14,6 +14,7 @@ from .deb import (
 )
 from .ebuild import BACKEND as EBUILD_BACKEND
 from .ebuild import (
+    GENTOO_BUILD_SYSTEMS,
     GENTOO_DOCOMPRESS_DIRS,
     GENTOO_LICENSES,
     GENTOO_PRERELEASE,
@@ -21,16 +22,15 @@ from .ebuild import (
     EbuildBackend,
     ebuild_list,
     ebuild_string,
+    gentoo_atom,
     gentoo_category,
-    GENTOO_BUILD_SYSTEMS,
+    gentoo_distfile,
     gentoo_license,
     gentoo_name,
-    gentoo_atom,
-    gentoo_wave,
-    gentoo_wave_recipes,
-    gentoo_distfile,
     gentoo_pf,
     gentoo_version,
+    gentoo_wave,
+    gentoo_wave_recipes,
     render_ebuild,
     rust_version,
 )

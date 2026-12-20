@@ -70,6 +70,7 @@ from tideforge_compiler import model as _model  # noqa: E402
 from tideforge_compiler import targets as _targets  # noqa: E402
 from tideforge_compiler import validation as _validation  # noqa: E402
 from tideforge_compiler.backends import (  # noqa: E402
+    GENTOO_BUILD_SYSTEMS,
     GENTOO_DOCOMPRESS_DIRS,
     GENTOO_LICENSES,
     GENTOO_PRERELEASE,
@@ -82,16 +83,15 @@ from tideforge_compiler.backends import (  # noqa: E402
     alma_compiler_recipe_guard,
     ebuild_list,
     ebuild_string,
+    gentoo_atom,
     gentoo_category,
-    GENTOO_BUILD_SYSTEMS,
+    gentoo_distfile,
     gentoo_license,
     gentoo_name,
-    gentoo_atom,
-    gentoo_wave,
-    gentoo_wave_recipes,
-    gentoo_distfile,
     gentoo_pf,
     gentoo_version,
+    gentoo_wave,
+    gentoo_wave_recipes,
     pacman_version,
     rpm_build_lines,
     rpm_ldconfig_scriptlets,

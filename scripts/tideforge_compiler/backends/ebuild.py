@@ -28,8 +28,8 @@ from ..targets import (
     DEFAULT_ROOT,
     TargetSpec,
     load_targets,
-    target_dependencies,
     load_yaml,
+    target_dependencies,
     target_runtime_dependencies,
 )
 
