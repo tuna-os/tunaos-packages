@@ -153,11 +153,9 @@ spec:
                 # (ludeeus/action-shellcheck brings its own on GitHub) and cargo
                 # (preinstalled on ubuntu-latest; test_prepare_tuna_desktop_release
                 # runs `cargo metadata --offline`).
-                # Archives stay in the pod's default /var/cache/apt: apt cannot
-                # take its lock file on the cache PVC ("Could not get lock
-                # /workspace/cache/apt/lock").
-                apt-get -o DPkg::Lock::Timeout=300 -qq update
-                DEBIAN_FRONTEND=noninteractive apt-get \
+                mkdir -p "$CACHE/apt"
+                apt-get -o Dir::Cache::Archives="$CACHE/apt" -o DPkg::Lock::Timeout=300 -qq update
+                DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Cache::Archives="$CACHE/apt" \
                   -o DPkg::Lock::Timeout=300 -qq install -y --no-install-recommends \
                   rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c \
                   debhelper fakeroot dpkg-dev make shellcheck jq cargo >/dev/null
