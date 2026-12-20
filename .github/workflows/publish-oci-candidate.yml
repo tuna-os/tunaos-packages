@@ -60,7 +60,11 @@ jobs:
             while read -r id; do
               n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/artifacts?name=publish-rpm-${CELL}" \
                 --jq '[.artifacts[] | select(.expired == false)] | length')
-              if [ "$n" -gt 0 ]; then WAVE_RUN_ID=$id; break; fi
+              [ "$n" -gt 0 ] || continue
+              # Only waves the live ORAS publisher accepted for this cell.
+              ok=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs" --paginate \
+                --jq ".jobs[] | select((.name | startswith(\"publish-oras\")) and (.name | contains(\"${CELL}\")) and .conclusion == \"success\") | .id" | wc -l)
+              if [ "${ok:-0}" -gt 0 ]; then WAVE_RUN_ID=$id; break; fi
             done < <(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-build-chain-rpms.yml/runs?branch=main&event=workflow_dispatch&status=completed&per_page=50" \
               --jq '.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure") | .id')
             test -n "$WAVE_RUN_ID"

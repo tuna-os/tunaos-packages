@@ -164,7 +164,8 @@ dispatched as `cell=hummingbird-x86_64` with defaults: `seed_digest=current`
 resolves the live tag's digest under the `publish-rpms` lock, then validates it
 and runs the same Cosign, GPG, RPM and native checks; an empty `wave_run_id`
 resolves the newest completed main publisher run with an unexpired artifact for
-the cell. An explicit digest keeps the stale-pin check. Evidence is uploaded as
+the cell, and only waves whose `publish-oras` job for that cell succeeded (the live
+ORAS publisher accepted them). An explicit digest keeps the stale-pin check. Evidence is uploaded as
 `oci-candidate-evidence-<cell>-<12 hex of the candidate digest>`.
 No other publisher, consumer pin, HTTP route or credential has changed.
 
