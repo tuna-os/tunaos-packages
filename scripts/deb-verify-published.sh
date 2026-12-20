@@ -56,13 +56,21 @@ while :; do
         grep -E 'Failed to fetch|Err:|W:|E:|Warning:|Error:' /tmp/tideforge-apt-update.log >&2 || true
         echo '--- apt version ---' >&2
         apt --version >&2 || true
+        rm -f /tmp/probe-summary.log
         for probe_file in InRelease Release; do
             echo "--- probe: apt-helper download-file ${url%/}/${probe_file} ---" >&2
             rm -f "/tmp/probe-${probe_file}"
             probe_rc=0
-            /usr/lib/apt/apt-helper download-file "${url%/}/${probe_file}" "/tmp/probe-${probe_file}" >&2 2>&1 || probe_rc=$?
+            /usr/lib/apt/apt-helper -o Debug::Acquire::https=true -o Debug::Acquire::http=true download-file "${url%/}/${probe_file}" "/tmp/probe-${probe_file}" > "/tmp/probe-${probe_file}.log" 2>&1 || probe_rc=$?
+            cat "/tmp/probe-${probe_file}.log" >&2 || true
             echo "probe exit status: $probe_rc" >&2
+            probe_status=$(grep -E "^HTTP/[0-9.]+ [0-9]{3}" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+            probe_err=$(grep -E "^(Err|E):|Failed to fetch" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+            printf "%s\n" "published-index probe summary: ${url%/}/${probe_file} rc=${probe_rc} status=${probe_status:-none} err=${probe_err:-none}" >> /tmp/probe-summary.log
         done
+        apt_err=$(grep -F "${url%/}" /tmp/tideforge-apt-update.log | grep -E "^(Err|E):|Failed to fetch" | tail -n 1 | tr -d "\r") || true
+        printf "%s\n" "published-index apt summary: ${url%/} err=${apt_err:-none}" >> /tmp/probe-summary.log
+        cat /tmp/probe-summary.log >&2 || true
         exit 1
     fi
     tideforge_wait=10
