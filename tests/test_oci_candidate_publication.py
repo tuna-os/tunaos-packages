@@ -134,3 +134,14 @@ def test_rpm_verification_is_unprivileged_and_fail_closed():
         if re.search(r'\brpm\b.*(-qp|--checksig)', line):
             assert '--dbpath' in line or '--nosignature' in line, line
     assert "grep -q 'signatures OK$'" in text
+
+
+def test_rehearsal_merges_the_wave_like_the_live_oras_publisher():
+    text = (ROOT / '.github/workflows/publish-oci-candidate.yml').read_text()
+    hold = text.index('scripts/hold-back-breaking-builds.py --repo repo --staged staged --held held')
+    prune = text.index('scripts/select-current-rpms.py prune --repo repo --staged staged')
+    wave = text.index('scripts/publish-rpm-wave.sh --staged staged --repo repo --subdir build-chain')
+    assert hold < prune < wave
+    assert '--evict-foreign' not in text and '--exclude-file' not in text
+    assert '--metadata-layer' in text.split('oras_distribution.py prepare', 1)[1].split('candidate.digest', 1)[0]
+    assert workflow()['jobs']['candidate']['runs-on'] == 'ubuntu-24.04'

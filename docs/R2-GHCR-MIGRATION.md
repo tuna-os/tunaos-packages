@@ -165,7 +165,7 @@ resolves the live tag's digest under the `publish-rpms` lock, then validates it
 and runs the same Cosign, GPG, RPM and native checks; an empty `wave_run_id`
 resolves the newest completed main publisher run with an unexpired artifact for
 the cell, and only waves whose `publish-oras` job for that cell succeeded (the live
-ORAS publisher accepted them). An explicit digest keeps the stale-pin check. Evidence is uploaded as
+ORAS publisher accepted them). The rehearsal merges the wave like the live ORAS publisher (hold back breaking builds, prune to current builds, then the unchanged reverse-dependency gate) on `ubuntu-24.04`. An explicit digest keeps the stale-pin check. Evidence is uploaded as
 `oci-candidate-evidence-<cell>-<12 hex of the candidate digest>`.
 No other publisher, consumer pin, HTTP route or credential has changed.
 
