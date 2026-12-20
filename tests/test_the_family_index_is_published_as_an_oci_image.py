@@ -127,8 +127,9 @@ def test_the_image_is_signed_by_digest(steps):
     assert sign["env"]["STEPS_OCI_OUTPUTS_DIGEST"] == "${{ steps.oci.outputs.digest }}"
     assert '@${STEPS_OCI_OUTPUTS_DIGEST}"' in sign["run"]
     assert (
-        _index(steps, "Publish the family index as an OCI image")
-        < _index(steps, "Install cosign")
+        _index(steps, "Install cosign")
+        < _index(steps, "Push the repo to GHCR")
+        < _index(steps, "Publish the family index as an OCI image")
         < _index(steps, "Sign the published image")
     )
 
