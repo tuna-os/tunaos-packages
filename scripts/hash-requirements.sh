@@ -2,10 +2,9 @@
 # Regenerate a hashed requirements file from its pinned names (#1037).
 #
 #   scripts/hash-requirements.sh requirements-publish.txt
-#   scripts/hash-requirements.sh requirements-ci.txt
 #
-# The input is the matching .in file (requirements-publish.in,
-# requirements-ci.in) and the output carries the SHA-256 of every file PyPI
+# The input is requirements-publish.in (the level-1 file; requirements-ci.txt
+# is level 2, exact pins with no hashes) and the output carries the SHA-256 of every file PyPI
 # publishes for every pinned version: all wheels (so any runner Python and
 # architecture finds one) and the source archive (so a platform with no
 # wheel fails closed instead of building an unverified package). pip's
@@ -23,17 +22,6 @@ repo_root=$(git -C "$(dirname "$target")" rev-parse --show-toplevel)
 target_abs=$(readlink -f "$target")
 
 case "$(basename "$target_abs")" in
-    requirements-ci.txt)
-        source="$repo_root/requirements-ci.in"
-        header='# Pinned validation tools for CI. Install with hashes (#1037):
-#   python3 -m pip install --require-hashes -r requirements-ci.txt
-#
-# Generated from requirements-ci.in by scripts/hash-requirements.sh.
-# Every requirement names one exact version and the SHA-256 of every file
-# PyPI publishes for it (all wheels plus the sdist). A package rename or a
-# new PyPI file makes pip refuse the install until the hashes are
-# regenerated, which is the point.'
-        ;;
     requirements-publish.txt)
         source="$repo_root/requirements-publish.in"
         header='# Pinned installs for workflow jobs that hold the signing key, an OIDC write

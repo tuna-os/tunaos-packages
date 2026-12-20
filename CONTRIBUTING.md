@@ -86,16 +86,18 @@ When you change a native spec:
 Install the pinned Python tools that CI uses:
 
 ```bash
-python3 -m pip install --require-hashes -r requirements-ci.txt
+python3 -m pip install -r requirements-ci.txt
 ```
 
-This file pins pytest, pytest-cov, PyYAML, jsonschema and ruff. It also holds the
-SHA-256 of each distribution file. `just check` runs ruff first, so without ruff it
+This file pins pytest, pytest-cov, pytest-xdist, PyYAML, jsonschema, ruff,
+zstandard and yamllint to exact versions (level 2 of #1037; it serves read-only
+jobs, so it carries no hashes). `just check` runs ruff first, so without ruff it
 stops before the tests start.
 
-Change a pin in `requirements-ci.in` or `requirements-publish.in`. Then run
-`scripts/hash-requirements.sh` to regenerate the matching `.txt` file. The script
-needs `uv` and network access to PyPI.
+Edit a pin in `requirements-ci.txt` directly. `requirements-publish.txt` is the
+hashed level-1 file: change a pin in `requirements-publish.in`, then run
+`scripts/hash-requirements.sh requirements-publish.txt` to regenerate it. The
+script needs `uv` and network access to PyPI.
 
 ## Workflow installs
 
