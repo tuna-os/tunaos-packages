@@ -7,16 +7,31 @@
 # The shim serves /public.gpg only when it equals the committed public.gpg.
 #
 # Usage: scripts/ghcr-repo-shim.sh ensure
+#        scripts/ghcr-repo-shim.sh map URL...   print the URLs with
+#          https://repo.tunaos.org/ mapped to the shim (started if needed)
 set -euo pipefail
 
 TUNAOS_REPO_SHIM_PORT="${TUNAOS_REPO_SHIM_PORT:-8735}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 url="http://127.0.0.1:${TUNAOS_REPO_SHIM_PORT}/healthz"
 
-[[ "${1:-}" == ensure ]] || {
-	echo "usage: $0 ensure" >&2
+case "${1:-}" in
+ensure) ;;
+map)
+	shift
+	mapped="$*"
+	if [[ "$mapped" == *https://repo.tunaos.org/* ]]; then
+		"$0" ensure >&2
+		mapped="${mapped//https:\/\/repo.tunaos.org\//http://127.0.0.1:${TUNAOS_REPO_SHIM_PORT}/}"
+	fi
+	printf '%s\n' "$mapped"
+	exit 0
+	;;
+*)
+	echo "usage: $0 ensure | map URL..." >&2
 	exit 2
-}
+	;;
+esac
 curl -fsS --max-time 2 "$url" >/dev/null 2>&1 && exit 0
 
 log="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ghcr-repo-shim.log"
