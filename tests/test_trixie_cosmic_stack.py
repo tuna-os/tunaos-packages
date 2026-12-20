@@ -194,4 +194,11 @@ def test_wave_one_trixie_build_fixes():
     for target in ("debian", "trixie"):
         assert "libxkbcommon-dev" in applets[target]
     install = recipe("cosmic-app-library")["install"]["commands"]
-    assert any("cargo::clean" in c and c.startswith("sed ") for c in install)
+    # No `just` (trixie's is too old to parse the justfile's cargo:: modules).
+    assert not any(c.split()[0] == "just" for c in install)
+    joined = "\n".join(install)
+    for dst in ("usr/bin/cosmic-app-library",
+                "usr/share/applications/com.system76.CosmicAppLibrary.desktop",
+                "usr/share/metainfo/com.system76.CosmicAppLibrary.metainfo.xml",
+                "usr/share/icons/hicolor/scalable/apps/com.system76.CosmicAppLibrary.svg"):
+        assert "{destdir}/" + dst in joined
