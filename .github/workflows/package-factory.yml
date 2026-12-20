@@ -111,9 +111,10 @@ on:
 # evict the first.
 #
 # Each schedule gets its own group, keyed on the cron that fired it. (The
-# nightly is paused, #1322; when re-enabled the two are nine hours apart, but a nightly that overran into the weekly's slot would
-# otherwise make the weekly queue behind it and then be superseded -- the same
-# starvation this block exists to prevent, one level up.
+# nightly is paused, #1322; when re-enabled the two are nine hours apart,
+# but a nightly that overran into the weekly's slot would otherwise make
+# the weekly queue behind it and then be superseded -- the same starvation
+# this block exists to prevent, one level up.
 #
 # Each DISPATCH likewise gets a group keyed on what it was asked to build.
 # Dispatches keep cancel-in-progress, and every dispatch on a branch used to
