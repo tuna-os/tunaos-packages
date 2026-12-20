@@ -129,7 +129,6 @@ spec:
                 - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
                 - {name: TUNAOS_CONSUMER_ROOT, value: $(workspaces.source.path)/repo/.test-deps/tunaos}
                 - {name: ACTIONLINT_VERSION, value: "1.7.12"}
-                - {name: YAMLLINT_VERSION, value: "1.37.1"}
                 # bats-core v1.12.0, the commit lint.yml pins.
                 - {name: BATS_COMMIT, value: 713504bc0224a19b3d7c7958c18dc07f64f54b44}
               script: |
@@ -159,7 +158,7 @@ spec:
                   -o DPkg::Lock::Timeout=300 -qq install -y --no-install-recommends \
                   rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c \
                   debhelper fakeroot dpkg-dev make shellcheck jq cargo >/dev/null
-                python3 -m pip install -q -r requirements-ci.txt "yamllint==$YAMLLINT_VERSION"
+                python3 -m pip install -q -r requirements-ci.txt
                 # Tool binaries, fetched once into the cache volume.
                 mkdir -p "$CACHE/bin"
                 actionlint="$CACHE/bin/actionlint-$ACTIONLINT_VERSION"
