@@ -36,11 +36,10 @@ spec:
   timeouts:
     pipeline: 40m
   workspaces:
+    # One task, one pod: an emptyDir holds the checkout without provisioning
+    # a PersistentVolumeClaim for every run.
     - name: source
-      volumeClaimTemplate:
-        spec:
-          accessModes: [ReadWriteOnce]
-          resources: {requests: {storage: 2Gi}}
+      emptyDir: {}
     - name: cache
       persistentVolumeClaim: {claimName: tunaos-packages-cache}
   pipelineSpec:
@@ -75,8 +74,10 @@ spec:
           steps:
             - name: clone
               image: mirror.gcr.io/library/python:3.15
+              # A pod reserves the SUM of its steps' requests although the
+              # steps run one at a time: the clone asks for little.
               computeResources:
-                requests: {cpu: 250m, memory: 256Mi}
+                requests: {cpu: 50m, memory: 128Mi}
                 limits: {cpu: "1", memory: 1Gi}
               workingDir: $(workspaces.source.path)
               env:
@@ -117,9 +118,12 @@ spec:
                 echo "tunaOS consumer pin $consumer"
             - name: checks
               image: mirror.gcr.io/library/python:3.15
+              # Measured: ~2.2 CPU mean (pytest -n 4 pins 4 cores while it
+              # runs), under 600Mi. Request 1 so it schedules; the limit lets
+              # the four workers and the harness run unthrottled.
               computeResources:
-                requests: {cpu: "2", memory: 2Gi}
-                limits: {cpu: "4", memory: 6Gi}
+                requests: {cpu: "1", memory: 1Gi}
+                limits: {cpu: "6", memory: 6Gi}
               env:
                 - {name: PYTHONPATH, value: "scripts:."}
                 - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
