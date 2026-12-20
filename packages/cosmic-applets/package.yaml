@@ -86,6 +86,7 @@ dependencies:
         - libpulse-dev
         - libegl1-mesa-dev
         - clang
+        - libxkbcommon-dev
       debian:
         - cargo
         - lld

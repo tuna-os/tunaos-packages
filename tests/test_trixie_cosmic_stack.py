@@ -191,7 +191,7 @@ def test_wave_one_trixie_build_fixes():
     for target in ("debian", "trixie", "ubuntu"):
         assert "libdav1d-dev" in greeter[target]
     applets = recipe("cosmic-applets")["dependencies"]["build"]["targets"]
-    for target in ("debian", "trixie"):
+    for target in ("debian", "trixie", "ubuntu"):
         assert "libxkbcommon-dev" in applets[target]
     install = recipe("cosmic-app-library")["install"]["commands"]
     # No `just` (trixie's is too old to parse the justfile's cargo:: modules).
