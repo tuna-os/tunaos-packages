@@ -28,9 +28,13 @@ on:
   push:
     branches: [main]
   schedule:
-    # Nightly: the flagship family, ~570 packages, the one whose drift against
-    # upstream is tracked.
-    - cron: '0 12 * * *'
+    # Nightly PAUSED until the factory is green (#1322): 20 of the last 21
+    # scheduled runs failed and cells hit the 360m timeout. The nightly was
+    # family=hummingbird-desktops (~570 packages, the family whose drift
+    # against upstream is tracked); the weekly run below still covers it.
+    # Re-enable by restoring `- cron: '0 12 * * *'` once two consecutive
+    # weekly runs are green; the `*)` arm of the case below handles it.
+    # See docs/decisions/package-factory-schedule-1322.md.
     # Weekly: every build-chain family, so the desktops have a periodic proof
     # they still build.
     #
@@ -42,8 +46,8 @@ on:
     # main still green, because nothing asked. `engine=build-chain` is the
     # whole set, hummingbird included.
     #
-    # Sunday 03:00 UTC: off the nightly by nine hours, and off the working
-    # week, since this is the long one.
+    # Sunday 03:00 UTC: off the working week, since this is the long one (and
+    # nine hours off the nightly's slot when that is re-enabled).
     - cron: '0 3 * * 0'
   workflow_dispatch:
     inputs:
@@ -106,8 +110,8 @@ on:
 # group with cancel-in-progress false makes the second QUEUE rather than
 # evict the first.
 #
-# Each schedule gets its own group, keyed on the cron that fired it. The two
-# are nine hours apart, but a nightly that overran into the weekly's slot would
+# Each schedule gets its own group, keyed on the cron that fired it. (The
+# nightly is paused, #1322; when re-enabled the two are nine hours apart, but a nightly that overran into the weekly's slot would
 # otherwise make the weekly queue behind it and then be superseded -- the same
 # starvation this block exists to prevent, one level up.
 #
@@ -253,6 +257,8 @@ jobs:
           if [ "$EVENT_NAME" = schedule ]; then
             case "$SCHEDULE" in
               '0 3 * * 0') REQUESTED_SELECTOR=engine=build-chain ;;
+              # Nightly cron '0 12 * * *' is paused until the factory is
+              # green (#1322); restoring that cron line lands here.
               *)           REQUESTED_SELECTOR=family=hummingbird-desktops ;;
             esac
           fi
