@@ -299,7 +299,7 @@ jobs:
         run: |
           set -euo pipefail
           pip install -q -r requirements-publish.txt
-          pin=$(python3 -c 'import yaml; print(yaml.safe_load(open("manifests/package-factory.yaml"))["targets"]["hummingbird"]["gap_measurement"]["consumed_indexes"][0]["index"])')
+          pin=$(python3 scripts/factory_contract.py consumed-index hummingbird utah-packages)
           echo "utah pin: $pin arch: $UTAH_ARCH"
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
           [ "$ALLOW_EMPTY" = "true" ] && args+=(--allow-empty)
@@ -386,6 +386,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ matrix.base_id || matrix.id }}-alma-candidate-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.id }}
+          retention-days: 7
           path: .factory/${{ matrix.id }}/native-snapshot/
           if-no-files-found: error
       - name: Record a new ActionResult
@@ -527,6 +528,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: success()
         with:
+          retention-days: 7
           name: ${{ matrix.id }}
           path: |
             .factory/${{ matrix.id }}/artifacts/
@@ -538,6 +540,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
+          retention-days: 7
           name: ${{ matrix.id }}
           path: .factory/${{ matrix.id }}/
           # warn, not error: a cell that died before creating its directory
@@ -601,6 +604,7 @@ jobs:
         # hours it exists to bank.
         if: always() && matrix.engine == 'build-chain' && !startsWith(matrix.mock_config, 'alma10-') && (steps.build.outcome == 'failure' || steps.build.outcome == 'cancelled' || steps.build.outputs.chain_deferred == 'true')
         with:
+          retention-days: 7
           # Named by base_id so every continuation shard shares ONE partial
           # per family cell: shard N+1's resume finds shard N's upload as
           # the newest artifact under this name. overwrite lets each shard

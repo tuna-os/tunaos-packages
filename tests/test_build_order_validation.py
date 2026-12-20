@@ -75,7 +75,7 @@ def test_duplicate_yaml_keys_and_tiers_block(tmp_path):
 
 def test_lint_pins_dependencies_and_gates_all_build_orders():
     workflow = yaml.safe_load((ROOT / '.github/workflows/lint.yml').read_text())
-    steps = workflow['jobs']['lint']['steps']
+    steps = workflow['jobs']['pytest']['steps']
     commands = '\n'.join(step.get('run', '') for step in steps)
     assert 'python3 -m pip install -r requirements-ci.txt' in commands
     assert 'build-order*.yml .copr/build-order*.yml' in commands

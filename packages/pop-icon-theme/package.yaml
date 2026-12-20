@@ -19,7 +19,15 @@ build:
   debug_package: false
 dependencies:
   build:
-    common: [meson]
+    # meson.eclass supplies dev-build/meson on Gentoo, so it has no entry here.
+    targets:
+      el10: [meson]
+      alma10: [meson]
+      alma10-kitten: [meson]
+      ubuntu: [meson]
+      debian: [meson]
+      trixie: [meson]
+      gentoo: []
   runtime:
     targets:
       el10: [gnome-icon-theme]
@@ -27,8 +35,16 @@ dependencies:
       alma10-kitten: [gnome-icon-theme]
       ubuntu: [gnome-icon-theme]
       debian: [gnome-icon-theme]
+      trixie: [gnome-icon-theme]
+      # Pure SVG theme: Gentoo needs no icon-theme runtime dependency.
+      gentoo: []
 files:
   common: [usr/share/icons/Pop]
 verify:
   smoke: test -d /usr/share/icons/Pop
-targets: [el10, ubuntu, debian, alma10, alma10-kitten]
+# Gentoo COSMIC wave (#1253): the upstream pop-os source at this version;
+# fsvm88/cosmic-overlay is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]

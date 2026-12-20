@@ -26,6 +26,9 @@ WORKFLOWS = [
 # import name -> pip distribution name
 NON_STDLIB = {"yaml": "PyYAML", "zstandard": "zstandard"}
 
+# Sibling modules in scripts/ ship with the checkout; nothing to pip install.
+LOCAL = {"factory_contract", "target_platform"}
+
 
 def script_imports() -> set[str]:
     names = set()
@@ -43,7 +46,8 @@ def test_script_import_surface_is_known() -> None:
     unknown = {
         name
         for name in script_imports()
-        if name not in NON_STDLIB and name not in sys.stdlib_module_names
+        if name not in NON_STDLIB and name not in LOCAL
+        and name not in sys.stdlib_module_names
     }
     assert not unknown, (
         f"gap_engine.py imports {sorted(unknown)} which this test "

@@ -258,6 +258,30 @@ def test_consumed_indexes_fold_into_have(tmp_path, monkeypatch):
     assert gap.consumed_indexes(None, "x86_64", tmp_path) == []
 
 
+def test_consumed_indexes_skips_single_arch_oci_for_other_arch(tmp_path, monkeypatch):
+    class SingleAmd64(FakeRegistry):
+        def __call__(self, request, timeout=0):
+            url = request.full_url
+            self.hits.append(url)
+            if "/token?" in url:
+                return io.BytesIO(json.dumps({"token": "anon"}).encode())
+            if "/manifests/" in url:
+                return io.BytesIO(json.dumps({
+                    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                    "config": {"digest": "sha256:" + "d" * 64, "size": 2},
+                    "layers": [{"digest": "sha256:" + "c" * 64,
+                                "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip"}],
+                }).encode())
+            if url.endswith("/blobs/" + "sha256:" + "d" * 64):
+                return io.BytesIO(json.dumps({"architecture": "amd64", "os": "linux"}).encode())
+            raise AssertionError(f"unexpected fetch {url}")
+
+    monkeypatch.setattr(oci, "urlopen", SingleAmd64(b"", "sha256:" + "9c" * 32))
+    monkeypatch.setattr(gap, "_oci", lambda: oci)
+    measurement = {"consumed_indexes": [{"id": "utah-packages", "index": REF}]}
+    assert gap.consumed_indexes(measurement, "aarch64", tmp_path / "cache") == []
+
+
 def test_json_report_drops_private_consumed_index_sets(monkeypatch, capsys):
     empty = {"packages": {}, "provides": {}, "provides_evr": {}, "files": set()}
 
@@ -320,6 +344,12 @@ def test_the_checker_enables_the_consumed_repo_and_attributes_its_needers():
     assert with_utah["gnome"]["unresolved"]["libgstplay-1.0.so.0()(64bit)"]["needer_from"] == ["consumed"]
 
 
+def test_the_checker_reads_the_contracts_consumed_indexes_by_default():
+    text = (ROOT / "scripts" / "check-hummingbird-installability.py").read_text()
+    assert "factory_contract" in text and "consumed_indexes" in text
+    assert "--consumed-index" in text
+
+
 def test_scoped_index_does_not_mask_uninstallable_cosmic_or_retained_roots(
     tmp_path, monkeypatch, capsys,
 ):
@@ -363,3 +393,96 @@ def test_gnome_consumed_firmware_does_not_hide_cosmic_build_roots():
     assert gnome_evr["firmware(abi)"] == {"1-1", "2-1"}
     assert cosmic_evr == target_evr == {"firmware(abi)": {"1-1"}}
     assert target == {"systemd"}
+
+
+def test_resolve_tag_returns_immutable_oci_ref_from_header_or_body(monkeypatch):
+    import hashlib
+
+    manifest_bytes = json.dumps({"schemaVersion": 2, "layers": []}).encode()
+    body_digest = "sha256:" + hashlib.sha256(manifest_bytes).hexdigest()
+    header_digest = "sha256:" + "d" * 64
+
+    class FakeResponse(io.BytesIO):
+        def __init__(self, data: bytes, headers: dict | None = None):
+            super().__init__(data)
+            self.headers = headers or {}
+
+    def make_registry(headers):
+        def fake_urlopen(request, timeout=0):
+            url = request.full_url
+            if "/token?" in url:
+                return FakeResponse(json.dumps({"token": "anon"}).encode())
+            assert url == "https://ghcr.io/v2/tuna-os/tunaos-packages/manifests/hummingbird-x86_64"
+            return FakeResponse(manifest_bytes, headers)
+        return fake_urlopen
+
+    monkeypatch.setattr(oci, "urlopen", make_registry({"Docker-Content-Digest": header_digest}))
+    assert oci.resolve_tag("ghcr.io/tuna-os/tunaos-packages:hummingbird-x86_64") == (
+        f"oci://ghcr.io/tuna-os/tunaos-packages@{header_digest}"
+    )
+
+    monkeypatch.setattr(oci, "urlopen", make_registry({}))
+    assert oci.resolve_tag("oci://ghcr.io/tuna-os/tunaos-packages:hummingbird-x86_64") == (
+        f"oci://ghcr.io/tuna-os/tunaos-packages@{body_digest}"
+    )
+
+    for bad in ("ghcr.io/tuna-os/tunaos-packages", "ghcr.io/tuna-os/tunaos-packages@sha256:" + "a" * 64):
+        with pytest.raises(SystemExit):
+            oci.resolve_tag(bad)
+
+
+def test_repodata_of_stops_after_metadata_layer_in_two_layer_image(tmp_path, monkeypatch):
+    primary_gz = gzip.compress(PRIMARY_XML)
+    import hashlib
+    sha = hashlib.sha256(primary_gz).hexdigest()
+    primary_name = f"{sha}-primary.xml.gz"
+    filelists_gz = gzip.compress(b"<filelists/>")
+    fl_sha = hashlib.sha256(filelists_gz).hexdigest()
+    fl_name = f"{fl_sha}-filelists.xml.gz"
+    repomd_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<repomd xmlns="http://linux.duke.edu/metadata/repo"><revision>1</revision>\n'
+        f'<data type="primary"><checksum type="sha256">{sha}</checksum>'
+        f'<location href="repodata/{primary_name}"/></data>\n'
+        f'<data type="filelists"><checksum type="sha256">{fl_sha}</checksum>'
+        f'<location href="repodata/{fl_name}"/></data>\n'
+        '</repomd>'
+    ).encode()
+    meta_layer = oci.make_layer({
+        f"repository/repodata/{primary_name}": primary_gz,
+        f"repository/repodata/{fl_name}": filelists_gz,
+        "repository/repodata/repomd.xml": repomd_xml,
+        "repository/repodata/../escape": b"bad",
+    })
+    meta_digest = "sha256:" + "1" * 64
+    payload_digest = "sha256:" + "2" * 64
+    hits: list[str] = []
+
+    def fake_urlopen(request, timeout=0):
+        url = request.full_url
+        hits.append(url)
+        if "/token?" in url:
+            return io.BytesIO(json.dumps({"token": "anon"}).encode())
+        if "/manifests/" in url:
+            return io.BytesIO(json.dumps({
+                "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                "layers": [
+                    {"digest": meta_digest, "mediaType": "application/vnd.oci.image.layer.v1.tar"},
+                    {"digest": payload_digest, "mediaType": "application/vnd.oci.image.layer.v1.tar"},
+                ],
+            }).encode())
+        if url.endswith(f"/blobs/{meta_digest}"):
+            return io.BytesIO(meta_layer)
+        if url.endswith(f"/blobs/{payload_digest}"):
+            raise AssertionError("payload layer must not be fetched when layer 0 carries all repodata")
+        raise AssertionError(f"unexpected fetch {url}")
+
+    monkeypatch.setattr(oci, "urlopen", fake_urlopen)
+    dest = tmp_path / "published"
+    stats = oci.repodata_of(REF, dest)
+    assert stats["files"] == 3
+    assert (dest / "repodata" / "repomd.xml").read_bytes() == repomd_xml
+    assert (dest / "repodata" / primary_name).read_bytes() == primary_gz
+    assert (dest / "repodata" / fl_name).read_bytes() == filelists_gz
+    assert not (dest / "escape").exists()
+    assert not any(payload_digest in h for h in hits)

@@ -1,6 +1,6 @@
 """Pin the dual-maintained hummingbird specs to their Tideforge recipes.
 
-Eight packages exist twice while the native EL10 pipeline and Tideforge run
+Nine packages exist twice while the native EL10 pipeline and Tideforge run
 in parallel (docs/PACKAGE_FACTORY.md): a hand-written spec under
 src/hummingbird/<p>/ and a recipe under packages/<p>/. Nothing kept the two
 at the same upstream release, so a version bump could land on one side and
@@ -30,6 +30,7 @@ DUAL_MAINTAINED = [
     "greetd",
     "niri",
     "tuna-desktop",
+    "dms-greeter",
 ]
 
 
@@ -84,10 +85,17 @@ def test_spec_source_matches_recipe_upstream(package: str) -> None:
     """Same upstream repository and same release ref, not just same number."""
     data = recipe(package)
     recipe_url = data["source"]["url"]
-    assert "/archive/" in recipe_url, f"{package}: recipe source is not an archive URL"
-    repo_base = recipe_url.split("/archive/")[0]
+    # Most recipes fetch a git archive; dms-greeter fetches the release's
+    # dms-qml.tar.gz asset instead. Both pin the same repository at the
+    # same release ref, which is what this test checks.
+    for marker in ("/archive/", "/releases/download/"):
+        if marker in recipe_url:
+            break
+    else:
+        pytest.fail(f"{package}: recipe source is neither an archive nor a release-asset URL")
+    repo_base = recipe_url.split(marker)[0]
     source0 = expand_source0(spec_text(package), package, str(data["version"]))
-    assert source0.startswith(repo_base + "/archive/"), (
+    assert source0.startswith(repo_base + marker), (
         f"{package}: spec Source0 ({source0}) does not fetch from the recipe's "
         f"upstream repository ({repo_base})."
     )

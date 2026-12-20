@@ -55,8 +55,8 @@ def overlay_packages() -> list[str]:
 
 def plan(packages: list[str], arches: list[str] | None) -> dict:
     target = publisher_contract.target(TARGET, "gpkg", fail)
-    image = target.get("probe_image")
-    r2_path = target.get("r2_path")
+    image = target.probe_image
+    r2_path = target.r2_path
     if not r2_path:
         fail(f"{TARGET} declares no r2_path to publish into")
     if not packages:
@@ -74,13 +74,13 @@ def plan(packages: list[str], arches: list[str] | None) -> dict:
                 "runner": RUNNERS[arch],
                 "image": image,
                 "category": recipe["outputs"]["gpkg"]["category"],
-                "atom": f"{recipe['outputs']['gpkg']['category']}/{recipe['name']}",
+                "atom": tideforge.gentoo_atom(recipe),
                 "cell_id": factory_contract.tideforge_cell_id(package, TARGET, arch),
             })
 
     publish = []
     for arch in selected:
-        src = r2_path.replace("{arch}", arch)
+        src = target.destination_for(arch)
         publish.append({
             "arch": arch,
             "src": src,
