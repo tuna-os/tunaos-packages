@@ -463,3 +463,23 @@ def test_blocking_mode_does_not_fail_on_unmeasured_editions(tmp_path: Path) -> N
     assert report["summary"]["failed"] == 0
     assert report["summary"]["unmeasured"] == 1
     assert rc == 0
+
+
+def test_default_contract_mode_blocks_marlin_kde_regression(tmp_path: Path) -> None:
+    """The scheduled run uses --mode contract; the shipped contract must block."""
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "usr/share/tunaos").mkdir(parents=True)
+    (rootfs / "usr/share/wayland-sessions").mkdir(parents=True)
+    base_file = tmp_path / "base.txt"
+    base_file.write_text("\n".join(f"pkg-{i}" for i in range(20)), encoding="utf-8")
+    (rootfs / "usr/share/tunaos/packages.json").write_text(
+        json.dumps({"packages": [{"name": f"pkg-{i}"} for i in range(10)]}),
+        encoding="utf-8",
+    )
+    rc = parity.main([
+        "--variant", "marlin",
+        "--desktop", "kde",
+        "--image-root", str(rootfs),
+        "--base-packages-file", str(base_file),
+    ])
+    assert rc == 1
