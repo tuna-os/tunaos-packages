@@ -1,0 +1,110 @@
+name: Desktop Parity Gate
+
+# Minimal, falsifiable parity gate per published edition (#822).
+#
+# Checks three invariants for each published desktop edition against its base:
+#   1. Package count is at or above the base image's count.
+#   2. Desktop session file is present.
+#   3. Edition's core desktop package set is installed.
+#
+# Runs in report-only mode first (per manifests/desktop-parity.yaml) and
+# graduates to blocking once consecutive runs establish a clean baseline.
+
+on:
+  schedule:
+    - cron: "15 9 * * *"
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Optional variant filter (e.g. marlin)"
+        required: false
+        default: ""
+        type: string
+      desktop:
+        description: "Optional desktop filter (e.g. kde)"
+        required: false
+        default: ""
+        type: string
+      mode:
+        description: "Enforcement mode (contract, report-only, or blocking)"
+        required: false
+        default: "contract"
+        type: choice
+        options:
+          - contract
+          - report-only
+          - blocking
+  pull_request:
+    paths:
+      - "manifests/desktop-parity.yaml"
+      - "manifests/package-factory.yaml"
+      - "scripts/check-desktop-parity.py"
+      - ".github/workflows/desktop-parity.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  structure:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.15"
+      - run: pip install --disable-pip-version-check --quiet pyyaml==6.0.3
+      - name: Validate desktop parity contract structure
+        run: python3 scripts/check-desktop-parity.py --check-structure
+
+  parity-audit:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.15"
+      - run: pip install --disable-pip-version-check --quiet pyyaml==6.0.3
+      - name: Run desktop parity gate
+        env:
+          INPUT_VARIANT: ${{ inputs.variant }}
+          INPUT_DESKTOP: ${{ inputs.desktop }}
+          INPUT_MODE: ${{ inputs.mode || 'contract' }}
+        run: |
+          set -euo pipefail
+          args=(
+            --live
+            --mode "${INPUT_MODE}"
+            --report-json desktop-parity-report.json
+            --report-md desktop-parity-report.md
+            --summary "${GITHUB_STEP_SUMMARY}"
+            --github-annotations
+          )
+          if [ -n "${INPUT_VARIANT}" ]; then
+            args+=(--variant "${INPUT_VARIANT}")
+          fi
+          if [ -n "${INPUT_DESKTOP}" ]; then
+            args+=(--desktop "${INPUT_DESKTOP}")
+          fi
+          python3 scripts/check-desktop-parity.py "${args[@]}"
+      - name: Upload desktop parity report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: desktop-parity-report
+          path: |
+            desktop-parity-report.json
+            desktop-parity-report.md
+          if-no-files-found: warn
+          retention-days: 90
