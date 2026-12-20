@@ -40,15 +40,37 @@ printf 'deb [signed-by=%s] %s ./' "$keyring" "${url%/}" \
     > /etc/apt/sources.list.d/tideforge.list
 printf 'Package: *\nPin: origin ""\nPin-Priority: 1001\n' \
     > /etc/apt/preferences.d/tideforge.pref
-apt-get update > /tmp/tideforge-apt-update.log 2>&1 || {
-    cat /tmp/tideforge-apt-update.log >&2
-    exit 1
-}
-cat /tmp/tideforge-apt-update.log
-if grep -q 'Failed to fetch' /tmp/tideforge-apt-update.log; then
-    echo 'declared served index could not be fetched' >&2
-    exit 1
-fi
+# Retry transient or rate-limited fetches (parallel waves hit the host at
+# once): 3 attempts, 10s then 30s apart.
+tideforge_attempt=1
+while :; do
+    tideforge_rc=0
+    apt-get update > /tmp/tideforge-apt-update.log 2>&1 || tideforge_rc=$?
+    cat /tmp/tideforge-apt-update.log
+    if [ "$tideforge_rc" -eq 0 ] && ! grep -q 'Failed to fetch' /tmp/tideforge-apt-update.log; then
+        break
+    fi
+    if [ "$tideforge_attempt" -ge 3 ]; then
+        echo 'declared served index could not be fetched' >&2
+        echo '--- apt errors (/tmp/tideforge-apt-update.log) ---' >&2
+        grep -E 'Failed to fetch|Err:|W:|E:|Warning:|Error:' /tmp/tideforge-apt-update.log >&2 || true
+        echo '--- apt version ---' >&2
+        apt --version >&2 || true
+        for probe_file in InRelease Release; do
+            echo "--- probe: apt-helper download-file ${url%/}/${probe_file} ---" >&2
+            rm -f "/tmp/probe-${probe_file}"
+            probe_rc=0
+            /usr/lib/apt/apt-helper download-file "${url%/}/${probe_file}" "/tmp/probe-${probe_file}" >&2 2>&1 || probe_rc=$?
+            echo "probe exit status: $probe_rc" >&2
+        done
+        exit 1
+    fi
+    tideforge_wait=10
+    [ "$tideforge_attempt" -eq 2 ] && tideforge_wait=30
+    echo "WARN: served index fetch failed (attempt $tideforge_attempt/3); retrying in ${tideforge_wait}s" >&2
+    sleep "$tideforge_wait"
+    tideforge_attempt=$((tideforge_attempt + 1))
+done
 
 read -r -a package_names <<< "$packages"
 [ "${#package_names[@]}" -gt 0 ] || { echo 'empty package list' >&2; exit 1; }
