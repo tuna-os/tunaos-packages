@@ -406,3 +406,32 @@ def test_workflow_is_scheduled_and_locked() -> None:
 
     lock = yaml.safe_load(ACTIONS_LOCK_PATH.read_text(encoding="utf-8"))
     assert ".github/workflows/desktop-parity.yml" in lock["workflows"]
+
+
+def test_report_json_leads_with_summary_and_failure_maps(tmp_path: Path) -> None:
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "usr/share/tunaos").mkdir(parents=True)
+    base_file = tmp_path / "base.txt"
+    base_file.write_text("\n".join(f"pkg-{i}" for i in range(20)), encoding="utf-8")
+    (rootfs / "usr/share/tunaos/packages.json").write_text(
+        json.dumps({"packages": [{"name": f"pkg-{i}"} for i in range(10)]}),
+        encoding="utf-8",
+    )
+    report_json = tmp_path / "report.json"
+    parity.main([
+        "--variant", "marlin",
+        "--desktop", "kde",
+        "--image-root", str(rootfs),
+        "--base-packages-file", str(base_file),
+        "--mode", "report-only",
+        "--report-json", str(report_json),
+    ])
+    report = json.loads(report_json.read_text(encoding="utf-8"))
+    assert list(report) == [
+        "schema", "issue", "measured_at", "enforcement", "summary",
+        "failing_editions", "unmeasured_editions", "editions",
+    ]
+    edition = report["editions"][0]
+    assert report["failing_editions"] == {"marlin:kde": edition["failures"]}
+    assert edition["failures"]
+    assert report["unmeasured_editions"] == {}

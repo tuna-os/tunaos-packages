@@ -767,6 +767,14 @@ def main(argv: list[str] | None = None) -> int:
         "measured_at": datetime.datetime.now(datetime.UTC).isoformat(),
         "enforcement": enforcement,
         "summary": summarize(results),
+        "failing_editions": {
+            r["cell"]: r["failures"] for r in results if r["verdict"] == "fail"
+        },
+        "unmeasured_editions": {
+            r["cell"]: r["unmeasured_reasons"]
+            for r in results
+            if r["verdict"] == "unmeasured"
+        },
         "editions": results,
     }
     markdown = render_markdown(report)
@@ -775,7 +783,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.report_json:
         args.report_json.parent.mkdir(parents=True, exist_ok=True)
         args.report_json.write_text(
-            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            json.dumps(report, indent=2) + "\n", encoding="utf-8"
         )
     if args.report_md:
         args.report_md.parent.mkdir(parents=True, exist_ok=True)
