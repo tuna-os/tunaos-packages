@@ -82,6 +82,10 @@ tiers:
       - path: src/hummingbird/xfsprogs
         distgit: xfsprogs
 
+  - name: bootstrap-06
+    packages:
+      - path: src/hummingbird/malcontent-bootstrap
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip

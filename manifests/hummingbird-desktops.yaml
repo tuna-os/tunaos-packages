@@ -299,3 +299,12 @@ bootstrap:
     packages:
       - path: src/hummingbird/xfsprogs
         distgit: xfsprogs
+  # Not a desktop dependency either: hummingbird:base and flatpak need
+  # libmalcontent-0.so.0 on aarch64, and the aarch64 index carries none
+  # (#1252).  This is the -Dui=disabled bootstrap pass (Release 3, below the
+  # full spec's 4) so a tiers-limited leg can build it without the rest of
+  # layer-08 and without UI BuildRequires; the full src/deps/malcontent stays
+  # in layer-08.
+  - name: bootstrap-06
+    packages:
+      - path: src/hummingbird/malcontent-bootstrap
