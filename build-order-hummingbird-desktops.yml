@@ -85,6 +85,7 @@ tiers:
   - name: bootstrap-06
     packages:
       - path: src/deps/malcontent
+        bootstrap: true
 
   - name: layer-00
     packages:
