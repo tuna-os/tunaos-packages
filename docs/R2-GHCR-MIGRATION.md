@@ -192,9 +192,18 @@ against the `publish-oci-candidate.yml@refs/heads/main` identity
 the staged repo was clean; and `scripts/verify-native-rpm-repository.sh` passed
 on the round-trip tree. There were no R2 calls and the live tag was untouched.
 
-Limits: this qualifies full-size upload, download and extraction for the
-Hummingbird x86_64 family only, at about 6.9 GB uncompressed. It does not cover
-the larger `hummingbird-aarch64` layer (about 19.5 GB), which needs its own
+Limits: this qualifies upload, download and extraction of the Hummingbird
+x86_64 family as it is published today, which is the accumulated tree held by
+the live tag. The seed layer recorded for the 2026-12-09 live tag was
+6,854,010,880 bytes
+uncompressed (about 6.9 GB; read from the OCI manifest of seed
+`sha256:9e04086d...`, recorded in the #912 thread). The candidate's own layer
+size is not restated here; read it from the evidence artifact. No workflow sets
+`ORAS_MAX_LAYER_BYTES`, so the run passed under the default 9,000,000,000-byte
+ceiling. The older "32 GB" figure for this family (see *Capacity and runtime*)
+is not what the live tag published at that point; treat it as stale. If the
+family grows past 9 GB it needs a new rehearsal with an explicit override. This
+does not cover the larger `hummingbird-aarch64` layer (about 19.5 GB), which needs its own
 rehearsal with `ORAS_MAX_LAYER_BYTES` set explicitly. It is not
 install-qualified and not a production cutover. The next gate is a
 fresh-consumer pull of exact signed digests with R2 paths denied, through a full
@@ -313,7 +322,9 @@ The check uses the actual archive, so it catches both cases.
 Both digest passes use bounded reads and no second temporary archive.
 
 A larger repository needs an explicit override.
-An example is the 32 GB `hummingbird` x86_64 family.
+An example is the `hummingbird-aarch64` family (about 19.5 GB). The
+`hummingbird` x86_64 family once measured about 32 GB, but its published layer
+is now about 6.9 GB and fits the default ceiling.
 Use `--max-layer-bytes N` on `prepare`, or set `ORAS_MAX_LAYER_BYTES=N`.
 
 N must be a positive integer of bytes.
