@@ -97,13 +97,16 @@ case ${FORMAT:?} in
     # prefix, and xfwl4's BuildRequires only resolve from the second. URLs
     # never contain whitespace, so word-splitting in the container is safe.
     published_index="$(python3 scripts/published_index.py "$target" "${ARCHITECTURE:-}" --join)"
+    # repo.tunaos.org is gone: read it from GHCR through the local shim; the
+    # containers that read it run with --network host (docs/R2-GHCR-MIGRATION.md).
+    published_index="$(bash "$(dirname "${BASH_SOURCE[0]}")/ghcr-repo-shim.sh" map "$published_index")"
     root="$out/rpm"
     python3 scripts/tideforge.py render "$recipe" --target "$target" --output "$root/rpmbuild/SPECS"
     mkdir -p "$root/rpmbuild"/{BUILD,BUILDROOT,RPMS,SOURCES,SRPMS}
     python3 scripts/fetch-tideforge-sources.py "$recipe" "$root/rpmbuild/SOURCES" \
       --cache-dir "$HOME/.cache/tideforge/sources"
     if [[ $target == opensuse-tumbleweed ]]; then
-      docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+      docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
         --volume "$PWD/scripts:/scripts:ro" \
         --volume "$root:/work" "$image" bash -lc '
@@ -146,7 +149,7 @@ case ${FORMAT:?} in
       mkdir -p "$out/artifacts/buildroots"
       cp -a "$root/evidence" "$out/artifacts/buildroots/alma"
     else
-      docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+      docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
@@ -239,6 +242,9 @@ case ${FORMAT:?} in
     # distro's archive and a cross-cell BuildRequires was unsatisfiable by
     # construction.
     published_index="$(python3 scripts/published_index.py "$target" "${ARCHITECTURE:-}" --join)"
+    # repo.tunaos.org is gone: read it from GHCR through the local shim; the
+    # containers that read it run with --network host (docs/R2-GHCR-MIGRATION.md).
+    published_index="$(bash "$(dirname "${BASH_SOURCE[0]}")/ghcr-repo-shim.sh" map "$published_index")"
     python3 scripts/tideforge.py render "$recipe" --target "$target" --output "$root/rendered"
     python3 scripts/assemble-deb-source-tree.py "$recipe" "$root" "$target"
     native_deb_source="$(python3 - "$recipe" <<'PY'
@@ -250,7 +256,7 @@ deb = recipe.get("outputs", {}).get("deb", {})
 print("1" if "native_source" in deb else "upstream" if "upstream_packaging" in deb else "0")
 PY
 )"
-    docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+    docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
       --volume "$root:/work" "$image" bash -lc '
@@ -322,7 +328,25 @@ PY
             published_attempt=$((published_attempt + 1))
           done
           if [ "$published_rc" -ne 0 ] || grep -q "Failed to fetch" /tmp/apt-update.log; then
-            echo "ERROR: a declared published index could not be fetched (see above)." >&2
+            # Classify: only a failure on a declared published index is a
+            # published-index fault. Failures on the distro archive alone are
+            # transient mirror trouble and must not blame the index.
+            : > /tmp/apt-published-patterns
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              printf "%s\n" "${published_url%/}" >> /tmp/apt-published-patterns
+            done
+            published_failed=0
+            grep -E "Failed to fetch|^Err:" /tmp/apt-update.log > /tmp/apt-failed-lines || true
+            if [ -s /tmp/apt-published-patterns ] && grep -qF -f /tmp/apt-published-patterns /tmp/apt-failed-lines; then
+              published_failed=1
+            fi
+            if [ "$published_failed" -eq 0 ]; then
+              echo "ERROR: the distro archive could not be fetched after 3 attempts (transient mirror fault, not a recipe or published-index problem)" >&2
+              echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+              grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+              exit 1
+            fi
+            echo "ERROR: a declared published index could not be fetched (see below)." >&2
             echo "       The buildroot cannot see factory-built packages; failing here" >&2
             echo "       rather than later as an unexplained missing dependency." >&2
             # Evidence goes last so it lands in the job log tail. Every
@@ -332,15 +356,25 @@ PY
             echo "--- apt version ---" >&2
             apt --version >&2 || true
             apt_helper=/usr/lib/apt/apt-helper
+            rm -f /tmp/probe-summary.log
             for published_url in ${PUBLISHED_INDEX:-}; do
               for probe_file in InRelease Release; do
                 echo "--- probe: apt-helper download-file ${published_url%/}/${probe_file} ---" >&2
                 rm -f "/tmp/probe-${probe_file}"
                 probe_rc=0
-                "$apt_helper" download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" >&2 2>&1 || probe_rc=$?
+                "$apt_helper" -o Debug::Acquire::https=true -o Debug::Acquire::http=true download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" > "/tmp/probe-${probe_file}.log" 2>&1 || probe_rc=$?
+                cat "/tmp/probe-${probe_file}.log" >&2 || true
                 echo "probe exit status: $probe_rc" >&2
+                probe_status=$(grep -E "^HTTP/[0-9.]+ [0-9]{3}" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+                probe_err=$(grep -E "^(Err|E):|Failed to fetch" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+                printf "%s\n" "published-index probe summary: ${published_url%/}/${probe_file} rc=${probe_rc} status=${probe_status:-none} err=${probe_err:-none}" >> /tmp/probe-summary.log
               done
             done
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              apt_err=$(grep -F "${published_url%/}" /tmp/apt-update.log | grep -E "^(Err|E):|Failed to fetch" | tail -n 1 | tr -d "\r") || true
+              printf "%s\n" "published-index apt summary: ${published_url%/} err=${apt_err:-none}" >> /tmp/probe-summary.log
+            done
+            cat /tmp/probe-summary.log >&2 || true
             exit 1
           fi
         fi

@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: '3.15'
       - name: Install validation dependencies
-        run: python3 -m pip install -r requirements-ci.txt
+        run: python3 -m pip install --require-hashes -r requirements-publish.txt
       - name: Validate the requested wave and cell
         id: plan
         run: |
@@ -60,7 +60,11 @@ jobs:
             while read -r id; do
               n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/artifacts?name=publish-rpm-${CELL}" \
                 --jq '[.artifacts[] | select(.expired == false)] | length')
-              if [ "$n" -gt 0 ]; then WAVE_RUN_ID=$id; break; fi
+              [ "$n" -gt 0 ] || continue
+              # Only waves the live ORAS publisher accepted for this cell.
+              ok=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs" --paginate \
+                --jq ".jobs[] | select((.name | startswith(\"publish-oras\")) and (.name | contains(\"${CELL}\")) and .conclusion == \"success\") | .id" | wc -l)
+              if [ "${ok:-0}" -gt 0 ]; then WAVE_RUN_ID=$id; break; fi
             done < <(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-build-chain-rpms.yml/runs?branch=main&event=workflow_dispatch&status=completed&per_page=50" \
               --jq '.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure") | .id')
             test -n "$WAVE_RUN_ID"
@@ -134,13 +138,16 @@ jobs:
           test -s repo/repodata/repomd.xml
           test -s repo/repodata/repomd.xml.asc
           gpg --batch --import public.gpg
-          rpm --import public.gpg
+          trust=$(mktemp -d)
+          rpm --dbpath "$trust/rpm" --initdb
+          rpm --dbpath "$trust/rpm" --import public.gpg
           gpg --batch --verify repo/repodata/repomd.xml.asc repo/repodata/repomd.xml
           arch=$(jq -r '.include[0].architecture' <<< "$MATRIX")
           count=0
           while IFS= read -r -d '' rpm; do
-            rpm --checksig "$rpm"
-            rpm_arch=$(rpm -qp --qf '%{ARCH}' "$rpm")
+            sig=$(rpm --dbpath "$trust/rpm" --checksig "$rpm")
+            grep -q 'signatures OK$' <<< "$sig"
+            rpm_arch=$(rpm -qp --nosignature --qf '%{ARCH}' "$rpm")
             [[ "$rpm_arch" = "$arch" || "$rpm_arch" = noarch ]]
             count=$((count + 1))
           done < <(find repo -name '*.rpm' ! -name '*.src.rpm' -print0)
@@ -174,8 +181,8 @@ jobs:
           dist=$(bash scripts/build-chain.sh --manifest "$manifest" --print-dist)
           test -n "$dist"
           while IFS= read -r -d '' rpm; do
-            rpm_arch=$(rpm -qp --qf '%{ARCH}' "$rpm")
-            release=$(rpm -qp --qf '%{RELEASE}' "$rpm")
+            rpm_arch=$(rpm -qp --nosignature --qf '%{ARCH}' "$rpm")
+            release=$(rpm -qp --nosignature --qf '%{RELEASE}' "$rpm")
             [[ "$rpm_arch" = "$arch" || "$rpm_arch" = noarch ]]
             [[ "$release" = *"$dist" || "$release" = *"$dist".* ]]
           done < <(find staged -name '*.rpm' ! -name '*.src.rpm' -print0)

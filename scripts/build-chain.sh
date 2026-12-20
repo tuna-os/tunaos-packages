@@ -875,6 +875,9 @@ main() {
             mock)   command -v mock     &>/dev/null || { err "mock not found";     exit 1; } ;;
             native) command -v rpmbuild &>/dev/null || { err "rpmbuild not found"; exit 1; } ;;
         esac
+        # The mock configs read the tunaOS repositories from GHCR through
+        # this shim (repo.tunaos.org is gone; docs/R2-GHCR-MIGRATION.md).
+        bash "${SCRIPT_DIR}/ghcr-repo-shim.sh" ensure
     fi
 
     ensure_local_repo

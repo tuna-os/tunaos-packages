@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v7.1.0
         with: {python-version: "3.15"}
-      - run: pip install --disable-pip-version-check PyYAML zstandard
+      - run: pip install --disable-pip-version-check -r requirements-ci.txt
       - name: Resolve desktop and retained roots over target + published
         env:
           ARCH: ${{ matrix.arch }}
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: pip install --disable-pip-version-check PyYAML
+      - run: pip install --disable-pip-version-check -r requirements-ci.txt
       - name: Ask dnf, with the consumer's repositories and nothing else
         env:
           OWNER: ${{ github.repository_owner }}

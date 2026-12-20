@@ -4,3 +4,5 @@ pytest-xdist==3.9.0
 PyYAML==6.0.4
 jsonschema==4.26.0
 ruff==0.17.6
+zstandard==0.26.0
+yamllint==1.37.1

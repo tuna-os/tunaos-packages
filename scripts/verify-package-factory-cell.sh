@@ -13,13 +13,7 @@ test -d "$artifacts"
 # packages fail the gate on deps the image serves fine — run 32382594650
 # failed every cosmic el10 cell on EPEL-served gnome-icon-theme/libdav1d.so.7.
 # Empty for targets that declare none; only the dnf paths consume it today.
-system_repos="$(python3 - "${TARGET:-}" <<'PY'
-import pathlib, sys, yaml
-d = yaml.safe_load(pathlib.Path("manifests/package-factory.yaml").read_text()) or {}
-t = d.get("targets", {}).get(sys.argv[1]) or {}
-print(" ".join(t.get("system_repositories") or []))
-PY
-)"
+system_repos="$(python3 scripts/factory_contract.py field "${TARGET:-}" verification system_repositories --join --allow-missing)"
 
 # The target contract's `published_index` (served read URL, distinct from
 # `r2_path`) is added as a lower-priority repo so the local cell artifacts win
@@ -33,6 +27,10 @@ PY
 # factory builds and serves at rpm/el10/{arch} (#482). It had already been
 # hoisted once, past the rpm branch, for the same reason on deb.
 published_index="$(python3 scripts/published_index.py "$TARGET" "${ARCHITECTURE:-}" --join)"
+# repo.tunaos.org is gone: read the published indexes from GHCR through the
+# local shim (docs/R2-GHCR-MIGRATION.md). The containers below that read them
+# run with --network host to reach it.
+published_index="$(bash "$(dirname "${BASH_SOURCE[0]}")/ghcr-repo-shim.sh" map "$published_index")"
 
 if [[ ${ENGINE:?} == build-chain ]]; then
   mapfile -d '' rpms < <(find "$artifacts" -type f -name '*.rpm' ! -name '*.src.rpm' -print0)
@@ -40,7 +38,7 @@ if [[ ${ENGINE:?} == build-chain ]]; then
   docker run --rm --entrypoint /bin/bash --volume "$artifacts:/artifacts:ro" \
     --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
     /scripts/lint-generated-rpm.sh /artifacts
-  docker run --rm --entrypoint /bin/bash \
+  docker run --rm --network host --entrypoint /bin/bash \
     --env TARGET="${TARGET:?}" --env SYSTEM_REPOS="$system_repos" \
     --env PUBLISHED_INDEX="$published_index" \
     --volume "$artifacts:/artifacts:ro" "${IMAGE:?}" -lc '
@@ -246,7 +244,7 @@ case ${FORMAT:?} in
     docker run --rm --entrypoint /bin/bash --volume "$artifacts:/artifacts:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
       /scripts/lint-generated-rpm.sh /artifacts
-    docker run --rm --entrypoint /bin/bash --env INSTALL_NAME="$install_name" \
+    docker run --rm --network host --entrypoint /bin/bash --env INSTALL_NAME="$install_name" \
       --env PUBLISHED_INDEX="$published_index" --env SYSTEM_REPOS="$system_repos" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" -lc '
@@ -301,7 +299,7 @@ case ${FORMAT:?} in
     docker run --rm --volume "$artifacts:/artifacts:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
       bash /scripts/lint-generated-deb.sh /artifacts
-    docker run --rm --env INSTALL_NAME="$install_name" \
+    docker run --rm --network host --env INSTALL_NAME="$install_name" \
       --env PUBLISHED_INDEX="$published_index" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
       "${IMAGE:?}" bash -lc '
@@ -337,11 +335,55 @@ case ${FORMAT:?} in
             > "/etc/apt/preferences.d/tunaos-published-${published_n}.pref"
           published_n=$((published_n + 1))
         done
-        apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
-        cat /tmp/apt-update.log
-        if grep -q "Failed to fetch" /tmp/apt-update.log; then
-          echo "ERROR: a declared published index could not be fetched (see above)." >&2
-          exit 1
+        if [ "$published_n" -gt 0 ]; then
+          # Retry transient or rate-limited fetches (a parallel wave hits
+          # repo.tunaos.org at once): 3 attempts, 10s then 30s apart. Same
+          # guard as run-package-factory-cell.sh.
+          published_attempt=1
+          while :; do
+            published_rc=0
+            apt-get update > /tmp/apt-update.log 2>&1 || published_rc=$?
+            cat /tmp/apt-update.log
+            if [ "$published_rc" -eq 0 ] && ! grep -q "Failed to fetch" /tmp/apt-update.log; then
+              break
+            fi
+            [ "$published_attempt" -ge 3 ] && break
+            published_wait=10
+            [ "$published_attempt" -eq 2 ] && published_wait=30
+            echo "WARN: published index fetch failed (attempt $published_attempt/3); retrying in ${published_wait}s" >&2
+            sleep "$published_wait"
+            published_attempt=$((published_attempt + 1))
+          done
+          if [ "$published_rc" -ne 0 ] || grep -q "Failed to fetch" /tmp/apt-update.log; then
+            echo "ERROR: a declared published index could not be fetched (see below)." >&2
+            echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+            grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+            echo "--- apt version ---" >&2
+            apt --version >&2 || true
+            rm -f /tmp/probe-summary.log
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              for probe_file in InRelease Release; do
+                echo "--- probe: apt-helper download-file ${published_url%/}/${probe_file} ---" >&2
+                rm -f "/tmp/probe-${probe_file}"
+                probe_rc=0
+                /usr/lib/apt/apt-helper -o Debug::Acquire::https=true -o Debug::Acquire::http=true download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" > "/tmp/probe-${probe_file}.log" 2>&1 || probe_rc=$?
+                cat "/tmp/probe-${probe_file}.log" >&2 || true
+                echo "probe exit status: $probe_rc" >&2
+                probe_status=$(grep -E "^HTTP/[0-9.]+ [0-9]{3}" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+                probe_err=$(grep -E "^(Err|E):|Failed to fetch" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+                printf "%s\n" "published-index probe summary: ${published_url%/}/${probe_file} rc=${probe_rc} status=${probe_status:-none} err=${probe_err:-none}" >> /tmp/probe-summary.log
+              done
+            done
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              apt_err=$(grep -F "${published_url%/}" /tmp/apt-update.log | grep -E "^(Err|E):|Failed to fetch" | tail -n 1 | tr -d "\r") || true
+              printf "%s\n" "published-index apt summary: ${published_url%/} err=${apt_err:-none}" >> /tmp/probe-summary.log
+            done
+            cat /tmp/probe-summary.log >&2 || true
+            exit 1
+          fi
+        else
+          apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
+          cat /tmp/apt-update.log
         fi
         apt-get install -y "$INSTALL_NAME"
         dpkg-query -W "$INSTALL_NAME"

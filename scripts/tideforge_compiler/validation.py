@@ -1,0 +1,252 @@
+"""Format-neutral recipe validation plus backend validation dispatch."""
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import artifact_contract
+import factory_contract
+
+from .commands import (
+    autoreconf_enabled,
+    build_environment,
+    cargo_build_flags,
+    cargo_config_commands,
+    cargo_lock_flag,
+    cmake_generator,
+    cmake_options,
+    configure_options,
+    custom_commands,
+    debug_package_enabled,
+    go_module_mode,
+    go_options,
+    meson_options,
+    prepare_commands,
+    target_custom_commands,
+)
+from .errors import fail
+from .model import (
+    DIST_GIT_RAW_REF,
+    RECIPE_VERSION,
+    VALID_BUILD_SYSTEMS,
+    NormalizedRecipe,
+    ensure_model,
+    source_entries,
+    source_filename,
+    target_recipe,
+)
+from .renderer import BACKENDS, RendererBackend
+from .targets import (
+    DEFAULT_ROOT,
+    load_dependency_catalog,
+    load_target_specs,
+    resolve_capabilities,
+)
+
+
+def validate_source(source: Any, *, auxiliary: bool) -> None:
+    """Validate one primary or auxiliary source entry."""
+    if not isinstance(source, dict) or not source.get("url", "").startswith("https://"):
+        fail("source.url must use HTTPS")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(source.get("sha256", ""))):
+        fail("source.sha256 must be a 64-character lowercase SHA-256")
+    ref = DIST_GIT_RAW_REF.match(source["url"])
+    if ref and not re.fullmatch(r"[0-9a-f]{40}", ref.group(1)):
+        fail(f"dist-git source.url must pin a commit, not the mutable ref {ref.group(1)!r}")
+    source_filename(source, 0)
+    if auxiliary:
+        destination = source.get("destination")
+        if (
+            not isinstance(destination, str)
+            or not destination
+            or destination.startswith("/")
+            or ".." in Path(destination).parts
+        ):
+            fail("auxiliary sources require a relative destination")
+        extract = source.get("extract", True)
+        if not isinstance(extract, bool):
+            fail("auxiliary source.extract must be a boolean")
+        strip_components = source.get("strip_components", 1)
+        if not isinstance(strip_components, int) or strip_components < 0:
+            fail("auxiliary source.strip_components must be a non-negative integer")
+        targets = source.get("targets", ["any"])
+        if (
+            not isinstance(targets, list)
+            or not targets
+            or not all(isinstance(item, str) and item for item in targets)
+        ):
+            fail("auxiliary source.targets must be a non-empty list of targets")
+
+
+def validate_verify(recipe: Mapping[str, Any]) -> None:
+    """Schema-check the `verify` block."""
+    block = recipe.get("verify")
+    if block is None:
+        return
+    if not isinstance(block, dict):
+        fail("verify must be a mapping")
+    unknown = set(block) - {"smoke", "install_name", "targets", "artifact"}
+    if unknown:
+        fail(f"unknown verify key(s): {sorted(unknown)}")
+    if "artifact" in block:
+        try:
+            artifact_contract.validate_contract(block["artifact"])
+        except artifact_contract.ContractError as error:
+            fail(str(error))
+    if not isinstance(block.get("smoke", ""), str) or not block.get("smoke", "").strip():
+        fail("verify.smoke must be a non-empty string")
+    if "install_name" in block and not isinstance(block["install_name"], str):
+        fail("verify.install_name must be a string")
+    overrides = block.get("targets", {})
+    if not isinstance(overrides, dict):
+        fail("verify.targets must be a mapping of target to overrides")
+    for name, override in overrides.items():
+        if name not in recipe["targets"]:
+            fail(f"verify.targets names {name!r}, which the recipe does not enable")
+        if not isinstance(override, dict):
+            fail(f"verify.targets.{name} must be a mapping")
+        unknown = set(override) - {"smoke", "install_name"}
+        if unknown:
+            fail(f"unknown verify.targets.{name} key(s): {sorted(unknown)}")
+
+
+def validate_common(
+    recipe: Mapping[str, Any],
+    target: str | None = None,
+    *,
+    targets_path: Path | None = None,
+) -> NormalizedRecipe:
+    """Validate format-neutral recipe fields and return the normalized recipe model."""
+    if recipe.get("schema") != 1:
+        fail("schema must be 1")
+    for field in (
+        "name",
+        "version",
+        "summary",
+        "description",
+        "license",
+        "source",
+        "build_system",
+        "files",
+        "targets",
+    ):
+        if not recipe.get(field):
+            fail(f"{field} is required")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", str(recipe["name"])):
+        fail("name must be a lowercase package identifier")
+    if not RECIPE_VERSION.fullmatch(str(recipe["version"])):
+        fail(
+            "version must be digits/letters/./+, with an optional ~<letter>... prerelease suffix"
+        )
+    for index, source in enumerate(source_entries(recipe)):
+        validate_source(source, auxiliary=index > 0)
+    if recipe["build_system"] not in VALID_BUILD_SYSTEMS:
+        fail(f"build_system must be one of {sorted(VALID_BUILD_SYSTEMS)}")
+    if recipe["build_system"] == "cmake":
+        cmake_options(recipe)
+        cmake_generator(recipe)
+    if recipe["build_system"] == "meson":
+        meson_options(recipe)
+    if recipe["build_system"] == "cargo":
+        cargo_lock_flag(recipe)
+        cargo_build_flags(recipe)
+        cargo_config_commands(recipe)
+    if recipe["build_system"] == "go":
+        go_options(recipe)
+        go_module_mode(recipe)
+    target_custom_commands(recipe, "build")
+    target_custom_commands(recipe, "install")
+    if recipe["build_system"] == "custom":
+        custom_commands(recipe, "build")
+        custom_commands(recipe, "install", "{destdir}")
+        cargo_config_commands(recipe)
+    prepare_commands(recipe)
+    build_environment(recipe)
+    target_recipe(recipe, target, targets_path=targets_path)
+    validate_verify(recipe)
+    debug_package_enabled(recipe)
+    autoreconf_enabled(recipe)
+    configure_options(recipe)
+    targets = load_target_specs(targets_path)
+    requested = recipe["targets"]
+    if not isinstance(requested, list) or not requested:
+        fail("targets must be a non-empty list")
+    for item in requested:
+        if item not in targets:
+            fail(f"unknown target: {item}")
+        try:
+            factory_contract.recipe_architectures(recipe, item, dict(targets[item].raw))
+        except factory_contract.ContractError as error:
+            fail(str(error))
+    if target and target not in requested:
+        fail(f"recipe does not enable target: {target}")
+    for source in source_entries(recipe)[1:]:
+        unknown_targets = sorted(set(source.get("targets", [])) - set(requested))
+        if unknown_targets:
+            fail(
+                f"auxiliary source {source_filename(source, 0)} names target(s) "
+                f"{unknown_targets} the recipe does not enable"
+            )
+    catalog = load_dependency_catalog(targets_path)
+    for dependency_kind in ("build", "runtime"):
+        dependency_data = recipe.get("dependencies", {}).get(dependency_kind, {})
+        capabilities = dependency_data.get("capabilities", [])
+        if not isinstance(capabilities, list) or not all(
+            isinstance(item, str) for item in capabilities
+        ):
+            fail(
+                f"dependencies.{dependency_kind}.capabilities must be a list of capability names"
+            )
+        for requested_target in requested:
+            resolve_capabilities(capabilities, requested_target, catalog=catalog)
+    if not recipe["files"].get("common"):
+        fail("files.common must list installed paths")
+    for item in recipe.get("install", {}).get("files", []) + recipe.get("install", {}).get(
+        "directories", []
+    ):
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("source"), str)
+            or not isinstance(item.get("destination"), str)
+        ):
+            fail("install.files entries need source and destination")
+        if (
+            item["source"].startswith("/")
+            or item["destination"].startswith("/")
+            or ".." in Path(item["source"]).parts
+            or ".." in Path(item["destination"]).parts
+        ):
+            fail("install.files paths must stay relative")
+    for item in recipe.get("install", {}).get("generated_files", []):
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("destination"), str)
+            or not isinstance(item.get("content"), str)
+        ):
+            fail("install.generated_files entries need destination and content")
+        if item["destination"].startswith("/") or ".." in Path(item["destination"]).parts:
+            fail("install.generated_files destinations must stay relative")
+    return ensure_model(recipe)
+
+
+def validate(
+    recipe: Mapping[str, Any],
+    target: str | None = None,
+    *,
+    root: Path = DEFAULT_ROOT,
+    targets_path: Path | None = None,
+    backends: Mapping[str, RendererBackend] = BACKENDS,
+) -> NormalizedRecipe:
+    """Validate format-neutral recipe policy and all backend contracts."""
+    model = validate_common(recipe, target, targets_path=targets_path)
+    targets = load_target_specs(targets_path)
+    for backend in backends.values():
+        backend.validate_recipe(
+            model,
+            requested_targets=model.targets,
+            targets=targets,
+            root=root,
+        )
+    return model

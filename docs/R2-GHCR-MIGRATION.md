@@ -164,7 +164,8 @@ dispatched as `cell=hummingbird-x86_64` with defaults: `seed_digest=current`
 resolves the live tag's digest under the `publish-rpms` lock, then validates it
 and runs the same Cosign, GPG, RPM and native checks; an empty `wave_run_id`
 resolves the newest completed main publisher run with an unexpired artifact for
-the cell. An explicit digest keeps the stale-pin check. Evidence is uploaded as
+the cell, and only waves whose `publish-oras` job for that cell succeeded (the live
+ORAS publisher accepted them). An explicit digest keeps the stale-pin check. Evidence is uploaded as
 `oci-candidate-evidence-<cell>-<12 hex of the candidate digest>`.
 No other publisher, consumer pin, HTTP route or credential has changed.
 
@@ -394,3 +395,32 @@ workflow downloads each file that R2 still serves and compares it with the
 commit. If the bytes differ, the workflow stops, because a route must not
 change the key that clients trust. `build.yml` and `build-distributed.yml`
 do not upload these files any more.
+
+## repo.tunaos.org is gone
+
+On 2026-12-19 the owner deleted the R2 bucket `bluefin`, and the DNS record of
+`repo.tunaos.org` went with it. The packages are still on GHCR: every route
+in `GHCR_ROUTES` names a public artifact, and the publishers still write
+there. Only the HTTP host is gone.
+
+`scripts/ghcr-repo-shim.py` runs the routing of `workers/repo-proxy.ts` on the
+machine that needs a repository. It reads `GHCR_ROUTES` from
+`workers/wrangler.toml`, maps a path to an artifact and a file, and sends the
+blob from ghcr.io. A path with no route gets 404. A registry error gets 502.
+Nothing falls back to another source. `scripts/ghcr-repo-shim.sh ensure`
+starts it on `127.0.0.1:8735` when it is not already up.
+
+- **Mock buildroots.** `mock/*.cfg` keep the canonical URLs. The podman
+  backend maps them to `http://127.0.0.1:8735/` where it copies the configs
+  for mock, and keeps their mtime. It runs mock with `--network host`, so the
+  chroot can reach the shim. `build-chain.sh` starts the shim.
+- **Publish verification.** The jobs that list or install from a served
+  repository start the shim first. Each reads the canonical
+  `https://repo.tunaos.org/...` name through it. Receipts keep that name.
+- **Signatures.** Nothing changes. The shim serves `/public.gpg` only when
+  the GHCR bytes equal the committed `public.gpg`. apt keeps `signed-by`,
+  pacman keeps `SigLevel = Required`, and portage keeps `verify-signature`.
+
+tunaOS image builds use the same shim (tunaOS ADR 0019). Publish to GHCR
+only, and verify against GHCR through the shim. Do not add an R2 or
+`repo.tunaos.org` fallback.
