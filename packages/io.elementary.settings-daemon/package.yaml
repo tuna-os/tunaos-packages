@@ -29,7 +29,7 @@ outputs:
       format: "3.0 (native)"
       debian_tree: io.elementary.settings-daemon-deb-packaging-7d845ba6d172.tar.gz
       patches:
-        - path: packages/io.elementary.settings-daemon/patches/0001-build-depend-on-resolute-package-names.patch
+        - path: packages/io.elementary.settings-daemon/patches/0001-require-vala-0.56.19.patch
           sha256: b40886d88b22ff7f251425a39ddbd524c02582591d0553aca2d39a22927fb5cb
 files:
   common:

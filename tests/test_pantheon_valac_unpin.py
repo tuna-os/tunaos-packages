@@ -8,9 +8,9 @@ PACKAGES = (
     ("io.elementary.settings-daemon", "9.1.0"),
 )
 
-# Wingpanel cc641bc stays pinned: its resolute apt-get build-dep failed with
-# "none of the choices are installable" on amd64 and arm64 (run 50898429309),
-# tracked in #1196.
+# Wingpanel stays pinned to 9eda202: moving it to cc641bc failed in resolute
+# apt-get build-dep with "none of the choices are installable" on amd64 and
+# arm64 (run 50898429309), tracked in #1196.
 
 
 def test_unpinned_pantheon_recipes_require_the_vala_backport():
