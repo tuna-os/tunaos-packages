@@ -212,6 +212,24 @@ def test_upstream_packaging_contract_refuses_invalid_inputs(upstream_recipe, def
         tideforge.validate(upstream_recipe, "ubuntu")
 
 
+def test_upstream_packaging_allows_non_deb_targets_and_rpm_only_sources(upstream_recipe):
+    """A recipe with upstream_packaging for ubuntu can also target RPM distros."""
+    upstream_recipe["targets"] = ["ubuntu", "opensuse-tumbleweed"]
+    upstream_recipe["sources"].append({
+        "url": "https://example.invalid/fix.patch",
+        "sha256": "c" * 64,
+        "filename": "fix.patch",
+        "destination": "patches/fix.patch",
+        "extract": False,
+        "targets": ["opensuse-tumbleweed"],
+    })
+    tideforge.validate(upstream_recipe)
+    assert "opensuse-tumbleweed" in upstream_recipe["targets"]
+    spec = tideforge.render(upstream_recipe, "opensuse-tumbleweed")["hello-tuna.spec"]
+    assert "Source2:" in spec and "fix.patch" in spec
+    assert len(tideforge.source_entries(upstream_recipe, "ubuntu")) == 2
+
+
 @pytest.fixture
 def snapshot_recipe(upstream_recipe):
     """A main commit pinned because no tag builds on the target (mutter 50)."""
@@ -1318,6 +1336,9 @@ def test_upstream_packaging_patches_are_recipe_owned_and_locked(
     patch = tmp_path / "packages/hello-tuna/patches/0001.patch"
     patch.parent.mkdir(parents=True)
     patch.write_text("--- a/debian/control\n+++ b/debian/control\n")
+    manifest = tmp_path / "manifests/package-factory.yaml"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_bytes((ROOT / "manifests/package-factory.yaml").read_bytes())
     monkeypatch.setattr(tideforge, "ROOT", tmp_path)
     entry = {"path": "packages/hello-tuna/patches/0001.patch",
              "sha256": hashlib.sha256(patch.read_bytes()).hexdigest()}

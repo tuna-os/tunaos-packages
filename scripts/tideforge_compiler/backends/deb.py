@@ -36,7 +36,13 @@ from ..model import (
     provides_entries,
     source_filename,
 )
-from ..targets import DEFAULT_ROOT, TargetSpec, target_dependencies, target_runtime_dependencies
+from ..targets import (
+    DEFAULT_ROOT,
+    TargetSpec,
+    load_targets,
+    target_dependencies,
+    target_runtime_dependencies,
+)
 
 UPSTREAM_PACKAGING_SUITES = {"ubuntu": "resolute"}
 UPSTREAM_PACKAGING_FORMATS = {
@@ -100,11 +106,21 @@ def upstream_deb_packaging(
         )
     if upstream["format"] not in UPSTREAM_PACKAGING_FORMATS:
         fail("upstream_packaging.format must be one of: " + ", ".join(UPSTREAM_PACKAGING_FORMATS))
+    all_targets = load_targets(root / "manifests" / "package-factory.yaml")
     targets = raw.get("targets")
+    deb_targets = (
+        [
+            item
+            for item in targets
+            if all_targets.get(item, {}).get("format") == "deb"
+        ]
+        if isinstance(targets, list)
+        else []
+    )
     if (
         not isinstance(targets, list)
-        or len(targets) != 1
-        or UPSTREAM_PACKAGING_SUITES.get(targets[0]) != upstream["suite"]
+        or len(deb_targets) != 1
+        or UPSTREAM_PACKAGING_SUITES.get(deb_targets[0]) != upstream["suite"]
     ):
         fail(
             "upstream Debian packaging requires one target and that target's suite: "
@@ -135,7 +151,12 @@ def upstream_deb_packaging(
     release = raw.get("release")
     if not isinstance(release, str) or not re.fullmatch(r"tuna[1-9][0-9]*", release):
         fail("upstream packaging release must be tunaN")
-    sources = raw.get("sources", [])
+    deb_target = deb_targets[0]
+    sources = [
+        item
+        for item in raw.get("sources", [])
+        if not isinstance(item, dict) or "targets" not in item or deb_target in item["targets"]
+    ]
     if len(sources) != 1:
         fail("upstream packaging closure is exactly its packaging archive")
     tree = sources[0]
