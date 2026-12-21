@@ -37,6 +37,55 @@ def test_contract_structure_is_valid_against_package_factory() -> None:
     assert _contract()["enforcement"] == "blocking"
 
 
+def test_live_audit_omits_unpublished_editions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unpublished = [
+        "wolffish:cosmic",
+        "wolffish:gnome",
+        "wolffish:kde",
+        "wolffish:niri",
+        "wolffish:tuna",
+        "wolffish:xfce",
+        "stingray:cosmic",
+    ]
+    provenance = {
+        "cells": {
+            **{
+                cell: {"builds": {"verdict": "pass"}}
+                for cell in unpublished
+            },
+            "stingray:gnome": {
+                "builds": {"verdict": "pass"},
+                "desktop": {"verdict": "pass"},
+            },
+        }
+    }
+
+    def fake_fetch(
+        _repo: str,
+        _tag: str,
+        _package_manager: str,
+        _token: str,
+        _cache: Path | None = None,
+    ) -> tuple[set[str], str | None]:
+        return {"base-package"}, None
+
+    monkeypatch.setattr(parity, "ghcr_token", lambda _repo: "fixture-token")
+    monkeypatch.setattr(parity, "fetch_ghcr_packages", fake_fetch)
+    results = parity.run_live_audit(
+        contract=_contract(),
+        factory=_factory(),
+        provenance=provenance,
+        only_variant=None,
+        only_desktop=None,
+        cache=None,
+    )
+
+    assert [result["cell"] for result in results] == ["stingray:gnome"]
+    assert results[0]["unmeasured_reasons"] == []
+
+
 def test_marlin_kde_regression_shape_fails_all_three_checks() -> None:
     """The #133/#822 defect: 338 pkgs vs 480 base, zero KDE pkgs, no session."""
     base_pkgs = {f"base-pkg-{i}" for i in range(480)}
