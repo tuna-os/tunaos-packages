@@ -1,7 +1,7 @@
 name: tiny-dfr Source Publication Review
 
 on:
-  # pull_request: runs on the tuna-os cluster instead (.tekton/lint.yaml).
+  # pull_request: covered by lint.yml's "Python Tests" job.
   workflow_dispatch:
 
 permissions:

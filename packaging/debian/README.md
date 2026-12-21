@@ -29,8 +29,8 @@ They do not verify the archive signature.
 The complete Ubuntu `debian/` directory remains authoritative.
 Assembly does not regenerate `control`, `rules`, copyright, install files,
 the wrapper, maintainer behavior or the existing `unity-a11y.patch`.
-It only appends the maintained Tuna patch to quilt's series and prepends
-an entry to the downstream changelog.
+It appends a maintained Tuna patch to quilt's series when the recipe declares
+one, and prepends an entry to the downstream changelog.
 
 The renderer rejects an invalid mode for native sources before assembly can
 replace package files. Recipes that generate package files keep their existing behavior.
@@ -148,6 +148,16 @@ A higher version of Ubuntu does not by itself prove that this behavioral gap
 has closed.
 Retire the owned patch when the native source supplies the correction.
 Do not keep a runtime shim or force an unrelated backport.
+
+## Vala backport for Pantheon on Resolute
+
+`packages/vala/package.yaml` rebuilds Debian Vala 0.56.19-1 as
+`0.56.19-1+tuna1`, preserving its source packaging. The `valac` and GTK 4
+binding smoke checks prove that `InterfaceContrast`,
+`gtk_interface_color_scheme` and `class Svg` are available.
+This backport is the unpin trigger for Pantheon issue #1196; do not move the
+Pantheon pins in the same change. Unpin wingpanel and settings-daemon first,
+publish them, then move indicators, applications-menu and quick-settings.
 
 ## Upstream packaging at a release tag
 

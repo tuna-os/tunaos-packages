@@ -18,8 +18,8 @@ runs:
       env:
         INPUTS_RECIPE: ${{ inputs.recipe }}
     - id: restore
-      # actions/cache v6.0.0
-      uses: actions/cache@v6.1.0  # zizmor: ignore[unpinned-uses] exact tag locked in actions.lock through the workflows that call this action as $/
+      # actions/cache v6.1.0
+      uses: actions/cache/restore@v6.1.0  # zizmor: ignore[unpinned-uses] exact tag locked in actions.lock through the workflows that call this action as $/
       with:
         path: ~/.cache/tideforge/sources
         key: ${{ steps.key.outputs.key }}
