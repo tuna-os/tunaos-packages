@@ -261,13 +261,45 @@ def test_isolated_real_rpm_wave_publication_round_trip(tmp_path) -> None:
             "%_signature gpg\n"
             f"%_gpg_name {key_id}\n"
             f"%_gpg_path {gnupghome}\n"
-            "%_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase ''\n"
+            "%_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback\n"
         )
 
         builds = tmp_path / "builds"
         rpm_v1_unsigned = _build_real_rpm(
             builds / "v1", name="demo", version="1.0", release="1",
             payload_text="payload-v1", arch="noarch",
+        )
+        preflight_rpm = tmp_path / "preflight.rpm"
+        shutil.copy2(rpm_v1_unsigned, preflight_rpm)
+        sign_result = subprocess.run(
+            ["rpmsign", "--addsign", str(preflight_rpm)],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        assert sign_result.returncode == 0, sign_result.stdout + sign_result.stderr
+        signature_result = subprocess.run(
+            [
+                "rpm", "-qp", "--nosignature", "--qf",
+                "%{RSAHEADER:pgpsig}|%{SIGPGP:pgpsig}", str(preflight_rpm),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        package_info = subprocess.run(
+            ["rpm", "-qpi", str(preflight_rpm)],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        assert key_id.lower() in signature_result.stdout.lower(), (
+            f"Expected signing key {key_id} in RPM signature query "
+            f"{signature_result.stdout!r}; rpmsign stderr:\n{sign_result.stderr}"
+            f"\nrpm -qpi output:\n{package_info.stdout}\n{package_info.stderr}"
         )
         repo = tmp_path / "repo"
 
@@ -303,11 +335,6 @@ def test_isolated_real_rpm_wave_publication_round_trip(tmp_path) -> None:
         assert r2.returncode == 0, r2.stderr + r2.stdout
         assert "WARNING:" not in r2.stderr
         assert "no changed payloads" in r2.stdout
-        second_file_sha = hashlib.sha256(published_v1.read_bytes()).hexdigest()
-        # Note: file digest may or may not differ depending on GPG timestamp
-        # granularity (same second vs next second), while header/payload digest
-        # is strictly identical either way.
-        assert first_file_sha or second_file_sha
 
         # Wave 3: changed payload under the same NEVRA is reported, not blocked.
         rpm_v1_changed = _build_real_rpm(
