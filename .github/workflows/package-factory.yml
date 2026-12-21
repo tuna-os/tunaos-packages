@@ -449,6 +449,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Require every dispatched batch
+        id: verify_batches
         if: needs.plan.outputs.batch_count != '1' && needs.plan.outputs.batch_index == '0' && needs.plan.outputs.count != '0'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -508,6 +509,34 @@ jobs:
             --count-3 "$COUNT_3" --result-3 "$SHARD_3" --matrix-3 "$MATRIX_3" \
             --count-4 "$COUNT_4" --result-4 "$SHARD_4" --matrix-4 "$MATRIX_4" \
             --count-5 "$COUNT_5" --result-5 "$SHARD_5" --matrix-5 "$MATRIX_5"
+      - name: Summarize gate results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.result }}
+          COUNT: ${{ needs.plan.outputs.count || '0' }}
+          COUNT_0: ${{ needs.plan.outputs.count_0 || '0' }}
+          COUNT_1: ${{ needs.plan.outputs.count_1 || '0' }}
+          COUNT_2: ${{ needs.plan.outputs.count_2 || '0' }}
+          COUNT_3: ${{ needs.plan.outputs.count_3 || '0' }}
+          COUNT_4: ${{ needs.plan.outputs.count_4 || '0' }}
+          COUNT_5: ${{ needs.plan.outputs.count_5 || '0' }}
+          SHARD_0: ${{ needs.build-0.result }}
+          SHARD_1: ${{ needs.build-1.result }}
+          SHARD_2: ${{ needs.build-2.result }}
+          SHARD_3: ${{ needs.build-3.result }}
+          SHARD_4: ${{ needs.build-4.result }}
+          SHARD_5: ${{ needs.build-5.result }}
+          MATRIX_0: ${{ needs.plan.outputs.matrix_0 }}
+          MATRIX_1: ${{ needs.plan.outputs.matrix_1 }}
+          MATRIX_2: ${{ needs.plan.outputs.matrix_2 }}
+          MATRIX_3: ${{ needs.plan.outputs.matrix_3 }}
+          MATRIX_4: ${{ needs.plan.outputs.matrix_4 }}
+          MATRIX_5: ${{ needs.plan.outputs.matrix_5 }}
+          BATCH_COUNT: ${{ needs.plan.outputs.batch_count || '1' }}
+          BATCH_INDEX: ${{ needs.plan.outputs.batch_index || '0' }}
+          BATCH_VERIFY_OUTCOME: ${{ steps.verify_batches.outcome }}
+        run: python3 scripts/gate-summary.py
       - name: Retain batch result
         if: always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'
         env:
