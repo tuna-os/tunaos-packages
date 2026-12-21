@@ -6,7 +6,10 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import pathlib
+import re
+import subprocess
 import tarfile
 
 import yaml
@@ -199,3 +202,86 @@ def test_committed_aarch64_baseline_excludes_x86_64_consumed_indexes() -> None:
         entry.get("id") == "utah-packages"
         for entry in baseline["arches"]["x86_64"]["consumed_indexes"]
     )
+
+
+def test_xfsprogs_is_built_for_the_aarch64_base_image() -> None:
+    """hummingbird:base hard-requires xfsprogs (bootc install execs mkfs.xfs) and
+    the aarch64 index ships none. x86_64 already has it, so the x86_64-measured
+    gap drops it; it must be a declared bootstrap build instead (#1252)."""
+    catalog = yaml.safe_load((ROOT / "manifests" / "hummingbird-desktops.yaml").read_text())
+    declared = [p["distgit"] for t in catalog["bootstrap"] for p in t["packages"] if "distgit" in p]
+    assert "xfsprogs" in declared
+    order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text())
+    built = [p.get("distgit") for t in order["tiers"] if t["name"].startswith("bootstrap") for p in t["packages"]]
+    assert "xfsprogs" in built
+
+
+def _tiers_of(path: str) -> list[str]:
+    order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text())
+    return [t["name"] for t in order["tiers"] for p in t["packages"] if p.get("path") == path]
+
+
+def test_malcontent_bootstrap_pass_is_declared_and_full_build_stays_in_layer_08() -> None:
+    """bootstrap-06 holds the -Dui=disabled pass (libmalcontent-0.so.0 for base and
+    flatpak, #1252); the full UI build stays in layer-08, built after its
+    BuildRequires, with a strictly higher Release so it supersedes the bootstrap."""
+    catalog = yaml.safe_load((ROOT / "manifests" / "hummingbird-desktops.yaml").read_text())
+    declared = [p["path"] for t in catalog["bootstrap"] for p in t["packages"] if "path" in p]
+    assert "src/hummingbird/malcontent-bootstrap" in declared
+    assert "src/deps/malcontent" not in declared
+    assert _tiers_of("src/hummingbird/malcontent-bootstrap") == ["bootstrap-06"]
+    assert _tiers_of("src/deps/malcontent") == ["layer-08"]
+
+    boot = (ROOT / "src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec").read_text()
+    full = (ROOT / "src/deps/malcontent/malcontent.spec").read_text()
+    assert "-Dui=disabled" in boot and "-Dui=enabled" not in boot
+    assert "-Dui=enabled" in full
+
+    def rel(spec: str) -> int:
+        m = re.search(r"^Release:\s*(\d+)", spec, re.M)
+        assert m
+        return int(m.group(1))
+
+    assert re.search(r"^Name:\s*malcontent\s*$", boot, re.M)
+    assert rel(boot) < rel(full)
+    for ui in ("%package control", "%package ui-devel", "%package ui-libs", "libmalcontent-ui-1",
+               "MalcontentControl.service", "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)"):
+        assert ui not in boot
+
+    def brs(spec: str) -> set[str]:
+        return set(re.findall(r"^BuildRequires:\s*(\S+)", spec, re.M))
+
+    ui_brs = {"pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(appstream)",
+              "pkgconfig(flatpak)", "pkgconfig(gnome-desktop-4)"}
+    assert (brs(full) - ui_brs) <= brs(boot)  # meson probes more than the UI libs
+    assert not (brs(boot) & ui_brs)
+
+
+def test_bootstrap_skip_guard_skips_when_a_higher_release_is_served(tmp_path) -> None:
+    sources = ROOT / "scripts/lib/build-chain/sources.sh"
+    spec = tmp_path / "malcontent-bootstrap.spec"
+    spec.write_text("")
+    fakebin = tmp_path / "bin"
+    fakebin.mkdir()
+    podman = fakebin / "podman"
+    podman.write_text("#!/bin/sh\necho malcontent-0.14.0-3.bfin1\n")
+    podman.chmod(0o755)
+
+    def run(served: list[str], pkg: str = "malcontent-bootstrap") -> int:
+        keys = " ".join(f"SERVED_NVRS_SET[{n}]=1;" for n in served)
+        script = (
+            f'set -u; source "{sources}"; declare -A SERVED_NVRS_SET=(); '
+            f'LOCAL_REPO="{tmp_path}/none"; ALMA_CANDIDATE=false; BUILD_IMAGE=x; DIST=.bfin1; {keys} '
+            f'check_package_exists {pkg} "{spec}"'
+        )
+        env = {"PATH": f"{fakebin}:{os.environ['PATH']}"}
+        return subprocess.run(["bash", "-c", script], env=env, capture_output=True).returncode
+
+    assert run(["malcontent-0.14.0-4.bfin1"]) == 0   # higher release served: skip
+    assert run(["malcontent-0.14.0-3.bfin1"]) == 0   # exact NVR: skip
+    assert run(["malcontent-0.14.0-2.bfin1"]) == 1   # lower: build
+    assert run(["malcontent-0.13.0-9.bfin1"]) == 1   # older version: build
+    assert run(["other-0.14.0-9.bfin1"]) == 1        # different package: build
+    assert run([]) == 1
+    # Guard only applies to -bootstrap specs.
+    assert run(["malcontent-0.14.0-4.bfin1"], pkg="malcontent") == 1

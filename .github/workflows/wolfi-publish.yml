@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Install tools
-        run: python3 -m pip install --quiet pyyaml
+        run: python3 -m pip install --quiet --require-hashes -r requirements-publish.txt
       # Not a rebuild: the kernel alone takes about three hours on a hosted runner (run
       # 47040056100), and every recipe together does not fit this job. A green push run of
       # wolfi-recipes.yml built and tested every package (each main run starts from the one

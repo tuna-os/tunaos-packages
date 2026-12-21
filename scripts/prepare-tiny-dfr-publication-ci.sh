@@ -4,25 +4,31 @@
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REPOSITORY:-}" == tuna-os/tunaos-packages ]]
 REPO=tuna-os/tunaos-packages
-RUN=38085707264
-SHA=dd0c94685ca05e6232e8e85bc210713c66768155
+RUN="${PRODUCER_RUN:?PRODUCER_RUN must identify a successful source-inputs run}"
+[[ "$RUN" =~ ^[0-9]+$ ]]
 OUT="$PWD/.factory/tiny-dfr-publication"
 mkdir -p "$OUT"
 gh api "repos/${REPO}/actions/runs/${RUN}" > "$OUT/producer-run.json"
-jq -e --arg sha "$SHA" --arg repo "$REPO" '
-  .id == 38085707264 and .run_attempt == 1 and .head_sha == $sha and
+jq -e --arg run "$RUN" --arg repo "$REPO" '
+  (.id | tostring) == $run and
   .head_repository.full_name == $repo and .conclusion == "success" and
   .event == "workflow_dispatch" and .path == ".github/workflows/tiny-dfr-source-inputs.yml"
 ' "$OUT/producer-run.json"
-gh run download "$RUN" --repo "$REPO" --name "tiny-dfr-inputs-${RUN}-1" --dir "$OUT/assets"
+SHA="$(jq -er .head_sha "$OUT/producer-run.json")"
+RUN_ATTEMPT="$(jq -er .run_attempt "$OUT/producer-run.json")"
+[[ "$SHA" =~ ^[0-9a-f]{40}$ && "$RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+gh run download "$RUN" --repo "$REPO" --name "tiny-dfr-inputs-${RUN}-${RUN_ATTEMPT}" --dir "$OUT/assets"
 gh attestation verify "$OUT/assets/input-contract.json" --repo "$REPO" \
 	--signer-workflow "${REPO}/.github/workflows/tiny-dfr-source-inputs.yml" \
 	--source-digest "$SHA" --format json > "$OUT/attestation-verification.json"
-python3 - "$OUT/assets" <<'PY'
+python3 - "$OUT/assets" "$RUN" "$RUN_ATTEMPT" "$SHA" <<'PY'
 import hashlib, json, pathlib, sys
 p = pathlib.Path(sys.argv[1])
 receipt = json.loads((p / 'input-contract.json').read_text())
 expected = json.loads(pathlib.Path('packaging/tiny-dfr/input-contract.json').read_text())
+expected['producer']['runId'] = int(sys.argv[2])
+expected['producer']['runAttempt'] = int(sys.argv[3])
+expected['producer']['sourceRevision'] = sys.argv[4]
 if receipt != expected:
     raise SystemExit('captured receipt differs from reviewed exact input contract')
 for name, record in receipt['artifacts'].items():
