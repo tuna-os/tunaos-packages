@@ -10623,14 +10623,11 @@ packages:
     packaging:
       deb:
         tideforge: packages/pantheon-files
-      rpm:
-        tideforge: packages/pantheon-files
     upstream:
       version: 7.3.3
       source: https://github.com/elementary/files/archive/refs/tags/7.3.3.tar.gz
       sha256: 4a3f1c531fb595545a8b05691b22d132fb62c3067b835c37905529f1b7ea3471
     targets:
-      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
