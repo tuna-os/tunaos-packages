@@ -59,6 +59,7 @@ jobs:
     name: Python Tests
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -251,6 +252,7 @@ jobs:
   alma-cpu-proof:
     name: Alma CPU proof
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -319,6 +321,7 @@ jobs:
     if: always()
     needs: [pytest, auto-qa, alma-cpu-proof]
     runs-on: ubuntu-slim
+    timeout-minutes: 60
     steps:
       - name: Verify all required jobs succeeded
         env:

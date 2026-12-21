@@ -72,6 +72,7 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     outputs:
       bands: ${{ steps.bands.outputs.bands }}
       epoch: ${{ steps.epoch.outputs.epoch }}
