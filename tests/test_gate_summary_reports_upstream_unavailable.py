@@ -350,6 +350,22 @@ def test_child_batch_upstream_failure_is_aggregated(tmp_path: Path) -> None:
     assert "download.opensuse.org" in upstream_sec
 
 
+def test_child_batch_inspection_error_fails_parent_summary(tmp_path: Path) -> None:
+    m0 = json.dumps({"include": [{"id": "cell-a", "engine": "tideforge"}]})
+    responses = {
+        PREFIX + "runs/100/artifacts?per_page=100&page=1": {"_error": True},
+    }
+    proc, summary, _ = _run_summary(
+        tmp_path, responses, count="2", counts=("1", "0", "0"),
+        shards=("success", "skipped", "skipped"), matrices=(m0, "", ""),
+        batch_count="2", batch_index="0",
+    )
+    assert proc.returncode == 0
+    assert "::warning::Package factory gate summary could not inspect cell logs" in proc.stdout
+    assert "Result: **failed**" in summary
+    assert "could not inspect cell logs" in summary
+
+
 def test_api_failure_warns_without_failing_summary_step(tmp_path: Path) -> None:
     m0 = json.dumps({"include": [{"id": "cell-a", "engine": "tideforge"}]})
     responses = {PREFIX + "runs/100/attempts/1/jobs?per_page=100&page=1": {"_error": True}}

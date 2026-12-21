@@ -8,9 +8,10 @@ so `Package factory gate` names every `upstream-fetch` cell as
 `upstream unavailable (infra)` with its upstream host, and keeps them separate
 from build failures.
 
-This script never alters the gate verdict: it writes to `$GITHUB_STEP_SUMMARY`
-(and emits `::error` annotations for unsuperseded upstream-unavailable cells)
-and exits 0 so the preceding gate checks stay authoritative.
+This script writes to `$GITHUB_STEP_SUMMARY` and emits `::error` annotations
+for unsuperseded upstream-unavailable cells. If it cannot inspect dispatched
+child batches, the summary fails closed because their results are unverified.
+It exits 0 so the preceding gate checks stay authoritative.
 """
 from __future__ import annotations
 
@@ -621,6 +622,7 @@ def run_summary(env: dict[str, str] | None = None) -> str:
             superseded.extend(c_sup)
     except (ValueError, subprocess.SubprocessError, OSError, json.JSONDecodeError) as exc:
         inspection_error = str(exc)
+        gate_ok = False
         print(f"::warning::Package factory gate summary could not inspect cell logs: {exc}")
 
     for item in upstream:
