@@ -30,6 +30,17 @@ extra_variants:
   wolffish:
     manager: apk
 
+# Editions not published to GHCR are excluded until their artifacts exist.
+# The 2026-12-20 audit found the Wolffish base and Stingray COSMIC edition absent.
+excluded_cells:
+  wolffish:cosmic: "Wolffish images are not published to GHCR; the 2026-12-20 audit returned HTTP 404 for tuna-os/wolffish:base."
+  wolffish:gnome: "Wolffish images are not published to GHCR; the 2026-12-20 audit returned HTTP 404 for tuna-os/wolffish:base."
+  wolffish:kde: "Wolffish images are not published to GHCR; the 2026-12-20 audit returned HTTP 404 for tuna-os/wolffish:base."
+  wolffish:niri: "Wolffish images are not published to GHCR; the 2026-12-20 audit returned HTTP 404 for tuna-os/wolffish:base."
+  wolffish:tuna: "Wolffish images are not published to GHCR; the 2026-12-20 audit returned HTTP 404 for tuna-os/wolffish:base."
+  wolffish:xfce: "Wolffish images are not published to GHCR; the 2026-12-20 audit returned HTTP 404 for tuna-os/wolffish:base."
+  stingray:cosmic: "Stingray has no published COSMIC edition; the 2026-12-20 audit returned HTTP 404 for its GHCR edition artifact."
+
 desktops:
   gnome:
     session_globs:

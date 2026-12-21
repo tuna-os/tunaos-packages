@@ -108,7 +108,24 @@ def validate_contract_structure(contract: dict, factory: dict) -> list[str]:
         errors.append("desktops must be a non-empty mapping")
         return errors
 
-    managers = set(variant_managers(factory, contract).values())
+    variant_map = variant_managers(factory, contract)
+    exclusions = contract.get("excluded_cells", {})
+    if not isinstance(exclusions, dict):
+        errors.append("excluded_cells must be a mapping of variant:desktop to reason")
+    else:
+        for cell, reason in sorted(exclusions.items()):
+            if not isinstance(cell, str) or ":" not in cell:
+                errors.append(f"excluded_cells entry {cell!r}: expected variant:desktop")
+                continue
+            variant, desktop = cell.split(":", 1)
+            if variant not in variant_map:
+                errors.append(f"excluded_cells entry {cell!r}: unknown variant")
+            if desktop not in desktops:
+                errors.append(f"excluded_cells entry {cell!r}: unknown desktop")
+            if not isinstance(reason, str) or not reason.strip():
+                errors.append(f"excluded_cells entry {cell!r}: reason must be non-empty")
+
+    managers = set(variant_map.values())
     for desktop, spec in sorted(desktops.items()):
         if not isinstance(spec, dict):
             errors.append(f"desktop {desktop}: entry must be a mapping")
@@ -433,11 +450,14 @@ def live_edition_roster(
 ) -> list[tuple[str, str]]:
     """Derive published (variant, desktop) pairs from matrix-provenance.json."""
     desktops = set(contract.get("desktops") or {})
+    excluded_cells = contract.get("excluded_cells") or {}
     roster: list[tuple[str, str]] = []
     for cell in sorted((provenance.get("cells") or {}).keys()):
         if ":" not in cell:
             continue
         variant, flavor = cell.split(":", 1)
+        if cell in excluded_cells:
+            continue
         if flavor not in desktops or variant not in managers:
             continue
         if only_variant and variant != only_variant:
