@@ -15,7 +15,7 @@ on:
     # 05:30 UTC — after the nightly desktop-gate publishes settle.
     - cron: "30 5 * * *"
   workflow_dispatch:
-  # pull_request: runs on the tuna-os cluster instead (.tekton/lint.yaml).
+  # pull_request: covered by lint.yml's "Python Tests" job.
 
 permissions:
   contents: write
