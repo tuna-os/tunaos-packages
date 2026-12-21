@@ -65,6 +65,18 @@ def test_cpptrace_trixie_verifies_under_libcpptrace_dev() -> None:
     assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == "libcpptrace-dev"
 
 
+def test_niri_trixie_queue_contains_only_supported_roots() -> None:
+    """The trixie Niri queue includes only recipes that target trixie."""
+    manifest = tideforge.load_yaml(ROOT / "manifests" / "target-queues" / "niri.yaml")
+    queue = manifest["queues"]["trixie"]
+
+    assert queue["suite"] == "trixie"
+    excluded = {"dgop", "danksearch", "dms", "dms-cli", "dms-greeter", "quickshell"}
+    assert not excluded.intersection(queue["roots"])
+    for name in queue["roots"]:
+        assert "trixie" in _load_recipe(name)["targets"], name
+
+
 def test_trixie_excludes_go_recipes_without_go_125_toolchain() -> None:
     """dgop and danksearch (go 1.25.0) must not target trixie while go maps to Debian 13's 1.24."""
     go_catalog = tideforge.load_dependency_catalog()["go"]

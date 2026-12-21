@@ -76,12 +76,12 @@ Counted across all five queue manifests:
 
 | Gate | Times declared | Implemented? |
 | --- | ---: | --- |
-| container-build | 12 | **yes** |
+| container-build | 13 | **yes** |
 | rpm-md-stage-install | 7 | partial — 8 `Clean-install` jobs total |
-| apt-stage-install | 7 | partial — same |
+| apt-stage-install | 8 | partial — same |
 | greetd-login | 7 | **no** |
 | mock-build | 5 | **yes** |
-| niri-session-smoke | 5 | **no** |
+| niri-session-smoke | 6 | **no** |
 | xfce-wayland-session-smoke | 4 | **no** |
 | cosmic-session-smoke | 3 | **no** |
 | gnome-session-smoke | 3 | **no** |
