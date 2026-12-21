@@ -309,3 +309,93 @@ def test_apt_pin_host_drops_the_shim_port():
     out = subprocess.run(["sed", "-E", expr], input="https://repo.tunaos.org/tideforge/ubuntu/",
                          capture_output=True, text=True, check=True, timeout=30).stdout.strip()
     assert out == "repo.tunaos.org"
+
+
+def test_build_dep_failure_diagnostics_run_only_after_a_failure(tmp_path):
+    import os
+    import subprocess
+
+    text = RUNNER.read_text(encoding="utf-8")
+    start = text.index("        apt_preferences_dir=${APT_PREFERENCES_DIR:-/etc/apt/preferences.d}")
+    end = text.index('        if [ "$NATIVE_DEB_SOURCE"', start)
+    failure_handler = text[start:end]
+
+    workdir = tmp_path / "work"
+    (workdir / "debian").mkdir(parents=True)
+    (workdir / "debian" / "control").write_text(
+        "Source: vala\n"
+        "Build-Depends: valac (>= 0.56.19), valac-0.56-vapi\n"
+        "\nPackage: vala\n",
+        encoding="utf-8",
+    )
+    preferences = tmp_path / "preferences"
+    preferences.mkdir()
+    (preferences / "tunaos-version-gap-vala.pref").write_text(
+        'Package: src:vala\nPin: origin "example.test"\nPin-Priority: 600\n',
+        encoding="utf-8",
+    )
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    calls = tmp_path / "calls"
+    apt_get = bindir / "apt-get"
+    apt_get.write_text(
+        "#!/bin/sh\n"
+        'printf "apt-get %s\\n" "$*" >> "$CALLS"\n'
+        'exit "$APT_GET_STATUS"\n',
+        encoding="utf-8",
+    )
+    apt_get.chmod(0o755)
+    apt_cache = bindir / "apt-cache"
+    apt_cache.write_text(
+        "#!/bin/sh\n"
+        'printf "apt-cache %s\\n" "$*" >> "$CALLS"\n'
+        'case "$1" in\n'
+        '  policy) printf "Policy for %s\\n" "$2" ;;\n'
+        "  dumpavail) cat <<'PACKAGES'\n"
+        "Package: valac\nSource: vala (0.56.19-1)\n\n"
+        "Package: valac-0.56-vapi\nSource: vala\n\n"
+        "Package: unrelated\nSource: other-source\n"
+        "PACKAGES\n"
+        "    ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    apt_cache.chmod(0o755)
+    env = os.environ.copy()
+    env.update(
+        {
+            "PATH": f"{bindir}:{env['PATH']}",
+            "CALLS": str(calls),
+            "APT_PREFERENCES_DIR": str(preferences),
+        }
+    )
+
+    def run(status: int):
+        calls.write_text("", encoding="utf-8")
+        run_env = {**env, "APT_GET_STATUS": str(status)}
+        return subprocess.run(
+            ["bash", "-c", "set -euo pipefail\n" + failure_handler],
+            cwd=workdir,
+            env=run_env,
+            capture_output=True,
+            text=True,
+        )
+
+    success = run(0)
+    assert success.returncode == 0
+    assert "tunaos-version-gap-vala.pref" not in success.stderr
+    assert calls.read_text(encoding="utf-8").splitlines() == [
+        "apt-get build-dep -y --no-install-recommends " + str(workdir)
+    ]
+
+    failure = run(37)
+    assert failure.returncode == 37
+    assert 'Pin: origin "example.test"' in failure.stderr
+    assert "Policy for valac" in failure.stderr
+    assert "Policy for valac-0.56-vapi" in failure.stderr
+    assert "Policy for unrelated" not in failure.stderr
+    failure_calls = calls.read_text(encoding="utf-8").splitlines()
+    assert failure_calls[0] == "apt-get build-dep -y --no-install-recommends " + str(workdir)
+    assert "apt-cache dumpavail" in failure_calls
+    assert "apt-cache policy valac" in failure_calls
+    assert "apt-cache policy valac-0.56-vapi" in failure_calls

@@ -5,9 +5,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = (
-    ("io.elementary.wingpanel", "8.0.4+git20261219.cc641bc"),
     ("io.elementary.settings-daemon", "9.1.0"),
 )
+
+# Wingpanel cc641bc stays pinned: its resolute apt-get build-dep failed with
+# "none of the choices are installable" on amd64 and arm64 (run 50898429309),
+# tracked in #1196.
 
 
 def test_unpinned_pantheon_recipes_require_the_vala_backport():

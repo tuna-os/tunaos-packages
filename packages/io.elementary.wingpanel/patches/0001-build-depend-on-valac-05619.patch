@@ -1,9 +1,0 @@
-Description: Require the Vala 0.56.19 compiler and GTK bindings
-Forwarded: no
----
---- a/debian/control
-+++ b/debian/control
-@@ -18 +18,2 @@
--    valac (>= 0.26)
-+    valac (>= 0.56.19),
-+    valac-0.56-vapi (>= 0.56.19)

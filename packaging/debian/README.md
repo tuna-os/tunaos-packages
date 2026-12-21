@@ -154,15 +154,15 @@ Do not keep a runtime shim or force an unrelated backport.
 `packages/vala/package.yaml` rebuilds Debian Vala 0.56.19-1 as
 `0.56.19-1+tuna1`, preserving its source packaging. The `valac` and GTK 4
 binding smoke checks prove that `InterfaceContrast`,
-`gtk_interface_color_scheme` and `class Svg` are available. Pantheon issue
-#1196 uses that backport to unpin wingpanel and settings-daemon first; their
-Debian controls require both `valac` and `valac-0.56-vapi` at 0.56.19 or newer
-so apt selects the backport from the published index. Publish those packages
-before moving indicators, applications-menu and quick-settings. The DEB
-buildroot keeps published packages at priority 100 by default; when an archive
-candidate misses a versioned `Build-Depends` and the published index has a
-matching version, `scripts/apt-version-gap-pins.sh` temporarily raises only
-that source package from the published host to priority 600 for the build.
+`gtk_interface_color_scheme` and `class Svg` are available. Settings-daemon
+9.1.0 is unpinned on the backport. Wingpanel's unpin is still open: its
+build-dep resolution failed under the version-gap pin on both amd64 and arm64,
+and the indicators wait on it.
+
+The DEB buildroot keeps published packages at priority 100 by default; when an
+archive candidate misses a versioned `Build-Depends` and the published index
+has a matching version, `scripts/apt-version-gap-pins.sh` temporarily raises
+only that source package from the published host to priority 600 for the build.
 
 ## Upstream packaging at a release tag
 
