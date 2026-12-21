@@ -52,18 +52,20 @@ only and is being retired (#439).
   behind it are #560 and #561; the H.264/H.265 sourcing decision is #562.
   Whether this factory commits to ELN this quarter or defers it is undecided —
   see the Q4 table below.
-- **Hummingbird desktops still do not complete a full run.** #406 ("zero
-  packages since 08-09") closed 09-02 as *not planned*: its root cause was
-  already fixed in `f7185db` (#407) before the issue's evidence was gathered,
-  and the workflow it quoted has since been replaced by the selector-driven
-  cells (`package-factory-cell.yml` / `build-chain-fanout.yml`). What remains
-  open is the ceiling itself — every full run is cancelled at the 360-minute
-  job limit (#412) and convergence needs automation (#401). A weekly
-  `engine=build-chain` cron gives the desktops a scheduled run at all (#476);
-  the timeout is unresolved. The resumable path is `build-chain-fanout.yml`
-  driven daily by `converge.yml` (#568, #578); the fix stays open until a
-  converge run shows every job under 6 h and the index converging. #629
-  proposes consuming utah-packages for GNOME
+- **Hummingbird desktops still do not have a measured converged full run.**
+  #406 ("zero packages since 08-09") closed 09-02 as *not planned*: its root
+  cause was already fixed in `f7185db` (#407) before the issue's evidence was
+  gathered, and the workflow it quoted has since been replaced by the
+  selector-driven cells (`package-factory-cell.yml` / `build-chain-fanout.yml`).
+  PR #1299 merged docs-only; its per-segment split was reverted. The bounded
+  resumable path is `build-chain-fanout.yml`, driven by `converge.yml` (#568,
+  #578, #821), but `converge.yml` is `disabled_manually`, so measurement waits
+  for an owner to re-enable it. Fan-out run 50644920183 (2026-12-21) had many
+  red shards and green collectors, the designed cold-index fail-fast; this is
+  not proof of convergence. Judge progress by served-index movement via
+  `plan-converge.py`, not shard greenness. #821 stays open until a converge
+  run of up to three waves finishes every job without timeout or cancellation
+  and the index converges. #629 proposes consuming utah-packages for GNOME
   and building the other desktops in the Fedora root.
 - **Desktop parity gate restored in report-only mode.** #133 closed on 08-11
   with the confirmed `marlin:kde` defect (338 packages against 480 in base,
@@ -93,7 +95,7 @@ transition; #488 carries the reasoning behind each row.
 | Priority | Item | Tracking | Status |
 |----------|------|----------|--------|
 | P0 | Desktop parity: successor tracker for the confirmed `marlin:kde` defect, and falsifiable parity gate across published editions | #822, tunaos#1294 | 🟡 In progress — `manifests/desktop-parity.yaml` + `scripts/check-desktop-parity.py` + `desktop-parity.yml` running report-only before graduating to blocking |
-| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Broken — #406 closed *not planned*, root cause already fixed in #407; the ceiling is the live defect. The resumable path is `build-chain-fanout.yml` driven by `converge.yml` (#568, #578, #821); stays open until a converge run shows every job under 6 h and the index converging |
+| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Unverified — PR #1299 merged docs-only with its per-segment split reverted; `converge.yml` is `disabled_manually`, so measurement waits on an owner re-enable. Run 50644920183 had red shards with green collectors (designed cold-index fail-fast), not convergence; stays open until a converge run of up to three waves finishes every job without timeout/cancellation and the index converges |
 | P0 | Finish the #430 transition in #488's order — step 3 and step 6's operational evidence remain | #488, #418, #426, #486 | 🟡 In progress — steps 1 (#483), 2 (#484), 4 (#487), and 5 (#485) are implemented |
 | P1 | aarch64 parity: resolve the two packaging decisions behind the red gnome cells | #480 | 🟡 In progress |
 | P1 | Retire COPR, including the personal unpinned COPR that Mock CI still depends on | #439, #391 | 🔴 Open |
