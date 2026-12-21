@@ -26,25 +26,33 @@ jobs:
           - leg: gnome
             prefix: gnome50/10-stream-aarch64
             packages: gnome-shell
+            extra: ''
             minimum: gnome-shell=50
+          # xfwm4 is a known gap: no index carries it yet, so this leg stays red
+          # until one does (docs/PACKAGE_FACTORY.md).
           - leg: xfce
             prefix: xfce/10-stream-aarch64
             packages: xfce4-session xfwm4 thunar xfce4-terminal gtkgreet
+            # gtkgreet requires greetd, which only the Tideforge index serves.
+            extra: rpm/el10/aarch64
             minimum: ''
           # COSMIC and Tuna are Tideforge packages. rpm/el10/aarch64 is the
           # aarch64 index that publisher writes (docs/PACKAGE_FACTORY.md).
           - leg: cosmic
             prefix: rpm/el10/aarch64
             packages: cosmic-session
+            extra: ''
             minimum: ''
           - leg: tuna
             prefix: rpm/el10/aarch64
             packages: tuna-desktop
+            extra: ''
             minimum: ''
     env:
       LEG: ${{ matrix.leg }}
       PREFIX: ${{ matrix.prefix }}
       PACKAGES: ${{ matrix.packages }}
+      EXTRA_PREFIXES: ${{ matrix.extra }}
       MINIMUM: ${{ matrix.minimum }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -54,19 +62,22 @@ jobs:
       # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
       - name: Serve the tunaOS repositories from GHCR
         run: bash scripts/ghcr-repo-shim.sh ensure
-      - name: Fetch the index and its signature
+      - name: Fetch each index and its signature
         run: |
           set -euo pipefail
-          for file in repomd.xml repomd.xml.asc; do
-            curl -fsS -o /dev/null -w "%{http_code} %{url_effective}\n" \
-              "http://127.0.0.1:8735/${PREFIX}/repodata/${file}"
+          read -ra prefixes <<<"${PREFIX} ${EXTRA_PREFIXES}"
+          for prefix in "${prefixes[@]}"; do
+            for file in repomd.xml repomd.xml.asc; do
+              curl -fsS -o /dev/null -w "%{http_code} %{url_effective}\n" \
+                "http://127.0.0.1:8735/${prefix}/repodata/${file}"
+            done
           done
       - name: Install the packages from the served index
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/closure"
           docker run --rm --network host \
-            --env PREFIX --env PACKAGES --env MINIMUM \
+            --env PREFIX --env PACKAGES --env EXTRA_PREFIXES --env MINIMUM \
             --env REPORT=/closure/report.md \
             --volume "${PWD}/scripts/check-el10-closure.sh:/check-el10-closure.sh:ro" \
             --volume "${RUNNER_TEMP}/closure:/closure" \
@@ -80,7 +91,8 @@ jobs:
             echo "### ${LEG}: ${RESULT}"
             echo
             echo "Index: \`${PREFIX}\`. Packages: \`${PACKAGES}\`."
+            echo "Dependency indices: ${EXTRA_PREFIXES:-none}."
             echo
             cat "${RUNNER_TEMP}/closure/report.md" 2>/dev/null ||
-              echo "The packages did not install; see the log."
+              echo "No package was measured; see the log."
           } >> "$GITHUB_STEP_SUMMARY"
