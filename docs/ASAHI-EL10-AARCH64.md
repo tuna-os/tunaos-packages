@@ -7,9 +7,20 @@ This family builds the runtime pieces for Apple Silicon that CentOS Hyperscale
 
 | Piece | Source | State |
 | --- | --- | --- |
-| `tiny-dfr` and `tiny-dfr.service` | `src/asahi/tiny-dfr/` | Spec sets `pkgconfig(librsvg-2.0) >= 2.50` for EL10 (`2.57.1`). It still needs the vendor archive release `tiny-dfr-vendor-<commit>`. Add it to the build order after that release exists. |
+| `tiny-dfr` and `tiny-dfr.service` | `src/asahi/tiny-dfr/` | Spec sets `pkgconfig(librsvg-2.0) >= 2.50` for EL10 (`2.57.1`). The vendor archive can be published as a prerelease after authenticated input capture; it is not yet in the build order. |
 | `update-m1n1` kernel-install hook | `src/asahi/update-m1n1-hook/` | Spec installs `/usr/lib/kernel/install.d/15-update-m1n1.install` to match Fedora `asahi-scripts` and `verify-asahi-image.sh`. |
 | `kernel-16k` with `apple-isp.ko` | none | Not built. See below. |
+
+## Publishing the tiny-dfr vendor archive
+
+1. Dispatch `.github/workflows/tiny-dfr-source-inputs.yml` and wait for its
+   successful run.
+2. Run `.github/workflows/tiny-dfr-source-publication.yml` with
+   `producer_run=<id>` (the successful input-capture run ID) and
+   `publish=true`.
+
+After the prerelease exists, re-add `src/asahi/tiny-dfr` under the
+`asahi-runtime` tier in `build-order-asahi-aarch64.yml`.
 
 ## Measurement: `apple-isp.ko`
 
