@@ -87,3 +87,19 @@ def test_review_workflow_publishes_only_after_explicit_authorization():
     assert ".conclusion == \"success\"" in source
     assert ".head_repository.full_name == $repo" in source
     assert "packages/tiny-dfr" not in source
+
+
+def test_review_workflow_actions_match_the_lockfile():
+    workflow_path = ".github/workflows/tiny-dfr-source-publication.yml"
+    workflow = yaml.safe_load((ROOT / workflow_path).read_text())
+    locked_actions = yaml.safe_load((ROOT / ".github/workflows/actions.lock").read_text())[
+        "workflows"
+    ][workflow_path]
+    workflow_actions = {
+        step["uses"]
+        for job in workflow["jobs"].values()
+        for step in job["steps"]
+        if "uses" in step
+    }
+
+    assert workflow_actions == set(locked_actions)
