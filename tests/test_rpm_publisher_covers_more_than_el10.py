@@ -220,7 +220,8 @@ def test_the_verify_job_speaks_each_targets_package_manager():
     written in el10's package manager and never branched. The zypper
     branch must exist, must key on the plan's target, and must carry the
     same inverted-priority gap-filler semantics as the cell runner."""
-    verify = str(workflow()["jobs"]["verify"]["steps"][0]["run"])
+    verify = str(next(step["run"] for step in workflow()["jobs"]["verify"]["steps"]
+                      if step.get("name") == "Install the published wave from the served repo"))
     assert "--env TARGET" in verify, "the container must see the plan's target"
     assert 'TARGET" == opensuse-tumbleweed' in verify.replace("$", "")
     zypper, _, dnf = verify.partition("else")

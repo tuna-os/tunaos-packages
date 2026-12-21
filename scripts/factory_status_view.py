@@ -16,6 +16,7 @@ from site_shell import (  # noqa: F401
     pill,
     stamp,
     style,
+    targets_map,
     thousands,
 )
 
@@ -45,7 +46,7 @@ def bar(built: int, needed: int) -> str:
 def coverage_rows(status: dict, contract: dict | None = None) -> list[dict]:
     """One row per measured target x architecture, in a stable order."""
     formats = {t: (c or {}).get("format", "rpm")
-               for t, c in ((contract or {}).get("targets") or {}).items()}
+               for t, c in targets_map(contract).items()}
     rows = []
     trend_rows = (status.get("trend") or {}).get("rows") or {}
     for target in sorted(status.get("targets") or {}):
@@ -67,7 +68,7 @@ def coverage_rows(status: dict, contract: dict | None = None) -> list[dict]:
 
 def render_hero(status: dict, contract: dict, rows: list[dict],
                 now: dt.datetime) -> str:
-    declared = len(contract.get("targets") or {})
+    declared = len(targets_map(contract))
     measured = len({r["target"] for r in rows})
     built = sum(r["built"] for r in rows)
     needed = sum(r["needed"] for r in rows)
@@ -221,7 +222,7 @@ def render_desktop(status: dict) -> str:
 
 def render_config(contract: dict, cells: dict) -> str:
     rows = []
-    for name, target in sorted((contract.get("targets") or {}).items()):
+    for name, target in sorted(targets_map(contract).items()):
         status_name = target.get("status", "unknown")
         state = {"supported": "good"}.get(
             status_name.split()[0] if status_name else "", "muted")

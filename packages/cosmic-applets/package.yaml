@@ -43,6 +43,7 @@ dependencies:
   build:
     capabilities:
       - rust
+      - pkg-config
       - dbus-dev
       - wayland-dev
       - libinput-dev
@@ -85,6 +86,7 @@ dependencies:
         - libpulse-dev
         - libegl1-mesa-dev
         - clang
+        - libxkbcommon-dev
       debian:
         - cargo
         - lld
@@ -93,6 +95,16 @@ dependencies:
         - libpulse-dev
         - libegl1-mesa-dev
         - clang
+        - libxkbcommon-dev
+      trixie:
+        - pkg-config
+        - lld
+        - just
+        - libudev-dev
+        - libpulse-dev
+        - libegl1-mesa-dev
+        - clang
+        - libxkbcommon-dev
   runtime:
     targets:
       el10:
@@ -106,6 +118,7 @@ dependencies:
         - cosmic-panel >= 1.9.0
       ubuntu: []
       debian: []
+      trixie: []
 files:
   common:
     - usr/bin/cosmic-applets
@@ -146,3 +159,4 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - trixie

@@ -2,6 +2,29 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird malcontent bootstrap pass in bootstrap-06 (2026-12-20)
+
+`src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec` is a copy of
+`src/deps/malcontent/malcontent.spec` (Name `malcontent`, 0.14.0) built with
+`-Dui=disabled` and Release 3, strictly below the full spec's Release 4. It
+drops the UI BuildRequires, `control`, `ui-devel` and `ui-libs` and builds only
+malcontent, -libs (`libmalcontent-0.so.0`), -devel, -pam, -tools and -doc. It is
+declared as `bootstrap-06` so a tiers-limited aarch64 leg
+(`tiers=bootstrap-05,bootstrap-06`) can supply `hummingbird:base` and flatpak
+without the rest of layer-08 (#1252). The full `-Dui=enabled`
+`src/deps/malcontent` stays in `layer-08`, built after gtk4, libadwaita and
+flatpak, and is unchanged. `check_package_exists` skips any `*-bootstrap`
+package when the index already serves the same binary package at an EVR >= its
+own, so the lower-release bootstrap never overwrites the full build.
+
+## Hummingbird malcontent bootstrap BuildRequires fix (2026-12-20)
+
+The bootstrap spec's `meson setup` failed on aarch64 because it omitted
+`itstool`, `desktop-file-utils` and `libappstream-glib`, which meson probes
+even with `-Dui=disabled`. Its BuildRequires are now the full spec's minus only
+gtk4, libadwaita-1, appstream, flatpak and gnome-desktop-4 (#1252). Release
+stays 3; `src/deps/malcontent` is untouched.
+
 ## Hummingbird Tuna runtime providers (2026-10-31)
 
 No TuneD dependency is removed. Its bootc kernel-argument fallback uses

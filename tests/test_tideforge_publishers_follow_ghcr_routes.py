@@ -58,7 +58,8 @@ def _step(steps: list[dict], name: str) -> dict:
 def test_every_publisher_shares_the_publish_lock(workflow):
     """One writer at a time: a GHCR push replaces the whole artifact, so
     the destination matches the source (#124)."""
-    concurrency = _spec(workflow)["concurrency"]
+    spec = _spec(workflow)
+    concurrency = spec.get("concurrency") or spec["jobs"]["publish"]["concurrency"]
     assert concurrency["group"] == "publish-rpms"
     assert concurrency["cancel-in-progress"] is False
 

@@ -36,11 +36,10 @@ spec:
   timeouts:
     pipeline: 40m
   workspaces:
+    # One task, one pod: an emptyDir holds the checkout without provisioning
+    # a PersistentVolumeClaim for every run.
     - name: source
-      volumeClaimTemplate:
-        spec:
-          accessModes: [ReadWriteOnce]
-          resources: {requests: {storage: 2Gi}}
+      emptyDir: {}
     - name: cache
       persistentVolumeClaim: {claimName: tunaos-packages-cache}
   pipelineSpec:
@@ -75,8 +74,10 @@ spec:
           steps:
             - name: clone
               image: mirror.gcr.io/library/python:3.15
+              # A pod reserves the SUM of its steps' requests although the
+              # steps run one at a time: the clone asks for little.
               computeResources:
-                requests: {cpu: 250m, memory: 256Mi}
+                requests: {cpu: 50m, memory: 128Mi}
                 limits: {cpu: "1", memory: 1Gi}
               workingDir: $(workspaces.source.path)
               env:
@@ -117,15 +118,17 @@ spec:
                 echo "tunaOS consumer pin $consumer"
             - name: checks
               image: mirror.gcr.io/library/python:3.15
+              # Measured: ~2.2 CPU mean (pytest -n 4 pins 4 cores while it
+              # runs), under 600Mi. Request 1 so it schedules; the limit lets
+              # the four workers and the harness run unthrottled.
               computeResources:
-                requests: {cpu: "2", memory: 2Gi}
-                limits: {cpu: "4", memory: 6Gi}
+                requests: {cpu: "1", memory: 1Gi}
+                limits: {cpu: "6", memory: 6Gi}
               env:
                 - {name: PYTHONPATH, value: "scripts:."}
                 - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
                 - {name: TUNAOS_CONSUMER_ROOT, value: $(workspaces.source.path)/repo/.test-deps/tunaos}
                 - {name: ACTIONLINT_VERSION, value: "1.7.12"}
-                - {name: YAMLLINT_VERSION, value: "1.37.1"}
                 # bats-core v1.12.0, the commit lint.yml pins.
                 - {name: BATS_COMMIT, value: 713504bc0224a19b3d7c7958c18dc07f64f54b44}
               script: |
@@ -149,13 +152,13 @@ spec:
                 # (ludeeus/action-shellcheck brings its own on GitHub) and cargo
                 # (preinstalled on ubuntu-latest; test_prepare_tuna_desktop_release
                 # runs `cargo metadata --offline`).
-                mkdir -p "$CACHE/apt"
-                apt-get -o Dir::Cache::Archives="$CACHE/apt" -o DPkg::Lock::Timeout=300 -qq update
-                DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Cache::Archives="$CACHE/apt" \
+                apt_archives=$(mktemp -d)  # local: apt cannot lock on the cache volume
+                apt-get -o Dir::Cache::Archives="$apt_archives" -o DPkg::Lock::Timeout=300 -qq update
+                DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Cache::Archives="$apt_archives" \
                   -o DPkg::Lock::Timeout=300 -qq install -y --no-install-recommends \
                   rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c \
                   debhelper fakeroot dpkg-dev make shellcheck jq cargo >/dev/null
-                python3 -m pip install -q -r requirements-ci.txt "yamllint==$YAMLLINT_VERSION"
+                python3 -m pip install -q -r requirements-ci.txt
                 # Tool binaries, fetched once into the cache volume.
                 mkdir -p "$CACHE/bin"
                 actionlint="$CACHE/bin/actionlint-$ACTIONLINT_VERSION"

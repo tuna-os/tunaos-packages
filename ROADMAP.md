@@ -52,23 +52,28 @@ only and is being retired (#439).
   commitment. The enabling build target is #559; the Niri and XFCE gaps behind
   it are #560 and #561; the H.264/H.265 disposition stays in #562. See the Q4
   table below.
-- **Hummingbird desktops still do not complete a full run.** #406 ("zero
-  packages since 08-09") closed 09-02 as *not planned*: its root cause was
-  already fixed in `f7185db` (#407) before the issue's evidence was gathered,
-  and the workflow it quoted has since been replaced by the selector-driven
-  cells (`package-factory-cell.yml` / `build-chain-fanout.yml`). What remains
-  open is the ceiling itself — every full run is cancelled at the 360-minute
-  job limit (#412) and convergence needs automation (#401). A weekly
-  `engine=build-chain` cron gives the desktops a scheduled run at all (#476);
-  the timeout is unresolved. The resumable path is `build-chain-fanout.yml`
-  driven daily by `converge.yml` (#568, #578); the fix stays open until a
-  converge run shows every job under 6 h and the index converging. #629
-  proposes consuming utah-packages for GNOME
+- **Hummingbird desktops still do not have a measured converged full run.**
+  #406 ("zero packages since 08-09") closed 09-02 as *not planned*: its root
+  cause was already fixed in `f7185db` (#407) before the issue's evidence was
+  gathered, and the workflow it quoted has since been replaced by the
+  selector-driven cells (`package-factory-cell.yml` / `build-chain-fanout.yml`).
+  PR #1299 merged docs-only; its per-segment split was reverted. The bounded
+  resumable path is `build-chain-fanout.yml`, driven by `converge.yml` (#568,
+  #578, #821), but `converge.yml` is `disabled_manually`, so measurement waits
+  for an owner to re-enable it. Fan-out run 50644920183 (2026-12-21) had many
+  red shards and green collectors, the designed cold-index fail-fast; this is
+  not proof of convergence. Judge progress by served-index movement via
+  `plan-converge.py`, not shard greenness. #821 stays open until a converge
+  run of up to three waves finishes every job without timeout or cancellation
+  and the index converges. #629 proposes consuming utah-packages for GNOME
   and building the other desktops in the Fedora root.
-- **Desktop parity has no valid tracker.** #133 was closed COMPLETED on 08-11
-  with its own unexamined list open; the confirmed defect (`marlin:kde` ships
-  338 packages against its base's 480, zero KDE packages, no session file) has
-  no successor. Tracked in #507; upstream twin tunaos#1294 is still open.
+- **Desktop parity gate restored in report-only mode.** #133 closed on 08-11
+  with the confirmed `marlin:kde` defect (338 packages against 480 in base,
+  zero KDE packages, no session file) and #507 closed in triage. #822 now
+  tracks the restored parity gate (`manifests/desktop-parity.yaml`,
+  `scripts/check-desktop-parity.py`, `.github/workflows/desktop-parity.yml`)
+  in `report-only` mode before graduating to `blocking`. Upstream twin:
+  tunaos#1294 (closed as duplicate of tunaos#2550).
 
 ### The #430 operational transition
 
@@ -89,8 +94,8 @@ transition; #488 carries the reasoning behind each row.
 
 | Priority | Item | Tracking | Status |
 |----------|------|----------|--------|
-| P0 | Desktop parity: successor tracker for the confirmed `marlin:kde` defect, and per-edition installed package sets so parity is diffable | #507, tunaos#1294 | 🔴 Open — #133 closed COMPLETED with the ask unmet |
-| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Broken — #406 closed *not planned*, root cause already fixed in #407; the ceiling is the live defect. The resumable path is `build-chain-fanout.yml` driven by `converge.yml` (#568, #578, #821); stays open until a converge run shows every job under 6 h and the index converging |
+| P0 | Desktop parity: successor tracker for the confirmed `marlin:kde` defect, and falsifiable parity gate across published editions | #822, tunaos#1294 | 🟡 In progress — `manifests/desktop-parity.yaml` + `scripts/check-desktop-parity.py` + `desktop-parity.yml` running report-only before graduating to blocking |
+| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Unverified — PR #1299 merged docs-only with its per-segment split reverted; `converge.yml` is `disabled_manually`, so measurement waits on an owner re-enable. Run 50644920183 had red shards with green collectors (designed cold-index fail-fast), not convergence; stays open until a converge run of up to three waves finishes every job without timeout/cancellation and the index converges |
 | P0 | Finish the #430 transition in #488's order — step 3 and step 6's operational evidence remain | #488, #418, #426, #486 | 🟡 In progress — steps 1 (#483), 2 (#484), 4 (#487), and 5 (#485) are implemented |
 | P1 | aarch64 parity: resolve the two packaging decisions behind the red gnome cells | #480 | 🟡 In progress |
 | P1 | Retire COPR, including the personal unpinned COPR that Mock CI still depends on | #439, #391 | 🔴 Open |
@@ -118,14 +123,14 @@ query anyone can run. #646 proposes a `2026-Q3 exit` milestone carrying #479,
 | Every build-chain family builds on both arches | packaging | #480, #476 | 🟡 Landed with gnome aarch64 cells deliberately red pending two packaging decisions |
 | Planner-driven publisher for every format | packaging | #476, #479, #481 | 🟡 All three formats have one and promote gated bytes; #479 and #481 are both still open, and the structural boundary is #484 |
 | Retire COPR in favour of GitHub/R2 | packaging | #439, #391, COPR-AUDIT.md | 🔴 Open — Mock CI still consumes a personal unpinned COPR |
-| Desktop-completeness parity floor for every published edition | packaging | #507, tunaos#1294, [docs/desktop-parity-audit.md](./docs/desktop-parity-audit.md) | 🔴 Open — measurement retired without a replacement |
+| Desktop-completeness parity floor for every published edition | packaging | #822, tunaos#1294, [docs/desktop-parity-audit.md](./docs/desktop-parity-audit.md) | 🟡 Report-only — `check-desktop-parity.py` + `desktop-parity.yml` measure count, session, and core packages before graduating to blocking |
 
 ### Next Quarter (2026 Q4) — "Mature"
 
 | Goal | Tracking | Note |
 |------|----------|------|
 | Finish #430's transition steps 1, 2, 4, 5, 6 | #488 and children | The order is in #488; step 1 is cheap and stops the old topology re-anchoring |
-| Parity as a *release gate*, not a manual check | #507, tunaos#1270 | Per-edition package sets make the variant admission gate mechanisable |
+| Parity as a *release gate*, not a manual check | #822, tunaos#1270 | `manifests/desktop-parity.yaml` + `desktop-parity.yml` run report-only first, then graduate to blocking |
 | Sign every published artifact (RPM/DEB + SBOM attestation) | tunaos#1187 | Ties to the tunaOS Q4 supply-chain goal |
 | Package signing key rotation + disaster-recovery docs | INCIDENT-repo-wipe-gnome.md | — |
 | **Fedora ELN (EL11) — preview, best-effort lane** | #559, #560, #561, #562, #648 | Carries only what the `wahoo` images need, with no parity or SLA commitment. #559 is the enabler every other ELN gap blocks on. #560's COPR-sourced Niri stack must route through #439 rather than re-acquiring the dependency the factory is retiring. The H.264/H.265 sourcing question stays in #562. |
@@ -137,7 +142,7 @@ query anyone can run. #646 proposes a `2026-Q3 exit` milestone carrying #479,
 | Item | Issue | Priority | Effort |
 |------|-------|----------|--------|
 | Hummingbird cell exceeds the 6-hour job ceiling | #412, #401 | P0 | L |
-| Desktop parity measured by image size, which demonstrably misleads — needs per-edition package sets | #507 | P1 | M |
+| Desktop parity measured by image size, which demonstrably misleads — graduate report-only parity gate to blocking | #822 | P1 | S |
 | Dormant pre-factory builders still in tree (`build-distributed.yml`, 1,403 lines) | #487 (closed 09-02 — kept break-glass to 2026-12-31, not deleted; revisit at the RFC 011 Q4 review) | P1 | M |
 | Determinism substrate unverified — `SOURCE_DATE_EPOCH` and cache-key bugs caught by log-reading | #486 (tideforge verifier landed, not yet run), #477 | P1 | M |
 | Mock CI depends on a personal unpinned COPR | #391 | P1 | S |

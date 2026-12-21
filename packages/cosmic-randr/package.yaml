@@ -30,13 +30,14 @@ dependencies:
   build:
     # wayland-dev resolves the right -dev name per target (#197); the rust
     # capability already carries cargo.
-    capabilities: [rust, wayland-dev]
+    capabilities: [rust, pkg-config, wayland-dev]
     targets:
       el10: [lld, just]
       alma10: [lld, just]
       alma10-kitten: [lld, just]
       ubuntu: [lld, just]
       debian: [lld, just]
+      trixie: [pkg-config, lld, just]
       gentoo: [llvm-core/lld, dev-build/just]
 files:
   common: [usr/bin/cosmic-randr]
@@ -44,7 +45,7 @@ install:
   commands: ["just rootdir={destdir} prefix=/usr install"]
 verify:
   smoke: cosmic-randr --help
-targets: [el10, ubuntu, debian, alma10, alma10-kitten, gentoo]
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]
 # Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
 # vendor tarball; fsvm88/cosmic-overlay is a packaging reference only.
 outputs:

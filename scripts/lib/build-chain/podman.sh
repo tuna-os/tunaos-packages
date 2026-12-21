@@ -187,9 +187,12 @@ build_package_podman() {
         # rebuild, "No RPMs produced".
         local mock_clean_flag="--no-clean"
         [ "${2:-}" = "clean" ] && mock_clean_flag=""
+        # --network host: the mock configs read the tunaOS repositories from
+        # the GHCR shim at 127.0.0.1:8735 (scripts/ghcr-repo-shim.sh).
         timeout --kill-after=60s "${MOCK_TIMEOUT_MINUTES:-180}m" \
         podman run --rm --privileged \
             --pull=always \
+            --network host \
             -v "${builddir}:/builddir:Z" \
             -v "${LOCAL_REPO}:/local-repo:Z" \
             -v "${REPO_ROOT}/mock:/repo-mock:ro,Z" \
@@ -277,6 +280,15 @@ build_package_podman() {
                 # against a 39.0m no-cache baseline (31265993115). The mount
                 # was right; this one flag was what made it worthless.
                 cp -p /repo-mock/*.cfg /tmp/mock-configdir/
+                # repo.tunaos.org is gone. Read its paths from GHCR through the
+                # shim on this host (scripts/ghcr-repo-shim.sh; this container
+                # shares the host network). touch -r keeps the mtime that the
+                # comment above depends on.
+                for cfg in /repo-mock/*.cfg; do
+                    staged=/tmp/mock-configdir/\$(basename \"\$cfg\")
+                    sed -i 's#https://repo.tunaos.org/#http://127.0.0.1:8735/#g' \"\$staged\"
+                    touch -r \"\$cfg\" \"\$staged\"
+                done
                 if ${ALMA_CANDIDATE}; then
                     test -s /keys/candidate-public.gpg
                     # Policy binds keys into mock's real chroot and rejects
