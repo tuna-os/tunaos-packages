@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.wingpanel
-version: "8.0.4+git20260902.9eda202"
+version: "8.0.4+git20261219.cc641bc"
 release: tuna1
 summary: Pantheon top panel
 description: >-
@@ -10,22 +10,18 @@ description: >-
 license: LGPL-2.1-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.4 tag
 # supports mutter 48 at most (libmutter-16); resolute ships mutter 50. Upstream
-# added mutter 50 support on main only (8bc5eeb). Pinned to 9eda202, the parent
-# of 2f61678 (2026-09-10), which moved BackgroundManager to
-# Gtk.Settings.gtk_interface_color_scheme: resolute's valac 0.56.18 GTK 4
-# bindings lack it (tunaos-packages#1191, run 47501015457). Switch back to a
-# tag when upstream releases one that builds on resolute.
+# added mutter 50 support on main only (8bc5eeb). The Vala 0.56.19 backport
+# from tunaos-packages#1196 lifted the GTK binding limit that held this pin.
 source:
-  url: https://github.com/elementary/wingpanel/archive/9eda202f268adb70e89376063974a3f7895e095c.tar.gz
-  sha256: cd3851828811722b4c02db912cc5ce303b897f15f9423b15dd1d0571e0d34451
-  filename: io.elementary.wingpanel-8.0.4+git20260902.9eda202.tar.gz
-  directory: wingpanel-9eda202f268adb70e89376063974a3f7895e095c
-# Upstream's deb-packaging head, which tracks main. Its changelog still
-# names the last tag, 8.0.4.
+  url: https://github.com/elementary/wingpanel/archive/cc641bcc926253f4011f2bd153085930c7197dde.tar.gz
+  sha256: 8b4e08e4b9c3e3f4cc55cf05ee8bc46b01bf19ddd83a8f4438795680145d5aa7
+  filename: io.elementary.wingpanel-8.0.4+git20261219.cc641bc.tar.gz
+  directory: wingpanel-cc641bcc926253f4011f2bd153085930c7197dde
+# Use the newest deb-packaging head, which tracks main.
 sources:
-  - url: https://github.com/elementary/wingpanel/archive/dae52e0bf46b6cdbd33d117eaf17b16fc184d8f6.tar.gz
-    sha256: 600259edd9423be65e16f6c8fd2c309e83f053521ba6dd32ae19fcde01489eb8
-    filename: io.elementary.wingpanel-deb-packaging-dae52e0bf46b.tar.gz
+  - url: https://github.com/elementary/wingpanel/archive/b6c2c278c9fb53116e215c2ea4c6837f8e9723f8.tar.gz
+    sha256: 714728df2614394bf0394bd8050bb88721d9b75759d2fde8be2a2e88b1baed01
+    filename: io.elementary.wingpanel-deb-packaging-b6c2c278c9fb.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
@@ -34,14 +30,17 @@ outputs:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.wingpanel-deb-packaging-dae52e0bf46b.tar.gz
-      snapshot: {base: "8.0.4", commit: 9eda202f268adb70e89376063974a3f7895e095c, date: "20260902"}
+      debian_tree: io.elementary.wingpanel-deb-packaging-b6c2c278c9fb.tar.gz
+      snapshot: {base: "8.0.4", commit: cc641bcc926253f4011f2bd153085930c7197dde, date: "20261219"}
+      patches:
+        - path: packages/io.elementary.wingpanel/patches/0001-build-depend-on-valac-05619.patch
+          sha256: 9a2fb09172c3f313e48af3497912642893c97ce4317fd1dd632d4c0975f5d559
 files:
   common:
     - usr/bin/io.elementary.wingpanel
 verify:
   install_name: io.elementary.wingpanel
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.wingpanel)" = 8.0.4+git20260902.9eda202+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.wingpanel)" = 8.0.4+git20261219.cc641bc+tuna1
     && dpkg -L io.elementary.wingpanel | grep -q -F '/usr/bin/io.elementary.wingpanel'
 targets: [ubuntu]
