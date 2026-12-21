@@ -40,6 +40,9 @@ jobs:
       - name: Install planner dependency
         run: |
           python -m pip install --require-hashes -r requirements-publish.txt
+      - name: Install ORAS for Tideforge source downloads
+        if: matrix.engine == 'tideforge'
+        uses: $/.github/actions/install-oras
       - name: Restore source downloads
         if: matrix.engine == 'tideforge'
         uses: $/.github/actions/tideforge-source-cache
