@@ -63,7 +63,16 @@ def test_niri_eln_recipes_declare_eln_and_preserve_el10_deps(package: str) -> No
         targets_map = (deps.get(phase) or {}).get("targets") or {}
         if "el10" in targets_map:
             assert "eln" in targets_map, (package, phase)
-            assert targets_map["eln"] == targets_map["el10"], (package, phase)
+            expected = list(targets_map["el10"])
+            if package == "quickshell" and phase == "build":
+                # Fedora-family naming: wayland-protocols ships as
+                # wayland-protocols-devel, and vulkan-headers is not pulled
+                # in transitively (CMake find_package(VulkanHeaders)).
+                expected = [
+                    "wayland-protocols-devel" if d == "wayland-protocols" else d
+                    for d in expected
+                ] + ["vulkan-headers"]
+            assert targets_map["eln"] == expected, (package, phase)
 
 
 @pytest.mark.parametrize("package", ALMA_MIRRORED_NIRI_RECIPES)
