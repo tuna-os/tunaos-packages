@@ -5573,11 +5573,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.wingpanel
+      rpm:
+        tideforge: packages/io.elementary.wingpanel
     upstream:
       version: 8.0.4+git20261208.f3db703
       source: https://github.com/elementary/wingpanel/archive/f3db70302cc6995cfdfd6c55a65db5f9f45b9db1.tar.gz
       sha256: 9dd3190561d536e0655051972210b31a0ed4aa48e64729b72b4b0af6aa25475f
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:

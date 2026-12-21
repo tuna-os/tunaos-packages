@@ -40,7 +40,13 @@ def test_wingpanel_packaging_matches_the_gala_series():
     )
     if gala["version"].startswith("8."):
         # The next packaging commit, b6c2c278, depends on gala (>= 9.0.0).
-        assert [source["url"] for source in wingpanel["sources"]] == [
+        # Other targets may add sources of their own, such as RPM-only patches.
+        debian_tree = wingpanel["outputs"]["deb"]["upstream_packaging"]["debian_tree"]
+        assert [
+            source["url"]
+            for source in wingpanel["sources"]
+            if source["filename"] == debian_tree
+        ] == [
             "https://github.com/elementary/wingpanel/archive/"
             f"{WINGPANEL_PACKAGING_FOR_GALA_8}.tar.gz"
         ]
