@@ -1336,6 +1336,9 @@ def test_upstream_packaging_patches_are_recipe_owned_and_locked(
     patch = tmp_path / "packages/hello-tuna/patches/0001.patch"
     patch.parent.mkdir(parents=True)
     patch.write_text("--- a/debian/control\n+++ b/debian/control\n")
+    manifest = tmp_path / "manifests/package-factory.yaml"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_bytes((ROOT / "manifests/package-factory.yaml").read_bytes())
     monkeypatch.setattr(tideforge, "ROOT", tmp_path)
     entry = {"path": "packages/hello-tuna/patches/0001.patch",
              "sha256": hashlib.sha256(patch.read_bytes()).hexdigest()}
