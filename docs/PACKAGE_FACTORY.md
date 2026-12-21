@@ -102,18 +102,35 @@ resumes where the last stopped.
 
 The bounded, resumable full run is `build-chain-fanout.yml`: band shards run
 on hosted runners, each skips packages the published index already serves
-(`--served-nvrs`), and every wave publishes. `converge.yml` drives repeated
-waves, but it is currently `disabled_manually`; an owner must re-enable it
-before the run-time measurement can proceed.
+(`--served-nvrs`), and every wave publishes. Dispatch it directly to run one
+wave; that is enough to measure job wall times. `converge.yml` is only needed
+for the automated multi-wave loop, and it is currently `disabled_manually`.
 
-The single fan-out wave in run 50644920183 (2026-12-21) had many red shards
-with green collectors. This is the designed cold-index fail-fast in
-`chain-band.yml`: dependencies not yet in the served index fail on one shard,
-and are healed on the next wave after the collector merges packages built by
-the other shards. Judge convergence by served-index movement through
-`plan-converge.py` (`continue`, `blocked`, or `packages-ready`), never by shard
-greenness. Keep #821 open until a converge run of up to three waves finishes
-every job without timeout or cancellation and the index converges.
+A shard stops dispatching packages after 3 hours (`CHAIN_BUDGET_SECONDS`) and
+has about 2 more hours, inside its 5-hour job timeout, for setup and for the
+packages in flight to drain. Packages it deferred are built by the next wave.
+
+No complete run has been measured yet:
+
+- **x86_64 was never measured.** In runs 50644920183 and 50782561715 the
+  x86_64 shards failed in `chain-band.yml` at `Extract utah repo on cache
+  miss`, before building anything. The extraction worked; a trailing
+  `find | head` diagnostic broke its own pipe under `pipefail`. This was a
+  defect, not the cold-index fail-fast described below.
+- **aarch64 did not finish.** In run 50782561715 one aarch64 shard was
+  cancelled at the 5-hour job timeout.
+- **That wave was not published.** The publish job of run 50782561715 was
+  cancelled while waiting, because a newer request replaced it in the shared
+  `publish-rpms` concurrency group.
+
+A shard can still go red by design on a cold index: a dependency not yet in
+the served index fails on one shard, and heals on the next wave after the
+collector merges what the other shards built. Judge convergence by
+served-index movement through `plan-converge.py` (`continue`, `blocked`, or
+`packages-ready`), never by shard greenness, but check which step failed
+before calling a red shard a cold-index failure. Keep #821 open until a run
+finishes every job without timeout or cancellation and the served index
+advances.
 
 ## Upstream source policy
 
