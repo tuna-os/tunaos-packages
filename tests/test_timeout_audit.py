@@ -53,6 +53,11 @@ def test_report_only_mode_reports_missing_timeouts_without_failing(tmp_path):
         "  reusable:\n"
         "    uses: ./.github/workflows/reusable.yml\n"
     )
+    (workflows / "sample.yaml").write_text(
+        "jobs:\n"
+        "  yaml-uncapped:\n"
+        "    runs-on: ubuntu-latest\n"
+    )
 
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--dir", str(tmp_path)],
@@ -63,6 +68,7 @@ def test_report_only_mode_reports_missing_timeouts_without_failing(tmp_path):
 
     assert result.returncode == 0
     assert ".github/workflows/sample.yml::uncapped" in result.stdout
+    assert ".github/workflows/sample.yaml::yaml-uncapped" in result.stdout
     assert ".github/workflows/sample.yml::reusable" not in result.stdout
 
 

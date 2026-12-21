@@ -10,7 +10,7 @@ import yaml
 
 def find_jobs_without_timeouts(root: Path) -> list[tuple[Path, str]]:
     workflows_dir = root / ".github" / "workflows"
-    workflows = sorted(workflows_dir.glob("*.yml"))
+    workflows = sorted((*workflows_dir.glob("*.yml"), *workflows_dir.glob("*.yaml")))
     if not workflows:
         raise FileNotFoundError(f"no workflow YAML files found in {workflows_dir}")
 
