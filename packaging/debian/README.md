@@ -158,7 +158,11 @@ binding smoke checks prove that `InterfaceContrast`,
 #1196 uses that backport to unpin wingpanel and settings-daemon first; their
 Debian controls require both `valac` and `valac-0.56-vapi` at 0.56.19 or newer
 so apt selects the backport from the published index. Publish those packages
-before moving indicators, applications-menu and quick-settings.
+before moving indicators, applications-menu and quick-settings. The DEB
+buildroot keeps published packages at priority 100 by default; when an archive
+candidate misses a versioned `Build-Depends` and the published index has a
+matching version, `scripts/apt-version-gap-pins.sh` temporarily raises only
+that source package from the published host to priority 600 for the build.
 
 ## Upstream packaging at a release tag
 

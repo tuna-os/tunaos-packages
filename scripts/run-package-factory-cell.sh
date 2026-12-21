@@ -259,7 +259,7 @@ PY
     docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
-      --volume "$root:/work" "$image" bash -lc '
+      --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" bash -lc '
         set -euo pipefail
         export DEBIAN_FRONTEND=noninteractive
         # Ubuntu keeps a large share of Debian-synced packages in `universe`,
@@ -384,7 +384,6 @@ PY
         # not going to be installed" lines for packages that are fine. Printing
         # the policy for each declared build-dep first names the real one, so a
         # failure here does not need a second run to interpret.
-        echo "==> build-dependency availability"
         # `|| true` is load-bearing: a recipe whose only Build-Depends is
         # debhelper-compat (every build_system: data package, wayland-protocols
         # included) leaves grep with nothing to print, and grep exits 1 on no
@@ -398,12 +397,24 @@ PY
             | grep -vE "^$|^debhelper-compat" || true
         )
         if [ -z "$declared_deps" ]; then
-          echo "(none declared beyond debhelper-compat)"
+          print_build_dependency_availability() {
+            echo "==> build-dependency availability"
+            echo "(none declared beyond debhelper-compat)"
+          }
         else
-          printf "%s\n" "$declared_deps" | while read -r dep; do
-            printf "%-28s %s\n" "$dep" \
-              "$(apt-cache policy "$dep" 2>/dev/null | awk "/Candidate:/{print \$2; found=1} END{if(!found) print \"NOT AVAILABLE\"}")"
-          done
+          print_build_dependency_availability() {
+            echo "==> build-dependency availability"
+            printf "%s\n" "$declared_deps" | while read -r dep; do
+              printf "%-28s %s\n" "$dep" \
+                "$(apt-cache policy "$dep" 2>/dev/null | awk "/Candidate:/{print \$2; found=1} END{if(!found) print \"NOT AVAILABLE\"}")"
+            done
+          }
+        fi
+        print_build_dependency_availability
+        bash /scripts/apt-version-gap-pins.sh "$PWD" \
+          | tee /tmp/apt-version-gap-pins.log
+        if grep -q "^Wrote version-gap apt pin:" /tmp/apt-version-gap-pins.log; then
+          print_build_dependency_availability
         fi
         apt-get build-dep -y --no-install-recommends "$PWD"
         if [ "$NATIVE_DEB_SOURCE" = 1 ]; then

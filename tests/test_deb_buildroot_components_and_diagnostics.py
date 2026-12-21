@@ -56,6 +56,14 @@ def test_build_dep_availability_is_printed_before_resolution():
     assert block.index("build-dependency availability") < block.index("apt-get build-dep -y")
 
 
+def test_version_gap_pins_follow_the_archive_update_before_build_dep():
+    block = deb_block()
+    pin_step = block.index("apt-version-gap-pins.sh")
+    assert block.rindex("apt-get update") < pin_step
+    assert pin_step < block.index("apt-get build-dep -y")
+    assert block.index("print_build_dependency_availability", pin_step) > pin_step
+
+
 def test_a_missing_dependency_is_labelled_not_available():
     """Without an explicit label a missing candidate prints as an empty column
     and reads like a formatting glitch rather than the answer."""
@@ -89,9 +97,113 @@ def test_the_published_repo_is_pinned_below_the_distro_default():
     be strictly lower to be a gap-filler rather than an override."""
     import re
     block = deb_block()
-    priorities = [int(m) for m in re.findall(r"Pin-Priority: (\d+)", block)]
+    published_pins = re.findall(
+        r"Package: \*\\nPin: origin .*?\\nPin-Priority: (\d+)", block
+    )
+    priorities = [int(priority) for priority in published_pins]
     assert priorities, block
     assert all(p < 500 for p in priorities), priorities
+
+
+def test_version_gap_pin_targets_source_after_archive_candidate_check(tmp_path):
+    """Only raise a published source when its archive candidate misses."""
+    import os
+    import subprocess
+
+    helper = ROOT / "scripts" / "apt-version-gap-pins.sh"
+    source = tmp_path / "source"
+    (source / "debian").mkdir(parents=True)
+    (source / "debian" / "control").write_text(
+        "Source: vala\n"
+        "Build-Depends: valac (>= 0.56.19)\n",
+        encoding="utf-8",
+    )
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "apt-cache-calls"
+    apt_cache = bin_dir / "apt-cache"
+    apt_cache.write_text(
+        "#!/bin/sh\n"
+        "printf '%s\\n' \"$*\" >> \"$APT_CACHE_CALLS\"\n"
+        "case \"$1\" in\n"
+        "  policy) printf 'valac:\\n  Candidate: 0.56.18-7\\n' ;;\n"
+        "  madison) printf 'valac | 0.56.19-1+tuna1 | "
+        "http://127.0.0.1:8735/tideforge/ubuntu ./ Packages\\n' ;;\n"
+        "  show) printf 'Package: valac\\nVersion: 0.56.19-1+tuna1\\n"
+        "Source: vala (0.56.19-1)\\n\\n' ;;\n"
+        "  *) exit 2 ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    apt_cache.chmod(0o755)
+    dpkg = bin_dir / "dpkg"
+    dpkg.write_text(
+        "#!/bin/sh\n"
+        "printf 'dpkg %s\\n' \"$*\" >> \"$APT_CACHE_CALLS\"\n"
+        "case \"$2\" in\n"
+        "  0.56.18-7) exit 1 ;;\n"
+        "  0.56.19-*) exit 0 ;;\n"
+        "  *) exit 2 ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    dpkg.chmod(0o755)
+    env = os.environ.copy()
+    env.update(
+        {
+            "PATH": f"{bin_dir}:{env['PATH']}",
+            "APT_CACHE_CALLS": str(calls),
+            "APT_PREFERENCES_DIR": str(tmp_path / "preferences"),
+            "PUBLISHED_INDEX": "http://127.0.0.1:8735/tideforge/ubuntu/",
+        }
+    )
+
+    result = subprocess.run(
+        ["bash", str(helper), str(source)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+
+    preference = tmp_path / "preferences" / "tunaos-version-gap-vala.pref"
+    assert preference.read_text(encoding="utf-8") == (
+        "Package: src:vala\n"
+        'Pin: origin "127.0.0.1"\n'
+        "Pin-Priority: 600\n\n"
+    )
+    assert "Wrote version-gap apt pin:" in result.stdout
+    assert "Package: valac\n" not in preference.read_text(encoding="utf-8")
+    assert calls.read_text(encoding="utf-8").splitlines() == [
+        "policy valac",
+        "dpkg --compare-versions 0.56.18-7 >= 0.56.19",
+        "madison valac",
+        "dpkg --compare-versions 0.56.19-1+tuna1 >= 0.56.19",
+        "show valac=0.56.19-1+tuna1",
+    ]
+
+    apt_cache.write_text(
+        apt_cache.read_text(encoding="utf-8").replace(
+            "Candidate: 0.56.18-7", "Candidate: 0.56.19-2"
+        ),
+        encoding="utf-8",
+    )
+    calls.write_text("", encoding="utf-8")
+    env["APT_PREFERENCES_DIR"] = str(tmp_path / "satisfied-preferences")
+    satisfied = subprocess.run(
+        ["bash", str(helper), str(source)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert satisfied.stdout == ""
+    assert not (tmp_path / "satisfied-preferences").exists()
+    assert calls.read_text(encoding="utf-8").splitlines() == [
+        "policy valac",
+        "dpkg --compare-versions 0.56.19-2 >= 0.56.19",
+    ]
 
 
 def test_the_sources_are_written_before_the_refreshing_apt_update():
