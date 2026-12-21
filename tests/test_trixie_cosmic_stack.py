@@ -223,3 +223,20 @@ def test_waves_two_to_four_are_scheduled_on_trixie():
             assert "cargo-web" in build, name
     comp = _load_recipe("cosmic-comp")["dependencies"]["build"]["targets"]["trixie"]
     assert "libseat-dev" in comp
+
+
+def test_trixie_launcher_install_avoids_unsupported_just_modules():
+    """Debian trixie's just cannot parse the launcher's cargo:: module recipes."""
+    recipe = _load_recipe("cosmic-launcher")
+    assert recipe["install"]["commands"][0] == "just rootdir={destdir} prefix=/usr install"
+    compatibility = recipe["build"]["targets"]["trixie"]["commands"][0]
+    assert "cat > justfile <<'EOF'" in compatibility
+    justfile = compatibility.split("<<'EOF'\n", 1)[1].split("\nEOF", 1)[0]
+    assert "cargo::" not in justfile
+    for path in (
+        "bin-dst := base-dir / 'bin' / name",
+        "desktop-dst := share-dir / 'applications' / (appid + '.desktop')",
+        "appdata-dst := share-dir / 'appdata' / (appid + '.metainfo.xml')",
+        "icon-dst := icon-size-dir / (appid + '.svg')",
+    ):
+        assert path in justfile
