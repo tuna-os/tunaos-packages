@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.panel.datetime
-version: "2.4.2+git20260830.b29dd1d"
+version: "2.4.2+git20261210.418dee4"
 release: tuna1
 summary: Pantheon datetime indicator
 description: >-
@@ -9,18 +9,16 @@ description: >-
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 2.4.2 tag
 # builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
-# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
-# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
-# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
-# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
-# back to a tag when upstream releases one that builds on resolute.
+# main uses Wingpanel.ServerType, so it needs wingpanel f3db703 or later, and
+# the GTK 4 bindings of the Vala 0.56.19 backport (packages/vala,
+# tunaos-packages#1196). Switch back to a tag when upstream releases one that
+# builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-datetime/archive/b29dd1d1e738996b8cf941db1b2904043d365034.tar.gz
-  sha256: 1fbbbdd5305df9553540da3f9872a9c16d9ef0213d560d8ec2db940f5299bea7
-  filename: io.elementary.panel.datetime-2.4.2+git20260830.b29dd1d.tar.gz
-  directory: panel-datetime-b29dd1d1e738996b8cf941db1b2904043d365034
-# Upstream's packaging of the same era: the newest deb-packaging commit on or
-# before 2026-09-02. It names libwingpanel-9-dev and 2.4.2.
+  url: https://github.com/elementary/wingpanel-indicator-datetime/archive/418dee41af8f8b7e13aef576352f65d299d035b5.tar.gz
+  sha256: 8d2e31ea478c8250835543dc749b53c5feacf47e5ddcf6d0c39fb9ec1354c837
+  filename: io.elementary.panel.datetime-2.4.2+git20261210.418dee4.tar.gz
+  directory: panel-datetime-418dee41af8f8b7e13aef576352f65d299d035b5
+# Upstream's packaging. It names libwingpanel-9-dev and 2.4.2.
 sources:
   - url: https://github.com/elementary/wingpanel-indicator-datetime/archive/31d7aebc890e5f2b3cb2c55dc0b557873ab25e79.tar.gz
     sha256: e00423207f98c4620a5d05a6ca232925312fc0e74e2e4a79ed1169a3272fa89c
@@ -34,13 +32,16 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.panel.datetime-deb-packaging-31d7aebc890e.tar.gz
-      snapshot: {base: "2.4.2", commit: b29dd1d1e738996b8cf941db1b2904043d365034, date: "20260830"}
+      snapshot: {base: "2.4.2", commit: 418dee41af8f8b7e13aef576352f65d299d035b5, date: "20261210"}
+      patches:
+        - path: packages/io.elementary.panel.datetime/patches/0001-require-vala-0.56.19.patch
+          sha256: 042d48f53da87ce1cc940d78684e362877ed47421046ae6b3714c06d707c4526
 files:
   common:
     - usr/share/doc/io.elementary.panel.datetime/copyright
 verify:
   install_name: io.elementary.panel.datetime
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.datetime)" = 2.4.2+git20260830.b29dd1d+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.datetime)" = 2.4.2+git20261210.418dee4+tuna1
     && dpkg -L io.elementary.panel.datetime | grep -q -F '/usr/share/doc/io.elementary.panel.datetime'
 targets: [ubuntu]

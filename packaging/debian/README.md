@@ -159,8 +159,22 @@ binding smoke checks prove that `InterfaceContrast`,
 to `f3db703` (2026-12-08). Its limit is now gala, not Vala: the next upstream
 commits rename the gala D-Bus interfaces from `org.pantheon.gala` to
 `io.elementary.gala`, which needs gala 9, and this repo ships gala 8.6.2.
-Move wingpanel past `f3db703` only together with gala 9. The indicators,
-applications-menu and quick-settings wait until this wingpanel is published.
+Move wingpanel past `f3db703` only together with gala 9.
+
+The eight indicators, applications-menu and quick-settings have moved to
+snapshots that use `Wingpanel.ServerType`. Their patches require the Vala
+backport and `libwingpanel-9-dev (>= 8.0.4+git20261208)`, so a build cannot
+use the older wingpanel. The companion packages in this repo limit three of
+them:
+
+- `io.elementary.panel.keyboard` stays at `2d086e0`, and its packaging at
+  `c875de1`. Later source calls gala 9 APIs, and packaging `1769268` depends
+  on `gala (>= 9.0.0)`.
+- `io.elementary.panel.power` stays at `e05723d`, because `d17362e` uses the
+  `BrightnessManager` of gala 9. Its packaging stays at `40d0eb9`, because
+  `156e8d8` drops `libnotify-dev`, which `e05723d` still needs.
+- `io.elementary.panel.bluetooth` keeps packaging `52178a8`, because `0cb9d22`
+  depends on `io.elementary.bluetooth-daemon (>= 8.0.0)`. This repo ships 1.1.0.
 
 The DEB buildroot keeps published packages at priority 100 by default; when an
 archive candidate misses a versioned `Build-Depends` and the published index
