@@ -2,9 +2,10 @@
 
 ## Status
 
-Proposed for maintainer review. This is a design only: it does not change the
-cells, manifests, workflows, or published repositories. Do not implement the
-fan-out until the ownership, resume, and publication rules below are approved.
+Approved (#1409 review, 2026-12-21). This is a design only: it does not change
+the cells, manifests, workflows, or published repositories. Implementation
+must follow the ownership, resume, and publication rules and the review gates
+below, and is tracked separately.
 
 ## Decision
 
