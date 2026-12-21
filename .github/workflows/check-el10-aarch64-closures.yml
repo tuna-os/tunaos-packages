@@ -1,0 +1,86 @@
+name: Check EL10 aarch64 closures
+
+# Measures the acceptance of #1251: do the desktops install from the published
+# EL10 aarch64 indices, with package and repodata signatures checked? It only
+# reads. A red leg is a measurement, not a broken build, so this must stay out
+# of pull_request and out of the required checks.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  closure:
+    name: ${{ matrix.leg }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - leg: gnome
+            prefix: gnome50/10-stream-aarch64
+            packages: gnome-shell
+            minimum: gnome-shell=50
+          - leg: xfce
+            prefix: xfce/10-stream-aarch64
+            packages: xfce4-session xfwm4 thunar xfce4-terminal gtkgreet
+            minimum: ''
+          # COSMIC and Tuna are Tideforge packages. rpm/el10/aarch64 is the
+          # aarch64 index that publisher writes (docs/PACKAGE_FACTORY.md).
+          - leg: cosmic
+            prefix: rpm/el10/aarch64
+            packages: cosmic-session
+            minimum: ''
+          - leg: tuna
+            prefix: rpm/el10/aarch64
+            packages: tuna-desktop
+            minimum: ''
+    env:
+      LEG: ${{ matrix.leg }}
+      PREFIX: ${{ matrix.prefix }}
+      PACKAGES: ${{ matrix.packages }}
+      MINIMUM: ${{ matrix.minimum }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
+      - name: Fetch the index and its signature
+        run: |
+          set -euo pipefail
+          for file in repomd.xml repomd.xml.asc; do
+            curl -fsS -o /dev/null -w "%{http_code} %{url_effective}\n" \
+              "http://127.0.0.1:8735/${PREFIX}/repodata/${file}"
+          done
+      - name: Install the packages from the served index
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/closure"
+          docker run --rm --network host \
+            --env PREFIX --env PACKAGES --env MINIMUM \
+            --env REPORT=/closure/report.md \
+            --volume "${PWD}/scripts/check-el10-closure.sh:/check-el10-closure.sh:ro" \
+            --volume "${RUNNER_TEMP}/closure:/closure" \
+            quay.io/centos/centos:stream10 bash /check-el10-closure.sh
+      - name: Summarize
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+        run: |
+          {
+            echo "### ${LEG}: ${RESULT}"
+            echo
+            echo "Index: \`${PREFIX}\`. Packages: \`${PACKAGES}\`."
+            echo
+            cat "${RUNNER_TEMP}/closure/report.md" 2>/dev/null ||
+              echo "The packages did not install; see the log."
+          } >> "$GITHUB_STEP_SUMMARY"

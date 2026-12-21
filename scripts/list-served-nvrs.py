@@ -22,16 +22,23 @@ file; it names binary packages, and the skip is keyed on the SOURCE name the
 chain builds, so both the binary name and its source are withheld.
 
 An unreachable or empty index prints nothing and exits 0: a first publish
-legitimately has nothing served, and the caller must build, not crash.
+legitimately has nothing served, and the caller must build, not crash. An
+index that was fetched but cannot be decoded is an error: treating it as empty
+rebuilds everything.
 """
 
 from __future__ import annotations
 
 import argparse
-import gzip
 import pathlib
 import re
 import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from rpm_primary_index import read_primary  # noqa: E402
 
 
 def fetch(url: str) -> bytes:
@@ -106,9 +113,7 @@ def main(argv: list[str] | None = None) -> None:
     raw = fetch(f"{base}/{m.group(1)}")
     if not raw:
         return
-    if m.group(1).endswith(".gz"):
-        raw = gzip.decompress(raw)
-    for nvr in nvrs(raw.decode(errors="replace"), withheld):
+    for nvr in nvrs(read_primary(m.group(1), raw).decode(errors="replace"), withheld):
         print(nvr)
 
 
