@@ -1,16 +1,8 @@
-"""One nightly must bank more than one budget of chain, without new machinery.
+"""Long full-chain cells can extend their work through resumable shards.
 
-A full desktop family (1,248 packages for hummingbird) is ~44h of mock time.
-The soft deadline ends a cell cleanly at ~4.5h; before this, the next attempt
-was tomorrow's schedule — ~5.5h of chain per DAY. The build-1/build-2 shards
-existed only as >200-cell overflow and had never once run.
-
-Chaining them and seeding CONTINUATION copies of each full-chain cell triples
-the chain hours per run, built entirely from mechanisms that already exist
-and are already tested: the continuation's partial artifact is NAMED by
-base_id so the resume step restores the previous shard's upload, and the
-input-derived action key means a shard that FINISHES the chain makes every
-later continuation cache-hit and skip.
+The continuation's partial artifact is NAMED by base_id so each shard restores
+the predecessor's output, and the input-derived action key means a shard that
+FINISHES the chain makes every later continuation cache-hit and skip.
 
 The failure modes pinned here are the quiet ones:
   * shards running in parallel again (a continuation racing its predecessor
@@ -48,9 +40,12 @@ def plan(selector: str) -> list[list[dict]]:
 
 def test_full_chain_cells_continue_into_chained_shards():
     shards = plan("family=hummingbird-desktops")
+    assert len(shards) == 6
+    assert all(len(shard) <= 200 for shard in shards)
+    assert yaml.safe_load(CELL.read_text())["jobs"]["build"]["timeout-minutes"] == 360
     base_ids = {c["id"] for c in shards[0]}
     assert base_ids, "planner selected nothing — the fixture family moved"
-    for index, suffix in ((1, "-c1"), (2, "-c2")):
+    for index, suffix in enumerate(("-c1", "-c2", "-c3", "-c4", "-c5"), 1):
         got = {c["id"]: c.get("base_id") for c in shards[index]}
         for base in base_ids:
             assert f"{base}{suffix}" in got, (
@@ -60,6 +55,17 @@ def test_full_chain_cells_continue_into_chained_shards():
                 "continuation does not carry base_id — the resume step will "
                 "look for a partial artifact that nothing uploads"
             )
+
+
+def test_non_hummingbird_chains_keep_the_existing_continuation_depth():
+    shards = plan("family=gnome50")
+    base_ids = {c["id"] for c in shards[0]}
+    assert base_ids, "planner selected nothing — the fixture family moved"
+    for index, suffix in ((1, "-c1"), (2, "-c2")):
+        got = {c["id"] for c in shards[index]}
+        assert {f"{base}{suffix}" for base in base_ids} <= got
+    assert not any(c["id"].endswith(("-c3", "-c4", "-c5"))
+                   for shard in shards[3:] for c in shard)
 
 
 def plan_args(*args: str) -> list[list[dict]]:
@@ -138,12 +144,14 @@ def test_the_shards_are_chained_not_parallel():
         "build-1 no longer waits for build-0 — a continuation racing its "
         "predecessor for the same partial artifact"
     )
-    assert "build-1" in jobs["build-2"]["needs"]
+    for index in range(2, 6):
+        assert f"build-{index - 1}" in jobs[f"build-{index}"]["needs"]
 
 
 def test_the_shard_conditions_read_occupancy_not_overflow_count():
     jobs = _jobs()
-    for name, key in (("build-1", "count_1"), ("build-2", "count_2")):
+    for index in range(1, 6):
+        name, key = f"build-{index}", f"count_{index}"
         cond = jobs[name].get("if", "")
         assert key in cond, (
             f"{name} is still gated on the >200 overflow count; continuation "
@@ -182,32 +190,46 @@ def _gate_script() -> str:
     return next(s["run"] for s in steps if "gate-shard-results.py" in s.get("run", ""))
 
 
-def _chain(cell_id: str) -> tuple[str, str, str]:
-    """The three matrices the planner emits for one full-chain cell."""
-    return (
-        json.dumps({"include": [{"id": cell_id}]}),
-        json.dumps({"include": [{"id": f"{cell_id}-c1", "base_id": cell_id}]}),
-        json.dumps({"include": [{"id": f"{cell_id}-c2", "base_id": cell_id}]}),
+def _chain(cell_id: str, depth: int = 2) -> tuple[str, ...]:
+    """The six matrices the planner emits for one full-chain cell."""
+    return tuple(
+        json.dumps({"include": [] if index > depth else [{
+            "id": cell_id if index == 0 else f"{cell_id}-c{index}",
+            **({"base_id": cell_id} if index else {}),
+        }]})
+        for index in range(6)
     )
 
 
 def _run_gate(**env) -> subprocess.CompletedProcess:
+    gate_env = {
+        f"COUNT_{index}": "0" for index in range(6)
+    }
+    gate_env.update({
+        f"SHARD_{index}": "skipped" for index in range(6)
+    })
+    gate_env.update({
+        f"MATRIX_{index}": '{"include":[]}' for index in range(6)
+    })
+    gate_env.update(env)
     return subprocess.run(
-        ["bash", "-c", _gate_script()], env=env, cwd=ROOT,
+        ["bash", "-c", _gate_script()], env={**os.environ, **gate_env}, cwd=ROOT,
         capture_output=True, text=True, timeout=60,
     )
 
 
 def test_the_gate_fails_when_the_last_continuation_dies():
-    """The case the strictness exists for: nothing runs after build-2, so
+    """The case the strictness exists for: nothing runs after build-5, so
     nothing supersedes it, and its failure is the chain extension dying with
     the day's remaining hours."""
-    m0, m1, m2 = _chain("gnome50-el10-x86_64")
+    m0, m1, m2, m3, m4, m5 = _chain("hummingbird-x86_64", depth=5)
     proc = _run_gate(
         PATH=os.environ["PATH"], PLAN="success", COUNT="1",
-        COUNT_0="1", COUNT_1="1", COUNT_2="1",
-        SHARD_0="success", SHARD_1="success", SHARD_2="failure",
+        COUNT_0="1", COUNT_1="1", COUNT_2="1", COUNT_3="1", COUNT_4="1", COUNT_5="1",
+        SHARD_0="success", SHARD_1="success", SHARD_2="success",
+        SHARD_3="success", SHARD_4="success", SHARD_5="failure",
         MATRIX_0=m0, MATRIX_1=m1, MATRIX_2=m2,
+        MATRIX_3=m3, MATRIX_4=m4, MATRIX_5=m5,
     )
     assert proc.returncode != 0, (
         "gate passed with a failed final continuation — a green run whose "
@@ -219,12 +241,14 @@ def test_the_gate_forgives_a_shard_a_later_continuation_carried():
     """tunaos-packages#684. Run 33840428161: build-0 failed on a transient
     upstream fetch, build-1 resumed its partial and built through it,
     build-2 finished. The chain completed; the gate used to call it red."""
-    m0, m1, m2 = _chain("gnome50-el10-x86_64")
+    m0, m1, m2, m3, m4, m5 = _chain("gnome50-el10-x86_64")
     proc = _run_gate(
         PATH=os.environ["PATH"], PLAN="success", COUNT="1",
         COUNT_0="1", COUNT_1="1", COUNT_2="1",
         SHARD_0="failure", SHARD_1="success", SHARD_2="success",
+        SHARD_3="skipped", SHARD_4="skipped", SHARD_5="skipped",
         MATRIX_0=m0, MATRIX_1=m1, MATRIX_2=m2,
+        MATRIX_3=m3, MATRIX_4=m4, MATRIX_5=m5,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
 

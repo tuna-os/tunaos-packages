@@ -109,6 +109,5 @@ def test_the_deb_targets_point_both_arches_at_the_same_flat_repo(targets):
     URL would invent a repository the publisher does not write."""
     for name in ("ubuntu", "debian"):
         index = targets[name].get("published_index")
-        if not index:
-            continue  # pending: no served index declared yet
+        assert index, (name, "must declare its published flat repo")
         assert index["amd64"] == index["arm64"], (name, index)
