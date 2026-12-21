@@ -261,10 +261,7 @@ def test_isolated_real_rpm_wave_publication_round_trip(tmp_path) -> None:
             "%_signature gpg\n"
             f"%_gpg_name {key_id}\n"
             f"%_gpg_path {gnupghome}\n"
-            "%__gpg /usr/bin/gpg\n"
-            "%__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor "
-            "--pinentry-mode loopback --passphrase '' --no-secmem-warning "
-            '-u "%{_gpg_name}" -sbo %{__signature_filename} %{__plaintext_filename}\n'
+            "%_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase ''\n"
         )
 
         builds = tmp_path / "builds"
