@@ -164,9 +164,15 @@ jobs:
       matrix_0: ${{ steps.plan.outputs.matrix_0 }}
       matrix_1: ${{ steps.plan.outputs.matrix_1 }}
       matrix_2: ${{ steps.plan.outputs.matrix_2 }}
+      matrix_3: ${{ steps.plan.outputs.matrix_3 }}
+      matrix_4: ${{ steps.plan.outputs.matrix_4 }}
+      matrix_5: ${{ steps.plan.outputs.matrix_5 }}
       count_0: ${{ steps.plan.outputs.count_0 }}
       count_1: ${{ steps.plan.outputs.count_1 }}
       count_2: ${{ steps.plan.outputs.count_2 }}
+      count_3: ${{ steps.plan.outputs.count_3 }}
+      count_4: ${{ steps.plan.outputs.count_4 }}
+      count_5: ${{ steps.plan.outputs.count_5 }}
       batch_index: ${{ steps.plan.outputs.batch_index }}
       batch_count: ${{ steps.plan.outputs.batch_count }}
       selection_digest: ${{ steps.plan.outputs.selection_digest }}
@@ -226,6 +232,12 @@ jobs:
               echo "count_1=0"
               echo 'matrix_2={"include":[]}'
               echo "count_2=0"
+              echo 'matrix_3={"include":[]}'
+              echo "count_3=0"
+              echo 'matrix_4={"include":[]}'
+              echo "count_4=0"
+              echo 'matrix_5={"include":[]}'
+              echo "count_5=0"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -350,13 +362,12 @@ jobs:
     with:
       matrix: ${{ needs.plan.outputs.matrix_0 }}
 
-  # build-1 and build-2 are CHAINED, not parallel. They carry two kinds of
-  # work: >200-cell overflow (their original purpose, which had never
-  # occurred) and CONTINUATION copies of full-chain build-chain cells, which
-  # resume the previous shard's partial by base_id and extend the chain
-  # another CHAIN_BUDGET_SECONDS. Chaining is what makes a continuation mean
-  # something -- run in parallel it would race its own predecessor for the
-  # same partial. `!cancelled()` rather than success(): one unrelated red
+  # Continuation shards are CHAINED, not parallel. They carry two kinds of
+  # work: >200-cell overflow and CONTINUATION copies of full-chain build-chain
+  # cells, which resume the previous shard's partial by base_id and extend the
+  # chain another CHAIN_BUDGET_SECONDS. Chaining is what makes a continuation
+  # mean something -- run in parallel it would race its own predecessor for
+  # the same partial. `!cancelled()` rather than success(): one unrelated red
   # cell in build-0 must not skip the continuation and silently throw away
   # the day's remaining chain hours; a continuation whose predecessor
   # deferred (exit 0) or even failed still restores whatever partial exists.
@@ -386,10 +397,46 @@ jobs:
     with:
       matrix: ${{ needs.plan.outputs.matrix_2 }}
 
+  build-3:
+    needs: [plan, build-2]
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+      attestations: write
+    if: ${{ !cancelled() && fromJSON(needs.plan.outputs.count_3 || '0') > 0 }}
+    uses: $/.github/workflows/package-factory-cell.yml
+    with:
+      matrix: ${{ needs.plan.outputs.matrix_3 }}
+
+  build-4:
+    needs: [plan, build-3]
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+      attestations: write
+    if: ${{ !cancelled() && fromJSON(needs.plan.outputs.count_4 || '0') > 0 }}
+    uses: $/.github/workflows/package-factory-cell.yml
+    with:
+      matrix: ${{ needs.plan.outputs.matrix_4 }}
+
+  build-5:
+    needs: [plan, build-4]
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+      attestations: write
+    if: ${{ !cancelled() && fromJSON(needs.plan.outputs.count_5 || '0') > 0 }}
+    uses: $/.github/workflows/package-factory-cell.yml
+    with:
+      matrix: ${{ needs.plan.outputs.matrix_5 }}
+
   gate:
     name: Package factory gate
     if: ${{ always() }}
-    needs: [plan, build-0, build-1, build-2]
+    needs: [plan, build-0, build-1, build-2, build-3, build-4, build-5]
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -408,11 +455,10 @@ jobs:
           BATCH_COUNT: ${{ needs.plan.outputs.batch_count }}
         run: python3 scripts/factory-batches.py verify
       # Every occupied shard must pass, with one exception the shard results
-      # alone cannot express: build-1 and build-2 carry CONTINUATIONS of
-      # build-0's full-chain cells, and a continuation resumes its
-      # predecessor's partial by base_id. So three shard results are not
-      # three independent verdicts -- they are one chain observed three
-      # times, and the last observation is the one that counts. Run
+      # alone cannot express: continuation shards carry the preceding
+      # full-chain cells and resume their partial by base_id. So those shard
+      # results are not independent verdicts -- they are one chain observed
+      # repeatedly, and the last observation is the one that counts. Run
       # 33840428161: build-0 failed on a transient upstream fetch, build-1
       # resumed the partial and built through it, build-2 finished, and this
       # gate still called the run red (#684).
@@ -435,19 +481,31 @@ jobs:
           COUNT_0: ${{ needs.plan.outputs.count_0 || '0' }}
           COUNT_1: ${{ needs.plan.outputs.count_1 || '0' }}
           COUNT_2: ${{ needs.plan.outputs.count_2 || '0' }}
+          COUNT_3: ${{ needs.plan.outputs.count_3 || '0' }}
+          COUNT_4: ${{ needs.plan.outputs.count_4 || '0' }}
+          COUNT_5: ${{ needs.plan.outputs.count_5 || '0' }}
           SHARD_0: ${{ needs.build-0.result }}
           SHARD_1: ${{ needs.build-1.result }}
           SHARD_2: ${{ needs.build-2.result }}
+          SHARD_3: ${{ needs.build-3.result }}
+          SHARD_4: ${{ needs.build-4.result }}
+          SHARD_5: ${{ needs.build-5.result }}
           MATRIX_0: ${{ needs.plan.outputs.matrix_0 }}
           MATRIX_1: ${{ needs.plan.outputs.matrix_1 }}
           MATRIX_2: ${{ needs.plan.outputs.matrix_2 }}
+          MATRIX_3: ${{ needs.plan.outputs.matrix_3 }}
+          MATRIX_4: ${{ needs.plan.outputs.matrix_4 }}
+          MATRIX_5: ${{ needs.plan.outputs.matrix_5 }}
         run: |
           set -euo pipefail
           python3 scripts/gate-shard-results.py \
             --plan "$PLAN" --count "$COUNT" \
             --count-0 "$COUNT_0" --result-0 "$SHARD_0" --matrix-0 "$MATRIX_0" \
             --count-1 "$COUNT_1" --result-1 "$SHARD_1" --matrix-1 "$MATRIX_1" \
-            --count-2 "$COUNT_2" --result-2 "$SHARD_2" --matrix-2 "$MATRIX_2"
+            --count-2 "$COUNT_2" --result-2 "$SHARD_2" --matrix-2 "$MATRIX_2" \
+            --count-3 "$COUNT_3" --result-3 "$SHARD_3" --matrix-3 "$MATRIX_3" \
+            --count-4 "$COUNT_4" --result-4 "$SHARD_4" --matrix-4 "$MATRIX_4" \
+            --count-5 "$COUNT_5" --result-5 "$SHARD_5" --matrix-5 "$MATRIX_5"
       - name: Retain batch result
         if: always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'
         env:

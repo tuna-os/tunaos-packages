@@ -730,6 +730,19 @@ def select_by(cells: list[dict[str, Any]], selector: str) -> list[dict[str, Any]
     return selected
 
 
+def is_full_chain_cell(cell: dict) -> bool:
+    return cell.get("engine") == "build-chain" and not cell.get("tiers") and not cell.get("canary")
+
+
+def continuation_count(cell: dict) -> int:
+    if not is_full_chain_cell(cell):
+        return 0
+    count = cell.get("continuation_shards", 2)
+    if isinstance(count, bool) or not isinstance(count, int) or not 0 <= count <= 5:
+        raise ValueError(f"{cell['id']}: continuation_shards must be an integer from 0 to 5")
+    return count
+
+
 def selection_batches(selected: list[dict], source_revision: str) -> dict:
     """Reserve continuation capacity without discarding any selected cell."""
     if not re.fullmatch(r"[0-9a-f]{40}", source_revision):
@@ -737,30 +750,48 @@ def selection_batches(selected: list[dict], source_revision: str) -> dict:
     identities = [cell["id"] for cell in selected]
     if len(identities) != len(set(identities)):
         raise ValueError("batch selection has duplicate cell IDs")
-    def full(cell):
-        return cell.get("engine") == "build-chain" and not cell.get("tiers") and not cell.get("canary")
     canonical = json.dumps({"sourceRevision": source_revision, "cells": selected},
                            sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     identity = "sha256:" + hashlib.sha256(canonical).hexdigest()
     original = [selected[index:index + 200] for index in range(0, len(selected), 200)] or [[]]
-    while len(original) < 3:
+    shard_count = max(3, max((continuation_count(cell) + 1 for cell in selected), default=0))
+    while len(original) < shard_count:
         original.append([])
-    continuations = sum(full(cell) for cell in original[0])
-    if len(original) == 3 and all(len(original[index]) + continuations <= 200 for index in (1, 2)):
+    reserved = [
+        sum(continuation_count(cell) >= index for cell in original[0])
+        for index in range(1, shard_count)
+    ]
+    if (len(original) <= 3
+            and not any(is_full_chain_cell(cell) for shard in original[1:] for cell in shard)
+            and all(len(original[index + 1]) + reserved[index] <= 200
+                    for index in range(shard_count - 1))):
         batches = [original]
     else:
-        native = [cell for cell in selected if full(cell)]
-        recipes = [cell for cell in selected if not full(cell)]
+        native = [cell for cell in selected if is_full_chain_cell(cell)]
+        recipes = [cell for cell in selected if not is_full_chain_cell(cell)]
         batches = []
         while native or recipes:
-            first = native[:200]
-            native = native[200:]
-            reserved = len(first)
-            capacities = [200 - reserved, 200 - reserved, 200 - reserved]
-            shards = [first, [], []]
-            for index, capacity in enumerate(capacities):
-                shards[index].extend(recipes[:capacity])
-                recipes = recipes[capacity:]
+            shards = [[] for _ in range(shard_count)]
+            reserved = [0] * shard_count
+            while native:
+                cell = native[0]
+                depth = continuation_count(cell)
+                if len(shards[0]) >= 200 or any(reserved[index] >= 200
+                                                for index in range(1, depth + 1)):
+                    break
+                native.pop(0)
+                shards[0].append(cell)
+                for index in range(1, depth + 1):
+                    reserved[index] += 1
+            # Keep ordinary overflow on the original three lanes. The extra
+            # lanes exist only for cells that explicitly need deeper resumes.
+            for index in range(min(shard_count, 3)):
+                capacity = 200 - len(shards[index]) - reserved[index]
+                if capacity > 0:
+                    shards[index].extend(recipes[:capacity])
+                    recipes = recipes[capacity:]
+            if not any(shards):
+                raise ValueError("could not fit selected cells and continuations into factory shards")
             batches.append(shards)
     return {"selection_digest": identity, "shards": batches,
             "planned_batches": [{"batch_index": index, "cells": [cell["id"] for shard in batch for cell in shard]}
@@ -788,7 +819,7 @@ def main() -> int:
     parser.add_argument(
         "--no-unresumable-continuations",
         action="store_true",
-        help="pull requests: do not emit -c1/-c2 for alma10-* cells, which have no resume path off main",
+        help="pull requests: do not emit continuations for alma10-* cells, which have no resume path off main",
     )
     parser.add_argument("--round-robin-seed", type=int, default=0, help="rotation seed (the run number)")
     parser.add_argument("--github-output", type=pathlib.Path)
@@ -876,14 +907,12 @@ def main() -> int:
 
     # Continuation shards for full-chain build-chain cells.
     #
-    # A whole desktop family (1,248 packages for hummingbird) does not fit one
-    # job: the soft deadline (CHAIN_BUDGET_SECONDS) ends the cell cleanly at
+    # A large desktop family does not fit one job: the soft deadline
+    # (CHAIN_BUDGET_SECONDS) ends the cell cleanly at
     # ~4.5h with the rest DEFERRED, and before this the next attempt was
-    # tomorrow's schedule -- ~5.5h of chain per day, weeks to converge. The
-    # build-1/build-2 shards existed only as >200-cell overflow and had never
-    # run. Chaining them (build-1 needs build-0, build-2 needs build-1) and
-    # seeding them with CONTINUATION copies of each full-chain cell triples
-    # the chain hours per run using only mechanisms that already exist:
+    # tomorrow's schedule -- ~5.5h of chain per day, weeks to converge.
+    # Continuation shards extend available build time using mechanisms that
+    # already exist:
     #
     #   * the continuation carries base_id = the original cell id; the
     #     partial artifact is NAMED by base_id, so the resume step restores
@@ -906,17 +935,16 @@ def main() -> int:
         cont["id"] = f"{cell['id']}-{suffix}"
         return cont
 
-    # selection_batches already reserved room in shards 1 and 2 for shard 0's
-    # full-chain continuations, so they always fit.
+    # selection_batches reserves room in every continuation shard.
     full_chain = [
         cell for cell in shards[0]
-        if cell.get("engine") == "build-chain"
-        and not cell.get("tiers")
-        and not cell.get("canary")
+        if is_full_chain_cell(cell)
         and not args.single_attempt
     ]
-    for shard_index, suffix in ((1, "c1"), (2, "c2")):
+    for shard_index in range(1, len(shards)):
         for cell in full_chain:
+            if shard_index > continuation_count(cell):
+                continue
             if len(shards[shard_index]) >= 200:
                 print("package-factory planner: continuation shard is full; "
                       "dropping would silently halve chain throughput",
@@ -931,7 +959,7 @@ def main() -> int:
             # every one red.
             if args.no_unresumable_continuations and str(cell.get("mock_config", "")).startswith("alma10-"):
                 continue
-            shards[shard_index].append(_continuation(cell, suffix))
+            shards[shard_index].append(_continuation(cell, f"c{shard_index}"))
 
     matrices = [json.dumps({"include": shard}, separators=(",", ":")) for shard in shards]
     pending = [batch for batch in batch_plan["planned_batches"] if batch["batch_index"] > args.batch_index]
@@ -955,7 +983,7 @@ def main() -> int:
                 output.write(f"{field}={json.dumps(result[field], separators=(',', ':'))}\n")
             for index, matrix in enumerate(matrices):
                 output.write(f"matrix_{index}={matrix}\n")
-                # Shard occupancy drives the build-1/build-2 job conditions:
+                # Shard occupancy drives each later build job's condition:
                 # ">200 cells" stopped being the only reason a later shard
                 # has work the moment continuations existed.
                 output.write(f"count_{index}={len(shards[index])}\n")
