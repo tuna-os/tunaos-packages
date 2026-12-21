@@ -155,9 +155,12 @@ Do not keep a runtime shim or force an unrelated backport.
 `0.56.19-1+tuna1`, preserving its source packaging. The `valac` and GTK 4
 binding smoke checks prove that `InterfaceContrast`,
 `gtk_interface_color_scheme` and `class Svg` are available. Settings-daemon
-9.1.0 is unpinned on the backport. Wingpanel's unpin is still open: its
-build-dep resolution failed under the version-gap pin on both amd64 and arm64,
-and the indicators wait on it.
+9.1.0 is unpinned on the backport. Wingpanel requires it too, and is pinned
+to `f3db703` (2026-12-08). Its limit is now gala, not Vala: the next upstream
+commits rename the gala D-Bus interfaces from `org.pantheon.gala` to
+`io.elementary.gala`, which needs gala 9, and this repo ships gala 8.6.2.
+Move wingpanel past `f3db703` only together with gala 9. The indicators,
+applications-menu and quick-settings wait until this wingpanel is published.
 
 The DEB buildroot keeps published packages at priority 100 by default; when an
 archive candidate misses a versioned `Build-Depends` and the published index
@@ -231,6 +234,9 @@ outputs:
   The tilde makes that release sort above the snapshot when upstream tags it.
 - Pin the packaging branch head, because it tracks `main`.
   A tag build uses the release commit of the packaging instead.
+  Hold the packaging back when its head requires a newer companion package than
+  this repo ships. For example, wingpanel stays at `dae52e0` because the next
+  packaging commit depends on `gala (>= 9.0.0)`.
 - When upstream releases a tag that builds, change the recipe back to the tag.
 
 Use upstream's packages as they are.

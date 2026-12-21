@@ -6,11 +6,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = (
     ("io.elementary.settings-daemon", "9.1.0"),
+    ("io.elementary.wingpanel", "8.0.4+git20261208.f3db703"),
 )
-
-# Wingpanel stays pinned to 9eda202: moving it to cc641bc failed in resolute
-# apt-get build-dep with "none of the choices are installable" on amd64 and
-# arm64 (run 50898429309), tracked in #1196.
+WINGPANEL_PACKAGING_FOR_GALA_8 = "dae52e0bf46b6cdbd33d117eaf17b16fc184d8f6"
 
 
 def test_unpinned_pantheon_recipes_require_the_vala_backport():
@@ -31,3 +29,18 @@ def test_unpinned_pantheon_recipes_require_the_vala_backport():
             ):
                 valac_patches.append(patch)
         assert valac_patches, f"{package} does not require the Vala backport"
+
+
+def test_wingpanel_packaging_matches_the_gala_series():
+    gala = yaml.safe_load(
+        (ROOT / "packages/gala/package.yaml").read_text(encoding="utf-8")
+    )
+    wingpanel = yaml.safe_load(
+        (ROOT / "packages/io.elementary.wingpanel/package.yaml").read_text(encoding="utf-8")
+    )
+    if gala["version"].startswith("8."):
+        # The next packaging commit, b6c2c278, depends on gala (>= 9.0.0).
+        assert [source["url"] for source in wingpanel["sources"]] == [
+            "https://github.com/elementary/wingpanel/archive/"
+            f"{WINGPANEL_PACKAGING_FOR_GALA_8}.tar.gz"
+        ]
