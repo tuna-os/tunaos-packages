@@ -23,7 +23,7 @@ name: Hummingbird installability
 
 on:
   schedule:
-    - cron: "15 7 * * *"
+    - cron: "15 12 * * *"
   workflow_dispatch:
   pull_request:
     paths:

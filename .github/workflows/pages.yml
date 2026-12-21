@@ -54,7 +54,7 @@ on:
       - ".github/workflows/pages.yml"
   # Refreshes the package browser against the live repo; see the note above.
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 10 * * *"
   workflow_dispatch:
 
 permissions:

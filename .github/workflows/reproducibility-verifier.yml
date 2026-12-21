@@ -2,10 +2,10 @@ name: Reproducibility Verifier
 
 on:
   schedule:
-    # Weekly (Mondays 07:00 UTC): verify sampled ActionResults across
+    # Weekly (Mondays 11:00 UTC): verify sampled ActionResults across
     # engines/formats/architectures. Was daily; it failed 18/18 at 42-46
     # job-min per run, so it is reduced until green (#1322).
-    - cron: '0 7 * * 1'
+    - cron: '0 11 * * 1'
   workflow_dispatch:
     inputs:
       sample_size:
