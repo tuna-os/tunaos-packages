@@ -58,14 +58,19 @@ only and is being retired (#439).
   gathered, and the workflow it quoted has since been replaced by the
   selector-driven cells (`package-factory-cell.yml` / `build-chain-fanout.yml`).
   PR #1299 merged docs-only; its per-segment split was reverted. The bounded
-  resumable path is `build-chain-fanout.yml`, driven by `converge.yml` (#568,
-  #578, #821), but `converge.yml` is `disabled_manually`, so measurement waits
-  for an owner to re-enable it. Fan-out run 50644920183 (2026-12-21) had many
-  red shards and green collectors, the designed cold-index fail-fast; this is
-  not proof of convergence. Judge progress by served-index movement via
-  `plan-converge.py`, not shard greenness. #821 stays open until a converge
-  run of up to three waves finishes every job without timeout or cancellation
-  and the index converges. #629 proposes consuming utah-packages for GNOME
+  resumable path is `build-chain-fanout.yml` (#568, #578, #821). It can be
+  dispatched directly as one wave, which gives the job wall times;
+  `converge.yml` is still `disabled_manually` and is only needed for the
+  automated multi-wave loop. x86_64 was never measured: its shards in runs
+  50644920183 and 50782561715 failed at the utah extraction step, where a
+  `find | head` diagnostic broke its pipe under `pipefail`, before building
+  anything. Run 50782561715 also had one aarch64 shard cancelled at the 5-hour
+  job timeout, and its publish job was cancelled while waiting because a newer
+  request replaced it in the shared `publish-rpms` concurrency group, so that
+  wave was not published. Judge progress by served-index movement via
+  `plan-converge.py`, not shard greenness. #821 stays open until a run finishes
+  every job without timeout or cancellation and the served index advances.
+  #629 proposes consuming utah-packages for GNOME
   and building the other desktops in the Fedora root.
 - **Desktop parity gate restored in report-only mode.** #133 closed on 08-11
   with the confirmed `marlin:kde` defect (338 packages against 480 in base,
@@ -95,7 +100,7 @@ transition; #488 carries the reasoning behind each row.
 | Priority | Item | Tracking | Status |
 |----------|------|----------|--------|
 | P0 | Desktop parity: successor tracker for the confirmed `marlin:kde` defect, and falsifiable parity gate across published editions | #822, tunaos#1294 | 🟡 In progress — `manifests/desktop-parity.yaml` + `scripts/check-desktop-parity.py` + `desktop-parity.yml` running report-only before graduating to blocking |
-| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Unverified — PR #1299 merged docs-only with its per-segment split reverted; `converge.yml` is `disabled_manually`, so measurement waits on an owner re-enable. Run 50644920183 had red shards with green collectors (designed cold-index fail-fast), not convergence; stays open until a converge run of up to three waves finishes every job without timeout/cancellation and the index converges |
+| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Unverified — PR #1299 merged docs-only with its per-segment split reverted; x86_64 was never measured: its shards in runs 50644920183 and 50782561715 failed at the utah extraction step (broken pipe). Run 50782561715 also had one aarch64 shard cancelled at 5h, and its publish job was replaced in the `publish-rpms` queue, so nothing was published. Next: dispatch `build-chain-fanout.yml` as one wave (`converge.yml`, still `disabled_manually`, is only needed for the multi-wave loop). Stays open until a run finishes every job without timeout/cancellation and the served index advances |
 | P0 | Finish the #430 transition in #488's order — step 3 and step 6's operational evidence remain | #488, #418, #426, #486 | 🟡 In progress — steps 1 (#483), 2 (#484), 4 (#487), and 5 (#485) are implemented |
 | P1 | aarch64 parity: resolve the two packaging decisions behind the red gnome cells | #480 | 🟡 In progress |
 | P1 | Retire COPR, including the personal unpinned COPR that Mock CI still depends on | #439, #391 | 🔴 Open |
