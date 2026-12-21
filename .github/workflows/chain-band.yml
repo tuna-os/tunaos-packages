@@ -137,7 +137,9 @@ jobs:
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
           [ "$ALLOW_EMPTY" = "true" ] && args+=(--allow-empty)
           python3 scripts/materialize-consumed-repo.py "${args[@]}"
-          find /tmp/utah-root -maxdepth 3 | head -8
+          # Count, never truncate with head: it exits early, find gets SIGPIPE
+          # and pipefail fails the step on any repo bigger than the pipe.
+          echo "utah repo files: $(find /tmp/utah-root -type f | wc -l)"
       - name: Write this shard's package list
         env:
           SHARD_JSON: ${{ toJSON(matrix.shard) }}
@@ -162,9 +164,10 @@ jobs:
           # Set only for hummingbird (the materialise steps above run only
           # there); build-chain.sh ignores it for every other target.
           UTAH_REPO_DIR: ${{ inputs.target == 'hummingbird' && '/tmp/utah-root' || '' }}
-          # A shard holds a fraction of a band; its effective wall is 4.5h
-          # inside this 5h job ceiling, well under the 6h limit.
-          CHAIN_BUDGET_SECONDS: 16200
+          # The budget only stops new dispatches: after 3h nothing new
+          # starts, leaving about 2h of this 5h job for setup and for packages
+          # in flight to drain. The next wave picks up what was deferred.
+          CHAIN_BUDGET_SECONDS: 10800
         run: bash scripts/run-package-factory-cell.sh
       - name: Stage only what this shard built
         if: always()
