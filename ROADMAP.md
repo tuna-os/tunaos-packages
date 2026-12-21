@@ -133,7 +133,7 @@ query anyone can run. #646 proposes a `2026-Q3 exit` milestone carrying #479,
 | Parity as a *release gate*, not a manual check | #822, tunaos#1270 | `manifests/desktop-parity.yaml` + `desktop-parity.yml` run report-only first, then graduate to blocking |
 | Sign every published artifact (RPM/DEB + SBOM attestation) | tunaos#1187 | Ties to the tunaOS Q4 supply-chain goal |
 | Package signing key rotation + disaster-recovery docs | INCIDENT-repo-wipe-gnome.md | — |
-| **Fedora ELN (EL11) — preview, best-effort lane** | #559, #560, #561, #562, #648 | Carries only what the `wahoo` images need, with no parity or SLA commitment. #559 is the enabler every other ELN gap blocks on. #560's COPR-sourced Niri stack must route through #439 rather than re-acquiring the dependency the factory is retiring. The H.264/H.265 sourcing question stays in #562. |
+| **Fedora ELN (EL11) — preview, best-effort lane** | #559, #560, #561, #562, #648 | Carries only what the `wahoo` images need, with no parity or SLA commitment. #559 is the enabler every other ELN gap blocks on. #560's COPR-sourced Niri stack must route through #439 rather than re-acquiring the dependency the factory is retiring. No H.264/H.265 support is promised: the codec sourcing decision remains unresolved in #562, so the preview lane must not be treated as media-ready. |
 
 ---
 
