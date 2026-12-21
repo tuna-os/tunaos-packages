@@ -106,6 +106,9 @@ install:
     - mkdir -p {destdir}/usr/share/metainfo && mv {destdir}/usr/share/appdata/com.system76.CosmicLauncher.metainfo.xml {destdir}/usr/share/metainfo/com.system76.CosmicLauncher.metainfo.xml
 verify:
   smoke: test -x /usr/bin/cosmic-launcher
+  targets:
+    trixie:
+      deferred_runtime_dependencies: [cosmic-icon-theme]
 targets:
   - el10
   - alma10

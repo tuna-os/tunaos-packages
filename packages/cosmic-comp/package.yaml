@@ -66,4 +66,7 @@ install:
   commands: ["make install DESTDIR={destdir} prefix=/usr"]
 verify:
   smoke: test -x /usr/bin/cosmic-comp && test -f /usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/defaults
+  targets:
+    trixie:
+      deferred_runtime_dependencies: [cosmic-icon-theme]
 targets: [el10, ubuntu, debian, alma10, alma10-kitten, trixie]

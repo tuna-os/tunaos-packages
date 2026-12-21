@@ -218,7 +218,11 @@ def main() -> None:
     verify_parser = commands.add_parser("verify")
     verify_parser.add_argument("recipe", type=Path)
     verify_parser.add_argument("--target", required=True)
-    verify_parser.add_argument("--field", required=True, choices=["smoke", "install_name"])
+    verify_parser.add_argument(
+        "--field",
+        required=True,
+        choices=["smoke", "install_name", "deferred_runtime_dependencies"],
+    )
     args = parser.parse_args()
     recipe = load_yaml(args.recipe)
     target = getattr(args, "target", None)
@@ -239,9 +243,14 @@ def main() -> None:
         )
     elif args.command == "verify":
         value = verify_metadata(recipe, target).get(args.field)
-        if not value or not str(value).strip():
+        if args.field == "deferred_runtime_dependencies":
+            print("\n".join(value or ()))
+        elif not value or not str(value).strip():
             fail(f"{args.recipe}: no verify.{args.field} for target {target}")
-        print(value)
+        elif isinstance(value, list | tuple):
+            print("\n".join(value))
+        else:
+            print(value)
     else:
         for relative_path, content in render(recipe, target).items():
             destination = args.output / relative_path
