@@ -50,6 +50,15 @@
 #                   Subtracted from the NEVER SHRINK baseline, since this is
 #                   the one shrink that is intended.
 #
+#   DIGEST AUDIT    Signing changes whole-file digests without changing the
+#                   immutable header or payload. Before placing or superseding,
+#                   check-rpm-wave-digests.py compares SHA256HEADER +
+#                   PAYLOADSHA256 against surviving repo RPMs under the same
+#                   NEVRA. During the initial observation period, changed
+#                   payloads are logged as warnings; exact re-publication is
+#                   idempotent. A follow-up can make conflicts fatal after
+#                   two clean publish waves.
+#
 #   FOREIGN CONTENT A family prefix carries what this factory built and
 #   (--evict-foreign) signed, and nothing else. gnome50/10-stream-x86_64 was
 #                   filled on 2026-08-04 by the since-deleted
@@ -122,10 +131,13 @@ find "$STAGED" -name '*.rpm' ! -name '*.src.rpm' -exec rpmsign --addsign {} \;
 
 # Which key IDs count as "ours": every subkey of the key rpmsign just used,
 # because gpg signs with a signing SUBKEY and rpm reports that subkey's ID,
-# not the primary's. Lower-cased to match rpm's pgpsig rendering.
+# not the primary's. Read legacy signature tags and rpm 6's OPENPGP array
+# tag; older rpm versions may reject OPENPGP, so tolerate either query failing.
 signature_key_ids() {
-	rpm -qp --nosignature --qf '%{RSAHEADER:pgpsig}|%{SIGPGP:pgpsig}|%{DSAHEADER:pgpsig}|%{SIGGPG:pgpsig}' "$1" 2>/dev/null \
-		| tr '[:upper:]' '[:lower:]' | grep -o 'key id [0-9a-f]*' | sed 's/^key id //' | sort -u
+	{
+		rpm -qp --nosignature --qf '%{RSAHEADER:pgpsig}|%{SIGPGP:pgpsig}|%{DSAHEADER:pgpsig}|%{SIGGPG:pgpsig}' "$1" 2>/dev/null || true
+		rpm -qp --nosignature --qf '[%{OPENPGP:pgpsig}\n]' "$1" 2>/dev/null || true
+	} | tr '[:upper:]' '[:lower:]' | grep -o 'key id [0-9a-f]*' | sed 's/^key id //' | sort -u
 }
 evicted=0
 if [ "$EVICT_FOREIGN" -eq 1 ]; then
@@ -183,6 +195,14 @@ baseline=$(count_rpms "$REPO")
 echo "==> staged ${staged_count} RPM(s); repo already holds ${baseline}"
 
 mkdir -p "${REPO}/${SUBDIR}"
+
+# Report payload/header conflicts before cp/SUPERSEDE overwrites or removes
+# existing copies (#942). Runs after EVICT_FOREIGN so evicted foreign packages
+# are excluded, and after rpmsign since header/payload digests are invariant
+# under signing. Keep this report-only until two publish waves confirm there
+# are no false positives.
+python3 "$(dirname "${BASH_SOURCE[0]}")/check-rpm-wave-digests.py" \
+	--staged "$STAGED" --repo "$REPO"
 
 # ONE COPY PER FILENAME. The same wave reaches this job twice: once as the
 # run's own upload-artifact (flat in staged/) and once from
