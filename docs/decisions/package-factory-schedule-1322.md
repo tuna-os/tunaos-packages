@@ -55,7 +55,9 @@ Options for a separately reviewed throughput change:
   throughput analysis estimates five concurrent runners for `desktop: all`;
   repeated bootstrap work costs about 40 runner-minutes in total, plus runner
   startup and coordination. The split must preserve the shared dependency
-  closure, architecture-specific R2 destinations, and cache/resume identity.
+  closure, architecture-specific GHCR destinations, and cache/resume identity;
+  see the proposed design in
+  [`package-factory-desktop-fanout-1409.md`](package-factory-desktop-fanout-1409.md).
 - **Tier sharding.** Existing band/shard machinery can divide large tiers
   (including Hummingbird's 248-entry `layer-00`) across runners while keeping
   tier order. This adds runner setup and requires collecting each band's
@@ -66,11 +68,11 @@ Options for a separately reviewed throughput change:
   parallelize the chain or reduce its total package work, and add continuation
   startup and artifact-resume overhead.
 
-Recommend per-desktop fan-out as the next structural change, after a separate
-review of publication and resume-key behavior. Keep the current cells,
-manifests, timeout, and fail-fast policy unchanged in this analysis-only
-change; retain the seven-day before/after measurement below as a maintainer
-follow-up.
+Recommend per-desktop fan-out as the next structural change, subject to
+maintainer review of the design's publication and resume-key behavior. Keep
+the current cells, manifests, timeout, and fail-fast policy unchanged in this
+analysis-only change; retain the seven-day before/after measurement below as a
+maintainer follow-up.
 
 ## Re-enable criterion
 
