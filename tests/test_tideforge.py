@@ -1355,3 +1355,26 @@ def test_upstream_packaging_patches_are_recipe_owned_and_locked(
         upstream["patches"] = entry
     with pytest.raises(SystemExit):
         tideforge.validate(upstream_recipe, "ubuntu")
+
+
+def test_wingpanel_rpm_devel_lists_only_installed_files():
+    """An unmatched %files path fails rpmbuild, and an unlisted one does too."""
+    # libwingpanel's development files from `meson install` of the pinned
+    # snapshot on Tumbleweed. Upstream versions every name with the API (9).
+    installed = {
+        "usr/include/wingpanel-9/wingpanel-9.h",
+        "usr/lib64/libwingpanel-9.so",
+        "usr/lib64/pkgconfig/wingpanel-9.pc",
+        "usr/share/vala/vapi/wingpanel-9.deps",
+        "usr/share/vala/vapi/wingpanel-9.vapi",
+    }
+    recipe = tideforge.load_yaml(ROOT / "packages/io.elementary.wingpanel/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")["io.elementary.wingpanel.spec"]
+    stanza = spec.split("%files devel\n", 1)[1].split("\n\n", 1)[0]
+    listed = [line.lstrip("/") for line in stanza.splitlines()]
+    owned = {
+        path: {entry for entry in listed if path == entry or path.startswith(f"{entry}/")}
+        for path in installed
+    }
+    assert all(owned.values()), "installed development files the subpackage omits"
+    assert set(listed) == set().union(*owned.values()), "listed files upstream does not install"
