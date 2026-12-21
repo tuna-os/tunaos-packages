@@ -39,7 +39,7 @@ permissions:
 jobs:
   shard:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 350
+    timeout-minutes: 300
     strategy:
       # One red shard must not cancel its siblings: every finished package
       # still reaches the collector, and the next run heals the failure.
@@ -162,9 +162,8 @@ jobs:
           # Set only for hummingbird (the materialise steps above run only
           # there); build-chain.sh ignores it for every other target.
           UTAH_REPO_DIR: ${{ inputs.target == 'hummingbird' && '/tmp/utah-root' || '' }}
-          # A shard holds a fraction of a band; 4.5h of budget inside the
-          # 350-minute ceiling is generous, and the drain semantics match
-          # the single-runner chain.
+          # A shard holds a fraction of a band; its effective wall is 4.5h
+          # inside this 5h job ceiling, well under the 6h limit.
           CHAIN_BUDGET_SECONDS: 16200
         run: bash scripts/run-package-factory-cell.sh
       - name: Stage only what this shard built
