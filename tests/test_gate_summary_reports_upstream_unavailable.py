@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import importlib.util
 import io
 import json
 import os
@@ -57,6 +58,30 @@ else:
     return bin_dir
 
 
+def _load_gate_summary(monkeypatch, *, read_limit: int, tail_limit: int):
+    spec = importlib.util.spec_from_file_location("gate_summary", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "MAX_LOG_READ_BYTES", read_limit)
+    monkeypatch.setattr(module, "MAX_LOG_TAIL_BYTES", tail_limit)
+    return module
+
+
+def _make_streaming_gh(tmp_path: Path, body: str) -> Path:
+    bin_dir = tmp_path / "stream-bin"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        f"{body}\n",
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    return bin_dir
+
+
 def _run_summary(
     tmp_path: Path,
     responses: dict,
@@ -104,6 +129,78 @@ def _run_summary(
     summary = summary_file.read_text(encoding="utf-8") if summary_file.exists() else ""
     calls = api_log.read_text(encoding="utf-8").splitlines() if api_log.exists() else []
     return proc, summary, calls
+
+
+def test_fetch_job_log_deliberate_truncation_ignores_producer_exit(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    module = _load_gate_summary(monkeypatch, read_limit=128 * 1024, tail_limit=32)
+    bin_dir = _make_streaming_gh(
+        tmp_path,
+        "import os\n"
+        "while True:\n"
+        "    os.write(1, b'x' * 65536)",
+    )
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+
+    text = module.fetch_job_log(REPO, 1)
+
+    assert text
+
+
+def test_fetch_job_log_finds_marker_after_tail_limit(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    cell = "tideforge-cell-opensuse-tumbleweed-x86_64"
+    marker = f"TUNAOS_UPSTREAM_UNAVAILABLE cell={cell} host=download.opensuse.org\n"
+    payload = b"x" * 4096 + b"\n" + marker.encode()
+    module = _load_gate_summary(monkeypatch, read_limit=len(payload) + 1, tail_limit=64)
+    bin_dir = _make_streaming_gh(
+        tmp_path,
+        "import sys\n"
+        f"sys.stdout.buffer.write({payload!r})",
+    )
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+
+    result = module.classify_failed_job(
+        REPO,
+        cell,
+        {
+            "id": 2,
+            "steps": [{"name": module.BUILD_STEP_NAME, "conclusion": "failure"}],
+        },
+        classifier=None,
+    )
+
+    assert result == ("upstream-fetch", "download.opensuse.org")
+
+
+def test_fetch_job_log_finds_marker_split_across_chunk_boundary(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    cell = "tideforge-cell-opensuse-tumbleweed-x86_64"
+    marker = f"TUNAOS_UPSTREAM_UNAVAILABLE cell={cell} host=download.opensuse.org\n"
+    prefix = b"x" * (65536 - 8) + b"\n"
+    payload = prefix + marker.encode()
+    module = _load_gate_summary(monkeypatch, read_limit=len(payload) + 1, tail_limit=64)
+    bin_dir = _make_streaming_gh(
+        tmp_path,
+        "import sys\n"
+        f"sys.stdout.buffer.write({payload!r})",
+    )
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+
+    result = module.classify_failed_job(
+        REPO,
+        cell,
+        {
+            "id": 3,
+            "steps": [{"name": module.BUILD_STEP_NAME, "conclusion": "failure"}],
+        },
+        classifier=None,
+    )
+
+    assert result == ("upstream-fetch", "download.opensuse.org")
 
 
 def _section(summary: str, heading: str) -> str:

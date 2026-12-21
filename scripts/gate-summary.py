@@ -36,8 +36,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 from github_api import API_VERSION  # noqa: E402
 
 LIMIT = 4 * 1024 * 1024
-MAX_LOG_READ_BYTES = 64 * 1024 * 1024
+MAX_LOG_READ_BYTES = 512 * 1024 * 1024
 MAX_LOG_TAIL_BYTES = 4 * 1024 * 1024
+MAX_LOG_MARKER_LINES = 50
+MAX_LOG_MARKER_LINE_BYTES = 64 * 1024
 BUILD_STEP_NAME = "Build on an exact miss"
 JOB_NAME_RE = re.compile(r"^build-(?P<shard>\d+)\s*/\s*(?P<cell>.+)$")
 UPSTREAM_MARKER_RE = re.compile(
@@ -146,6 +148,10 @@ def fetch_job_log(repo: str, job_id: int) -> str:
     tail_bytes = 0
     total_read = 0
     marker_lines: list[str] = []
+    marker_line_set: set[str] = set()
+    pending_line = ""
+    truncated = False
+    rc: int | None = None
 
     with tempfile.TemporaryFile() as errors:
         proc = subprocess.Popen(
@@ -154,25 +160,52 @@ def fetch_job_log(repo: str, job_id: int) -> str:
         assert proc.stdout is not None
         try:
             while total_read < MAX_LOG_READ_BYTES:
-                chunk = proc.stdout.read(65536)
+                chunk = proc.stdout.read(min(65536, MAX_LOG_READ_BYTES - total_read))
                 if not chunk:
                     break
                 total_read += len(chunk)
                 tail_chunks.append(chunk)
                 tail_bytes += len(chunk)
-                while tail_bytes > MAX_LOG_TAIL_BYTES and len(tail_chunks) > 1:
+                while tail_bytes > MAX_LOG_TAIL_BYTES:
                     dropped = tail_chunks.popleft()
-                    tail_bytes -= len(dropped)
-                for line in chunk.decode("utf-8", errors="replace").splitlines():
-                    if "TUNAOS_UPSTREAM_UNAVAILABLE" in line:
-                        marker_lines.append(line)
-            proc.stdout.close()
-            rc = proc.wait(timeout=60)
+                    excess = tail_bytes - MAX_LOG_TAIL_BYTES
+                    if len(dropped) > excess:
+                        retained = dropped[excess:]
+                        tail_chunks.appendleft(retained)
+                        tail_bytes -= excess
+                    else:
+                        tail_bytes -= len(dropped)
+                text = pending_line + chunk.decode("utf-8", errors="replace")
+                lines = text.splitlines(keepends=True)
+                pending_line = ""
+                if lines and not lines[-1].endswith(("\n", "\r")):
+                    pending_line = lines.pop()[-MAX_LOG_MARKER_LINE_BYTES:]
+                for match in UPSTREAM_MARKER_RE.finditer(text):
+                    marker = match.group(0)
+                    if marker not in marker_line_set and len(marker_lines) < MAX_LOG_MARKER_LINES:
+                        marker_line_set.add(marker)
+                        marker_lines.append(marker)
+            if total_read >= MAX_LOG_READ_BYTES:
+                truncated = True
+                if proc.poll() is None:
+                    try:
+                        proc.kill()
+                    except ProcessLookupError:
+                        pass
+                proc.wait(timeout=10)
+            else:
+                rc = proc.wait(timeout=60)
         except Exception:
-            proc.kill()
+            if proc.poll() is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
             proc.wait(timeout=10)
             raise
-    if rc != 0:
+        finally:
+            proc.stdout.close()
+    if not truncated and rc != 0:
         raise ValueError(f"GitHub API job log request failed for job {job_id}")
     tail_text = b"".join(tail_chunks).decode("utf-8", errors="replace")
     if marker_lines:
