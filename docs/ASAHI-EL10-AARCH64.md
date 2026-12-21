@@ -25,9 +25,9 @@ The publication run compares the captured `input-contract.json` with the reviewe
 | Receipt fields | Check |
 | --- | --- |
 | `schema`, `scope`, `readiness`, all of `upstream` and `target`, `producer.repository` | Pinned: must equal the reviewed contract. |
-| `artifacts` entries (`sha256` and `size`) for `tiny-dfr-source.tar.gz`, `tiny-dfr-vendor.tar.gz`, `vendor-config.toml`, `Cargo.lock`, `LICENSE`, `LICENSE.material` and `cargo-metadata.json` | Pinned: must equal the reviewed contract. |
+| `artifacts` entries (`sha256` and `size`) for `tiny-dfr-source.tar.gz`, `vendor-config.toml`, `Cargo.lock`, `LICENSE` and `LICENSE.material` | Pinned: must equal the reviewed contract. |
 | `producer.runId`, `producer.runAttempt`, `producer.sourceRevision` | Must equal the authenticated producer run, not the reviewed one. |
-| All of `base`, and the `artifacts` entries for `native-rpm-inventory.tsv`, `native-repositories.txt`, `rustc.txt`, `cargo.txt`, `gcc.txt`, `native-optflags.txt` and `native-library-versions.txt` | Recorded only: the capture uses the current Tumbleweed snapshot, so these change between runs. |
+| All of `base`, and the `artifacts` entries for `native-rpm-inventory.tsv`, `native-repositories.txt`, `rustc.txt`, `cargo.txt`, `gcc.txt`, `native-optflags.txt`, `native-library-versions.txt`, `tiny-dfr-vendor.tar.gz` and `cargo-metadata.json` | Recorded only: the capture uses the current Tumbleweed snapshot, so these change between runs. The content of the vendor archive is checked separately, see below. |
 
 The receipt must have the same set of fields and artifacts as the reviewed
 contract, and every artifact file, pinned or recorded, must match the digest and
@@ -35,11 +35,21 @@ size in its own receipt. `environment-drift.json` in the uploaded review artifac
 holds the expected and captured values of the recorded fields. If a pinned field
 differs, the run fails and its log lists each differing field.
 
-The release job independently checks the vendor archive SHA-256 against
-`packaging/tiny-dfr/package.yaml` before it publishes the prerelease.
+The bytes of `tiny-dfr-vendor.tar.gz` depend on the cargo, tar and gzip that made
+it, so `scripts/verify-tiny-dfr-vendor.py` checks its content instead. The archive
+must hold exactly the crates in the pinned `Cargo.lock`, and every vendored file
+must be identical to the same file in the crates.io crate whose SHA-256 is in
+`Cargo.lock`. Only packaging files such as `.gitignore` may be missing.
 
-After the prerelease exists, re-add `src/asahi/tiny-dfr` under the
-`asahi-runtime` tier in `build-order-asahi-aarch64.yml`.
+The release job publishes the archive only if its SHA-256 equals the one the
+`prepare` job reported after that check. The release notes give the SHA-256 and
+the producer run ID.
+
+After the prerelease exists:
+
+1. In `packaging/tiny-dfr/package.yaml`, re-pin the vendor hash from the published asset.
+2. Then re-add `src/asahi/tiny-dfr` under the `asahi-runtime` tier in
+   `build-order-asahi-aarch64.yml`.
 
 ## Measurement: `apple-isp.ko`
 
