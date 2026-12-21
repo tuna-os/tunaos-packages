@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.panel.power
-version: "8.0.2+git20260830.f8baf7a"
+version: "8.0.2+git20260913.e05723d"
 release: tuna1
 summary: Pantheon power indicator
 description: >-
@@ -9,18 +9,19 @@ description: >-
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.2 tag
 # builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
-# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
-# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
-# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
-# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
-# back to a tag when upstream releases one that builds on resolute.
+# main uses Wingpanel.ServerType, so it needs wingpanel f3db703 or later, and
+# the GTK 4 bindings of the Vala 0.56.19 backport (packages/vala,
+# tunaos-packages#1196). Pinned to e05723d, the last commit that works with
+# the gala 8.6.2 this repo ships: d17362e uses gala's BrightnessManager, which
+# gala 8.6.2 lacks. To move past it, move gala to 9.x in the same change.
+# Switch back to a tag when upstream releases one that builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-power/archive/f8baf7a1d35d1a18a271dd752acbcbf23657ae8a.tar.gz
-  sha256: 7f5bf978d9c13f356af0003bfe2d41edd569c4c5a22bef057fb0698fbde38cb7
-  filename: io.elementary.panel.power-8.0.2+git20260830.f8baf7a.tar.gz
-  directory: panel-power-f8baf7a1d35d1a18a271dd752acbcbf23657ae8a
-# Upstream's packaging of the same era: the newest deb-packaging commit on or
-# before 2026-09-02. It names libwingpanel-9-dev and 8.0.2.
+  url: https://github.com/elementary/wingpanel-indicator-power/archive/e05723d8cba82b596a5efc259b4e0d15ad9a2bc4.tar.gz
+  sha256: 24734a83d09c8307caf4b8bffcac4a50dd3a992114d69e4e99bf01e3e62a880d
+  filename: io.elementary.panel.power-8.0.2+git20260913.e05723d.tar.gz
+  directory: panel-power-e05723d8cba82b596a5efc259b4e0d15ad9a2bc4
+# Upstream's packaging. It names libwingpanel-9-dev and 8.0.2. Held at
+# 40d0eb9: the newer 156e8d8 drops libnotify-dev, which e05723d still needs.
 sources:
   - url: https://github.com/elementary/wingpanel-indicator-power/archive/40d0eb9a53c7e3ace6852e5b1549839535ebf9a9.tar.gz
     sha256: b18b647ef085ac663ec063367a1d84aa477cc73fe398a832b388b60486587d0c
@@ -34,13 +35,16 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.panel.power-deb-packaging-40d0eb9a53c7.tar.gz
-      snapshot: {base: "8.0.2", commit: f8baf7a1d35d1a18a271dd752acbcbf23657ae8a, date: "20260830"}
+      snapshot: {base: "8.0.2", commit: e05723d8cba82b596a5efc259b4e0d15ad9a2bc4, date: "20260913"}
+      patches:
+        - path: packages/io.elementary.panel.power/patches/0001-require-vala-0.56.19.patch
+          sha256: d833ddb3630399f62687c91dbc21fae1b469aca674eacdc7fbb6d19c88bc58f9
 files:
   common:
     - usr/share/doc/io.elementary.panel.power/copyright
 verify:
   install_name: io.elementary.panel.power
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.power)" = 8.0.2+git20260830.f8baf7a+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.power)" = 8.0.2+git20260913.e05723d+tuna1
     && dpkg -L io.elementary.panel.power | grep -q -F '/usr/share/doc/io.elementary.panel.power'
 targets: [ubuntu]

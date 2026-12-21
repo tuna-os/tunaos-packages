@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.applications-menu
-version: "8.0.4+git20260813.6729fcd"
+version: "8.0.4+git20261218.31fb53c"
 release: tuna1
 summary: Pantheon applications menu
 description: >-
@@ -9,19 +9,16 @@ description: >-
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.4 tag
 # builds against pkg-config wingpanel (wingpanel 8, GTK 3); the published
-# wingpanel is wingpanel-9. Pinned to the era of the published wingpanel
-# (9eda202, 2026-09-02): later commits use Wingpanel.ServerType (wingpanel
-# 548769a, 09-12, after wingpanel adopted GTK 4.20 API that resolute's valac
-# 0.56.18 lacks) or Gtk.Svg, which those bindings also lack (tunaos-
-# packages#1194, run 47555560728). Switch back to a tag when upstream releases
-# one that builds on resolute.
+# wingpanel is wingpanel-9. main uses Wingpanel.ServerType, so it needs
+# wingpanel f3db703 or later, and the GTK 4 bindings of the Vala 0.56.19
+# backport (packages/vala, tunaos-packages#1196). Switch back to a tag when
+# upstream releases one that builds on resolute.
 source:
-  url: https://github.com/elementary/applications-menu/archive/6729fcd2f8efa8688742221fb2fe9350d52ee946.tar.gz
-  sha256: c0ca976cb4393ccb060bbd88dc37115bb5e9fddfa4f27810a87f83fa5a9d7fdb
-  filename: io.elementary.applications-menu-8.0.4+git20260813.6729fcd.tar.gz
-  directory: applications-menu-6729fcd2f8efa8688742221fb2fe9350d52ee946
-# Upstream's packaging of the same era: the newest deb-packaging commit on or
-# before 2026-09-02. It names libwingpanel-9-dev and 8.0.4.
+  url: https://github.com/elementary/applications-menu/archive/31fb53c8a1f3e81cec4fcb74bbbe3d8c4423c873.tar.gz
+  sha256: b9ba7e80a93968e70349965a5be1eed3d6d586625b1353ad8822bb866769cff5
+  filename: io.elementary.applications-menu-8.0.4+git20261218.31fb53c.tar.gz
+  directory: applications-menu-31fb53c8a1f3e81cec4fcb74bbbe3d8c4423c873
+# Upstream's packaging. It names libwingpanel-9-dev and 8.0.4.
 sources:
   - url: https://github.com/elementary/applications-menu/archive/9d1506f624e7703bade2100281b76070655b0c28.tar.gz
     sha256: 375ff378e21b664f9b3aa27a340632d71834152dafa8ba3958abba5094e401b0
@@ -35,13 +32,16 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.applications-menu-deb-packaging-9d1506f624e7.tar.gz
-      snapshot: {base: "8.0.4", commit: 6729fcd2f8efa8688742221fb2fe9350d52ee946, date: "20260813"}
+      snapshot: {base: "8.0.4", commit: 31fb53c8a1f3e81cec4fcb74bbbe3d8c4423c873, date: "20261218"}
+      patches:
+        - path: packages/io.elementary.applications-menu/patches/0001-require-vala-0.56.19.patch
+          sha256: 85ff6bd07cf1da7135a2f7af89c7440c522f15fa830fb3ead14b97df38a4489d
 files:
   common:
     - usr/share/doc/io.elementary.applications-menu/copyright
 verify:
   install_name: io.elementary.applications-menu
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.applications-menu)" = 8.0.4+git20260813.6729fcd+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.applications-menu)" = 8.0.4+git20261218.31fb53c+tuna1
     && dpkg -L io.elementary.applications-menu | grep -q -F '/usr/share/doc/io.elementary.applications-menu'
 targets: [ubuntu]
