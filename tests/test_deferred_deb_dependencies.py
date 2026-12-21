@@ -109,6 +109,40 @@ def test_deferred_install_rejects_non_dependency_failures(tmp_path: Path) -> Non
     assert result.returncode != 0
 
 
+APT3_COSMIC_COMP_CONFLICT = """\
+E: Unable to satisfy dependencies. Reached two conflicting decisions:
+   1. cosmic-comp:amd64=1.0 is selected for install
+   2. cosmic-comp:amd64 Depends cosmic-icon-theme:amd64 (>= 1.9.0)
+      but none of the choices are installable:
+      [no choices]
+"""
+
+
+def test_apt3_deferred_install_allows_declared_peer(tmp_path: Path) -> None:
+    result = _check_deferred_dependencies(
+        tmp_path, APT3_COSMIC_COMP_CONFLICT, "cosmic-icon-theme"
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["cosmic-icon-theme"]
+
+
+def test_apt3_deferred_install_rejects_unlisted_dependency(tmp_path: Path) -> None:
+    log = APT3_COSMIC_COMP_CONFLICT.replace(
+        "Depends cosmic-icon-theme:amd64 (>= 1.9.0)",
+        "Depends libx11-6:amd64 (>= 2:1.8.12)",
+    )
+    result = _check_deferred_dependencies(tmp_path, log, "cosmic-icon-theme")
+    assert result.returncode != 0
+
+
+def test_apt3_deferred_install_rejects_unrelated_error(tmp_path: Path) -> None:
+    log = APT3_COSMIC_COMP_CONFLICT + "E: Unable to fetch some archives\n"
+    result = _check_deferred_dependencies(
+        tmp_path, log, "cosmic-icon-theme"
+    )
+    assert result.returncode != 0
+
+
 def test_tideforge_verify_can_read_recipes_without_deferred_dependencies() -> None:
     result = subprocess.run(
         [
