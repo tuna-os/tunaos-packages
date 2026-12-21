@@ -2127,6 +2127,20 @@ packages:
     referenced_by:
       - .github/workflows/package-factory.yml
   - name: cpptrace-devel
+    family: queue-niri
+    packaging:
+      deb:
+        tideforge: packages/cpptrace-devel
+    upstream:
+      version: 1.0.4
+      source: https://github.com/jeremy-rifkin/cpptrace/archive/refs/tags/v1.0.4.tar.gz
+      sha256: 5c9f5b301e903714a4d01f1057b9543fa540f7bfcc5e3f8bd1748e652e24f9ea
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: cpptrace-devel
     family: tideforge
     packaging:
       rpm:
@@ -10181,6 +10195,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -15567,6 +15582,7 @@ packages:
       sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
     targets:
       - debian
+      - trixie
     membership: runtime
     referenced_by:
       - manifests/target-queues/niri.yaml
