@@ -259,7 +259,7 @@ PY
     docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
-      --volume "$root:/work" "$image" bash -lc '
+      --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" bash -lc '
         set -euo pipefail
         export DEBIAN_FRONTEND=noninteractive
         # Ubuntu keeps a large share of Debian-synced packages in `universe`,
@@ -384,7 +384,6 @@ PY
         # not going to be installed" lines for packages that are fine. Printing
         # the policy for each declared build-dep first names the real one, so a
         # failure here does not need a second run to interpret.
-        echo "==> build-dependency availability"
         # `|| true` is load-bearing: a recipe whose only Build-Depends is
         # debhelper-compat (every build_system: data package, wayland-protocols
         # included) leaves grep with nothing to print, and grep exits 1 on no
@@ -398,14 +397,69 @@ PY
             | grep -vE "^$|^debhelper-compat" || true
         )
         if [ -z "$declared_deps" ]; then
-          echo "(none declared beyond debhelper-compat)"
+          print_build_dependency_availability() {
+            echo "==> build-dependency availability"
+            echo "(none declared beyond debhelper-compat)"
+          }
         else
-          printf "%s\n" "$declared_deps" | while read -r dep; do
-            printf "%-28s %s\n" "$dep" \
-              "$(apt-cache policy "$dep" 2>/dev/null | awk "/Candidate:/{print \$2; found=1} END{if(!found) print \"NOT AVAILABLE\"}")"
-          done
+          print_build_dependency_availability() {
+            echo "==> build-dependency availability"
+            printf "%s\n" "$declared_deps" | while read -r dep; do
+              printf "%-28s %s\n" "$dep" \
+                "$(apt-cache policy "$dep" 2>/dev/null | awk "/Candidate:/{print \$2; found=1} END{if(!found) print \"NOT AVAILABLE\"}")"
+            done
+          }
         fi
-        apt-get build-dep -y --no-install-recommends "$PWD"
+        print_build_dependency_availability
+        bash /scripts/apt-version-gap-pins.sh "$PWD" \
+          | tee /tmp/apt-version-gap-pins.log
+        if grep -q "^Wrote version-gap apt pin:" /tmp/apt-version-gap-pins.log; then
+          print_build_dependency_availability
+        fi
+        apt_preferences_dir=${APT_PREFERENCES_DIR:-/etc/apt/preferences.d}
+        print_build_dep_failure_diagnostics() {
+          echo "==> apt preferences" >&2
+          for preference in "$apt_preferences_dir"/*; do
+            [ -f "$preference" ] || continue
+            cat "$preference" >&2 || true
+          done
+
+          echo "==> versioned build-dependency policy" >&2
+          mapfile -t versioned_deps < <(
+            awk "/^Build-Depends:/ { f=1; sub(/^Build-Depends:[[:space:]]*/, \"\"); printf \"%s\", \$0; next } f && /^[^[:space:]]/ { exit } f { sub(/^[[:space:]]+/, \"\"); printf \" %s\", \$0 } END { print \"\" }" debian/control \
+              | tr "," "\n" | tr "|" "\n" \
+              | sed -nE "s/^[[:space:]]*([a-z0-9][a-z0-9+.-]*)(:[a-z0-9][a-z0-9-]*)?[[:space:]]*\\([^)]*[<>=][[:space:]]*[^)]*\\).*/\\1/p" \
+              | sort -u
+          )
+          for dep in "${versioned_deps[@]}"; do
+            echo "==> apt-cache policy $dep" >&2
+            apt-cache policy "$dep" >&2 || true
+          done
+
+          mapfile -t pinned_sources < <(
+            for preference in "$apt_preferences_dir"/*; do
+              [ -f "$preference" ] || continue
+              sed -nE "s/^Package: src:([a-z0-9][a-z0-9+.-]*)$/\\1/p" "$preference"
+            done | sort -u
+          )
+          for source in "${pinned_sources[@]}"; do
+            source_binaries=$(
+              apt-cache dumpavail 2>/dev/null \
+                | awk -v source="$source" "BEGIN { RS=\"\"; FS=\"\\n\" } { package=\"\"; source_name=\"\"; for (i=1; i<=NF; i++) { if (\$i ~ /^Package: /) { package=\$i; sub(/^Package: /, \"\", package) } else if (\$i ~ /^Source: /) { source_name=\$i; sub(/^Source: /, \"\", source_name); split(source_name, source_parts, \" \"); source_name=source_parts[1] } } if (package != \"\" && (source_name == source || (source_name == \"\" && package == source))) print package }" \
+                | sort -u || true
+            )
+            while IFS= read -r binary; do
+              [ -n "$binary" ] || continue
+              echo "==> apt-cache policy $binary (source $source)" >&2
+              apt-cache policy "$binary" >&2 || true
+            done <<< "$source_binaries"
+          done
+        }
+        apt-get build-dep -y --no-install-recommends "$PWD" || {
+          rc=$?
+          print_build_dep_failure_diagnostics
+          exit "$rc"
+        }
         if [ "$NATIVE_DEB_SOURCE" = 1 ]; then
           # Build the changed quilt source, including the exact original
           # tarball, before compiling the native binary package.

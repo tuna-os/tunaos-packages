@@ -56,6 +56,14 @@ def test_build_dep_availability_is_printed_before_resolution():
     assert block.index("build-dependency availability") < block.index("apt-get build-dep -y")
 
 
+def test_version_gap_pins_follow_the_archive_update_before_build_dep():
+    block = deb_block()
+    pin_step = block.index("apt-version-gap-pins.sh")
+    assert block.rindex("apt-get update") < pin_step
+    assert pin_step < block.index("apt-get build-dep -y")
+    assert block.index("print_build_dependency_availability", pin_step) > pin_step
+
+
 def test_a_missing_dependency_is_labelled_not_available():
     """Without an explicit label a missing candidate prints as an empty column
     and reads like a formatting glitch rather than the answer."""
@@ -89,9 +97,113 @@ def test_the_published_repo_is_pinned_below_the_distro_default():
     be strictly lower to be a gap-filler rather than an override."""
     import re
     block = deb_block()
-    priorities = [int(m) for m in re.findall(r"Pin-Priority: (\d+)", block)]
+    published_pins = re.findall(
+        r"Package: \*\\nPin: origin .*?\\nPin-Priority: (\d+)", block
+    )
+    priorities = [int(priority) for priority in published_pins]
     assert priorities, block
     assert all(p < 500 for p in priorities), priorities
+
+
+def test_version_gap_pin_targets_source_after_archive_candidate_check(tmp_path):
+    """Only raise a published source when its archive candidate misses."""
+    import os
+    import subprocess
+
+    helper = ROOT / "scripts" / "apt-version-gap-pins.sh"
+    source = tmp_path / "source"
+    (source / "debian").mkdir(parents=True)
+    (source / "debian" / "control").write_text(
+        "Source: vala\n"
+        "Build-Depends: valac (>= 0.56.19)\n",
+        encoding="utf-8",
+    )
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "apt-cache-calls"
+    apt_cache = bin_dir / "apt-cache"
+    apt_cache.write_text(
+        "#!/bin/sh\n"
+        "printf '%s\\n' \"$*\" >> \"$APT_CACHE_CALLS\"\n"
+        "case \"$1\" in\n"
+        "  policy) printf 'valac:\\n  Candidate: 0.56.18-7\\n' ;;\n"
+        "  madison) printf 'valac | 0.56.19-1+tuna1 | "
+        "http://127.0.0.1:8735/tideforge/ubuntu ./ Packages\\n' ;;\n"
+        "  show) printf 'Package: valac\\nVersion: 0.56.19-1+tuna1\\n"
+        "Source: vala (0.56.19-1)\\n\\n' ;;\n"
+        "  *) exit 2 ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    apt_cache.chmod(0o755)
+    dpkg = bin_dir / "dpkg"
+    dpkg.write_text(
+        "#!/bin/sh\n"
+        "printf 'dpkg %s\\n' \"$*\" >> \"$APT_CACHE_CALLS\"\n"
+        "case \"$2\" in\n"
+        "  0.56.18-7) exit 1 ;;\n"
+        "  0.56.19-*) exit 0 ;;\n"
+        "  *) exit 2 ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    dpkg.chmod(0o755)
+    env = os.environ.copy()
+    env.update(
+        {
+            "PATH": f"{bin_dir}:{env['PATH']}",
+            "APT_CACHE_CALLS": str(calls),
+            "APT_PREFERENCES_DIR": str(tmp_path / "preferences"),
+            "PUBLISHED_INDEX": "http://127.0.0.1:8735/tideforge/ubuntu/",
+        }
+    )
+
+    result = subprocess.run(
+        ["bash", str(helper), str(source)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+
+    preference = tmp_path / "preferences" / "tunaos-version-gap-vala.pref"
+    assert preference.read_text(encoding="utf-8") == (
+        "Package: src:vala\n"
+        'Pin: origin "127.0.0.1"\n'
+        "Pin-Priority: 600\n\n"
+    )
+    assert "Wrote version-gap apt pin:" in result.stdout
+    assert "Package: valac\n" not in preference.read_text(encoding="utf-8")
+    assert calls.read_text(encoding="utf-8").splitlines() == [
+        "policy valac",
+        "dpkg --compare-versions 0.56.18-7 >= 0.56.19",
+        "madison valac",
+        "dpkg --compare-versions 0.56.19-1+tuna1 >= 0.56.19",
+        "show valac=0.56.19-1+tuna1",
+    ]
+
+    apt_cache.write_text(
+        apt_cache.read_text(encoding="utf-8").replace(
+            "Candidate: 0.56.18-7", "Candidate: 0.56.19-2"
+        ),
+        encoding="utf-8",
+    )
+    calls.write_text("", encoding="utf-8")
+    env["APT_PREFERENCES_DIR"] = str(tmp_path / "satisfied-preferences")
+    satisfied = subprocess.run(
+        ["bash", str(helper), str(source)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert satisfied.stdout == ""
+    assert not (tmp_path / "satisfied-preferences").exists()
+    assert calls.read_text(encoding="utf-8").splitlines() == [
+        "policy valac",
+        "dpkg --compare-versions 0.56.19-2 >= 0.56.19",
+    ]
 
 
 def test_the_sources_are_written_before_the_refreshing_apt_update():
@@ -197,3 +309,93 @@ def test_apt_pin_host_drops_the_shim_port():
     out = subprocess.run(["sed", "-E", expr], input="https://repo.tunaos.org/tideforge/ubuntu/",
                          capture_output=True, text=True, check=True, timeout=30).stdout.strip()
     assert out == "repo.tunaos.org"
+
+
+def test_build_dep_failure_diagnostics_run_only_after_a_failure(tmp_path):
+    import os
+    import subprocess
+
+    text = RUNNER.read_text(encoding="utf-8")
+    start = text.index("        apt_preferences_dir=${APT_PREFERENCES_DIR:-/etc/apt/preferences.d}")
+    end = text.index('        if [ "$NATIVE_DEB_SOURCE"', start)
+    failure_handler = text[start:end]
+
+    workdir = tmp_path / "work"
+    (workdir / "debian").mkdir(parents=True)
+    (workdir / "debian" / "control").write_text(
+        "Source: vala\n"
+        "Build-Depends: valac (>= 0.56.19), valac-0.56-vapi\n"
+        "\nPackage: vala\n",
+        encoding="utf-8",
+    )
+    preferences = tmp_path / "preferences"
+    preferences.mkdir()
+    (preferences / "tunaos-version-gap-vala.pref").write_text(
+        'Package: src:vala\nPin: origin "example.test"\nPin-Priority: 600\n',
+        encoding="utf-8",
+    )
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    calls = tmp_path / "calls"
+    apt_get = bindir / "apt-get"
+    apt_get.write_text(
+        "#!/bin/sh\n"
+        'printf "apt-get %s\\n" "$*" >> "$CALLS"\n'
+        'exit "$APT_GET_STATUS"\n',
+        encoding="utf-8",
+    )
+    apt_get.chmod(0o755)
+    apt_cache = bindir / "apt-cache"
+    apt_cache.write_text(
+        "#!/bin/sh\n"
+        'printf "apt-cache %s\\n" "$*" >> "$CALLS"\n'
+        'case "$1" in\n'
+        '  policy) printf "Policy for %s\\n" "$2" ;;\n'
+        "  dumpavail) cat <<'PACKAGES'\n"
+        "Package: valac\nSource: vala (0.56.19-1)\n\n"
+        "Package: valac-0.56-vapi\nSource: vala\n\n"
+        "Package: unrelated\nSource: other-source\n"
+        "PACKAGES\n"
+        "    ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    apt_cache.chmod(0o755)
+    env = os.environ.copy()
+    env.update(
+        {
+            "PATH": f"{bindir}:{env['PATH']}",
+            "CALLS": str(calls),
+            "APT_PREFERENCES_DIR": str(preferences),
+        }
+    )
+
+    def run(status: int):
+        calls.write_text("", encoding="utf-8")
+        run_env = {**env, "APT_GET_STATUS": str(status)}
+        return subprocess.run(
+            ["bash", "-c", "set -euo pipefail\n" + failure_handler],
+            cwd=workdir,
+            env=run_env,
+            capture_output=True,
+            text=True,
+        )
+
+    success = run(0)
+    assert success.returncode == 0
+    assert "tunaos-version-gap-vala.pref" not in success.stderr
+    assert calls.read_text(encoding="utf-8").splitlines() == [
+        "apt-get build-dep -y --no-install-recommends " + str(workdir)
+    ]
+
+    failure = run(37)
+    assert failure.returncode == 37
+    assert 'Pin: origin "example.test"' in failure.stderr
+    assert "Policy for valac" in failure.stderr
+    assert "Policy for valac-0.56-vapi" in failure.stderr
+    assert "Policy for unrelated" not in failure.stderr
+    failure_calls = calls.read_text(encoding="utf-8").splitlines()
+    assert failure_calls[0] == "apt-get build-dep -y --no-install-recommends " + str(workdir)
+    assert "apt-cache dumpavail" in failure_calls
+    assert "apt-cache policy valac" in failure_calls
+    assert "apt-cache policy valac-0.56-vapi" in failure_calls
