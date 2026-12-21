@@ -279,10 +279,20 @@ def test_isolated_real_rpm_wave_publication_round_trip(tmp_path) -> None:
             env=env,
         )
         assert sign_result.returncode == 0, sign_result.stdout + sign_result.stderr
-        signature_result = subprocess.run(
+        legacy_signature_result = subprocess.run(
             [
                 "rpm", "-qp", "--nosignature", "--qf",
                 "%{RSAHEADER:pgpsig}|%{SIGPGP:pgpsig}", str(preflight_rpm),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        openpgp_signature_result = subprocess.run(
+            [
+                "rpm", "-qp", "--nosignature", "--qf",
+                "[%{OPENPGP:pgpsig}\\n]", str(preflight_rpm),
             ],
             capture_output=True,
             text=True,
@@ -296,9 +306,13 @@ def test_isolated_real_rpm_wave_publication_round_trip(tmp_path) -> None:
             check=False,
             env=env,
         )
-        assert key_id.lower() in signature_result.stdout.lower(), (
+        signature_outputs = (
+            legacy_signature_result.stdout + openpgp_signature_result.stdout
+        ).lower()
+        assert key_id.lower() in signature_outputs, (
             f"Expected signing key {key_id} in RPM signature query "
-            f"{signature_result.stdout!r}; rpmsign stderr:\n{sign_result.stderr}"
+            f"{legacy_signature_result.stdout!r} and OPENPGP query "
+            f"{openpgp_signature_result.stdout!r}; rpmsign stderr:\n{sign_result.stderr}"
             f"\nrpm -qpi output:\n{package_info.stdout}\n{package_info.stderr}"
         )
         repo = tmp_path / "repo"

@@ -503,10 +503,10 @@ OUR_PRIMARY = "629BE6EA45188366"
 COPR_KEY = "99B9F29EC528E021"
 
 
-def _foreign_aware(stubbed, tmp_path, *, signer_of):
+def _foreign_aware(stubbed, tmp_path, *, signer_of, openpgp_only=False):
     """Stub `rpm` (pgpsig by file name, via signer_of) and `gpg --list-keys`
     (primary + subkey of the publisher). Real rpm reads the header; the
-    stub answers the same query from the mapping so no keyring is needed."""
+    stub answers the queries from the mapping so no keyring is needed."""
     binq = Path(stubbed["PATH"].split(":")[0])
     table = tmp_path / "signers.txt"
     table.write_text("".join(f"{name}={key}\n" for name, key in signer_of.items()))
@@ -517,9 +517,13 @@ def _foreign_aware(stubbed, tmp_path, *, signer_of):
         "  *--eval*) echo '" + OUR_PRIMARY + "' ;;\n"
         "  *-qp*) for a in \"$@\"; do f=\"$a\"; done\n"
         f'         key=$(grep "^$(basename "$f")=" "{table}" | cut -d= -f2)\n'
-        '         if [ -n "$key" ]; then'
-        ' printf "RSA/SHA512, Thu Sep  3 12:00:00 2026, Key ID %s|(none)|(none)|(none)" "$key";'
-        ' else printf "(none)|(none)|(none)|(none)"; fi ;;\n'
+        '         case "$*" in\n'
+        '           *OPENPGP*) if [ -n "$key" ]; then printf "RSA/SHA512, Thu Sep  3 12:00:00 2026, Key ID %s" "$key";'
+        ' else printf "(none)"; fi ;;\n'
+        '           *) if [ "' + str(openpgp_only).lower() + '" = true ] || [ -z "$key" ]; then'
+        ' printf "(none)|(none)|(none)|(none)"; else'
+        ' printf "RSA/SHA512, Thu Sep  3 12:00:00 2026, Key ID %s|(none)|(none)|(none)" "$key"; fi ;;\n'
+        "         esac ;;\n"
         "esac\nexit 0\n"
     )
     rpm.chmod(0o755)
@@ -565,6 +569,27 @@ def test_a_copr_signed_package_is_evicted_and_a_factory_signed_one_kept(tmp_path
     # The eviction is the intended shrink: the baseline is taken after it.
     assert "repo already holds 1" in r.stdout
     assert "repo now holds 2" in r.stdout
+
+
+def test_rpm6_openpgp_signature_keeps_our_package(tmp_path, stubbed) -> None:
+    make(tmp_path / "repo", "ours-1.0-1.el10.x86_64.rpm")
+    make(tmp_path / "staged", "new-1.0-1.el10.x86_64.rpm")
+    env = _foreign_aware(
+        stubbed,
+        tmp_path,
+        signer_of={
+            "ours-1.0-1.el10.x86_64.rpm": OUR_KEY,
+            "new-1.0-1.el10.x86_64.rpm": OUR_KEY,
+        },
+        openpgp_only=True,
+    )
+    r = run_evicting(tmp_path, env)
+    assert r.returncode == 0, r.stderr
+    assert rpms(tmp_path / "repo") == [
+        "new-1.0-1.el10.x86_64.rpm",
+        "ours-1.0-1.el10.x86_64.rpm",
+    ]
+    assert "refusing to evict anything" not in r.stderr
 
 
 def test_an_unsigned_package_is_foreign_too(tmp_path, stubbed) -> None:

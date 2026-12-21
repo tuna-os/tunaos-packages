@@ -131,10 +131,13 @@ find "$STAGED" -name '*.rpm' ! -name '*.src.rpm' -exec rpmsign --addsign {} \;
 
 # Which key IDs count as "ours": every subkey of the key rpmsign just used,
 # because gpg signs with a signing SUBKEY and rpm reports that subkey's ID,
-# not the primary's. Lower-cased to match rpm's pgpsig rendering.
+# not the primary's. Read legacy signature tags and rpm 6's OPENPGP array
+# tag; older rpm versions may reject OPENPGP, so tolerate either query failing.
 signature_key_ids() {
-	rpm -qp --nosignature --qf '%{RSAHEADER:pgpsig}|%{SIGPGP:pgpsig}|%{DSAHEADER:pgpsig}|%{SIGGPG:pgpsig}' "$1" 2>/dev/null \
-		| tr '[:upper:]' '[:lower:]' | grep -o 'key id [0-9a-f]*' | sed 's/^key id //' | sort -u
+	{
+		rpm -qp --nosignature --qf '%{RSAHEADER:pgpsig}|%{SIGPGP:pgpsig}|%{DSAHEADER:pgpsig}|%{SIGGPG:pgpsig}' "$1" 2>/dev/null || true
+		rpm -qp --nosignature --qf '[%{OPENPGP:pgpsig}\n]' "$1" 2>/dev/null || true
+	} | tr '[:upper:]' '[:lower:]' | grep -o 'key id [0-9a-f]*' | sed 's/^key id //' | sort -u
 }
 evicted=0
 if [ "$EVICT_FOREIGN" -eq 1 ]; then
