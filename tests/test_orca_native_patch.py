@@ -69,7 +69,6 @@ def test_native_patch_applies_after_ubuntu_unity_quilt_patch(tmp_path):
     result = subprocess.run(
         [
             "patch",
-            "--dry-run",
             "--fuzz=0",
             "-p1",
             "--forward",
@@ -84,3 +83,9 @@ def test_native_patch_applies_after_ubuntu_unity_quilt_patch(tmp_path):
         timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+    registry = app_registry.read_text()
+    assert registry.index('"unity"') < registry.index('"tuna-shell-gtk"'), registry
+    meson = meson_build.read_text()
+    assert meson.index("subdir('unity')") < meson.index(
+        "subdir('tuna-shell-gtk')"
+    ), meson
