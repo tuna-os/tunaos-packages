@@ -7,9 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PATCH = ROOT / "packages/orca/patches/0001-tuna-native-password-deltas.patch"
 
 
-def test_native_patch_applies_to_orca_50_3_application_registry(tmp_path):
-    """Orca 50.3 removed the Unity app script; the downstream registration
-    must apply without relying on that removed entry."""
+def test_native_patch_applies_after_ubuntu_unity_quilt_patch(tmp_path):
+    """Ubuntu's earlier quilt patch adds Unity before the downstream patch."""
     app_registry = tmp_path / "src/orca/scripts/apps/__init__.py"
     meson_build = tmp_path / "src/orca/scripts/apps/meson.build"
     app_registry.parent.mkdir(parents=True)
@@ -26,6 +25,7 @@ def test_native_patch_applies_to_orca_50_3_application_registry(tmp_path):
         '    "pidgin",\n'
         '    "smuxi-frontend-gnome",\n'
         '    "soffice",\n'
+        '    "unity",\n'
         '    "xfwm4",\n'
         "]\n"
     )
@@ -39,9 +39,17 @@ def test_native_patch_applies_to_orca_50_3_application_registry(tmp_path):
         "subdir('soffice')\n"
         "subdir('smuxi-frontend-gnome')\n"
         "subdir('Thunderbird')\n"
+        "subdir('unity')\n"
         "subdir('xfwm4')\n"
         "\n"
         "lib_sources = [\n"
+        "  '__init__.py',\n"
+        "]\n"
+        "\n"
+        "python3.install_sources(\n"
+        "  lib_sources,\n"
+        "  subdir: meson.project_name() / 'scripts' / 'apps'\n"
+        ")\n"
     )
 
     sections = PATCH.read_text().split("diff --git ")
