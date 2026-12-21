@@ -51,13 +51,16 @@ jobs:
   # run unless the job was cancelled, so a pytest failure still reports
   # every linter, and any failing step still fails the job.
   #
-  # On pull requests this job does not run here: the same steps run on the
-  # tuna-os k3s cluster through Pipelines-as-Code (.tekton/lint.yaml, check
-  # "Pipelines as Code CI / tunaos-packages-lint"), off the throttled
-  # GitHub-hosted queue. It still runs for merge_group, push and dispatch.
+  # It runs for every event, pull requests included. From 2026-12-19 to
+  # 2026-12-21 its pull-request half ran on the tuna-os k3s cluster through
+  # Pipelines-as-Code (.tekton/lint.yaml, "Pipelines as Code CI /
+  # tunaos-packages-lint"); on the contended cluster that took 8-23 minutes
+  # against about 2 here, so it came back (hybrid CI: fast gates on GitHub,
+  # heavy builds on the cluster). The pipeline also covered three small
+  # checks whose workflows no longer listen for pull_request; they are the
+  # last steps of this job.
   pytest:
     name: Python Tests
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -216,6 +219,23 @@ jobs:
           done
           exit $FAILED
 
+      # actionlint.yml, validate-hummingbird-desktops.yml and
+      # factory-status.yml run these on push; pull requests get them here.
+      - name: Run actionlint
+        if: ${{ !cancelled() }}
+        # actionlint v1.7.12, the digest actionlint.yml pins.
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color -ignore shellcheck
+
+      - name: Validate the Hummingbird desktop catalog
+        if: ${{ !cancelled() }}
+        run: python3 scripts/validate-hummingbird-catalog.py manifests/hummingbird-desktops.yaml
+
+      - name: Check factory-status structure
+        if: ${{ !cancelled() }}
+        run: python3 scripts/factory-status.py --check-structure
+
       - name: Test summary
         if: always()
         run: |
@@ -327,5 +347,6 @@ jobs:
         env:
           NEEDS: ${{ toJson(needs) }}
         run: |
-          failed=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result | IN("success", "skipped") | not) | .key')
+          # Python Tests runs for every event, so a skip is a failure there.
+          failed=$(echo "$NEEDS" | jq -r 'to_entries[] | select((.value.result | IN("success", "skipped") | not) or (.key == "pytest" and .value.result != "success")) | .key')
           test -z "$failed" || { echo "Required jobs failed: $failed"; exit 1; }
