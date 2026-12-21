@@ -757,8 +757,8 @@ def test_exact_republication_with_same_payload_digest_logs_no_warning(tmp_path, 
     assert "no changed payloads" in r.stdout
 
 
-def test_changed_payload_under_existing_nevra_is_not_published(tmp_path, stubbed) -> None:
-    """A changed payload under an existing NEVRA must not replace the served RPM."""
+def test_changed_payload_under_existing_nevra_is_reported_but_published(tmp_path, stubbed) -> None:
+    """Report changed payloads during the initial observation period."""
     (tmp_path / "repo" / "build-chain").mkdir(parents=True)
     existing = tmp_path / "repo" / "build-chain" / "foo-1.0-1.el10.x86_64.rpm"
     existing.write_text("old-bytes")
@@ -770,15 +770,15 @@ def test_changed_payload_under_existing_nevra_is_not_published(tmp_path, stubbed
         "staged/foo-1.0-1.el10.x86_64.rpm": ("foo", "0:1.0-1.el10", "x86_64", "c" * 64, "d" * 64),
     })
     r = run(tmp_path, env)
-    assert r.returncode != 0
-    assert "ERROR: changed payload/header under existing NEVRA foo-0:1.0-1.el10.x86_64" in r.stderr
+    assert r.returncode == 0, r.stderr + r.stdout
+    assert "WARNING: changed payload/header under existing NEVRA foo-0:1.0-1.el10.x86_64" in r.stderr
     assert "a" * 64 in r.stderr
     assert "c" * 64 in r.stderr
-    assert existing.read_text() == "old-bytes"
+    assert existing.read_text() == "new-bytes"
 
 
-def test_changed_payload_under_superseded_nevra_is_rejected(tmp_path, stubbed) -> None:
-    """A changed payload cannot use SUPERSEDE to replace a published NEVRA."""
+def test_changed_payload_under_superseded_nevra_is_reported_then_superseded(tmp_path, stubbed) -> None:
+    """Report-only digest checks preserve the publisher's existing SUPERSEDE rule."""
     (tmp_path / "repo" / "tideforge").mkdir(parents=True)
     (tmp_path / "repo" / "tideforge" / "xfconf-4.21.2-6.el10.x86_64.rpm").write_text("old-bytes")
     (tmp_path / "staged").mkdir(parents=True)
@@ -789,10 +789,10 @@ def test_changed_payload_under_superseded_nevra_is_rejected(tmp_path, stubbed) -
         "staged/xfconf-4.21.2-6.el10.x86_64.rpm": ("xfconf", "0:4.21.2-6.el10", "x86_64", "3" * 64, "4" * 64),
     })
     r = run(tmp_path, env)
-    assert r.returncode != 0
-    assert "ERROR: changed payload/header under existing NEVRA xfconf-0:4.21.2-6.el10.x86_64" in r.stderr
-    assert (tmp_path / "repo" / "tideforge" / "xfconf-4.21.2-6.el10.x86_64.rpm").read_text() == "old-bytes"
-    assert not (tmp_path / "repo" / "build-chain" / "xfconf-4.21.2-6.el10.x86_64.rpm").exists()
+    assert r.returncode == 0, r.stderr + r.stdout
+    assert "WARNING: changed payload/header under existing NEVRA xfconf-0:4.21.2-6.el10.x86_64" in r.stderr
+    assert not (tmp_path / "repo" / "tideforge" / "xfconf-4.21.2-6.el10.x86_64.rpm").exists()
+    assert (tmp_path / "repo" / "build-chain" / "xfconf-4.21.2-6.el10.x86_64.rpm").read_text() == "new-bytes"
 
 
 def test_version_bump_and_distinct_arches_with_different_digests_log_no_warning(tmp_path, stubbed) -> None:
@@ -817,7 +817,7 @@ def test_version_bump_and_distinct_arches_with_different_digests_log_no_warning(
     ]
 
 
-def test_plus_renamed_repo_file_still_detects_same_nevra_digest_conflict(tmp_path, stubbed) -> None:
+def test_plus_renamed_repo_file_reports_same_nevra_digest_conflict(tmp_path, stubbed) -> None:
     """'+' in the served filename was renamed to '.', but the RPM header NEVRA
     still matches the staged '+'-named RPM."""
     (tmp_path / "repo" / "build-chain").mkdir(parents=True)
@@ -834,9 +834,9 @@ def test_plus_renamed_repo_file_still_detects_same_nevra_digest_conflict(tmp_pat
         ),
     })
     r = run(tmp_path, env)
-    assert r.returncode != 0
-    assert "ERROR: changed payload/header under existing NEVRA oversteer-udev-0:0.8.3+git74c7484-1.el10.noarch" in r.stderr
-    assert (tmp_path / "repo" / "build-chain" / "oversteer-udev-0.8.3.git74c7484.el10.noarch.rpm").read_text() == "old"
+    assert r.returncode == 0, r.stderr + r.stdout
+    assert "WARNING: changed payload/header under existing NEVRA oversteer-udev-0:0.8.3+git74c7484-1.el10.noarch" in r.stderr
+    assert (tmp_path / "repo" / "build-chain" / "oversteer-udev-0.8.3.git74c7484.el10.noarch.rpm").read_text() == "new"
 
 
 def test_duplicate_staged_copies_with_matching_digest_log_no_warning(tmp_path, stubbed) -> None:
