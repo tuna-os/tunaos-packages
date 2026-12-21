@@ -13,7 +13,7 @@ files:
     sha256: 1cada256a356bb77b26221c2adda8f6867bc9f7cf543bb0cde6683fb4bf21422
 patches:
   - path: patches/0001-tuna-native-password-deltas.patch
-    sha256: c867ad981af314fc36022c230f14bb461cc6aed52b064bd81f01261da963195c
+    sha256: 3ece568d1195617f9f5cb12d1257c399e68e5263cff9056c1448f0b286155fe0
 policy: >-
   Preserve Ubuntu's complete source packaging, including unity-a11y.patch,
   Build-Depends, runtime relationships, install ownership and maintainer rules.

@@ -3,16 +3,21 @@
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 PATCH = ROOT / "packages/orca/patches/0001-tuna-native-password-deltas.patch"
 
 
-def test_native_patch_applies_after_ubuntu_unity_quilt_patch(tmp_path):
-    """Ubuntu's earlier quilt patch adds Unity before the downstream patch."""
+@pytest.mark.parametrize("ubuntu_unity_patch", [False, True])
+def test_native_patch_registers_application_in_both_source_states(
+    tmp_path, ubuntu_unity_patch
+):
+    """The downstream patch applies before or after Ubuntu's Unity patch."""
     app_registry = tmp_path / "src/orca/scripts/apps/__init__.py"
     meson_build = tmp_path / "src/orca/scripts/apps/meson.build"
     app_registry.parent.mkdir(parents=True)
-    app_registry.write_text(
+    registry = (
         '"""Orca"s application scripts."""\n'
         "\n"
         "__all__ = [\n"
@@ -25,11 +30,10 @@ def test_native_patch_applies_after_ubuntu_unity_quilt_patch(tmp_path):
         '    "pidgin",\n'
         '    "smuxi-frontend-gnome",\n'
         '    "soffice",\n'
-        '    "unity",\n'
         '    "xfwm4",\n'
         "]\n"
     )
-    meson_build.write_text(
+    meson = (
         "subdir('evolution')\n"
         "subdir('gajim')\n"
         "subdir('gnome-shell')\n"
@@ -39,7 +43,6 @@ def test_native_patch_applies_after_ubuntu_unity_quilt_patch(tmp_path):
         "subdir('soffice')\n"
         "subdir('smuxi-frontend-gnome')\n"
         "subdir('Thunderbird')\n"
-        "subdir('unity')\n"
         "subdir('xfwm4')\n"
         "\n"
         "lib_sources = [\n"
@@ -51,6 +54,17 @@ def test_native_patch_applies_after_ubuntu_unity_quilt_patch(tmp_path):
         "  subdir: meson.project_name() / 'scripts' / 'apps'\n"
         ")\n"
     )
+    if ubuntu_unity_patch:
+        registry = registry.replace(
+            '    "soffice",\n',
+            '    "soffice",\n    "unity",\n',
+        )
+        meson = meson.replace(
+            "subdir('Thunderbird')\n",
+            "subdir('Thunderbird')\nsubdir('unity')\n",
+        )
+    app_registry.write_text(registry)
+    meson_build.write_text(meson)
 
     sections = PATCH.read_text().split("diff --git ")
     relevant = [
@@ -84,8 +98,12 @@ def test_native_patch_applies_after_ubuntu_unity_quilt_patch(tmp_path):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     registry = app_registry.read_text()
-    assert registry.index('"unity"') < registry.index('"tuna-shell-gtk"'), registry
+    assert '"tuna-shell-gtk"' in registry
+    if ubuntu_unity_patch:
+        assert registry.index('"unity"') < registry.index('"tuna-shell-gtk"'), registry
     meson = meson_build.read_text()
-    assert meson.index("subdir('unity')") < meson.index(
-        "subdir('tuna-shell-gtk')"
-    ), meson
+    assert "subdir('tuna-shell-gtk')" in meson
+    if ubuntu_unity_patch:
+        assert meson.index("subdir('unity')") < meson.index(
+            "subdir('tuna-shell-gtk')"
+        ), meson
