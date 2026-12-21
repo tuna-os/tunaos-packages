@@ -10,6 +10,7 @@ on:
       - .github/workflows/tideforge-portable-experiment.yml
       - scripts/tideforge-intermediate.py
       - scripts/tideforge.py
+      - scripts/tideforge_compiler/**
       - scripts/validate-built-arch-package.py
       - tests/test_tideforge_intermediate.py
   workflow_dispatch:
@@ -24,6 +25,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     outputs:
       payload_matrix: ${{ steps.plan.outputs.payload_matrix }}
       carrier_matrix: ${{ steps.plan.outputs.carrier_matrix }}
@@ -44,6 +46,7 @@ jobs:
     name: Build once / ${{ matrix.package }} / x86_64
     needs: plan
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.payload_matrix) }}
@@ -224,6 +227,7 @@ jobs:
         with:
           python-version: '3.15'
       - run: pip install pyyaml==6.0.3
+      - uses: $/.github/actions/install-oras
       - uses: $/.github/actions/tideforge-source-cache
         with:
           recipe: ${{ matrix.recipe }}
@@ -393,6 +397,7 @@ jobs:
     if: always()
     needs: [plan, payload, native-package, native-baseline, benchmark]
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     steps:
       - name: Require every experiment cell
         env:

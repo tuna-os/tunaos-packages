@@ -33,7 +33,7 @@ permissions:
 jobs:
   candidate:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       CELL: ${{ inputs.cell }}
@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: '3.15'
       - name: Install validation dependencies
-        run: python3 -m pip install -r requirements-ci.txt
+        run: python3 -m pip install --require-hashes -r requirements-publish.txt
       - name: Validate the requested wave and cell
         id: plan
         run: |
@@ -60,7 +60,11 @@ jobs:
             while read -r id; do
               n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/artifacts?name=publish-rpm-${CELL}" \
                 --jq '[.artifacts[] | select(.expired == false)] | length')
-              if [ "$n" -gt 0 ]; then WAVE_RUN_ID=$id; break; fi
+              [ "$n" -gt 0 ] || continue
+              # Only waves the live ORAS publisher accepted for this cell.
+              ok=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs" --paginate \
+                --jq ".jobs[] | select((.name | startswith(\"publish-oras\")) and (.name | contains(\"${CELL}\")) and .conclusion == \"success\") | .id" | wc -l)
+              if [ "${ok:-0}" -gt 0 ]; then WAVE_RUN_ID=$id; break; fi
             done < <(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-build-chain-rpms.yml/runs?branch=main&event=workflow_dispatch&status=completed&per_page=50" \
               --jq '.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure") | .id')
             test -n "$WAVE_RUN_ID"
@@ -134,13 +138,16 @@ jobs:
           test -s repo/repodata/repomd.xml
           test -s repo/repodata/repomd.xml.asc
           gpg --batch --import public.gpg
-          rpm --import public.gpg
+          trust=$(mktemp -d)
+          rpm --dbpath "$trust/rpm" --initdb
+          rpm --dbpath "$trust/rpm" --import public.gpg
           gpg --batch --verify repo/repodata/repomd.xml.asc repo/repodata/repomd.xml
           arch=$(jq -r '.include[0].architecture' <<< "$MATRIX")
           count=0
           while IFS= read -r -d '' rpm; do
-            rpm --checksig "$rpm"
-            rpm_arch=$(rpm -qp --qf '%{ARCH}' "$rpm")
+            sig=$(rpm --dbpath "$trust/rpm" --checksig "$rpm")
+            grep -q 'signatures OK$' <<< "$sig"
+            rpm_arch=$(rpm -qp --nosignature --qf '%{ARCH}' "$rpm")
             [[ "$rpm_arch" = "$arch" || "$rpm_arch" = noarch ]]
             count=$((count + 1))
           done < <(find repo -name '*.rpm' ! -name '*.src.rpm' -print0)
@@ -174,15 +181,22 @@ jobs:
           dist=$(bash scripts/build-chain.sh --manifest "$manifest" --print-dist)
           test -n "$dist"
           while IFS= read -r -d '' rpm; do
-            rpm_arch=$(rpm -qp --qf '%{ARCH}' "$rpm")
-            release=$(rpm -qp --qf '%{RELEASE}' "$rpm")
+            rpm_arch=$(rpm -qp --nosignature --qf '%{ARCH}' "$rpm")
+            release=$(rpm -qp --nosignature --qf '%{RELEASE}' "$rpm")
             [[ "$rpm_arch" = "$arch" || "$rpm_arch" = noarch ]]
             [[ "$release" = *"$dist" || "$release" = *"$dist".* ]]
           done < <(find staged -name '*.rpm' ! -name '*.src.rpm' -print0)
           bash scripts/configure-rpm-signing.sh "$KEY_ID"
+          # Same merge sequence as the live ORAS publisher: hold back builds
+          # that would break served packages, keep one current build each.
+          python3 scripts/hold-back-breaking-builds.py --repo repo --staged staged --held held
+          python3 scripts/select-current-rpms.py prune --repo repo --staged staged
           # Same empty-wave, reverse-dependency, supersession, never-shrink
           # and repomd-signature guards as production. No foreign eviction.
           bash scripts/publish-rpm-wave.sh --staged staged --repo repo --subdir build-chain
+          held_count=0
+          if [ -d held ]; then held_count=$(find held -name '*.rpm' | wc -l); fi
+          echo "Held back $held_count RPMs that would break served packages." >> "$GITHUB_STEP_SUMMARY"
       - name: Push and sign an isolated candidate digest
         id: publish
         env:
@@ -198,7 +212,7 @@ jobs:
           available=$(df -B1 --output=avail "$ORAS_WORKDIR" | tail -n 1)
           test "$available" -gt "$((repo_bytes * 2 + 1073741824))"
           python3 scripts/oras_distribution.py prepare --repository repo --layout "$ORAS_WORKDIR/candidate-layout" \
-            --format rpm --target "$CELL" --architecture "$arch" > candidate.digest
+            --format rpm --target "$CELL" --architecture "$arch" --metadata-layer > candidate.digest
           # OCI image media types retain COPY --from compatibility. Never oras push
           # a generic artifact where current image consumers expect a rootfs.
           oras cp --from-oci-layout "$ORAS_WORKDIR/candidate-layout:repository" "${image}:${tag}"

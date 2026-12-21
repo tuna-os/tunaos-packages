@@ -39,6 +39,7 @@ dependencies:
   build:
     capabilities:
       - rust
+      - pkg-config
       - libxkbcommon-dev
     targets:
       el10:
@@ -65,6 +66,11 @@ dependencies:
         - libglib2.0-dev
       debian:
         - cargo
+        - lld
+        - just
+        - libglib2.0-dev
+      trixie:
+        - pkg-config
         - lld
         - just
         - libglib2.0-dev
@@ -100,6 +106,7 @@ dependencies:
         - cosmic-icon-theme >= 1.9.0
       ubuntu: []
       debian: []
+      trixie: []
       # The icon theme is a separate wave member; omit gvfs/xdg-utils like deb
       # so this standalone leaf cell resolves without pulling heavy desktop deps.
       gentoo:
@@ -127,6 +134,7 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - trixie
   - gentoo
 # Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
 # vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
