@@ -449,6 +449,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Require every dispatched batch
+        id: verify_batches
         if: needs.plan.outputs.batch_count != '1' && needs.plan.outputs.batch_index == '0' && needs.plan.outputs.count != '0'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -534,6 +535,7 @@ jobs:
           MATRIX_5: ${{ needs.plan.outputs.matrix_5 }}
           BATCH_COUNT: ${{ needs.plan.outputs.batch_count || '1' }}
           BATCH_INDEX: ${{ needs.plan.outputs.batch_index || '0' }}
+          BATCH_VERIFY_OUTCOME: ${{ steps.verify_batches.outcome }}
         run: python3 scripts/gate-summary.py
       - name: Retain batch result
         if: always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'

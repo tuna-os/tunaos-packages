@@ -306,6 +306,7 @@ def collect_run_failures(
     per_shard: list[list[dict]],
     gate_mod,
     classifier,
+    jobs: list[dict] | None = None,
 ) -> dict:
     """Inspect one Package Factory run's jobs and classify any failed cells."""
     superseded = superseded_map(counts, results, per_shard, gate_mod)
@@ -316,7 +317,8 @@ def collect_run_failures(
             if cid:
                 planned_by_id[cid] = shard_idx
 
-    jobs = list_run_jobs(repo, run_id, attempt)
+    if jobs is None:
+        jobs = list_run_jobs(repo, run_id, attempt)
     upstream_failures: list[dict] = []
     build_failures: list[dict] = []
     cancelled: list[dict] = []
@@ -389,6 +391,7 @@ def render_summary(
     cancelled: list[dict],
     superseded_failures: list[dict],
     inspection_error: str | None = None,
+    batch_verification_error: str | None = None,
 ) -> str:
     lines: list[str] = ["## Package factory gate", ""]
 
@@ -423,6 +426,8 @@ def render_summary(
 
     if inspection_error:
         lines.extend(["", f"> Warning: could not inspect cell logs ({inspection_error})."])
+    if batch_verification_error:
+        lines.extend(["", f"> Batch receipt verification failed: {batch_verification_error}."])
 
     if not gate_ok or upstream_failures or build_failures or cancelled:
         lines.extend(["", "### Upstream unavailable (infra)", ""])
@@ -489,15 +494,16 @@ def _evaluate_child_batches(
     attempt: int,
     gate_mod,
     classifier,
-) -> tuple[bool, int, list[dict], list[dict], list[dict], list[dict]]:
+) -> tuple[bool, int, int, list[dict], list[dict], list[dict], list[dict]]:
     dispatches = fetch_artifact_json(
         repo, run_id, f"factory-batch-dispatch-attempt{attempt}", "factory-batch-dispatch.json",
     )
     if not dispatches or not isinstance(dispatches.get("batches"), list):
-        return False, 0, [], [], [], []
+        return False, 0, 0, [], [], [], []
 
     all_ok = True
     passed = 0
+    total_planned = 0
     upstream: list[dict] = []
     build: list[dict] = []
     cancelled: list[dict] = []
@@ -507,6 +513,8 @@ def _evaluate_child_batches(
         child_id = _as_int(batch.get("runId", 0))
         batch_idx = _as_int(batch.get("batchIndex", 0))
         batch_cells = batch.get("cells") or []
+        if isinstance(batch_cells, list):
+            total_planned += len(batch_cells)
         if child_id < 1:
             all_ok = False
             continue
@@ -523,14 +531,42 @@ def _evaluate_child_batches(
             shards = plan_doc["shards"]
             per_shard = [list(shards[i]) if i < len(shards) else [] for i in range(gate_mod.SHARDS)]
             counts = [len(s) for s in per_shard]
-            results = ["failure" if c > 0 else "skipped" for c in counts]
         else:
             per_shard = [[{"id": str(cid), "engine": "tideforge"} for cid in batch_cells], [], []]
-            counts = [len(per_shard[0]), 0, 0]
-            results = ["failure", "skipped", "skipped"]
+            per_shard.extend([[] for _ in range(gate_mod.SHARDS - len(per_shard))])
+            counts = [len(s) for s in per_shard]
 
+        jobs = list_run_jobs(repo, child_id, child_attempt)
+        job_conclusions: dict[tuple[int, str], str] = {}
+        for job in jobs:
+            match = JOB_NAME_RE.match(str(job.get("name") or ""))
+            if match:
+                key = (int(match.group("shard")), match.group("cell").strip())
+            else:
+                cell_name = str(job.get("name") or "")
+                key = next(
+                    (
+                        (shard_idx, str(cell.get("id") or ""))
+                        for shard_idx, shard in enumerate(per_shard)
+                        for cell in shard
+                        if str(cell.get("id") or "") == cell_name
+                    ),
+                    (-1, ""),
+                )
+            if key[0] >= 0:
+                job_conclusions[key] = str(job.get("conclusion") or "")
+        results = [
+            "skipped" if not shard else (
+                "success" if all(
+                    job_conclusions.get((shard_idx, str(cell.get("id") or ""))) == "success"
+                    for cell in shard
+                ) else "failure"
+            )
+            for shard_idx, shard in enumerate(per_shard)
+        ]
         child_data = collect_run_failures(
             repo, child_id, child_attempt, counts, results, per_shard, gate_mod, classifier,
+            jobs=jobs,
         )
         passed += child_data["passed"]
         upstream.extend(child_data["upstream_failures"])
@@ -538,7 +574,7 @@ def _evaluate_child_batches(
         cancelled.extend(child_data["cancelled"])
         superseded.extend(child_data["superseded_failures"])
 
-    return all_ok, passed, upstream, build, cancelled, superseded
+    return all_ok, passed, total_planned, upstream, build, cancelled, superseded
 
 
 def run_summary(env: dict[str, str] | None = None) -> str:
@@ -596,6 +632,7 @@ def run_summary(env: dict[str, str] | None = None) -> str:
     cancelled: list[dict] = []
     superseded: list[dict] = []
     inspection_error: str | None = None
+    batch_verification_error: str | None = None
 
     try:
         if any_shard_bad:
@@ -611,11 +648,19 @@ def run_summary(env: dict[str, str] | None = None) -> str:
             passed += sum(counts)
 
         if batch_count > 1 and batch_index == 0:
-            c_ok, c_pass, c_up, c_bld, c_can, c_sup = _evaluate_child_batches(
+            verify_outcome = env.get("BATCH_VERIFY_OUTCOME", "")
+            if verify_outcome != "success":
+                batch_verification_error = (
+                    f"the Require every dispatched batch step ended with "
+                    f"`{verify_outcome or 'unknown'}`; dispatched batch receipts are unconfirmed"
+                )
+                gate_ok = False
+            c_ok, c_pass, c_planned, c_up, c_bld, c_can, c_sup = _evaluate_child_batches(
                 repo, run_id, attempt, gate_mod, classifier,
             )
             gate_ok = gate_ok and c_ok
             passed += c_pass
+            total_planned += c_planned
             upstream.extend(c_up)
             build.extend(c_bld)
             cancelled.extend(c_can)
@@ -643,6 +688,7 @@ def run_summary(env: dict[str, str] | None = None) -> str:
         cancelled=cancelled,
         superseded_failures=superseded,
         inspection_error=inspection_error,
+        batch_verification_error=batch_verification_error,
     )
 
 

@@ -68,6 +68,7 @@ def _run_summary(
     matrices: tuple[str, str, str] = ("", "", ""),
     batch_count: str = "1",
     batch_index: str = "0",
+    batch_verify_outcome: str = "success",
 ) -> tuple[subprocess.CompletedProcess, str, list[str]]:
     bin_dir = _make_fake_gh(tmp_path, responses)
     summary_file = tmp_path / "summary.md"
@@ -94,6 +95,7 @@ def _run_summary(
         "MATRIX_2": matrices[2],
         "BATCH_COUNT": batch_count,
         "BATCH_INDEX": batch_index,
+        "BATCH_VERIFY_OUTCOME": batch_verify_outcome,
     }
     proc = subprocess.run(
         [sys.executable, str(SCRIPT)],
@@ -366,6 +368,97 @@ def test_child_batch_inspection_error_fails_parent_summary(tmp_path: Path) -> No
     assert "could not inspect cell logs" in summary
 
 
+def test_failed_batch_receipt_verification_keeps_summary_red(tmp_path: Path) -> None:
+    m0 = json.dumps({"include": [{"id": "cell-a", "engine": "tideforge"}]})
+    dispatch = {"batches": [{"batchIndex": 1, "runId": 200, "cells": ["cell-b"]}]}
+    responses = {
+        PREFIX + "runs/100/artifacts?per_page=100&page=1": {
+            "artifacts": [{
+                "id": 101,
+                "name": "factory-batch-dispatch-attempt1",
+                "expired": False,
+                "size_in_bytes": 200,
+            }]
+        },
+        PREFIX + "artifacts/101/zip": {"_zip": _zipped("factory-batch-dispatch.json", dispatch)},
+        PREFIX + "runs/200": {"id": 200, "run_attempt": 1, "status": "completed", "conclusion": "success"},
+    }
+    proc, summary, _ = _run_summary(
+        tmp_path, responses, count="1", counts=("1", "0", "0"),
+        shards=("success", "skipped", "skipped"), matrices=(m0, "", ""),
+        batch_count="2", batch_index="0", batch_verify_outcome="failure",
+    )
+    assert proc.returncode == 0
+    assert "Result: **failed**" in summary
+    assert "batch receipt verification" in summary.lower()
+
+
+def test_child_batches_use_actual_shard_results_and_aggregate_planned_count(
+    tmp_path: Path,
+) -> None:
+    m0 = json.dumps({"include": [{"id": "cell-a", "engine": "tideforge"}]})
+    dispatch = {"batches": [{"batchIndex": 1, "runId": 200, "cells": ["chain", "chain-c1", "other"]}]}
+    child_plan = {
+        "shards": [
+            [{"id": "chain", "engine": "build-chain"}],
+            [{"id": "chain-c1", "base_id": "chain", "engine": "build-chain"}],
+            [{"id": "other", "engine": "tideforge"}],
+        ]
+    }
+    responses = {
+        PREFIX + "runs/100/artifacts?per_page=100&page=1": {
+            "artifacts": [{
+                "id": 101,
+                "name": "factory-batch-dispatch-attempt1",
+                "expired": False,
+                "size_in_bytes": 200,
+            }]
+        },
+        PREFIX + "artifacts/101/zip": {"_zip": _zipped("factory-batch-dispatch.json", dispatch)},
+        PREFIX + "runs/200": {"id": 200, "run_attempt": 1, "status": "completed", "conclusion": "failure"},
+        PREFIX + "runs/200/artifacts?per_page=100&page=1": {
+            "artifacts": [{
+                "id": 201,
+                "name": "factory-plan-1-attempt1",
+                "expired": False,
+                "size_in_bytes": 200,
+            }]
+        },
+        PREFIX + "artifacts/201/zip": {"_zip": _zipped("factory-plan.json", child_plan)},
+        PREFIX + "runs/200/attempts/1/jobs?per_page=100&page=1": {
+            "jobs": [
+                {
+                    "id": 211,
+                    "name": "build-0 / chain",
+                    "conclusion": "failure",
+                    "steps": [{"name": "Build on an exact miss", "conclusion": "failure"}],
+                },
+                {"id": 212, "name": "build-1 / chain-c1", "conclusion": "success", "steps": []},
+                {
+                    "id": 213,
+                    "name": "build-2 / other",
+                    "conclusion": "failure",
+                    "steps": [{"name": "Build on an exact miss", "conclusion": "failure"}],
+                },
+            ]
+        },
+        PREFIX + "jobs/211/logs": {
+            "_text": "TUNAOS_UPSTREAM_UNAVAILABLE cell=chain host=mirror.example.org\n"
+        },
+        PREFIX + "jobs/213/logs": {"_text": "compiler error\n"},
+    }
+    proc, summary, _ = _run_summary(
+        tmp_path, responses, count="1", counts=("1", "0", "0"),
+        shards=("success", "skipped", "skipped"), matrices=(m0, "", ""),
+        batch_count="2", batch_index="0",
+    )
+    assert proc.returncode == 0
+    assert "4 cell(s) planned: 2 passed, 0 upstream unavailable (infra), 1 build failure(s)" in summary
+    assert "::error title=upstream unavailable (infra)::" not in proc.stdout
+    superseded_sec = _section(summary, "Superseded by continuation")
+    assert "chain" in superseded_sec and "mirror.example.org" in superseded_sec
+
+
 def test_api_failure_warns_without_failing_summary_step(tmp_path: Path) -> None:
     m0 = json.dumps({"include": [{"id": "cell-a", "engine": "tideforge"}]})
     responses = {PREFIX + "runs/100/attempts/1/jobs?per_page=100&page=1": {"_error": True}}
@@ -385,5 +478,11 @@ def test_workflow_wires_gate_summary_with_always() -> None:
     assert gate["permissions"]["actions"] == "read"
     step = next(s for s in gate["steps"] if "gate-summary.py" in str(s.get("run", "")))
     assert "always()" in str(step["if"])
-    for key in ("GH_TOKEN", "PLAN", "COUNT", "SHARD_0", "MATRIX_0", "BATCH_COUNT"):
+    verify = next(s for s in gate["steps"] if "factory-batches.py verify" in str(s.get("run", "")))
+    assert verify["id"] == "verify_batches"
+    for key in (
+        "GH_TOKEN", "PLAN", "COUNT", "SHARD_0", "MATRIX_0", "BATCH_COUNT",
+        "BATCH_VERIFY_OUTCOME",
+    ):
         assert key in step["env"]
+    assert step["env"]["BATCH_VERIFY_OUTCOME"] == "${{ steps.verify_batches.outcome }}"
