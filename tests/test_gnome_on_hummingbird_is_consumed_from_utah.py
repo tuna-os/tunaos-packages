@@ -344,6 +344,12 @@ def test_the_checker_enables_the_consumed_repo_and_attributes_its_needers():
     assert with_utah["gnome"]["unresolved"]["libgstplay-1.0.so.0()(64bit)"]["needer_from"] == ["consumed"]
 
 
+def test_the_checker_reads_the_contracts_consumed_indexes_by_default():
+    text = (ROOT / "scripts" / "check-hummingbird-installability.py").read_text()
+    assert "factory_contract" in text and "consumed_indexes" in text
+    assert "--consumed-index" in text
+
+
 def test_scoped_index_does_not_mask_uninstallable_cosmic_or_retained_roots(
     tmp_path, monkeypatch, capsys,
 ):

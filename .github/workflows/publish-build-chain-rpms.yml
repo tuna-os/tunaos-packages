@@ -91,12 +91,18 @@ concurrency:
   # of them running at once can delete each other's packages (#124 /
   # INCIDENT-repo-wipe-gnome). Serialising them is the only thing that makes
   # the pull-down/push-up dance safe.
-  group: publish-rpms
+  #
+  # A dry run publishes nothing (every publish step is gated on
+  # !inputs.dry_run), so it gets a group of its own. Left in the shared
+  # group, any queued publisher replaced it as the single PENDING entry
+  # and it was cancelled before it started (#1308).
+  group: ${{ inputs.dry_run && format('publish-rpms-dry-run-{0}', github.run_id) || 'publish-rpms' }}
   cancel-in-progress: false
 
 jobs:
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: read
@@ -318,7 +324,7 @@ jobs:
           set -euo pipefail
           seed=$(jq -er --arg cell "$MATRIX_ID" '.[$cell] | select(type == "string")' <<< "$SEEDS")
           [[ "$seed" =~ ^sha256:[a-f0-9]{64}$ ]]
-          pip install -q -r requirements-publish.txt
+          pip install -q --require-hashes -r requirements-publish.txt
           python3 scripts/materialize-consumed-repo.py \
             --ref "oci://ghcr.io/${OWNER,,}/tunaos-packages@${seed}" \
             --arch "$ARCH" --out /tmp/tunaos-root --cache-dir /tmp/oci-cache-tunaos
@@ -326,6 +332,10 @@ jobs:
             echo "TUNAOS_REPO_DIR=/tmp/tunaos-root"
             echo "SERVED_INDEX=file:///tmp/tunaos-root/repository/"
           } >> "$GITHUB_ENV"
+      - name: Serve the tunaOS repositories from GHCR
+        if: steps.verdict.outputs.hit != 'true'
+        # repo.tunaos.org is gone (docs/R2-GHCR-MIGRATION.md).
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: List what the published index already serves
         if: steps.verdict.outputs.hit != 'true'
         env:
@@ -337,7 +347,7 @@ jobs:
           set -euo pipefail
           except=()
           if [[ "$TARGET" == hummingbird ]]; then
-            pip install -q -r requirements-publish.txt
+            pip install -q --require-hashes -r requirements-publish.txt
             published=()
             [[ -n "${SERVED_INDEX:-}" ]] && published=(--published-index "$SERVED_INDEX")
             python3 scripts/check-hummingbird-installability.py --arch "$ARCH" \
@@ -346,7 +356,7 @@ jobs:
             except=(--except-names /tmp/rebuild-names-"${MATRIX_ID}".txt)
           fi
           python3 scripts/list-served-nvrs.py \
-            "${SERVED_INDEX:-https://repo.tunaos.org/${R2_PATH}/}" "${except[@]}" \
+            "${SERVED_INDEX:-http://127.0.0.1:8735/${R2_PATH}/}" "${except[@]}" \
             > /tmp/served-nvrs-"${MATRIX_ID}".txt
           echo "served NVRs for ${MATRIX_ID}: $(wc -l < /tmp/served-nvrs-"${MATRIX_ID}".txt)"
       # Hummingbird's mock config resolves utah-shipped BuildRequires (gtk4,
@@ -361,8 +371,8 @@ jobs:
           ALLOW_EMPTY: ${{ matrix.architecture == 'aarch64' }}
         run: |
           set -euo pipefail
-          pip install -q -r requirements-publish.txt
-          pin=$(python3 -c 'import yaml; print(yaml.safe_load(open("manifests/package-factory.yaml"))["targets"]["hummingbird"]["gap_measurement"]["consumed_indexes"][0]["index"])')
+          pip install -q --require-hashes -r requirements-publish.txt
+          pin=$(python3 scripts/factory_contract.py consumed-index hummingbird utah-packages)
           echo "utah pin: $pin arch: $UTAH_ARCH"
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
           [ "$ALLOW_EMPTY" = "true" ] && args+=(--allow-empty)
@@ -476,6 +486,7 @@ jobs:
       #
       # Not for a tiers-limited leg: its output is a slice of the chain, and
       # overwriting the shared partial with it would hide the nightly's.
+      # The ORAS staging pull is skipped for it too, for the same reason.
       - uses: actions/upload-artifact@v7.0.2
         if: always() && inputs.tiers == '' && (steps.build.outcome == 'failure' || steps.build.outcome == 'cancelled' || steps.build.outputs.chain_deferred == 'true')
         with:
@@ -542,6 +553,7 @@ jobs:
     # aborts -- a torn-down run must not race a fresh one for the prefix.
     if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       # Serial: one writer at a time per served prefix family.
       max-parallel: 1
@@ -645,7 +657,11 @@ jobs:
       # is shared by every family, and everything pulled here is signed and
       # placed in THIS prefix: unscoped, 345 staged .el10 RPMs were one
       # hummingbird publish away from hummingbird/20251124-x86_64 (#832).
+      # Skipped for a tiers-limited leg: it is a slice, and pulling the shared
+      # staging area into it publishes packages the dispatch did not name
+      # (#1252, run 50663660639).
       - name: Pull this cell's RPMs staged in ORAS
+        if: ${{ inputs.tiers == '' }}
         run: |
           set -euo pipefail
           dist=$(bash scripts/build-chain.sh --manifest "${MATRIX_MANIFEST}" --print-dist)
@@ -669,7 +685,7 @@ jobs:
       - name: Plan withdrawn-package excludes
         run: |
           set -euo pipefail
-          pip install -q -r requirements-publish.txt
+          pip install -q --require-hashes -r requirements-publish.txt
           python3 scripts/plan-withdrawn-excludes.py \
             --target "${MATRIX_TARGET}" --out /tmp/withdrawn-excludes.txt
         env:
@@ -700,7 +716,7 @@ jobs:
         if: ${{ matrix.target == 'hummingbird' }}
         run: |
           set -euo pipefail
-          pip install -q -r requirements-publish.txt
+          pip install -q --require-hashes -r requirements-publish.txt
           python3 scripts/check-hummingbird-installability.py \
             --arch "${MATRIX_ARCHITECTURE}" \
             --published-index "file://${PWD}/repo" \
@@ -713,6 +729,9 @@ jobs:
         env:
           MATRIX_ARCHITECTURE: ${{ matrix.architecture }}
           MATRIX_ID: ${{ matrix.id }}
+      - name: Install cosign
+        if: ${{ !inputs.dry_run }}
+        uses: sigstore/cosign-installer@v4.1.4
       - name: Push the repo to GHCR
         if: ${{ !inputs.dry_run }}
         env:
@@ -798,9 +817,6 @@ jobs:
             echo
             echo "The same index is served at https://repo.tunaos.org/${R2_PATH}/ for installed systems."
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Install cosign
-        if: ${{ !inputs.dry_run }}
-        uses: sigstore/cosign-installer@v4.1.4
       - name: Sign the published image
         if: ${{ !inputs.dry_run }}
         env:
@@ -844,6 +860,7 @@ jobs:
     needs: [plan, publish]
     if: ${{ !inputs.dry_run && inputs.distribution == 'r2' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -855,11 +872,15 @@ jobs:
         with:
           name: publish-rpm-${{ matrix.id }}
           path: staged
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: Assert every published package is in the served index
         run: |
           set -euo pipefail
           python3 scripts/verify-published-wave.py \
-            --served-url "https://repo.tunaos.org/${MATRIX_R2_PATH}/" \
+            --served-url "http://127.0.0.1:8735/${MATRIX_R2_PATH}/" \
             --staged staged
         env:
           MATRIX_R2_PATH: ${{ matrix.r2_path }}
@@ -891,7 +912,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: python3 -m pip install -r requirements-ci.txt
+      - run: python3 -m pip install --require-hashes -r requirements-publish.txt
       - name: Require explicit production admission and seed
         env:
           ENABLED: ${{ vars.ORAS_PRODUCTION_ENABLED }}
@@ -994,7 +1015,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: python3 -m pip install -r requirements-ci.txt -r requirements-publish.txt
+      - run: python3 -m pip install --require-hashes -r requirements-publish.txt
       - name: Require explicit production admission and a source run
         env:
           ENABLED: ${{ vars.ORAS_PRODUCTION_ENABLED }}

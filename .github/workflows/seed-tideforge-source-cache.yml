@@ -30,6 +30,7 @@ jobs:
   list-recipes:
     name: List recipes
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     outputs:
       packages: ${{ steps.list.outputs.packages }}
     steps:
@@ -48,6 +49,10 @@ jobs:
     name: ${{ matrix.package }}
     needs: list-recipes
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       # Every job is seconds of work; cap parallelism so a recipe-wide push
@@ -62,11 +67,18 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: pip install pyyaml
+      - run: python3 -m pip install --require-hashes -r requirements-publish.txt
       - name: Restore the content-addressed source cache
         uses: $/.github/actions/tideforge-source-cache
         with:
           recipe: packages/${{ matrix.package }}/package.yaml
+      - name: Install ORAS
+        uses: $/.github/actions/install-oras
+      - name: Log in to GHCR
+        run: printf '%s' "$GITHUB_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Populate the store for this recipe
         run: |
           set -euo pipefail
@@ -76,3 +88,4 @@ jobs:
             --cache-dir "$HOME/.cache/tideforge/sources"
         env:
           MATRIX_PACKAGE: ${{ matrix.package }}
+          TIDEFORGE_ORAS_PUSH: "1"
