@@ -30,11 +30,14 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      vendor_sha256: ${{ steps.stage.outputs.vendor_sha256 }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Authenticate and stage exact durable source assets
+        id: stage
         env:
           GH_TOKEN: ${{ github.token }}
           PRODUCER_RUN: ${{ inputs.producer_run }}
@@ -66,26 +69,26 @@ jobs:
           path: .factory/tiny-dfr-publication
       - name: Verify the reviewed vendor archive and publish its prerelease
         shell: bash
+        env:
+          VENDOR_SHA256: ${{ needs.prepare.outputs.vendor_sha256 }}
+          PRODUCER_RUN: ${{ inputs.producer_run }}
         run: |
           set -euo pipefail
           TAG=tiny-dfr-vendor-6267754535c16bd2c1006b946aa032561d8432b3
           ASSET=tiny-dfr-vendor.tar.gz
-          EXPECTED_SHA="$(awk '
-            /^sources:$/ { in_sources=1; next }
-            in_sources && /^  - / { if (source_seen++) exit }
-            in_sources && source_seen && /^    sha256: / {
-              sub(/^    sha256: /, "")
-              print
-              exit
-            }
-          ' packaging/tiny-dfr/package.yaml)"
-          [[ "$EXPECTED_SHA" == e65f3a94fddd6ece9babd7117d1af80851bfcebbc81bb53617489a50c974abd3 ]]
+          # The digest of the archive whose content the prepare job verified.
+          EXPECTED_SHA="$VENDOR_SHA256"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{64}$ && "$PRODUCER_RUN" =~ ^[0-9]+$ ]] || {
+            echo "prepare gave no valid vendor archive SHA-256 or producer run" >&2
+            exit 1
+          }
           ARCHIVE=".factory/tiny-dfr-publication/assets/$ASSET"
           ACTUAL_SHA="$(sha256sum "$ARCHIVE" | cut -d' ' -f1)"
           [[ "$ACTUAL_SHA" == "$EXPECTED_SHA" ]] || {
             echo "vendor archive SHA-256 mismatch" >&2
             exit 1
           }
+          echo "Vendor archive SHA-256: $ACTUAL_SHA"
 
           if release_json="$(gh api "repos/tuna-os/tunaos-packages/releases/tags/$TAG" 2>/dev/null)"; then
             existing_digest="$(jq -er --arg name "$ASSET" '
@@ -99,5 +102,8 @@ jobs:
             echo "Existing release asset has the expected digest; nothing to do."
           else
             gh release create "$TAG" "$ARCHIVE" --repo tuna-os/tunaos-packages \
-              --prerelease --title "$TAG" --notes "Authenticated tiny-dfr vendor source archive."
+              --prerelease --title "$TAG" --notes "Authenticated tiny-dfr vendor source archive.
+
+          SHA-256: $ACTUAL_SHA
+          Producer run: $PRODUCER_RUN"
           fi

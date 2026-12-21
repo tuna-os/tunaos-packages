@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.panel.bluetooth
-version: "8.0.0+git20260822.daedfc2"
+version: "8.0.0+git20261210.c009a98"
 release: tuna1
 summary: Pantheon bluetooth indicator
 description: >-
@@ -9,18 +9,18 @@ description: >-
 license: LGPL-2.1-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.0 tag
 # builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
-# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
-# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
-# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
-# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
-# back to a tag when upstream releases one that builds on resolute.
+# main uses Wingpanel.ServerType, so it needs wingpanel f3db703 or later, and
+# the GTK 4 bindings of the Vala 0.56.19 backport (packages/vala,
+# tunaos-packages#1196). Switch back to a tag when upstream releases one that
+# builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/daedfc2df36eb2476b3570a79cec12096425c156.tar.gz
-  sha256: aa6625c5ddf7204909932d2327efa2c20df580ea6d7c536348804dad93053cd5
-  filename: io.elementary.panel.bluetooth-8.0.0+git20260822.daedfc2.tar.gz
-  directory: panel-bluetooth-daedfc2df36eb2476b3570a79cec12096425c156
-# Upstream's packaging of the same era: the newest deb-packaging commit on or
-# before 2026-09-02. It names libwingpanel-9-dev and 8.0.0.
+  url: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/c009a9817dc4371d21cde1016cf6c836252cf2ab.tar.gz
+  sha256: 9e6eab3f205fa4aae189811f5f1c0b7c2e4d289cc1e3ba71e03282c6b2861ce7
+  filename: io.elementary.panel.bluetooth-8.0.0+git20261210.c009a98.tar.gz
+  directory: panel-bluetooth-c009a9817dc4371d21cde1016cf6c836252cf2ab
+# Upstream's packaging. It names libwingpanel-9-dev and 8.0.0. Held at
+# 52178a8: the newer 0cb9d22 depends on io.elementary.bluetooth-daemon (>=
+# 8.0.0), and this repo ships 1.1.0.
 sources:
   - url: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/52178a837cc07123fdc77a0b992dcdb3f7bb973c.tar.gz
     sha256: eff588db6118eea75dbfd1446bfdf5dde5a7a28499801911d37ba11b510c4bb3
@@ -34,13 +34,16 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.panel.bluetooth-deb-packaging-52178a837cc0.tar.gz
-      snapshot: {base: "8.0.0", commit: daedfc2df36eb2476b3570a79cec12096425c156, date: "20260822"}
+      snapshot: {base: "8.0.0", commit: c009a9817dc4371d21cde1016cf6c836252cf2ab, date: "20261210"}
+      patches:
+        - path: packages/io.elementary.panel.bluetooth/patches/0001-require-vala-0.56.19.patch
+          sha256: d09a9e601a4cfd484bb7c59079fb806cf789d4a567027ad82202353836969adb
 files:
   common:
     - usr/share/doc/io.elementary.panel.bluetooth/copyright
 verify:
   install_name: io.elementary.panel.bluetooth
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.bluetooth)" = 8.0.0+git20260822.daedfc2+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.bluetooth)" = 8.0.0+git20261210.c009a98+tuna1
     && dpkg -L io.elementary.panel.bluetooth | grep -q -F '/usr/share/doc/io.elementary.panel.bluetooth'
 targets: [ubuntu]

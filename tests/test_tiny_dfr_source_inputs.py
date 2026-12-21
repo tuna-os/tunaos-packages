@@ -142,10 +142,12 @@ def test_source_publication_is_explicit_and_digest_checked_before_release():
     )
     assert "gh release create" in release_script
     assert "tiny-dfr-vendor-6267754535c16bd2c1006b946aa032561d8432b3" in release_script
-    expected_sha = yaml.safe_load((ROOT / "packaging/tiny-dfr/package.yaml").read_text())[
-        "sources"
-    ][0]["sha256"]
-    assert expected_sha in release_script
+    # The digest comes from the archive that prepare verified, not from the inactive recipe.
+    assert workflow["jobs"]["prepare"]["outputs"].keys() == {"vendor_sha256"}
+    assert "needs.prepare.outputs.vendor_sha256" in str(release["steps"][-1]["env"])
+    recipe = yaml.safe_load((ROOT / "packaging/tiny-dfr/package.yaml").read_text())
+    assert recipe["sources"][0]["sha256"] not in release_script
+    assert "package.yaml" not in release_script
 
 
 def test_publication_prepare_uses_selected_run_and_authenticates_its_source():
@@ -168,4 +170,5 @@ def test_tiny_dfr_operator_steps_wait_for_release_before_build_order():
     assert "Dispatch `.github/workflows/tiny-dfr-source-inputs.yml`" in doc
     assert "producer_run=<id>" in doc
     assert "publish=true" in doc
-    assert "re-add `src/asahi/tiny-dfr` under the" in doc
+    repin = doc.index("re-pin the vendor hash from the published asset")
+    assert repin < doc.index("re-add `src/asahi/tiny-dfr` under the")

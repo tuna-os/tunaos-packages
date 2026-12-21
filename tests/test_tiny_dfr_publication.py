@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -33,12 +34,12 @@ def test_pending_recipe_binds_actual_ci_capture_and_offline_native_build():
 
 
 PINNED_ARTIFACTS = (
-    "tiny-dfr-source.tar.gz", "tiny-dfr-vendor.tar.gz", "vendor-config.toml", "Cargo.lock",
-    "LICENSE", "LICENSE.material", "cargo-metadata.json",
+    "tiny-dfr-source.tar.gz", "vendor-config.toml", "Cargo.lock", "LICENSE", "LICENSE.material",
 )
 RECORDED_ARTIFACTS = (
     "native-rpm-inventory.tsv", "native-repositories.txt", "rustc.txt", "cargo.txt", "gcc.txt",
-    "native-optflags.txt", "native-library-versions.txt",
+    "native-optflags.txt", "native-library-versions.txt", "tiny-dfr-vendor.tar.gz",
+    "cargo-metadata.json",
 )
 
 
@@ -146,11 +147,20 @@ def test_toolchain_drift_passes_and_is_recorded(gate, name):
         f"artifacts.{name}.sha256", f"artifacts.{name}.size"}
 
 
-def test_recorded_artifact_must_still_match_its_own_receipt(gate):
-    (gate.assets / "rustc.txt").write_bytes(b"not what was captured")
+@pytest.mark.parametrize("name", ["rustc.txt", "tiny-dfr-vendor.tar.gz"])
+def test_recorded_artifact_must_still_match_its_own_receipt(gate, name):
+    (gate.assets / name).write_bytes(b"not what was captured")
     result = gate.run()
     assert result.returncode != 0
-    assert "digest/size mismatch: rustc.txt" in result.stderr
+    assert "digest/size mismatch: " + name in result.stderr
+
+
+def test_vendor_content_is_verified_after_the_receipt_and_before_its_digest_is_exposed():
+    source = SCRIPT.read_text()
+    verify = source.index("python3 scripts/verify-tiny-dfr-vendor.py")
+    assert source.index("\nPY\n") < verify < source.index("vendor_sha256=")
+    for name in ("tiny-dfr-vendor.tar.gz", "Cargo.lock", "vendor-config.toml"):
+        assert f'"$OUT/assets/{name}"' in source[verify:source.index("vendor_sha256=")]
 
 
 @pytest.mark.parametrize("name", PINNED_ARTIFACTS)
@@ -218,6 +228,70 @@ def test_review_workflow_publishes_only_after_explicit_authorization():
     assert ".conclusion == \"success\"" in source
     assert ".head_repository.full_name == $repo" in source
     assert "packages/tiny-dfr" not in source
+
+
+VENDOR = b"verified vendor archive"
+VENDOR_SHA = hashlib.sha256(VENDOR).hexdigest()
+
+
+@pytest.fixture
+def release(tmp_path):
+    """Run the release job's shell with a fake gh; `existing` is the published asset digest."""
+    workflow = yaml.safe_load((ROOT / ".github/workflows/tiny-dfr-source-publication.yml").read_text())
+    step = workflow["jobs"]["release"]["steps"][-1]
+    archive = tmp_path / ".factory/tiny-dfr-publication/assets/tiny-dfr-vendor.tar.gz"
+    archive.parent.mkdir(parents=True)
+    archive.write_bytes(VENDOR)
+    log = tmp_path / "gh.log"
+    gh = tmp_path / "bin/gh"
+    gh.parent.mkdir()
+    gh.write_text(
+        '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$GH_LOG"\n'
+        'if [[ "$1" == api ]]; then [[ -n "$EXISTING" ]] || exit 1\n'
+        'printf \'{"assets":[{"name":"tiny-dfr-vendor.tar.gz","digest":"sha256:%s"}]}\' "$EXISTING"\nfi\n')
+    gh.chmod(0o755)
+
+    def run(sha=VENDOR_SHA, existing=""):
+        env = dict(os.environ, PATH=f"{gh.parent}:{os.environ['PATH']}", GH_LOG=str(log),
+                   EXISTING=existing, VENDOR_SHA256=sha, PRODUCER_RUN="50899245960")
+        result = subprocess.run(["bash", "-c", step["run"]], cwd=tmp_path, env=env,
+                                text=True, capture_output=True)
+        return result, log.read_text() if log.exists() else ""
+
+    return SimpleNamespace(step=step, prepare=workflow["jobs"]["prepare"], run=run)
+
+
+def test_release_receives_the_digest_from_prepare_through_env(release):
+    staged = next(s for s in release.prepare["steps"] if s.get("run", "").endswith(SCRIPT.name))
+    assert release.prepare["outputs"] == {
+        "vendor_sha256": f"${{{{ steps.{staged['id']}.outputs.vendor_sha256 }}}}"}
+    assert release.step["env"] == {
+        "VENDOR_SHA256": "${{ needs.prepare.outputs.vendor_sha256 }}",
+        "PRODUCER_RUN": "${{ inputs.producer_run }}"}
+    assert "${{" not in release.step["run"]
+
+
+def test_release_publishes_the_verified_archive_with_its_provenance(release):
+    result, calls = release.run()
+    assert result.returncode == 0, result.stderr
+    assert VENDOR_SHA in result.stdout
+    created = calls[calls.index("release create"):]
+    assert "--prerelease" in created
+    assert VENDOR_SHA in created and "50899245960" in created
+
+
+@pytest.mark.parametrize("sha", ["", "0" * 64, VENDOR_SHA.upper(), VENDOR_SHA[:-1]])
+def test_release_refuses_an_archive_prepare_did_not_verify(release, sha):
+    result, calls = release.run(sha=sha)
+    assert result.returncode != 0
+    assert calls == ""
+
+
+@pytest.mark.parametrize("existing, ok", [(VENDOR_SHA, True), ("0" * 64, False)])
+def test_release_never_overwrites_an_existing_asset(release, existing, ok):
+    result, calls = release.run(existing=existing)
+    assert (result.returncode == 0) is ok
+    assert "release create" not in calls
 
 
 def test_review_workflow_actions_match_the_lockfile():

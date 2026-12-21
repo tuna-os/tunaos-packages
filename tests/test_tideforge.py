@@ -717,6 +717,32 @@ def test_real_recipes_keep_declared_runtime_metadata(
         assert dependency in metadata
 
 
+def tuna_desktop_rendered_runtime(target: str) -> set[str]:
+    recipe = tideforge.load_yaml(ROOT / "packages/tuna-desktop/package.yaml")
+    tideforge.validate(recipe, target)
+    rendered = tideforge.render(recipe, target)
+    if target == "arch":
+        depends = next(
+            line for line in rendered["PKGBUILD"].splitlines()
+            if line.startswith("depends=(")
+        )
+        return set(depends.removeprefix("depends=(").removesuffix(")").replace("'", "").split())
+    if target in {"ubuntu", "ubuntu-rolling", "debian", "trixie", "noble"}:
+        depends = next(
+            line for line in rendered["debian/control"].splitlines()
+            if line.startswith("Depends:")
+        )
+        return {item.strip() for item in depends.removeprefix("Depends:").split(",")}
+    if target == "gentoo":
+        ebuild = next(value for name, value in rendered.items() if name.endswith(".ebuild"))
+        return set(ebuild.split('RDEPEND="', 1)[1].split('"', 1)[0].split())
+    spec = rendered["tuna-desktop.spec"].split("%description", 1)[0]
+    return {
+        line.removeprefix("Requires:").strip()
+        for line in spec.splitlines() if line.startswith("Requires:")
+    }
+
+
 @pytest.mark.parametrize(
     "target",
     [
@@ -726,33 +752,36 @@ def test_real_recipes_keep_declared_runtime_metadata(
 )
 def test_tuna_desktop_native_runtime_includes_colour_services(target: str) -> None:
     """D-Bus and spawned helpers cannot be inferred from ELF dependencies (#341)."""
-    recipe = tideforge.load_yaml(ROOT / "packages/tuna-desktop/package.yaml")
-    tideforge.validate(recipe, target)
-    rendered = tideforge.render(recipe, target)
     expected = {"colord", "gnome-color-manager"}
-    if target == "arch":
-        depends = next(
-            line for line in rendered["PKGBUILD"].splitlines()
-            if line.startswith("depends=(")
-        )
-        dependencies = set(depends.removeprefix("depends=(").removesuffix(")").replace("'", "").split())
-    elif target in {"ubuntu", "ubuntu-rolling", "debian", "trixie", "noble"}:
-        depends = next(
-            line for line in rendered["debian/control"].splitlines()
-            if line.startswith("Depends:")
-        )
-        dependencies = {item.strip() for item in depends.removeprefix("Depends:").split(",")}
-    elif target == "gentoo":
-        ebuild = next(value for name, value in rendered.items() if name.endswith(".ebuild"))
-        dependencies = set(ebuild.split('RDEPEND="', 1)[1].split('"', 1)[0].split())
+    if target == "gentoo":
         expected = {"x11-misc/colord", "gnome-extra/gnome-color-manager"}
-    else:
-        spec = rendered["tuna-desktop.spec"].split("%description", 1)[0]
-        dependencies = {
-            line.removeprefix("Requires:").strip()
-            for line in spec.splitlines() if line.startswith("Requires:")
-        }
-    assert expected <= dependencies
+    assert expected <= tuna_desktop_rendered_runtime(target)
+
+
+@pytest.mark.parametrize(
+    ("target", "module"),
+    [
+        # Arch's libcanberra carries the GTK3 module; it has no split package.
+        ("arch", "libcanberra"),
+        *((target, "libcanberra-gtk3") for target in ("fedora", "rawhide", "eln", "el10")),
+        *(
+            (target, "libcanberra-gtk3-module")
+            for target in (
+                "ubuntu", "ubuntu-rolling", "debian", "trixie", "noble",
+                "opensuse-tumbleweed",
+            )
+        ),
+        ("gentoo", "media-libs/libcanberra-gtk3"),
+    ],
+)
+def test_tuna_desktop_native_runtime_includes_canberra_gtk3_module(
+    target: str, module: str
+) -> None:
+    """GTK3 dlopen()s the module, so no ELF dependency names it (#1439)."""
+    dependencies = tuna_desktop_rendered_runtime(target)
+    assert module in dependencies
+    if target == "arch":
+        assert not any("canberra-gtk3" in name for name in dependencies)
 
 
 def test_tuna_desktop_colour_runtime_contract_covers_every_factory_target() -> None:
@@ -1355,3 +1384,26 @@ def test_upstream_packaging_patches_are_recipe_owned_and_locked(
         upstream["patches"] = entry
     with pytest.raises(SystemExit):
         tideforge.validate(upstream_recipe, "ubuntu")
+
+
+def test_wingpanel_rpm_devel_lists_only_installed_files():
+    """An unmatched %files path fails rpmbuild, and an unlisted one does too."""
+    # libwingpanel's development files from `meson install` of the pinned
+    # snapshot on Tumbleweed. Upstream versions every name with the API (9).
+    installed = {
+        "usr/include/wingpanel-9/wingpanel-9.h",
+        "usr/lib64/libwingpanel-9.so",
+        "usr/lib64/pkgconfig/wingpanel-9.pc",
+        "usr/share/vala/vapi/wingpanel-9.deps",
+        "usr/share/vala/vapi/wingpanel-9.vapi",
+    }
+    recipe = tideforge.load_yaml(ROOT / "packages/io.elementary.wingpanel/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")["io.elementary.wingpanel.spec"]
+    stanza = spec.split("%files devel\n", 1)[1].split("\n\n", 1)[0]
+    listed = [line.lstrip("/") for line in stanza.splitlines()]
+    owned = {
+        path: {entry for entry in listed if path == entry or path.startswith(f"{entry}/")}
+        for path in installed
+    }
+    assert all(owned.values()), "installed development files the subpackage omits"
+    assert set(listed) == set().union(*owned.values()), "listed files upstream does not install"
