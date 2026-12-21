@@ -219,7 +219,7 @@ def test_isolated_real_rpm_wave_publication_round_trip(tmp_path) -> None:
        sha256 differs while SHA256HEADER + PAYLOADSHA256 match) -> idempotent,
        no warning.
     3. Publish rebuilt demo-1.0-1.x86_64.rpm with changed payload under the
-       same NEVRA -> logs WARNING (report-only) and still publishes.
+       same NEVRA -> fails and leaves the published RPM unchanged.
     4. Publish demo-1.0-2.x86_64.rpm (release bump) and demo-1.0-1.noarch.rpm
        (different arch) -> no warning.
     """
@@ -312,14 +312,16 @@ def test_isolated_real_rpm_wave_publication_round_trip(tmp_path) -> None:
         # is strictly identical either way.
         assert first_file_sha or second_file_sha
 
-        # Wave 3: changed payload under the same NEVRA (must log WARNING, report-only).
+        # Wave 3: changed payload under the same NEVRA must be rejected.
         rpm_v1_changed = _build_real_rpm(
             builds / "v1-changed", name="demo", version="1.0", release="1",
             payload_text="payload-v1-DIFFERENT", arch="noarch",
         )
+        published_sha_before_conflict = hashlib.sha256(published_v1.read_bytes()).hexdigest()
         r3 = publish_wave("w3", [rpm_v1_changed])
-        assert r3.returncode == 0, r3.stderr + r3.stdout
-        assert "WARNING: changed payload/header under existing NEVRA demo-0:1.0-1.noarch" in r3.stderr
+        assert r3.returncode != 0, r3.stderr + r3.stdout
+        assert "ERROR: changed payload/header under existing NEVRA demo-0:1.0-1.noarch" in r3.stderr
+        assert hashlib.sha256(published_v1.read_bytes()).hexdigest() == published_sha_before_conflict
 
         # Wave 4: release bump clears the conflict.
         rpm_v2 = _build_real_rpm(
