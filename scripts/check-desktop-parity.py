@@ -109,7 +109,7 @@ def validate_contract_structure(contract: dict, factory: dict) -> list[str]:
         return errors
 
     variant_map = variant_managers(factory, contract)
-    exclusions = contract.get("excluded_cells") or {}
+    exclusions = contract.get("excluded_cells", {})
     if not isinstance(exclusions, dict):
         errors.append("excluded_cells must be a mapping of variant:desktop to reason")
     else:

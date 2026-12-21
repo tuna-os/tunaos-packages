@@ -37,6 +37,23 @@ def test_contract_structure_is_valid_against_package_factory() -> None:
     assert _contract()["enforcement"] == "blocking"
 
 
+def test_check_structure_rejects_empty_list_for_excluded_cells(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    contract = _contract()
+    contract["excluded_cells"] = []
+    contract_path = tmp_path / "desktop-parity.yaml"
+    contract_path.write_text(yaml.safe_dump(contract), encoding="utf-8")
+
+    rc = parity.main([
+        "--contract", str(contract_path),
+        "--check-structure",
+    ])
+
+    assert rc == 2
+    assert "excluded_cells must be a mapping" in capsys.readouterr().err
+
+
 def test_live_audit_omits_unpublished_editions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
