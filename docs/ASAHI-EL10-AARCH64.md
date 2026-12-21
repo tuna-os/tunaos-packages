@@ -19,6 +19,25 @@ This family builds the runtime pieces for Apple Silicon that CentOS Hyperscale
    `producer_run=<id>` (the successful input-capture run ID) and
    `publish=true`.
 
+The publication run compares the captured `input-contract.json` with the reviewed
+`packaging/tiny-dfr/input-contract.json`:
+
+| Receipt fields | Check |
+| --- | --- |
+| `schema`, `scope`, `readiness`, all of `upstream` and `target`, `producer.repository` | Pinned: must equal the reviewed contract. |
+| `artifacts` entries (`sha256` and `size`) for `tiny-dfr-source.tar.gz`, `tiny-dfr-vendor.tar.gz`, `vendor-config.toml`, `Cargo.lock`, `LICENSE`, `LICENSE.material` and `cargo-metadata.json` | Pinned: must equal the reviewed contract. |
+| `producer.runId`, `producer.runAttempt`, `producer.sourceRevision` | Must equal the authenticated producer run, not the reviewed one. |
+| All of `base`, and the `artifacts` entries for `native-rpm-inventory.tsv`, `native-repositories.txt`, `rustc.txt`, `cargo.txt`, `gcc.txt`, `native-optflags.txt` and `native-library-versions.txt` | Recorded only: the capture uses the current Tumbleweed snapshot, so these change between runs. |
+
+The receipt must have the same set of fields and artifacts as the reviewed
+contract, and every artifact file, pinned or recorded, must match the digest and
+size in its own receipt. `environment-drift.json` in the uploaded review artifact
+holds the expected and captured values of the recorded fields. If a pinned field
+differs, the run fails and its log lists each differing field.
+
+The release job independently checks the vendor archive SHA-256 against
+`packaging/tiny-dfr/package.yaml` before it publishes the prerelease.
+
 After the prerelease exists, re-add `src/asahi/tiny-dfr` under the
 `asahi-runtime` tier in `build-order-asahi-aarch64.yml`.
 

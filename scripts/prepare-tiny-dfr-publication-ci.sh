@@ -21,16 +21,47 @@ gh run download "$RUN" --repo "$REPO" --name "tiny-dfr-inputs-${RUN}-${RUN_ATTEM
 gh attestation verify "$OUT/assets/input-contract.json" --repo "$REPO" \
 	--signer-workflow "${REPO}/.github/workflows/tiny-dfr-source-inputs.yml" \
 	--source-digest "$SHA" --format json > "$OUT/attestation-verification.json"
-python3 - "$OUT/assets" "$RUN" "$RUN_ATTEMPT" "$SHA" <<'PY'
+# The capture runs on the current Tumbleweed snapshot, so its base image and
+# toolchain facts change between runs. They are recorded in
+# environment-drift.json; every other receipt field must match the review.
+python3 - "$OUT/assets" "$RUN" "$RUN_ATTEMPT" "$SHA" "$OUT/environment-drift.json" <<'PY'
 import hashlib, json, pathlib, sys
+RECORDED = [('base', key) for key in ('repository', 'childDigest', 'configDigest')] + [
+    ('artifacts', name, key) for name in (
+        'native-rpm-inventory.tsv', 'native-repositories.txt', 'rustc.txt', 'cargo.txt',
+        'gcc.txt', 'native-optflags.txt', 'native-library-versions.txt')
+    for key in ('sha256', 'size')]
+
+def leaves(value, path=()):
+    if isinstance(value, dict) and value:
+        return {k: v for key, item in value.items() for k, v in leaves(item, (*path, key)).items()}
+    return {path: value}
+
 p = pathlib.Path(sys.argv[1])
 receipt = json.loads((p / 'input-contract.json').read_text())
 expected = json.loads(pathlib.Path('packaging/tiny-dfr/input-contract.json').read_text())
 expected['producer']['runId'] = int(sys.argv[2])
 expected['producer']['runAttempt'] = int(sys.argv[3])
 expected['producer']['sourceRevision'] = sys.argv[4]
+want, got = leaves(expected), leaves(receipt)
+drift = {}
+for path in RECORDED:
+    old, new = want.get(path), got.get(path)
+    drift['.'.join(path)] = {'expected': old, 'captured': new, 'changed': old != new}
+    # A recorded field may change value, but it may not appear or disappear.
+    if path in want and path in got:
+        parent = expected
+        for key in path[:-1]:
+            parent = parent[key]
+        parent[path[-1]] = new
+pathlib.Path(sys.argv[5]).write_text(json.dumps(drift, indent=2) + '\n')
 if receipt != expected:
-    raise SystemExit('captured receipt differs from reviewed exact input contract')
+    want = leaves(expected)
+    for path in sorted(want.keys() | got.keys()):
+        old, new = (json.dumps(side[path]) if path in side else '(absent)' for side in (want, got))
+        if old != new:
+            print(f"{'.'.join(path)}: expected {old}, captured {new}", file=sys.stderr)
+    raise SystemExit('captured receipt differs from the pinned fields of the reviewed contract')
 for name, record in receipt['artifacts'].items():
     if pathlib.PurePath(name).name != name:
         raise SystemExit('unsafe artifact path')
