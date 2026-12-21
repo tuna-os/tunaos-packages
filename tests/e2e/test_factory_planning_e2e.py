@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts"
 
@@ -54,17 +56,31 @@ def test_planner_build_chain_matrix_and_publish_resolution_e2e(tmp_path: Path) -
     assert payload["selection_digest"].startswith("sha256:")
     assert len(payload["selection_digest"]) == 71
     assert payload["batch_count"] >= 1
-    assert len(payload["matrices"]) == 3
 
-    shard0 = json.loads(payload["matrices"][0])["include"]
+    shards = [json.loads(matrix)["include"] for matrix in payload["matrices"]]
+    shard0 = shards[0]
     assert shard0
     cell_ids = {cell["id"] for cell in shard0}
     assert "gnome50-el10-x86_64" in cell_ids
 
-    # Full-chain cells emit continuation shards into matrices[1] and matrices[2].
-    if len(payload["matrices"]) > 1:
-        shard1_ids = {cell["id"] for cell in json.loads(payload["matrices"][1])["include"]}
-        assert "gnome50-el10-x86_64-c1" in shard1_ids
+    # Each cell declares how many continuation shards it needs (default 2, none
+    # for a cell limited to some tiers), so the matrix count follows the manifest.
+    builds = yaml.safe_load(
+        (ROOT / "manifests" / "package-builds.yaml").read_text(encoding="utf-8")
+    )
+    continuations = {
+        cell["id"]: 0 if cell.get("tiers") else cell.get("continuation_shards", 2)
+        for cell in builds["native_builds"]
+        if cell["id"] in cell_ids
+    }
+    assert continuations.keys() == cell_ids
+    assert len(shards) == max(3, 1 + max(continuations.values()))
+    for index, shard in enumerate(shards[1:], start=1):
+        assert {cell["id"] for cell in shard} == {
+            f"{cell_id}-c{index}"
+            for cell_id, count in continuations.items()
+            if count >= index
+        }
 
     github_output = tmp_path / "github_output.txt"
     publish = _run_script(
