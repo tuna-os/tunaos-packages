@@ -79,10 +79,18 @@ def test_native_renderer_emits_only_patch_and_parseable_downstream_changelog(
         assert result.stdout.strip() == expected
 
 
+def test_native_renderer_without_downstream_patch_emits_only_changelog(native_recipe):
+    del native_recipe["outputs"]["deb"]["native_source"]["patch"]
+
+    tideforge.validate(native_recipe, "ubuntu")
+
+    assert set(tideforge.render(native_recipe, "ubuntu")) == {"native-changelog"}
+
+
 @pytest.mark.parametrize("defect", [
     "version", "release", "suite", "target", "missing-closure", "filtered-closure",
     "debian-destination", "debian-strip", "descriptor-extraction",
-    "descriptor-destination", "orig-filename", "patch-digest", "patch-path",
+    "descriptor-destination", "orig-filename", "patch-digest", "patch-path", "patch-null",
 ])
 def test_native_source_contract_refuses_invalid_inputs(native_recipe, defect):
     native = native_recipe["outputs"]["deb"]["native_source"]
@@ -112,6 +120,8 @@ def test_native_source_contract_refuses_invalid_inputs(native_recipe, defect):
         native["patch"]["sha256"] = "0" * 64
     elif defect == "patch-path":
         native["patch"]["path"] = "packages/other/patches/tuna.patch"
+    elif defect == "patch-null":
+        native["patch"] = None
     with pytest.raises(SystemExit):
         tideforge.validate(native_recipe, "ubuntu")
 

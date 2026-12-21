@@ -840,6 +840,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -863,6 +864,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -896,6 +898,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -916,6 +919,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -949,6 +953,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -972,6 +977,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1007,6 +1013,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1027,6 +1034,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1073,6 +1081,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1096,6 +1105,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1131,6 +1141,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1151,6 +1162,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1184,6 +1196,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1207,6 +1220,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1254,6 +1268,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1277,6 +1292,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1310,6 +1326,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1330,6 +1347,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1363,6 +1381,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1386,6 +1405,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1419,6 +1439,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1442,6 +1463,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1475,6 +1497,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1498,6 +1521,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1531,6 +1555,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1554,6 +1579,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1587,6 +1613,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1610,6 +1637,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1657,6 +1685,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1680,6 +1709,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1727,6 +1757,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1750,6 +1781,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1785,6 +1817,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1805,6 +1838,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1840,6 +1874,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1860,6 +1895,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1893,6 +1929,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1913,6 +1950,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1946,6 +1984,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1969,6 +2008,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2002,6 +2042,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2025,6 +2066,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2058,6 +2100,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2078,6 +2121,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2101,7 +2145,9 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -9653,6 +9699,21 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: malcontent-bootstrap
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/hummingbird/malcontent-bootstrap
+    upstream:
+      version: 0.14.0
+      source: https://tecnocode.co.uk/downloads/%{name}/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: maya-calendar
     family: tideforge
     packaging:
@@ -9831,7 +9892,7 @@ packages:
       rpm:
         native: src/deps/mozjs140
     upstream:
-      version: 140.13.0
+      version: 140.17.0
       source: https://ftp.mozilla.org/pub/firefox/releases/%{version}esr/source/firefox-%{version}esr.source.tar.xz
       spec: src/deps/mozjs140/mozjs140.spec
     targets:
@@ -9848,7 +9909,7 @@ packages:
       rpm:
         native: src/deps/mozjs140
     upstream:
-      version: 140.13.0
+      version: 140.17.0
       source: https://ftp.mozilla.org/pub/firefox/releases/%{version}esr/source/firefox-%{version}esr.source.tar.xz
       spec: src/deps/mozjs140/mozjs140.spec
     targets:
@@ -9865,7 +9926,7 @@ packages:
       rpm:
         native: src/deps/mozjs140
     upstream:
-      version: 140.13.0
+      version: 140.17.0
       source: https://ftp.mozilla.org/pub/firefox/releases/%{version}esr/source/firefox-%{version}esr.source.tar.xz
       spec: src/deps/mozjs140/mozjs140.spec
     targets:
@@ -10145,6 +10206,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11026,6 +11088,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11049,6 +11112,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11096,6 +11160,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11119,6 +11184,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -13717,7 +13783,7 @@ packages:
         native: src/asahi/update-m1n1-hook
     upstream:
       version: '1'
-      source: 60-update-m1n1.install
+      source: 15-update-m1n1.install
       spec: src/asahi/update-m1n1-hook/update-m1n1-hook.spec
     targets:
       - el10
@@ -13732,7 +13798,7 @@ packages:
         native: src/asahi/update-m1n1-hook
     upstream:
       version: '1'
-      source: 60-update-m1n1.install
+      source: 15-update-m1n1.install
       spec: src/asahi/update-m1n1-hook/update-m1n1-hook.spec
     targets:
       - el10
@@ -13790,6 +13856,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: vala
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/vala
+    upstream:
+      version: 0.56.19
+      source: https://deb.debian.org/debian/pool/main/v/vala/vala_0.56.19.orig.tar.xz
+      sha256: 5ad7cbbfcc0de61b403d6797c9ef60455bfbebd8e162aec33b5b0b097adfb9d5
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: vdirsyncer
     family: hummingbird-desktops
     packaging:
@@ -14321,6 +14401,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -14341,6 +14422,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -15124,6 +15206,19 @@ packages:
     referenced_by:
       - build-order-xfce.yml
       - manifests/package-builds.yaml
+  - name: xfsprogs
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: xfsprogs
+    upstream:
+      distgit: xfsprogs
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: xfwl4
     family: hummingbird-desktops
     packaging:
@@ -15464,6 +15559,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: xwayland-satellite
+    family: queue-niri
+    packaging:
+      deb:
+        tideforge: packages/xwayland-satellite
+    upstream:
+      version: 0.8.3
+      source: https://github.com/Supreeeme/xwayland-satellite/archive/refs/tags/v0.8.3.tar.gz
+      sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
+    targets:
+      - debian
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: xwayland-satellite
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/xwayland-satellite
+    upstream:
+      version: 0.8.3
+      source: https://github.com/Supreeeme/xwayland-satellite/archive/refs/tags/v0.8.3.tar.gz
+      sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
+    targets:
+      - debian
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: yq
     family: gnome50
     packaging:

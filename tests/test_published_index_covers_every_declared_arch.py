@@ -108,5 +108,6 @@ def test_the_deb_targets_point_both_arches_at_the_same_flat_repo(targets):
     Packages, apt selecting on the Architecture field. Giving arm64 a separate
     URL would invent a repository the publisher does not write."""
     for name in ("ubuntu", "debian"):
-        index = targets[name]["published_index"]
+        index = targets[name].get("published_index")
+        assert index, (name, "must declare its published flat repo")
         assert index["amd64"] == index["arm64"], (name, index)

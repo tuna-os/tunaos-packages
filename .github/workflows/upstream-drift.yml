@@ -30,13 +30,12 @@ name: Upstream Drift
 #
 # The revision gate keeps this cheap: the expensive part is downloading the
 # reference index, and it is skipped entirely unless the upstream revision has
-# actually changed. Hourly rather than daily because "as soon as they are
-# published" is the requirement; a HEAD-sized fetch of repomd.xml per target
-# per hour is not a meaningful load on anyone.
+# actually changed. Check every six hours: it bounds the time to notice a new
+# upstream revision without repeatedly polling an unchanged repomd.xml.
 
 on:
   schedule:
-    - cron: '25 * * * *'
+    - cron: '25 */6 * * *'
   workflow_dispatch:
     inputs:
       target:
@@ -77,7 +76,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: pip install --disable-pip-version-check PyYAML
+      - run: pip install --disable-pip-version-check -r requirements-ci.txt
 
       - name: Which targets has upstream moved past
         id: check
@@ -131,19 +130,21 @@ jobs:
       # measure-target-gap.py imports the decompressor lazily. The first
       # scheduled run of the previous workflow (32017727489) died on exactly
       # this import.
-      - run: pip install --disable-pip-version-check PyYAML zstandard
+      - run: pip install --disable-pip-version-check --require-hashes -r requirements-publish.txt
 
       - name: Re-measure ${{ matrix.target }} against live upstream
         run: |
           set -euo pipefail
           python3 - "${MATRIX_TARGET}" <<'PY' > /tmp/drift-args
-          import shlex, sys, yaml
+          import shlex, sys
+          sys.path.insert(0, "scripts")
+          import factory_contract
           t = sys.argv[1]
-          gap = yaml.safe_load(open("manifests/package-factory.yaml"))["targets"][t]["gap_measurement"]
-          d = gap["drift"]
-          out = ["--target", t, "--report-json", d["report_json"]]
-          if d.get("build_order"):
-              out += ["--build-order", d["build_order"]]
+          gm = factory_contract.load_contract().target(t).reporting.gap_measurement
+          d = gm.drift
+          out = ["--target", t, "--report-json", d.report_json]
+          if d.build_order:
+              out += ["--build-order", d.build_order]
           print(shlex.join(out))
           PY
           # shellcheck disable=SC2046
@@ -157,10 +158,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 - "$TARGET" <<'PY' > /tmp/summarize.sh
-          import sys, yaml
+          import sys
+          sys.path.insert(0, "scripts")
+          import factory_contract
           t = sys.argv[1]
-          gap = yaml.safe_load(open("manifests/package-factory.yaml"))["targets"][t]["gap_measurement"]
-          bo = gap["drift"].get("build_order")
+          gm = factory_contract.load_contract().target(t).reporting.gap_measurement
+          bo = gm.drift.build_order if gm and gm.drift else ""
           if bo:
               print(f'git diff -U0 "{bo}" | python3 scripts/summarize-gap-drift.py --target "{t}" > /tmp/pr-body.md')
           else:
