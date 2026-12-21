@@ -25,7 +25,7 @@ WAVE1_PREREQS = (
     "wayland-protocols",
     "cpptrace-devel",
 )
-WAVE1_ROOTS = ("niri", "greetd", "dgop", "danksearch")
+ELN_ROOTS = ("niri", "quickshell", "greetd", "dgop", "danksearch")
 ALMA_MIRRORED_NIRI_RECIPES = ("dms", "dms-cli", "dms-greeter", "iio-niri")
 
 
@@ -44,7 +44,7 @@ def test_niri_dependency_tree_and_target_queue_declare_eln() -> None:
     assert eln_queue["format"] == "rpm"
     assert eln_queue["implementation"] == "tideforge-rpm"
     assert eln_queue["gates"]
-    assert eln_queue["roots"] == list(WAVE1_ROOTS)
+    assert eln_queue["roots"] == list(ELN_ROOTS)
 
     nodes = set(tree_data["nodes"])
     for root in eln_queue["roots"]:
@@ -53,8 +53,8 @@ def test_niri_dependency_tree_and_target_queue_declare_eln() -> None:
         assert "eln" in recipe["targets"], root
 
 
-@pytest.mark.parametrize("package", WAVE1_PREREQS + WAVE1_ROOTS)
-def test_niri_eln_wave1_recipes_declare_eln_and_preserve_el10_deps(package: str) -> None:
+@pytest.mark.parametrize("package", WAVE1_PREREQS + ELN_ROOTS)
+def test_niri_eln_recipes_declare_eln_and_preserve_el10_deps(package: str) -> None:
     recipe = load_recipe(package)
     assert "eln" in recipe["targets"], package
 
