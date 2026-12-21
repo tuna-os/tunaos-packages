@@ -155,6 +155,7 @@ def test_wolfi_recipes_plan_uses_seed_sha_on_push(tmp_path):
 
     fake_py = tmp_path / 'fake_py'
     (fake_py / 'pip').mkdir(parents=True)
+    (fake_py / 'pip/__init__.py').write_text('')
     (fake_py / 'pip/__main__.py').write_text('')
 
     def run_plan(event, seeded, seed_sha, pr_base='', push_base=''):
