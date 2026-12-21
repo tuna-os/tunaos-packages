@@ -25,6 +25,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     outputs:
       payload_matrix: ${{ steps.plan.outputs.payload_matrix }}
       carrier_matrix: ${{ steps.plan.outputs.carrier_matrix }}
@@ -45,6 +46,7 @@ jobs:
     name: Build once / ${{ matrix.package }} / x86_64
     needs: plan
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.payload_matrix) }}
@@ -394,6 +396,7 @@ jobs:
     if: always()
     needs: [plan, payload, native-package, native-baseline, benchmark]
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     steps:
       - name: Require every experiment cell
         env:

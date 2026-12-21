@@ -17,6 +17,7 @@ permissions:
 jobs:
   niri:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1  # zizmor: ignore[artipacked] create-pull-request later in this job uses the persisted git credentials
       - uses: actions/setup-python@v7.1.0

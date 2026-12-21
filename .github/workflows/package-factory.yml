@@ -155,6 +155,7 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     permissions:
       contents: read
       # Dispatches the remaining batches.
@@ -438,6 +439,7 @@ jobs:
     if: ${{ always() }}
     needs: [plan, build-0, build-1, build-2, build-3, build-4, build-5]
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     permissions:
       contents: read
       # Reads the dispatched batch runs and their artifacts.

@@ -54,6 +54,7 @@ jobs:
   # same list the gate builds, so the two cannot drift apart again.
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       verify_matrix: ${{ steps.plan.outputs.verify_matrix }}
@@ -187,6 +188,7 @@ jobs:
       packages: write
       id-token: write
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       # Serial, not parallel: the iterations publish into the same prefix
       # family; one at a time keeps the failure story readable.
@@ -326,6 +328,7 @@ jobs:
     # against. The build matrix now produces arm64, so the verification has to
     # cover it, natively, on an arm64 runner.
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.verify_matrix) }}

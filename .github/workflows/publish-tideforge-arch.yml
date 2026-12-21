@@ -43,6 +43,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       publish_matrix: ${{ steps.plan.outputs.publish_matrix }}
@@ -126,6 +127,7 @@ jobs:
       packages: write
       id-token: write
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       # Serial: one writer at a time, like every other publisher.
       max-parallel: 1
@@ -246,6 +248,7 @@ jobs:
   verify:
     needs: [plan, publish]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.publish_matrix) }}
