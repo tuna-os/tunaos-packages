@@ -315,6 +315,10 @@ native_builds:
     source_paths: [src/hummingbird/, src/xfce-wayland/, src/gnome-51/, src/deps/]
     r2_path: hummingbird/20251124-x86_64
     canary_tiers: bootstrap-00
+    # This closure is several times larger than sibling build-chain cells.
+    # Five continuation shards give each attempt another resumable 360m job
+    # without increasing the continuation budget for other families.
+    continuation_shards: 5
   - id: hummingbird-aarch64
     family: hummingbird-desktops
     target: hummingbird
@@ -334,6 +338,7 @@ native_builds:
     source_paths: [src/hummingbird/, src/xfce-wayland/, src/gnome-51/, src/deps/]
     r2_path: hummingbird/20251124-aarch64
     canary_tiers: bootstrap-00
+    continuation_shards: 5
   - id: fprintd-el10-x86_64
     family: fprintd
     target: el10

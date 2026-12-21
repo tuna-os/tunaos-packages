@@ -148,3 +148,52 @@ def test_an_unfetchable_published_index_fails_the_cell():
     block = deb_block()
     assert "Failed to fetch" in block
     assert block.index("Failed to fetch") < block.index("apt-get build-dep -y")
+
+
+def test_published_index_update_is_retried_and_error_is_gated_on_the_index():
+    """A distro-archive hiccup must not be reported as a published-index
+    fault: the message is gated on a failing line matching PUBLISHED_INDEX."""
+    block = deb_block()
+    assert "published_attempt" in block and "-ge 3" in block
+    gate = block.index("grep -qF -f /tmp/apt-published-patterns")
+    index_error = block.index("The buildroot cannot see factory-built packages")
+    archive_error = block.index("the distro archive could not be fetched")
+    assert gate < archive_error < index_error
+    assert block.index("published_failed=1") < index_error
+
+
+def test_deb_path_maps_published_index_through_the_ghcr_shim_before_apt_sources():
+    """repo.tunaos.org is gone; the deb cell must read tideforge/ubuntu via the
+    local shim, resolved on the host before the container writes apt sources."""
+    block = deb_block()
+    assert "ghcr-repo-shim.sh" in block
+    assert block.index("ghcr-repo-shim.sh") < block.index("docker run")
+    assert "--network host" in block
+    assert block.index("ghcr-repo-shim.sh") < block.index("tunaos-published-")
+
+
+def test_shim_maps_tideforge_ubuntu_index():
+    import subprocess
+    out = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "ghcr-repo-shim.sh"), "map",
+         "http://example.invalid/x/"],
+        capture_output=True, text=True, check=True, timeout=30).stdout.strip()
+    assert out == "http://example.invalid/x/"  # non-tunaos URLs untouched
+    routes = (ROOT / "workers" / "wrangler.toml").read_text()
+    assert '"tideforge/ubuntu/"' in routes
+
+
+def test_apt_pin_host_drops_the_shim_port():
+    """The shim URL is http://127.0.0.1:8735/...; an apt `Pin: origin` with a
+    port never matches, which would leave the published repo at priority 500
+    instead of 100 and let it outrank the distro archive."""
+    import subprocess
+    block = deb_block()
+    line = next(ln for ln in block.splitlines() if "published_host=" in ln)
+    expr = line.split('sed -E "', 1)[1].split('")', 1)[0].replace("\\\\", "\\")
+    out = subprocess.run(["sed", "-E", expr], input="http://127.0.0.1:8735/tideforge/ubuntu/",
+                         capture_output=True, text=True, check=True, timeout=30).stdout.strip()
+    assert out == "127.0.0.1"
+    out = subprocess.run(["sed", "-E", expr], input="https://repo.tunaos.org/tideforge/ubuntu/",
+                         capture_output=True, text=True, check=True, timeout=30).stdout.strip()
+    assert out == "repo.tunaos.org"

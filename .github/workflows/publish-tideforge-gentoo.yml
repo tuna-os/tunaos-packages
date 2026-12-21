@@ -41,6 +41,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       publish_matrix: ${{ steps.plan.outputs.publish_matrix }}
@@ -91,6 +92,7 @@ jobs:
         with:
           python-version: '3.15'
       - run: pip install pyyaml==6.0.3
+      - uses: $/.github/actions/install-oras
       - name: Restore the content-addressed source cache
         uses: $/.github/actions/tideforge-source-cache
         with:
@@ -132,6 +134,7 @@ jobs:
       packages: write
       id-token: write
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       # Serial: one writer at a time, like every other publisher.
       max-parallel: 1
@@ -167,7 +170,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
-      - run: pip install pyyaml==6.0.3
+      - run: pip install --require-hashes -r requirements-publish.txt
       - name: Pull the Gentoo image, retrying transient registry failures
         run: scripts/pull-container-image.sh "${NEEDS_PLAN_OUTPUTS_IMAGE}"
         env:
@@ -291,6 +294,7 @@ jobs:
   verify:
     needs: [plan, publish]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -302,6 +306,10 @@ jobs:
         with:
           python-version: '3.15'
       - run: pip install pyyaml==6.0.3
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: Install from the served binhost
         env:
           RECIPE: packages/${{ matrix.package }}/package.yaml
@@ -316,7 +324,11 @@ jobs:
           FILES=$(python3 -c 'import sys, yaml; print("\n".join(p.lstrip("/") for p in yaml.safe_load(open(sys.argv[1]))["files"]["common"]))' "$RECIPE")
           export FILES
           served=$(jq -r --arg arch "${MATRIX_ARCH}" '.include[] | select(.arch == $arch) | .served' <<<"${NEEDS_PLAN_OUTPUTS_PUBLISH_MATRIX}")
-          docker run --rm --env ATOM --env OVERLAY --env FILES \
+          # The plan names the repositories; read them through the shim.
+          served="${served/#https:\/\/repo.tunaos.org\//http://127.0.0.1:8735/}"
+          OVERLAY="${OVERLAY/#https:\/\/repo.tunaos.org\//http://127.0.0.1:8735/}"
+          export OVERLAY
+          docker run --rm --network host --env ATOM --env OVERLAY --env FILES \
             --env BINHOST="$served" --env KEY=/keys/tunaos-public.gpg \
             --volume "$PWD/smoke.sh:/smoke.sh:ro" \
             --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \

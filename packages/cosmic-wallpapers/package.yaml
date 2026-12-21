@@ -14,7 +14,8 @@ build:
   environment:
     VERGEN_GIT_SHA: d6c60281508ef6b20db712612dad256d0b44b4fb
     VERGEN_GIT_COMMIT_DATE: 2026-08-21 11:49:16 -0600
-  commands: [":"]
+  commands:
+    - ":"
 dependencies:
   build:
     targets:
@@ -27,6 +28,8 @@ dependencies:
       ubuntu:
         - make
       debian:
+        - make
+      trixie:
         - make
       gentoo:
         - sys-devel/make
@@ -44,6 +47,7 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - trixie
   - gentoo
 # Gentoo COSMIC wave (#1253): fsvm88/cosmic-overlay spells this package
 # cosmic-base/cosmic-wallpapers. Packaging reference only; the source stays
