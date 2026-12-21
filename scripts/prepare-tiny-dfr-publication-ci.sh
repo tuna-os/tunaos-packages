@@ -22,14 +22,16 @@ gh attestation verify "$OUT/assets/input-contract.json" --repo "$REPO" \
 	--signer-workflow "${REPO}/.github/workflows/tiny-dfr-source-inputs.yml" \
 	--source-digest "$SHA" --format json > "$OUT/attestation-verification.json"
 # The capture runs on the current Tumbleweed snapshot, so its base image and
-# toolchain facts change between runs. They are recorded in
+# toolchain facts change between runs, and so do the bytes that toolchain
+# generates (the vendor archive and cargo metadata). They are recorded in
 # environment-drift.json; every other receipt field must match the review.
 python3 - "$OUT/assets" "$RUN" "$RUN_ATTEMPT" "$SHA" "$OUT/environment-drift.json" <<'PY'
 import hashlib, json, pathlib, sys
 RECORDED = [('base', key) for key in ('repository', 'childDigest', 'configDigest')] + [
     ('artifacts', name, key) for name in (
         'native-rpm-inventory.tsv', 'native-repositories.txt', 'rustc.txt', 'cargo.txt',
-        'gcc.txt', 'native-optflags.txt', 'native-library-versions.txt')
+        'gcc.txt', 'native-optflags.txt', 'native-library-versions.txt',
+        'tiny-dfr-vendor.tar.gz', 'cargo-metadata.json')
     for key in ('sha256', 'size')]
 
 def leaves(value, path=()):
@@ -75,5 +77,12 @@ if receipt['readiness'] is not False or receipt['target']['cpuCompatibilityVerif
     raise SystemExit('source inputs cannot assert package or CPU readiness')
 print('Authenticated source inputs only; publication and recipe enablement remain pending.')
 PY
+# The vendor archive's bytes are not pinned, so check its content against the
+# pinned Cargo.lock. The release job publishes only the digest exposed here.
+python3 scripts/verify-tiny-dfr-vendor.py "$OUT/assets/tiny-dfr-vendor.tar.gz" \
+	"$OUT/assets/Cargo.lock" "$OUT/assets/vendor-config.toml"
+VENDOR_SHA256="$(sha256sum "$OUT/assets/tiny-dfr-vendor.tar.gz" | cut -d' ' -f1)"
+echo "Verified vendor archive SHA-256: $VENDOR_SHA256"
+printf 'vendor_sha256=%s\n' "$VENDOR_SHA256" >> "${GITHUB_OUTPUT:?}"
 cp packaging/tiny-dfr/package.yaml "$OUT/package.yaml.pending"
 printf '%s\n' 'tiny-dfr-vendor-6267754535c16bd2c1006b946aa032561d8432b3' > "$OUT/proposed-release-tag.txt"
