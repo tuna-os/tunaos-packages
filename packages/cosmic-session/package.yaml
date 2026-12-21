@@ -71,4 +71,10 @@ install:
       content: "user-db:user\nsystem-db:local\n"
 verify:
   smoke: "test -x /usr/bin/cosmic-session && test -x /usr/bin/start-cosmic && test -f /usr/share/wayland-sessions/cosmic.desktop"
-targets: [el10, ubuntu, debian, alma10, alma10-kitten]
+  targets:
+    trixie:
+      deferred_runtime_dependencies:
+        - cosmic-comp
+        - cosmic-icon-theme
+        - cosmic-launcher
+targets: [el10, ubuntu, debian, alma10, alma10-kitten, trixie]

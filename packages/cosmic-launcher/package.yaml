@@ -25,6 +25,33 @@ build:
   # Upstream Cargo.toml (epoch-1.9.0) declares rust-version = "1.93"; the EL
   # targets get it from the alma10 deps below, Gentoo takes it as RUST_MIN_VER.
   rust_version: "1.93"
+  # Trixie's just cannot parse the upstream cargo:: module recipes.
+  targets:
+    trixie:
+      commands:
+        - |-
+          cat > justfile <<'EOF'
+          rootdir := ''
+          prefix := '/usr'
+          name := 'cosmic-launcher'
+          appid := 'com.system76.CosmicLauncher'
+          desktop-src := 'target' / 'xdgen' / (appid + '.desktop')
+          appdata-src := 'target' / 'xdgen' / (appid + '.metainfo.xml')
+          icon-src := 'data' / 'icons' / (appid + '.svg')
+          base-dir := absolute_path(clean(rootdir / prefix))
+          share-dir := base-dir / 'share'
+          bin-dst := base-dir / 'bin' / name
+          desktop-dst := share-dir / 'applications' / (appid + '.desktop')
+          appdata-dst := share-dir / 'appdata' / (appid + '.metainfo.xml')
+          icon-dir := share-dir / 'icons' / 'hicolor'
+          icon-size-dir := icon-dir / 'scalable' / 'apps'
+          icon-dst := icon-size-dir / (appid + '.svg')
+          install:
+              install -Dm0755 target/release/{{name}} {{bin-dst}}
+              install -Dm0644 {{desktop-src}} {{desktop-dst}}
+              install -Dm0644 {{appdata-src}} {{appdata-dst}}
+              install -Dm0644 {{icon-src}} {{icon-dst}}
+          EOF
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -106,12 +133,16 @@ install:
     - mkdir -p {destdir}/usr/share/metainfo && mv {destdir}/usr/share/appdata/com.system76.CosmicLauncher.metainfo.xml {destdir}/usr/share/metainfo/com.system76.CosmicLauncher.metainfo.xml
 verify:
   smoke: test -x /usr/bin/cosmic-launcher
+  targets:
+    trixie:
+      deferred_runtime_dependencies: [cosmic-icon-theme]
 targets:
   - el10
   - alma10
   - alma10-kitten
   - ubuntu
   - debian
+  - trixie
   - gentoo
 # Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
 # vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.

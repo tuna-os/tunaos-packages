@@ -188,6 +188,13 @@ print(recipe.get("name") or pathlib.Path(sys.argv[1]).parent.name)
 PY
 )
 fi
+deferred_runtime_dependencies=""
+if [[ ${FORMAT:-} == deb && -n ${RECIPE:-} ]]; then
+  deferred_runtime_dependencies=$(
+    python3 scripts/tideforge.py verify "$recipe" --target "$TARGET" \
+      --field deferred_runtime_dependencies
+  )
+fi
 
 # Opt-in semantic artifact contract (#944): when the recipe declares
 # `verify.artifact`, check the BUILT archives before any install runs. It reads
@@ -300,8 +307,10 @@ case ${FORMAT:?} in
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
       bash /scripts/lint-generated-deb.sh /artifacts
     docker run --rm --network host --env INSTALL_NAME="$install_name" \
+      --env DEFERRED_RUNTIME_DEPENDENCIES="$deferred_runtime_dependencies" \
       --env PUBLISHED_INDEX="$published_index" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
+      --volume "$PWD/scripts:/scripts:ro" \
       "${IMAGE:?}" bash -lc '
         set -euo pipefail
         export DEBIAN_FRONTEND=noninteractive
@@ -385,7 +394,22 @@ case ${FORMAT:?} in
           apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
           cat /tmp/apt-update.log
         fi
-        apt-get install -y "$INSTALL_NAME"
+        install_rc=0
+        apt-get install -y "$INSTALL_NAME" > /tmp/apt-install.log 2>&1 || install_rc=$?
+        cat /tmp/apt-install.log
+        if [ "$install_rc" -ne 0 ]; then
+          if bash /scripts/check-deferred-deb-dependencies.sh \
+            /tmp/apt-install.log "${DEFERRED_RUNTIME_DEPENDENCIES:-}" \
+            > /tmp/deferred-dependencies.txt; then
+            # The publish verifier checks the complete runtime transaction
+            # once these same-wave peers are in the served index.
+            echo "WARN: verifying the package payload while unpublished queue peers are deferred:"
+            cat /tmp/deferred-dependencies.txt
+            dpkg --force-depends --install /artifacts/*.deb
+          else
+            exit "$install_rc"
+          fi
+        fi
         dpkg-query -W "$INSTALL_NAME"
         bash /smoke.sh
       '

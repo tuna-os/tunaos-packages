@@ -107,9 +107,40 @@ def validate_verify(recipe: Mapping[str, Any]) -> None:
             fail(f"verify.targets names {name!r}, which the recipe does not enable")
         if not isinstance(override, dict):
             fail(f"verify.targets.{name} must be a mapping")
-        unknown = set(override) - {"smoke", "install_name"}
+        unknown = set(override) - {
+            "smoke",
+            "install_name",
+            "deferred_runtime_dependencies",
+        }
         if unknown:
             fail(f"unknown verify.targets.{name} key(s): {sorted(unknown)}")
+        deferred = override.get("deferred_runtime_dependencies")
+        if deferred is not None:
+            if (
+                not isinstance(deferred, list)
+                or not deferred
+                or not all(
+                    isinstance(item, str)
+                    and re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", item)
+                    for item in deferred
+                )
+            ):
+                fail(
+                    f"verify.targets.{name}.deferred_runtime_dependencies "
+                    "must be a non-empty list of package names"
+                )
+            runtime = (
+                (recipe.get("dependencies") or {})
+                .get("runtime", {})
+                .get("targets", {})
+                .get(name, [])
+            )
+            runtime_names = {str(item).split()[0] for item in runtime}
+            if not set(deferred) <= runtime_names:
+                fail(
+                    f"verify.targets.{name}.deferred_runtime_dependencies must "
+                    "name dependencies from dependencies.runtime.targets"
+                )
 
 
 def validate_common(

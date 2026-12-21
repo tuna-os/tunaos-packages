@@ -1,4 +1,4 @@
-"""Validate the Debian 13 (trixie) COSMIC Wave-1 recipes, capabilities, and queue."""
+"""Validate the Debian 13 (trixie) COSMIC recipes, capabilities, and queue."""
 from __future__ import annotations
 
 import json
@@ -83,15 +83,15 @@ def test_trixie_desktop_capabilities_resolve_to_trixie_names() -> None:
         assert catalog[capability]["trixie"] == expected
 
 
-def test_cosmic_queue_declares_trixie_with_wave_one_roots() -> None:
-    """The COSMIC target queue declares a trixie queue covering all 21 Wave-1 roots."""
+def test_cosmic_queue_declares_trixie_with_all_roots() -> None:
+    """The COSMIC trixie queue covers Waves 1-4."""
     queues = yaml.safe_load((ROOT / "manifests" / "target-queues" / "cosmic.yaml").read_text())["queues"]
     trixie = queues["trixie"]
     assert trixie["format"] == "deb"
     assert trixie["implementation"] == "tideforge-debian"
     assert trixie["suite"] == "trixie"
-    assert set(trixie["roots"]) == set(WAVE_ONE)
-    assert len(trixie["roots"]) == 21
+    assert set(trixie["roots"]) == ALL_COSMIC_ROOTS
+    assert len(trixie["roots"]) == 25
     assert {"container-build", "apt-stage-install", "greetd-login", "cosmic-session-smoke"} <= set(
         trixie["gates"]
     )
@@ -165,19 +165,19 @@ def test_probe_target_dependencies_supports_trixie_dry_run() -> None:
     )
 
 
-def test_trixie_published_index_is_pending_for_both_arches() -> None:
-    """The trixie flat repo is unreachable from build runners (#1259): both
-    arches are pending and no live published_index is declared."""
+def test_trixie_published_index_is_declared_for_both_arches() -> None:
+    """The published flat trixie repo is available to both build architectures."""
     manifest = yaml.safe_load((ROOT / "manifests" / "package-factory.yaml").read_text())
     target = manifest["targets"]["trixie"]
-    assert "published_index" not in target
-    assert sorted(target["published_index_pending"]) == ["amd64", "arm64"]
+    expected = "https://repo.tunaos.org/tideforge/debian-trixie/"
+    assert target["published_index"] == {"amd64": expected, "arm64": expected}
+    assert "published_index_pending" not in target
     for arch in ("amd64", "arm64"):
         result = subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "published_index.py"), "trixie", arch, "--join"],
             capture_output=True, text=True, check=False,
         )
-        assert result.returncode == 0 and result.stdout.strip() == ""
+        assert result.returncode == 0 and result.stdout.strip() == expected
 
 
 def test_wave_one_trixie_build_fixes():
@@ -205,17 +205,38 @@ def test_wave_one_trixie_build_fixes():
         assert "{destdir}/" + dst in joined
 
 
-def test_waves_two_to_four_trixie_dependency_blocks_are_ready_but_not_scheduled():
-    """Waves 2-4 carry trixie deps (rust capability, no bare cargo) but stay unscheduled until Wave 1 is published."""
+def test_waves_two_to_four_are_scheduled_on_trixie():
+    """Waves 2-4 are queued, target-valid, and resolve Rust through trixie's catalog."""
     queue = yaml.safe_load((ROOT / "manifests" / "target-queues" / "cosmic.yaml").read_text())["queues"]["trixie"]
     for name in ("cosmic-icon-theme", "cosmic-comp", "cosmic-launcher", "cosmic-session"):
         recipe = _load_recipe(name)
-        assert "trixie" not in recipe["targets"], name
-        assert name not in queue["roots"], name
-        deps = recipe["dependencies"]["build"]["targets"]
-        assert "trixie" in deps, name
-    for name in ("cosmic-comp", "cosmic-launcher", "cosmic-session"):
-        build = _load_recipe(name)["dependencies"]["build"]["targets"]["trixie"]
+        assert "trixie" in recipe["targets"], name
+        assert name in queue["roots"], name
+        tideforge.validate(recipe, "trixie")
+        rendered = tideforge.render_deb(recipe, "trixie")
+        assert f"({recipe['version']}-{recipe.get('release', 1)}) trixie;" in rendered["debian/changelog"]
+        build = tideforge.target_dependencies(recipe, "trixie")
         assert "cargo" not in build, name
+        capabilities = (recipe.get("dependencies") or {}).get("build", {}).get("capabilities", [])
+        if "rust" in capabilities:
+            assert "rustc-web" in build, name
+            assert "cargo-web" in build, name
     comp = _load_recipe("cosmic-comp")["dependencies"]["build"]["targets"]["trixie"]
     assert "libseat-dev" in comp
+
+
+def test_trixie_launcher_install_avoids_unsupported_just_modules():
+    """Debian trixie's just cannot parse the launcher's cargo:: module recipes."""
+    recipe = _load_recipe("cosmic-launcher")
+    assert recipe["install"]["commands"][0] == "just rootdir={destdir} prefix=/usr install"
+    compatibility = recipe["build"]["targets"]["trixie"]["commands"][0]
+    assert "cat > justfile <<'EOF'" in compatibility
+    justfile = compatibility.split("<<'EOF'\n", 1)[1].split("\nEOF", 1)[0]
+    assert "cargo::" not in justfile
+    for path in (
+        "bin-dst := base-dir / 'bin' / name",
+        "desktop-dst := share-dir / 'applications' / (appid + '.desktop')",
+        "appdata-dst := share-dir / 'appdata' / (appid + '.metainfo.xml')",
+        "icon-dst := icon-size-dir / (appid + '.svg')",
+    ):
+        assert path in justfile

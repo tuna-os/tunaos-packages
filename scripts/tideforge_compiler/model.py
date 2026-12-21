@@ -320,25 +320,27 @@ class VerifySpec:
 
     smoke: str | None
     install_name: str
-    targets: Mapping[str, Mapping[str, str]]
+    targets: Mapping[str, Mapping[str, Any]]
     artifact: Mapping[str, Any] | None
 
     @classmethod
     def from_mapping(cls, data: Any, *, default_install_name: str) -> VerifySpec | None:
         if not isinstance(data, Mapping):
             return None
-        targets_map: dict[str, Mapping[str, str]] = {}
+        targets_map: dict[str, Mapping[str, Any]] = {}
         raw_targets = data.get("targets") or {}
         if isinstance(raw_targets, Mapping):
             for name, override in raw_targets.items():
                 if isinstance(override, Mapping):
-                    targets_map[str(name)] = MappingProxyType(
-                        {
-                            key: value
-                            for key, value in override.items()
-                            if key in {"smoke", "install_name"}
-                        }
-                    )
+                    values: dict[str, Any] = {}
+                    for key in ("smoke", "install_name"):
+                        if key in override:
+                            values[key] = override[key]
+                    if "deferred_runtime_dependencies" in override:
+                        values["deferred_runtime_dependencies"] = _freeze_str_tuple(
+                            override["deferred_runtime_dependencies"]
+                        )
+                    targets_map[str(name)] = MappingProxyType(values)
         artifact = data.get("artifact")
         return cls(
             smoke=data.get("smoke"),
@@ -564,7 +566,7 @@ def verify_metadata(
         {
             key: value
             for key, value in (block.get("targets") or {}).get(target, {}).items()
-            if key in {"smoke", "install_name"}
+            if key in {"smoke", "install_name", "deferred_runtime_dependencies"}
         }
     )
     return resolved
