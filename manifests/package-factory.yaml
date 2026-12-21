@@ -311,10 +311,11 @@ targets:
     suites: [sid]
     architectures: [amd64, arm64]
     r2_path: apt/debian/{suite}/{arch}
-    # The tideforge debian-sid flat repo is not fetchable from the runners, and
-    # no COSMIC Debian build-dep comes from it. Pending until the first
-    # verified publish of the COSMIC wave (issue #1270), then re-declared.
-    published_index_pending: [amd64, arm64]
+    # The COSMIC wave is published to the flat repo tideforge/debian-sid;
+    # the GHCR repo shim serves this same URL to build cells.
+    published_index:
+      amd64: https://repo.tunaos.org/tideforge/debian-sid/
+      arm64: https://repo.tunaos.org/tideforge/debian-sid/
     repository: apt
     probe_image: docker.io/library/debian:sid
   trixie:
