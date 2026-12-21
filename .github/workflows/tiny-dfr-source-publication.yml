@@ -3,6 +3,16 @@ name: tiny-dfr Source Publication Review
 on:
   # pull_request: covered by lint.yml's "Python Tests" job.
   workflow_dispatch:
+    inputs:
+      producer_run:
+        description: Run ID of a successful tiny-dfr-source-inputs.yml dispatch
+        required: true
+        type: string
+      publish:
+        description: Create the reviewed vendor prerelease
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -27,12 +37,67 @@ jobs:
       - name: Authenticate and stage exact durable source assets
         env:
           GH_TOKEN: ${{ github.token }}
+          PRODUCER_RUN: ${{ inputs.producer_run }}
         run: bash scripts/prepare-tiny-dfr-publication-ci.sh
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: tiny-dfr-reviewed-source-${{ github.run_id }}-${{ github.run_attempt }}
           path: .factory/tiny-dfr-publication/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
-# This workflow deliberately cannot publish or enable a recipe. A reviewed
-# source artifact and explicit final publication authorization are required.
+
+  release:
+    needs: prepare
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7.0.2
+        with:
+          name: tiny-dfr-reviewed-source-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .factory/tiny-dfr-publication
+      - name: Verify the reviewed vendor archive and publish its prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG=tiny-dfr-vendor-6267754535c16bd2c1006b946aa032561d8432b3
+          ASSET=tiny-dfr-vendor.tar.gz
+          EXPECTED_SHA="$(awk '
+            /^sources:$/ { in_sources=1; next }
+            in_sources && /^  - / { if (source_seen++) exit }
+            in_sources && source_seen && /^    sha256: / {
+              sub(/^    sha256: /, "")
+              print
+              exit
+            }
+          ' packaging/tiny-dfr/package.yaml)"
+          [[ "$EXPECTED_SHA" == e65f3a94fddd6ece9babd7117d1af80851bfcebbc81bb53617489a50c974abd3 ]]
+          ARCHIVE=".factory/tiny-dfr-publication/assets/$ASSET"
+          ACTUAL_SHA="$(sha256sum "$ARCHIVE" | cut -d' ' -f1)"
+          [[ "$ACTUAL_SHA" == "$EXPECTED_SHA" ]] || {
+            echo "vendor archive SHA-256 mismatch" >&2
+            exit 1
+          }
+
+          if release_json="$(gh api "repos/tuna-os/tunaos-packages/releases/tags/$TAG" 2>/dev/null)"; then
+            existing_digest="$(jq -er --arg name "$ASSET" '
+              [.assets[] | select(.name == $name)] |
+              if length == 1 then .[0].digest else error("expected exactly one matching release asset") end
+            ' <<<"$release_json")"
+            [[ "$existing_digest" == "sha256:$EXPECTED_SHA" ]] || {
+              echo "existing release asset digest differs; refusing to overwrite" >&2
+              exit 1
+            }
+            echo "Existing release asset has the expected digest; nothing to do."
+          else
+            gh release create "$TAG" "$ARCHIVE" --repo tuna-os/tunaos-packages \
+              --prerelease --title "$TAG" --notes "Authenticated tiny-dfr vendor source archive."
+          fi
