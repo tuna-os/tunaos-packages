@@ -338,6 +338,16 @@ def test_recipe_renders_subpackages(recipe: dict) -> None:
     assert "Package: libdemo0" in deb["debian/control"]
 
 
+def test_pantheon_files_rpm_devel_package_lists_only_installed_files() -> None:
+    recipe = tideforge.load_yaml(ROOT / "packages" / "pantheon-files" / "package.yaml")
+    devel_files = recipe["outputs"]["rpm"]["subpackages"][0]["files"]
+    assert devel_files == [
+        "usr/include/pantheon-files-core",
+        "usr/lib64/libpantheon-files-core.so",
+        "usr/lib64/pkgconfig/pantheon-files-core.pc",
+    ]
+
+
 def test_recipe_subpackage_requires_pulls_in_main_package(recipe: dict) -> None:
     # A -devel subpackage that ships only headers and the unversioned .so is
     # useless without the runtime library and daemons in the main package.

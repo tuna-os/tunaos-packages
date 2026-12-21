@@ -15,8 +15,14 @@ source:
   directory: files-7.3.3
 # Upstream's packaging for 7.3.3: the newest deb-packaging commit whose
 # changelog names this release. It holds only debian/.
-# RPM reference: Fedora elementary-files (7.3.0, f44 commit 0bbfaa2) and Arch
-# pantheon-files (7.3.3); Tumbleweed disables optional zeitgeist.
+# RPM references:
+# - Fedora elementary-files spec, 7.3.0 at f44 commit 0bbfaa2:
+#   https://src.fedoraproject.org/rpms/elementary-files/blob/0bbfaa2/f/elementary-files.spec
+# - Arch pantheon-files PKGBUILD, 7.3.3-2 at commit 42c5570e7c0ee05a47efd95153ef5bc87ac2a651:
+#   https://gitlab.archlinux.org/archlinux/packaging/packages/pantheon-files/-/blob/42c5570e7c0ee05a47efd95153ef5bc87ac2a651/PKGBUILD
+# Tumbleweed builds the 7.3.3 upstream tag with elementary's pinned Debian
+# packaging metadata, disables optional zeitgeist, and splits the installed
+# library headers into -devel; the upstream build does not install Vala bindings.
 sources:
   - url: https://github.com/elementary/files/archive/fa826ad7b53e43de50903f791dcb257c91eb530e.tar.gz
     sha256: a988f955eb1683c12644474a3246e251f9031715f775f1ad3959e5395a27f327
@@ -93,8 +99,6 @@ outputs:
           - usr/include/pantheon-files-core
           - usr/lib64/libpantheon-files-core.so
           - usr/lib64/pkgconfig/pantheon-files-core.pc
-          - usr/share/vala/vapi/pantheon-files-core.deps
-          - usr/share/vala/vapi/pantheon-files-core.vapi
 files:
   common:
     - usr/bin/io.elementary.files
