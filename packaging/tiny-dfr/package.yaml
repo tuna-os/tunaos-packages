@@ -15,7 +15,9 @@ source:
   directory: tiny-dfr-6267754535c16bd2c1006b946aa032561d8432b3
 sources:
   - url: https://github.com/tuna-os/tunaos-packages/releases/download/tiny-dfr-vendor-6267754535c16bd2c1006b946aa032561d8432b3/tiny-dfr-vendor.tar.gz
-    sha256: e65f3a94fddd6ece9babd7117d1af80851bfcebbc81bb53617489a50c974abd3
+    # The published release asset (producer run 50899245960). It differs from
+    # the first capture in input-contract.json, which only records its digest.
+    sha256: f5996f37db565fa5c652bb1af471f913076debaf658882a84ab85abc20437100
     filename: tiny-dfr-vendor.tar.gz
     destination: .
     strip_components: 0

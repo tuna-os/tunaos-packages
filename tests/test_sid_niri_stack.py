@@ -39,7 +39,7 @@ def test_xwayland_satellite_is_a_sid_recipe_with_session_smoke() -> None:
     tree = _load(ROOT / "manifests" / "dependency-trees" / "niri.yaml")
 
     assert recipe["name"] == "xwayland-satellite"
-    assert recipe["targets"] == ["debian"]
+    assert recipe["targets"] == ["debian", "trixie"]
     assert recipe["source"]["sha256"] == (
         "8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478"
     )

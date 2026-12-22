@@ -42,6 +42,7 @@ from .targets import (
     DEFAULT_ROOT,
     load_dependency_catalog,
     load_target_specs,
+    load_yaml,
     resolve_capabilities,
 )
 
@@ -143,6 +144,43 @@ def validate_verify(recipe: Mapping[str, Any]) -> None:
                 )
 
 
+def cell_peers(recipe: Mapping[str, Any] | NormalizedRecipe) -> list[str]:
+    """`ci.peers`: sibling recipes that this recipe's cell builds before its own.
+
+    A cell resolves other recipes from the published index only, so recipes
+    that must move together could neither pass before publication nor be
+    published before they pass. The cell builds each peer first and resolves
+    against it. The peer stays evidence: only the peer's own cell ships it.
+    """
+    raw = recipe.raw if isinstance(recipe, NormalizedRecipe) else recipe
+    peers = (raw.get("ci") or {}).get("peers", [])
+    if not isinstance(peers, list) or not all(
+        isinstance(item, str) and re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", item) for item in peers
+    ):
+        fail("ci.peers must be a list of recipe names")
+    if len(set(peers)) != len(peers):
+        fail("ci.peers must not repeat recipes")
+    if raw["name"] in peers:
+        fail("ci.peers must not list the recipe itself")
+    return peers
+
+
+def cell_peer_recipes(recipe_path: Path, target: str) -> list[Path]:
+    """Each peer's `packages/<name>/package.yaml`, in the declared build order."""
+    paths = []
+    for name in cell_peers(load_yaml(recipe_path)):
+        path = recipe_path.parent.parent / name / "package.yaml"
+        if not path.is_file():
+            fail(f"ci.peers names {name}, but {path} does not exist")
+        peer = load_yaml(path)
+        if target not in peer["targets"]:
+            fail(f"ci.peers names {name}, which does not enable target {target}")
+        if cell_peers(peer):
+            fail(f"ci.peers names {name}, which has peers of its own")
+        paths.append(path)
+    return paths
+
+
 def validate_common(
     recipe: Mapping[str, Any],
     target: str | None = None,
@@ -207,6 +245,10 @@ def validate_common(
     for item in requested:
         if item not in targets:
             fail(f"unknown target: {item}")
+        # The other cells do not read peers: ignoring the key would look like
+        # an unexplained missing dependency.
+        if cell_peers(recipe) and targets[item].format != "deb" and item != "opensuse-tumbleweed":
+            fail(f"ci.peers is not supported on target {item}")
         try:
             factory_contract.recipe_architectures(recipe, item, dict(targets[item].raw))
         except factory_contract.ContractError as error:

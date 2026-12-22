@@ -144,6 +144,7 @@ runs:
             \( -name '*.rpm' -o -name '*.deb' -o -name '*.pkg.tar.*' -o -name '*.gpkg.tar' \) -print0)
         python3 scripts/tideforge-action-cache.py result \
           --action-key "$KEY" "${artifacts[@]}" \
+          --artifact-dir ".factory/${CELL_ID}/artifacts" \
           > ".factory/${CELL_ID}/action-result.json"
         python3 scripts/tideforge-action-cache.py verify \
           --result ".factory/${CELL_ID}/action-result.json" \

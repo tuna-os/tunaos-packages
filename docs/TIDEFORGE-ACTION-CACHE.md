@@ -11,10 +11,20 @@ Debian assembler does not invalidate RPM, Arch, or openSUSE actions. The engine
 resolves every build image to an `image@sha256` digest before it generates the
 key.
 
+Native build-chain cells use `scripts/build_chain_inputs.py` as the one
+inventory of the scripts they execute. The planner and the action key read the
+same inventory. It includes `scripts/parse-build-order.py` and
+`scripts/extract-buildroot-manifest.py`, which the chain and its repository
+backend invoke. The inventory scopes dist-git and signed-candidate helpers to
+the cells that run them. Backend modules come from `scripts/lib/build-chain/`.
+
 An ActionResult records the action key and each artifact's safe basename,
-byte size, and SHA-256. Restore verifies the requested key, schema, unique safe
-filenames, sizes, and hashes before a result may skip compilation. Lint,
-clean-install, and smoke validation still run on hits.
+byte size, and SHA-256. For an artifact in a subdirectory it also records the
+relative path. Publishers ship only the top level of `artifacts/`, so a restore
+must put the packages in `artifacts/peers/` back there. Restore verifies the
+requested key, schema, unique safe filenames, sizes, and hashes before a result
+may skip compilation. Lint, clean-install, and smoke validation still run on
+hits.
 
 GitHub Actions cache is an acceleration transport. Workflows restore before
 compilation and save only after all validation; the cache action never saves
@@ -55,7 +65,8 @@ inputs must return a verified result and skip compilation. For each sampled
 cell, the job builds twice from canonical inputs and compares the artifact
 digests. The comparison of the two builds skips `artifacts/buildroots/`: it holds
 build-environment evidence (dnf history, repository list, build log) with
-timestamps, not the product. The verifier skips cells from the build chain: a
+timestamps, not the product. It also skips `artifacts/peers/`: the peer's own
+cell answers for those packages. The verifier skips cells from the build chain: a
 chain can take the full six-hour limit, so two builds cannot finish in one job.
 
 The report job adds each divergent cell to `manifests/reproducibility-quarantine.yaml`.

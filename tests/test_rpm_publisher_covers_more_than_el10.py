@@ -225,7 +225,12 @@ def test_the_verify_job_speaks_each_targets_package_manager():
     assert "--env TARGET" in verify, "the container must see the plan's target"
     assert 'TARGET" == opensuse-tumbleweed' in verify.replace("$", "")
     zypper, _, dnf = verify.partition("else")
-    assert "zypper --non-interactive addrepo --no-gpgcheck --priority 200" in zypper
+    assert "zypper --non-interactive addrepo --gpgcheck-strict --priority 200" in zypper
+    # The install must prove the signatures against the committed key.
+    assert '--volume "$PWD/public.gpg:/run/tunaos/public.gpg:ro"' in verify
+    assert zypper.index("rpm --import /run/tunaos/public.gpg") < zypper.index("addrepo")
+    for bypass in ("--no-gpgcheck", "--no-gpg-checks", "--gpg-auto-import-keys"):
+        assert bypass not in zypper, bypass
     assert "zypper --non-interactive install" in zypper
     assert "dnf" not in zypper
     assert "dnf -y install" in dnf

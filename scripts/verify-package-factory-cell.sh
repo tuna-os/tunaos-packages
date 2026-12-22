@@ -254,24 +254,34 @@ case ${FORMAT:?} in
     docker run --rm --network host --entrypoint /bin/bash --env INSTALL_NAME="$install_name" \
       --env PUBLISHED_INDEX="$published_index" --env SYSTEM_REPOS="$system_repos" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
+      --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" -lc '
         set -euo pipefail
         mkdir /factory-repo
         cp /artifacts/*.rpm /factory-repo/
+        # ci.peers: unpublished siblings this cell built and resolved against.
+        if [ -d /artifacts/peers ]; then
+          # A glob, because the Tumbleweed image has no find.
+          cp -t /factory-repo /artifacts/peers/*/*.rpm
+        fi
         if command -v zypper >/dev/null; then
           bash /scripts/zypper-refresh-with-retry.sh
           zypper --non-interactive dup --no-allow-vendor-change
           zypper --non-interactive install createrepo_c
           createrepo_c /factory-repo
           zypper --non-interactive addrepo --no-gpgcheck --priority 1 file:///factory-repo tideforge
+          # Only the committed key is trusted for the published index:
+          # strict checking refuses unsigned or foreign metadata and packages.
+          rpm --import /keys/tunaos-public.gpg
+          export ZYPPER_GPG_AUTO_IMPORT=0
           published_n=0
           for published_url in ${PUBLISHED_INDEX:-}; do
-            zypper --non-interactive addrepo --no-gpgcheck --priority 50 \
+            zypper --non-interactive addrepo --gpgcheck-strict --priority 50 \
               "$published_url" "tunaos-published-${published_n}"
             published_n=$((published_n + 1))
           done
           bash /scripts/zypper-refresh-with-retry.sh
-          zypper --non-interactive --no-gpg-checks install "$INSTALL_NAME"
+          zypper --non-interactive install "$INSTALL_NAME"
         else
           for sysrepo in ${SYSTEM_REPOS:-}; do
             case $sysrepo in
@@ -310,6 +320,7 @@ case ${FORMAT:?} in
       --env DEFERRED_RUNTIME_DEPENDENCIES="$deferred_runtime_dependencies" \
       --env PUBLISHED_INDEX="$published_index" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
+      --volume "$PWD/public.gpg:/keys/tunaos-public.asc:ro" \
       --volume "$PWD/scripts:/scripts:ro" \
       "${IMAGE:?}" bash -lc '
         set -euo pipefail
@@ -321,6 +332,10 @@ case ${FORMAT:?} in
         # package a hundred lines later. Same ordering as the build container.
         apt-get install -y --no-install-recommends dpkg-dev pkg-config ca-certificates
         mkdir /repo && cp /artifacts/*.deb /repo/ && cd /repo
+        # ci.peers: unpublished siblings this cell built and resolved against.
+        if [ -d /artifacts/peers ]; then
+          find /artifacts/peers -type f -name "*.deb" -exec cp -t /repo {} +
+        fi
         dpkg-scanpackages . /dev/null | gzip -9c > Packages.gz
         printf "deb [trusted=yes] file:/repo ./\n" > /etc/apt/sources.list.d/tideforge.list
         printf "Package: *\nPin: origin \"\"\nPin-Priority: 1001\n" > /etc/apt/preferences.d/tideforge.pref
@@ -337,7 +352,7 @@ case ${FORMAT:?} in
         # outrank the artifact under test or the distro archive.
         published_n=0
         for published_url in ${PUBLISHED_INDEX:-}; do
-          printf "deb [trusted=yes] %s ./\n" "$published_url" \
+          printf "deb [signed-by=/keys/tunaos-public.asc] %s ./\n" "$published_url" \
             > "/etc/apt/sources.list.d/tunaos-published-${published_n}.list"
           published_host=$(printf "%s" "$published_url" | sed -E "s#^[a-z]+://([^/]+).*#\\1#")
           printf "Package: *\nPin: origin \"%s\"\nPin-Priority: 100\n" "$published_host" \

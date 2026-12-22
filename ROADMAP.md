@@ -46,26 +46,31 @@ only and is being retired (#439).
   `check-upstream-shadowing.py` names what to withdraw and deliberately
   performs no withdrawal; nothing else does either, and the count has grown
   from 16 since 08-25.
-- **Fedora ELN (EL11) is a new target lane with no disposition here.** tunaOS
-  merged the `wahoo` preview lane on 08-25 (tunaos#2042, desktops in
-  tunaos#2048). The enabling build target is #559; the Niri and XFCE gaps
-  behind it are #560 and #561; the H.264/H.265 sourcing decision is #562.
-  Whether this factory commits to ELN this quarter or defers it is undecided —
-  see the Q4 table below.
+- **Fedora ELN (EL11) is a preview, best-effort lane.** tunaOS merged the
+  `wahoo` preview lane on 08-25 (tunaos#2042, desktops in tunaos#2048). This
+  factory carries only what the wahoo images need, with no parity or SLA
+  commitment. The enabling build target is #559; the Niri and XFCE gaps behind
+  it are #560 and #561; the H.264/H.265 disposition stays in #562. See the Q4
+  table below.
 - **Hummingbird desktops still do not have a measured converged full run.**
   #406 ("zero packages since 08-09") closed 09-02 as *not planned*: its root
   cause was already fixed in `f7185db` (#407) before the issue's evidence was
   gathered, and the workflow it quoted has since been replaced by the
   selector-driven cells (`package-factory-cell.yml` / `build-chain-fanout.yml`).
   PR #1299 merged docs-only; its per-segment split was reverted. The bounded
-  resumable path is `build-chain-fanout.yml`, driven by `converge.yml` (#568,
-  #578, #821), but `converge.yml` is `disabled_manually`, so measurement waits
-  for an owner to re-enable it. Fan-out run 50644920183 (2026-12-21) had many
-  red shards and green collectors, the designed cold-index fail-fast; this is
-  not proof of convergence. Judge progress by served-index movement via
-  `plan-converge.py`, not shard greenness. #821 stays open until a converge
-  run of up to three waves finishes every job without timeout or cancellation
-  and the index converges. #629 proposes consuming utah-packages for GNOME
+  resumable path is `build-chain-fanout.yml` (#568, #578, #821). It can be
+  dispatched directly as one wave, which gives the job wall times;
+  `converge.yml` is still `disabled_manually` and is only needed for the
+  automated multi-wave loop. x86_64 was never measured: its shards in runs
+  50644920183 and 50782561715 failed at the utah extraction step, where a
+  `find | head` diagnostic broke its pipe under `pipefail`, before building
+  anything. Run 50782561715 also had one aarch64 shard cancelled at the 5-hour
+  job timeout, and its publish job was cancelled while waiting because a newer
+  request replaced it in the shared `publish-rpms` concurrency group, so that
+  wave was not published. Judge progress by served-index movement via
+  `plan-converge.py`, not shard greenness. #821 stays open until a run finishes
+  every job without timeout or cancellation and the served index advances.
+  #629 proposes consuming utah-packages for GNOME
   and building the other desktops in the Fedora root.
 - **Desktop parity gate restored in report-only mode.** #133 closed on 08-11
   with the confirmed `marlin:kde` defect (338 packages against 480 in base,
@@ -95,7 +100,7 @@ transition; #488 carries the reasoning behind each row.
 | Priority | Item | Tracking | Status |
 |----------|------|----------|--------|
 | P0 | Desktop parity: successor tracker for the confirmed `marlin:kde` defect, and falsifiable parity gate across published editions | #822, tunaos#1294 | 🟡 In progress — `manifests/desktop-parity.yaml` + `scripts/check-desktop-parity.py` + `desktop-parity.yml` running report-only before graduating to blocking |
-| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Unverified — PR #1299 merged docs-only with its per-segment split reverted; `converge.yml` is `disabled_manually`, so measurement waits on an owner re-enable. Run 50644920183 had red shards with green collectors (designed cold-index fail-fast), not convergence; stays open until a converge run of up to three waves finishes every job without timeout/cancellation and the index converges |
+| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Unverified — PR #1299 merged docs-only with its per-segment split reverted; x86_64 was never measured: its shards in runs 50644920183 and 50782561715 failed at the utah extraction step (broken pipe). Run 50782561715 also had one aarch64 shard cancelled at 5h, and its publish job was replaced in the `publish-rpms` queue, so nothing was published. Next: dispatch `build-chain-fanout.yml` as one wave (`converge.yml`, still `disabled_manually`, is only needed for the multi-wave loop). Stays open until a run finishes every job without timeout/cancellation and the served index advances |
 | P0 | Finish the #430 transition in #488's order — step 3 and step 6's operational evidence remain | #488, #418, #426, #486 | 🟡 In progress — steps 1 (#483), 2 (#484), 4 (#487), and 5 (#485) are implemented |
 | P1 | aarch64 parity: resolve the two packaging decisions behind the red gnome cells | #480 | 🟡 In progress |
 | P1 | Retire COPR, including the personal unpinned COPR that Mock CI still depends on | #439, #391 | 🔴 Open |
@@ -133,7 +138,7 @@ query anyone can run. #646 proposes a `2026-Q3 exit` milestone carrying #479,
 | Parity as a *release gate*, not a manual check | #822, tunaos#1270 | `manifests/desktop-parity.yaml` + `desktop-parity.yml` run report-only first, then graduate to blocking |
 | Sign every published artifact (RPM/DEB + SBOM attestation) | tunaos#1187 | Ties to the tunaOS Q4 supply-chain goal |
 | Package signing key rotation + disaster-recovery docs | INCIDENT-repo-wipe-gnome.md | — |
-| **Fedora ELN (EL11) — decide, then schedule** | #559, #560, #561, #562, #648 | Undecided, not yet committed. #559 is the enabler every other ELN gap blocks on. #562 (no working H.264/H.265 on ELN) is a maintainer sourcing decision and should be answered before any packaging work is authorized. If ELN proceeds, #560's COPR-sourced Niri stack must route through #439 rather than re-acquiring the dependency the factory is retiring. |
+| **Fedora ELN (EL11) — preview, best-effort lane** | #559, #560, #561, #562, #648 | Carries only what the `wahoo` images need, with no parity or SLA commitment. #559 is the enabler every other ELN gap blocks on. #560's COPR-sourced Niri stack must route through #439 rather than re-acquiring the dependency the factory is retiring. No H.264/H.265 support is promised: the codec sourcing decision remains unresolved in #562, so the preview lane must not be treated as media-ready. |
 
 ---
 

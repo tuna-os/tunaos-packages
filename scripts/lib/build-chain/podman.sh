@@ -187,6 +187,9 @@ build_package_podman() {
         # rebuild, "No RPMs produced".
         local mock_clean_flag="--no-clean"
         [ "${2:-}" = "clean" ] && mock_clean_flag=""
+        # public.gpg: the key the [tunaos-*] repos name. Mock copies
+        # /etc/pki/mock/RPM-GPG-KEY-* into the bootstrap chroot, where dnf
+        # runs; its bind-mount plugin does not run there.
         # --network host: the mock configs read the tunaOS repositories from
         # the GHCR shim at 127.0.0.1:8735 (scripts/ghcr-repo-shim.sh).
         timeout --kill-after=60s "${MOCK_TIMEOUT_MINUTES:-180}m" \
@@ -196,6 +199,7 @@ build_package_podman() {
             -v "${builddir}:/builddir:Z" \
             -v "${LOCAL_REPO}:/local-repo:Z" \
             -v "${REPO_ROOT}/mock:/repo-mock:ro,Z" \
+            -v "${REPO_ROOT}/public.gpg:/etc/pki/mock/RPM-GPG-KEY-tunaos:ro,Z" \
             "${UTAH_MOUNT_ARGS[@]}" \
             "${ALMA_KEY_MOUNT_ARGS[@]}" \
             "${MOCK_CACHE_ARGS[@]}" \

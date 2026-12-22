@@ -49,6 +49,7 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       publish_matrix: ${{ steps.plan.outputs.publish_matrix }}
@@ -101,6 +102,7 @@ jobs:
         with:
           python-version: '3.15'
       - run: pip install pyyaml==6.0.3
+      - uses: $/.github/actions/install-oras
       - name: Restore the content-addressed source cache
         uses: $/.github/actions/tideforge-source-cache
         with:
@@ -143,6 +145,7 @@ jobs:
       packages: write
       id-token: write
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       # Serial: one writer at a time; it also keeps the failure story
       # readable (deb publisher precedent).
@@ -301,6 +304,7 @@ jobs:
   verify:
     needs: [plan, publish]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.publish_matrix) }}
@@ -322,10 +326,14 @@ jobs:
           set -euo pipefail
           # matrix.served names the repository; read it through the shim.
           url="${MATRIX_SERVED/#https:\/\/repo.tunaos.org\//http://127.0.0.1:8735/}"
-          docker run --rm --network host --env PACKAGES --env TARGET --env URL="$url" "${MATRIX_IMAGE}" bash -lc '
+          docker run --rm --network host --env PACKAGES --env TARGET --env URL="$url" \
+            --volume "$PWD/public.gpg:/run/tunaos/public.gpg:ro" "${MATRIX_IMAGE}" bash -lc '
             set -euo pipefail
             if [[ "$TARGET" == opensuse-tumbleweed ]]; then
-              zypper --non-interactive addrepo --no-gpgcheck --priority 200 "$URL" tunaos
+              # Only the committed key is trusted: strict checking refuses
+              # unsigned or foreign metadata and packages.
+              rpm --import /run/tunaos/public.gpg
+              zypper --non-interactive addrepo --gpgcheck-strict --priority 200 "$URL" tunaos
               zypper --non-interactive refresh
               zypper --non-interactive install --no-recommends $(echo "$PACKAGES" | tr "," " ")
             else
@@ -337,4 +345,14 @@ jobs:
                 $(echo "$PACKAGES" | tr "," " ")
             fi
             rpm -q $(echo "$PACKAGES" | tr "," " ")
+            if [[ "$TARGET" == opensuse-tumbleweed ]]; then
+              rpm -q --queryformat "%{NEVRA}: %{RSAHEADER:pgpsig}\n" $(echo "$PACKAGES" | tr "," " ")
+              # Only some waves ship these files.
+              for path in /usr/share/xgreeters/io.elementary.greeter.desktop \
+                /usr/share/wayland-sessions/pantheon-wayland.desktop; do
+                if [[ -e "$path" ]]; then
+                  echo "$path: $(rpm -qf "$path")"
+                fi
+              done
+            fi
           '

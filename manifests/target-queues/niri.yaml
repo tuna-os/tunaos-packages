@@ -24,6 +24,13 @@ queues:
     suite: sid
     roots: [niri, xwayland-satellite, quickshell, greetd, dms, dms-cli, dms-greeter, dgop, danksearch]
     gates: [container-build, apt-stage-install, greetd-login, niri-session-smoke]
+  trixie:
+    format: deb
+    implementation: tideforge-debian
+    suite: trixie
+    # The DMS stack is deferred until a Go >= 1.25 toolchain exists for trixie.
+    roots: [niri, xwayland-satellite, cpptrace-devel]
+    gates: [container-build, apt-stage-install, niri-session-smoke]
   opensuse-tumbleweed:
     format: rpm
     implementation: tideforge-rpm

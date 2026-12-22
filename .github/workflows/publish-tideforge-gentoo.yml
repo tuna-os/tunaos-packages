@@ -41,6 +41,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       publish_matrix: ${{ steps.plan.outputs.publish_matrix }}
@@ -91,6 +92,7 @@ jobs:
         with:
           python-version: '3.15'
       - run: pip install pyyaml==6.0.3
+      - uses: $/.github/actions/install-oras
       - name: Restore the content-addressed source cache
         uses: $/.github/actions/tideforge-source-cache
         with:
@@ -132,6 +134,7 @@ jobs:
       packages: write
       id-token: write
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       # Serial: one writer at a time, like every other publisher.
       max-parallel: 1
@@ -291,6 +294,7 @@ jobs:
   verify:
     needs: [plan, publish]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}

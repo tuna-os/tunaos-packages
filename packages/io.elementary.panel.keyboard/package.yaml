@@ -1,46 +1,102 @@
 schema: 1
 name: io.elementary.panel.keyboard
-version: "2.4.2+git20260629.a1c6bed"
+version: "2.4.2+git20261215.6e392db"
 release: tuna1
 summary: Pantheon keyboard indicator
 description: >-
   The wingpanel keyboard indicator.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
+  Tumbleweed, tunaos-packages#1272), which lack it.
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 2.4.2 tag
 # builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
-# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
-# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
-# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
-# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
-# back to a tag when upstream releases one that builds on resolute.
+# main uses Wingpanel.ServerType, so it needs wingpanel f3db703 or later, and
+# the GTK 4 bindings of the Vala 0.56.19 backport (packages/vala,
+# tunaos-packages#1196). It reads the lock keys from gala 9's
+# io.elementary.gala.DesktopIntegration, so it moves together with gala
+# (tunaos-packages#1450). Switch back to a tag when upstream releases one that
+# builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f.tar.gz
-  sha256: b200c155e6bb21de16faeaef4e5b62cd7295b4b2c8c04b31d817d832dea4b70f
-  filename: io.elementary.panel.keyboard-2.4.2+git20260629.a1c6bed.tar.gz
-  directory: panel-keyboard-a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f
-# Upstream's packaging of the same era: the newest deb-packaging commit on or
-# before 2026-09-02. It names libwingpanel-9-dev and 2.4.2.
+  url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/6e392db6865b75adaaa1fe8ef663f34460035398.tar.gz
+  sha256: 14e91839b8ee57cdb4b23a488e5d4de9f997f8b19bcc2c0f6366d1dd042940f6
+  filename: io.elementary.panel.keyboard-2.4.2+git20261215.6e392db.tar.gz
+  directory: panel-keyboard-6e392db6865b75adaaa1fe8ef663f34460035398
+# Upstream's packaging. It names libwingpanel-9-dev and 2.4.2, and
+# depends on gala (>= 9.0.0).
+#
+# openSUSE Tumbleweed: the RPM follows Factory's last spec,
+# https://src.opensuse.org/pool/wingpanel-indicator-keyboard (2.4.2, commit
+# ed3a2d0b7d8d80b5f3bda60caf74609ccd9c6e04ff5b77908e4b8734fb3b8422). Deltas:
+#   - this snapshot is the GTK 4 port, so it needs gtk4, granite-7 and
+#     wingpanel-9 instead of the GTK 3 libraries, and installs into
+#     wingpanel-9;
+#   - the translations stay in the main package, as in gala and wingpanel;
+#   - Requires gnomekbd-tools for gkbd-keyboard-display, xkeyboard-config for
+#     the layout names, gsettings-desktop-schemas for the input sources, and
+#     gala 9 for the lock keys.
 sources:
-  - url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/c875de1a561e0e864d1d7fdf648c3a9e33ac159b.tar.gz
-    sha256: 04c9798417dbc9dc2ee08ef4325261e4dc2eef25c5c0088efdccfe1e61a7ecf0
-    filename: io.elementary.panel.keyboard-deb-packaging-c875de1a561e.tar.gz
+  - url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/176926842d887e196e16e95eab0026b33b4ff752.tar.gz
+    sha256: 35a368721993d264feb4b0308b964c462e0e902407f33222038a0de4f3e359d0
+    filename: io.elementary.panel.keyboard-deb-packaging-176926842d88.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
+dependencies:
+  build:
+    targets:
+      opensuse-tumbleweed:
+        - gcc
+        - meson
+        - ninja
+        - pkgconf-pkg-config
+        - vala
+        - gettext-tools
+        - pkgconfig(gio-2.0)
+        - pkgconfig(glib-2.0)
+        - pkgconfig(gobject-2.0)
+        - pkgconfig(granite-7)
+        - pkgconfig(gtk4)
+        - pkgconfig(ibus-1.0)
+        - pkgconfig(libxml-2.0)
+        - pkgconfig(wingpanel-9)
+        - pkgconfig(xkeyboard-config)
+  runtime:
+    targets:
+      opensuse-tumbleweed:
+        - gala >= 9.0.0
+        - gnomekbd-tools
+        - gsettings-desktop-schemas
+        - xkeyboard-config
 outputs:
   deb:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.panel.keyboard-deb-packaging-c875de1a561e.tar.gz
-      snapshot: {base: "2.4.2", commit: a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f, date: "20260629"}
+      debian_tree: io.elementary.panel.keyboard-deb-packaging-176926842d88.tar.gz
+      snapshot: {base: "2.4.2", commit: 6e392db6865b75adaaa1fe8ef663f34460035398, date: "20261215"}
+      patches:
+        - path: packages/io.elementary.panel.keyboard/patches/0001-require-vala-0.56.19.patch
+          sha256: deed0fc355cabe6e370fe6a585ea3863322564ffae450c704cbe20ae0aabc3fd
+  rpm:
+    files:
+      - usr/lib64/wingpanel-9/libkeyboard.so
+      - usr/share/glib-2.0/schemas/io.elementary.panel.keyboard.gschema.xml
+      - usr/share/locale/*/LC_MESSAGES/io.elementary.panel.keyboard.mo
+      - usr/share/metainfo/io.elementary.panel.keyboard.metainfo.xml
 files:
   common:
     - usr/share/doc/io.elementary.panel.keyboard/copyright
 verify:
   install_name: io.elementary.panel.keyboard
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.keyboard)" = 2.4.2+git20260629.a1c6bed+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.keyboard)" = 2.4.2+git20261215.6e392db+tuna1
     && dpkg -L io.elementary.panel.keyboard | grep -q -F '/usr/share/doc/io.elementary.panel.keyboard'
-targets: [ubuntu]
+  targets:
+    opensuse-tumbleweed:
+      install_name: io.elementary.panel.keyboard
+      smoke: test -f /usr/lib64/wingpanel-9/libkeyboard.so
+# Build gala in this cell: it needs gala 9, and the published index serves 8.6.2
+# until the gala 9 set is published as one wave. Remove it after that
+# (packaging/debian/README.md, "The gala 9 set").
+ci: {peers: [gala]}
+targets: [ubuntu, opensuse-tumbleweed]

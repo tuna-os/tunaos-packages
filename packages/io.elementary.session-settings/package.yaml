@@ -1,55 +1,103 @@
 schema: 1
 name: io.elementary.session-settings
-version: "9.0.0~git20261119.467f5c5"
+version: "9.1.0"
 release: tuna1
 summary: Pantheon session definitions
 description: >-
   The Pantheon session: its gnome-session definition, systemd user units and
-  default mimetype associations. Also builds the transitional
-  pantheon-xsession-settings. On main the X11 session is off by default;
-  resolute's gnome-session 50 has no X11 session.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  default mimetype associations. On Ubuntu it also builds the transitional
+  pantheon-xsession-settings. There is no X11 session.
+  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
+  Tumbleweed, tunaos-packages#1272), which lack it.
 license: GPL-3.0-only
-# Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.1.0 tag
-# copies gnome-settings-daemon autostart files at configure time, and
-# gnome-settings-daemon 50 no longer installs them (A11ySettings.desktop;
-# tunaos-packages#1181). Main skips that for gsd >= 49. Upstream's packaging
-# already names 9.0.0, which is not tagged yet, hence ~git: the real 9.0.0
-# sorts above this snapshot. Switch to the tag when upstream releases it.
+# elementary's release tag 9.1.0. The SHA-256 binds the archive bytes admitted.
+# Its session requires io.elementary.gala.service, which gala 9 installs in place
+# of io.elementary.gala.target, so it moves together with gala
+# (tunaos-packages#1450).
 source:
-  url: https://github.com/elementary/session-settings/archive/467f5c56e3c74d3974a038635cde2b7a6bb16872.tar.gz
-  sha256: 577a24bdbe84657824768aeedac0fce09ac78eaf6dffadd700d9394c9d20fbeb
-  filename: io.elementary.session-settings-9.0.0~git20261119.467f5c5.tar.gz
-  directory: session-settings-467f5c56e3c74d3974a038635cde2b7a6bb16872
-# Upstream's deb-packaging head, which tracks main and names 9.0.0.
+  url: https://github.com/elementary/session-settings/archive/refs/tags/9.1.0.tar.gz
+  sha256: 7f11be6cd6e73b09863f9015a47bcdea1d182faf861551276a6c0bf3fa6eb1bc
+  filename: io.elementary.session-settings-9.1.0.tar.gz
+  directory: session-settings-9.1.0
+# Upstream's packaging for 9.1.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+#
+# openSUSE Tumbleweed: the RPM follows Factory's last spec,
+# https://src.opensuse.org/pool/pantheon-session (8.0.1, commit
+# f9a2172e601fb689f3ed78c20dcf199ce5d2c6118380fa9d6c0b4300a8f893ca). Deltas:
+#   - 9.1.0 has no X11 session, and with gnome-settings-daemon 49 or later
+#     (Tumbleweed has 51) it installs no autostart files. So there is no
+#     xsessions or xdg/autostart file, and no build dependency on
+#     desktop-file-utils, gnome-keyring, onboard or orca;
+#   - the fallback session is gnome, not icewm (upstream's default is ubuntu);
+#   - Requires gala 9, whose io.elementary.gala.service the session requires,
+#     gnome-session, gnome-settings-daemon, and wingpanel, the TryExec of the
+#     session file. Factory's spec names no runtime dependency.
+# The systemd drop-in only Wants= these, so they are not Requires; the image
+# chooses them: gcr-ssh-agent, gnome-keyring, orca, pantheon-agent-polkit,
+# pantheon-bluetooth-daemon, pantheon-settings-daemon, xdg-user-dirs-gtk, and
+# pantheon-parental-controls, which Tumbleweed does not have.
 sources:
-  - url: https://github.com/elementary/session-settings/archive/ee72ac296faed1b962b54165e12dc761ad906c03.tar.gz
-    sha256: 19dc365dd494941a383c3043db78e094edddf4670aeee5f26da6a74f4d3b6c9e
-    filename: io.elementary.session-settings-deb-packaging-ee72ac296fae.tar.gz
+  - url: https://github.com/elementary/session-settings/archive/95b0289ba681fc1496a7be6d0c119942730f2960.tar.gz
+    sha256: 52dad64b1c8231e7098e250b887399f2794704e88ebd1642e62573f8536eacbe
+    filename: io.elementary.session-settings-deb-packaging-95b0289ba681.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
+build:
+  # RPM only: the deb output builds upstream's own debian/ tree.
+  meson_options: [-Dfallback-session=gnome, -Dmimeapps-list=true, -Dsystemd=true]
+dependencies:
+  build:
+    targets:
+      opensuse-tumbleweed:
+        - meson
+        - ninja
+        - pkgconf-pkg-config
+        - gettext-tools
+        - pkgconfig(gnome-settings-daemon)
+        - pkgconfig(systemd)
+  runtime:
+    targets:
+      opensuse-tumbleweed:
+        - gala >= 9.0.0
+        - gnome-session
+        - gnome-settings-daemon
+        - io.elementary.wingpanel
 outputs:
   deb:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.session-settings-deb-packaging-ee72ac296fae.tar.gz
-      snapshot:
-        base: "9.0.0"
-        commit: 467f5c56e3c74d3974a038635cde2b7a6bb16872
-        date: "20261119"
-        unreleased: true
+      debian_tree: io.elementary.session-settings-deb-packaging-95b0289ba681.tar.gz
       # elementary-meta's pantheon-shell: nothing builds it for resolute.
+      # Upstream accepts any gala; the session needs the unit of gala 9.
       patches:
         - path: packages/io.elementary.session-settings/patches/0001-do-not-depend-on-the-pantheon-shell-metapackage.patch
-          sha256: 6d4d817eadd4e407f2af57aeabc826fdb992195189c0bd5fbc72e3dfe146a4b8
+          sha256: 73dc907134709fc0dc1ae922635539adc7a5f34fc9db878cd00824772c96174d
+  rpm:
+    files:
+      - usr/lib/systemd/user/gnome-session@pantheon-wayland.target.d/session.conf
+      - usr/share/applications/pantheon-mimeapps.list
+      - usr/share/gnome-session/sessions/pantheon-wayland.session
+      - usr/share/wayland-sessions/pantheon-wayland.desktop
 files:
   common:
     - usr/share/wayland-sessions/pantheon-wayland.desktop
 verify:
   install_name: io.elementary.session-settings
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.session-settings)" = 9.0.0~git20261119.467f5c5+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.session-settings)" = 9.1.0+tuna1
     && dpkg -L io.elementary.session-settings | grep -q -F 'pantheon'
-targets: [ubuntu]
+  targets:
+    opensuse-tumbleweed:
+      install_name: io.elementary.session-settings
+      smoke: >-
+        test -f /usr/share/wayland-sessions/pantheon-wayland.desktop
+        && test -f /usr/share/gnome-session/sessions/pantheon-wayland.session
+        && test -f /usr/lib/systemd/user/gnome-session@pantheon-wayland.target.d/session.conf
+# Build gala in this cell: it needs gala 9, and the published index serves 8.6.2
+# until the gala 9 set is published as one wave. Remove it after that
+# (packaging/debian/README.md, "The gala 9 set").
+ci: {peers: [gala]}
+targets: [ubuntu, opensuse-tumbleweed]

@@ -58,6 +58,7 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
     # 1. Seed Repo Job
     jobs['seed-repo'] = {
         'runs-on': 'ubuntu-latest',
+        'timeout-minutes': 60,
         'steps': [
             {'name': 'Checkout', 'uses': 'actions/checkout@v7'},
             {'name': 'Install dependencies', 'run': 'sudo apt-get update -q || sudo apt-get update -q || true\nsudo apt-get install -y -q createrepo-c'},
@@ -189,6 +190,7 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
             # job failed, whatever the later jobs do.
             'if': '${{ !cancelled() }}',
             'runs-on': 'ubuntu-latest',
+            'timeout-minutes': 60,
             'steps': [
                 {'name': 'Install createrepo_c', 'run': 'sudo apt-get update -q || sudo apt-get update -q || true\nsudo apt-get install -y -q createrepo-c'},
                 {'name': 'Download previous repo', 'uses': 'actions/download-artifact@v8', 'with': {'name': prev_tier_repo, 'path': 'local-repo'}},
@@ -210,6 +212,7 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
         # manual run on a branch must not sign or sync that branch's build.
         'if': "${{ !cancelled() && github.ref == 'refs/heads/main' }}",
         'runs-on': 'ubuntu-latest',
+        'timeout-minutes': 60,
         # repo-store.sh writes a GHCR-routed prefix: packages: write for the
         # push, id-token: write for cosign's keyless signature.
         'permissions': {'contents': 'read', 'packages': 'write', 'id-token': 'write'},

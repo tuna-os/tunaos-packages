@@ -2,10 +2,10 @@ name: Reproducibility Verifier
 
 on:
   schedule:
-    # Weekly (Mondays 07:00 UTC): verify sampled ActionResults across
+    # Weekly (Mondays 11:00 UTC): verify sampled ActionResults across
     # engines/formats/architectures. Was daily; it failed 18/18 at 42-46
     # job-min per run, so it is reduced until green (#1322).
-    - cron: '0 7 * * 1'
+    - cron: '0 11 * * 1'
   workflow_dispatch:
     inputs:
       sample_size:
@@ -47,6 +47,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     outputs:
       matrix: ${{ steps.sample.outputs.matrix }}
       count: ${{ steps.sample.outputs.count }}
@@ -95,6 +96,7 @@ jobs:
           python-version: '3.15'
       - name: Install planner dependency
         run: pip install pyyaml==6.0.3
+      - uses: $/.github/actions/install-oras
       - name: Restore source downloads
         uses: $/.github/actions/tideforge-source-cache
         with:
@@ -197,6 +199,7 @@ jobs:
     # Nothing sampled means nothing measured: do not publish an empty report.
     if: ${{ always() && github.event_name != 'pull_request' && fromJSON(needs.plan.outputs.count || '0') > 0 }}
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     permissions:
       contents: write
       pull-requests: write

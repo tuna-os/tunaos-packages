@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import re
 import subprocess
 from pathlib import Path
 
@@ -79,10 +80,18 @@ def test_native_renderer_emits_only_patch_and_parseable_downstream_changelog(
         assert result.stdout.strip() == expected
 
 
+def test_native_renderer_without_downstream_patch_emits_only_changelog(native_recipe):
+    del native_recipe["outputs"]["deb"]["native_source"]["patch"]
+
+    tideforge.validate(native_recipe, "ubuntu")
+
+    assert set(tideforge.render(native_recipe, "ubuntu")) == {"native-changelog"}
+
+
 @pytest.mark.parametrize("defect", [
     "version", "release", "suite", "target", "missing-closure", "filtered-closure",
     "debian-destination", "debian-strip", "descriptor-extraction",
-    "descriptor-destination", "orig-filename", "patch-digest", "patch-path",
+    "descriptor-destination", "orig-filename", "patch-digest", "patch-path", "patch-null",
 ])
 def test_native_source_contract_refuses_invalid_inputs(native_recipe, defect):
     native = native_recipe["outputs"]["deb"]["native_source"]
@@ -112,6 +121,8 @@ def test_native_source_contract_refuses_invalid_inputs(native_recipe, defect):
         native["patch"]["sha256"] = "0" * 64
     elif defect == "patch-path":
         native["patch"]["path"] = "packages/other/patches/tuna.patch"
+    elif defect == "patch-null":
+        native["patch"] = None
     with pytest.raises(SystemExit):
         tideforge.validate(native_recipe, "ubuntu")
 
@@ -200,6 +211,24 @@ def test_upstream_packaging_contract_refuses_invalid_inputs(upstream_recipe, def
         upstream_recipe["source"]["url"] = "https://github.com/elementary/hello-tuna/archive/main.tar.gz"
     with pytest.raises(SystemExit):
         tideforge.validate(upstream_recipe, "ubuntu")
+
+
+def test_upstream_packaging_allows_non_deb_targets_and_rpm_only_sources(upstream_recipe):
+    """A recipe with upstream_packaging for ubuntu can also target RPM distros."""
+    upstream_recipe["targets"] = ["ubuntu", "opensuse-tumbleweed"]
+    upstream_recipe["sources"].append({
+        "url": "https://example.invalid/fix.patch",
+        "sha256": "c" * 64,
+        "filename": "fix.patch",
+        "destination": "patches/fix.patch",
+        "extract": False,
+        "targets": ["opensuse-tumbleweed"],
+    })
+    tideforge.validate(upstream_recipe)
+    assert "opensuse-tumbleweed" in upstream_recipe["targets"]
+    spec = tideforge.render(upstream_recipe, "opensuse-tumbleweed")["hello-tuna.spec"]
+    assert "Source2:" in spec and "fix.patch" in spec
+    assert len(tideforge.source_entries(upstream_recipe, "ubuntu")) == 2
 
 
 @pytest.fixture
@@ -689,6 +718,32 @@ def test_real_recipes_keep_declared_runtime_metadata(
         assert dependency in metadata
 
 
+def tuna_desktop_rendered_runtime(target: str) -> set[str]:
+    recipe = tideforge.load_yaml(ROOT / "packages/tuna-desktop/package.yaml")
+    tideforge.validate(recipe, target)
+    rendered = tideforge.render(recipe, target)
+    if target == "arch":
+        depends = next(
+            line for line in rendered["PKGBUILD"].splitlines()
+            if line.startswith("depends=(")
+        )
+        return set(depends.removeprefix("depends=(").removesuffix(")").replace("'", "").split())
+    if target in {"ubuntu", "ubuntu-rolling", "debian", "trixie", "noble"}:
+        depends = next(
+            line for line in rendered["debian/control"].splitlines()
+            if line.startswith("Depends:")
+        )
+        return {item.strip() for item in depends.removeprefix("Depends:").split(",")}
+    if target == "gentoo":
+        ebuild = next(value for name, value in rendered.items() if name.endswith(".ebuild"))
+        return set(ebuild.split('RDEPEND="', 1)[1].split('"', 1)[0].split())
+    spec = rendered["tuna-desktop.spec"].split("%description", 1)[0]
+    return {
+        line.removeprefix("Requires:").strip()
+        for line in spec.splitlines() if line.startswith("Requires:")
+    }
+
+
 @pytest.mark.parametrize(
     "target",
     [
@@ -698,33 +753,36 @@ def test_real_recipes_keep_declared_runtime_metadata(
 )
 def test_tuna_desktop_native_runtime_includes_colour_services(target: str) -> None:
     """D-Bus and spawned helpers cannot be inferred from ELF dependencies (#341)."""
-    recipe = tideforge.load_yaml(ROOT / "packages/tuna-desktop/package.yaml")
-    tideforge.validate(recipe, target)
-    rendered = tideforge.render(recipe, target)
     expected = {"colord", "gnome-color-manager"}
-    if target == "arch":
-        depends = next(
-            line for line in rendered["PKGBUILD"].splitlines()
-            if line.startswith("depends=(")
-        )
-        dependencies = set(depends.removeprefix("depends=(").removesuffix(")").replace("'", "").split())
-    elif target in {"ubuntu", "ubuntu-rolling", "debian", "trixie", "noble"}:
-        depends = next(
-            line for line in rendered["debian/control"].splitlines()
-            if line.startswith("Depends:")
-        )
-        dependencies = {item.strip() for item in depends.removeprefix("Depends:").split(",")}
-    elif target == "gentoo":
-        ebuild = next(value for name, value in rendered.items() if name.endswith(".ebuild"))
-        dependencies = set(ebuild.split('RDEPEND="', 1)[1].split('"', 1)[0].split())
+    if target == "gentoo":
         expected = {"x11-misc/colord", "gnome-extra/gnome-color-manager"}
-    else:
-        spec = rendered["tuna-desktop.spec"].split("%description", 1)[0]
-        dependencies = {
-            line.removeprefix("Requires:").strip()
-            for line in spec.splitlines() if line.startswith("Requires:")
-        }
-    assert expected <= dependencies
+    assert expected <= tuna_desktop_rendered_runtime(target)
+
+
+@pytest.mark.parametrize(
+    ("target", "module"),
+    [
+        # Arch's libcanberra carries the GTK3 module; it has no split package.
+        ("arch", "libcanberra"),
+        *((target, "libcanberra-gtk3") for target in ("fedora", "rawhide", "eln", "el10")),
+        *(
+            (target, "libcanberra-gtk3-module")
+            for target in (
+                "ubuntu", "ubuntu-rolling", "debian", "trixie", "noble",
+                "opensuse-tumbleweed",
+            )
+        ),
+        ("gentoo", "media-libs/libcanberra-gtk3"),
+    ],
+)
+def test_tuna_desktop_native_runtime_includes_canberra_gtk3_module(
+    target: str, module: str
+) -> None:
+    """GTK3 dlopen()s the module, so no ELF dependency names it (#1439)."""
+    dependencies = tuna_desktop_rendered_runtime(target)
+    assert module in dependencies
+    if target == "arch":
+        assert not any("canberra-gtk3" in name for name in dependencies)
 
 
 def test_tuna_desktop_colour_runtime_contract_covers_every_factory_target() -> None:
@@ -1308,6 +1366,9 @@ def test_upstream_packaging_patches_are_recipe_owned_and_locked(
     patch = tmp_path / "packages/hello-tuna/patches/0001.patch"
     patch.parent.mkdir(parents=True)
     patch.write_text("--- a/debian/control\n+++ b/debian/control\n")
+    manifest = tmp_path / "manifests/package-factory.yaml"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_bytes((ROOT / "manifests/package-factory.yaml").read_bytes())
     monkeypatch.setattr(tideforge, "ROOT", tmp_path)
     entry = {"path": "packages/hello-tuna/patches/0001.patch",
              "sha256": hashlib.sha256(patch.read_bytes()).hexdigest()}
@@ -1324,3 +1385,184 @@ def test_upstream_packaging_patches_are_recipe_owned_and_locked(
         upstream["patches"] = entry
     with pytest.raises(SystemExit):
         tideforge.validate(upstream_recipe, "ubuntu")
+
+
+def test_wingpanel_rpm_devel_lists_only_installed_files():
+    """An unmatched %files path fails rpmbuild, and an unlisted one does too."""
+    # libwingpanel's development files from `meson install` of the pinned
+    # snapshot on Tumbleweed. Upstream versions every name with the API (9).
+    installed = {
+        "usr/include/wingpanel-9/wingpanel-9.h",
+        "usr/lib64/libwingpanel-9.so",
+        "usr/lib64/pkgconfig/wingpanel-9.pc",
+        "usr/share/vala/vapi/wingpanel-9.deps",
+        "usr/share/vala/vapi/wingpanel-9.vapi",
+    }
+    recipe = tideforge.load_yaml(ROOT / "packages/io.elementary.wingpanel/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")["io.elementary.wingpanel.spec"]
+    stanza = spec.split("%files devel\n", 1)[1].split("\n\n", 1)[0]
+    listed = [line.lstrip("/") for line in stanza.splitlines()]
+    owned = {
+        path: {entry for entry in listed if path == entry or path.startswith(f"{entry}/")}
+        for path in installed
+    }
+    assert all(owned.values()), "installed development files the subpackage omits"
+    assert set(listed) == set().union(*owned.values()), "listed files upstream does not install"
+
+
+@pytest.mark.parametrize(
+    "indicator",
+    [
+        "bluetooth", "datetime", "keyboard", "network",
+        "nightlight", "notifications", "power", "sound",
+    ],
+)
+def test_wingpanel_indicator_rpm_ships_its_plugin(indicator):
+    """Wingpanel loads each indicator from the indicatorsdir in wingpanel-9.pc."""
+    name = f"io.elementary.panel.{indicator}"
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    assert recipe["targets"] == ["ubuntu", "opensuse-tumbleweed"]
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    assert "BuildRequires: pkgconfig(wingpanel-9)" in spec.splitlines()
+    listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    plugin = f"/usr/lib64/wingpanel-9/lib{indicator}.so"
+    assert plugin in listed
+    assert not [path for path in listed if path.startswith("/usr/share/doc/")]
+    assert plugin in recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+
+
+def rpm_requires(preamble: str) -> set[str]:
+    return set(re.findall(r"^Requires:\s*(.+?)\s*$", preamble, re.MULTILINE))
+
+
+@pytest.mark.parametrize(
+    ("name", "build_requires", "requires", "main_file"),
+    [
+        (
+            "io.elementary.quick-settings",
+            ["pkgconfig(wingpanel-9)", "pkgconfig(packagekit-glib2)"],
+            {
+                "accountsservice", "gnome-settings-daemon", "gsettings-desktop-schemas",
+                "pantheon-settings-daemon",
+            },
+            "/usr/lib64/wingpanel-9/libquick-settings.so",
+        ),
+        (
+            "io.elementary.applications-menu",
+            ["pkgconfig(wingpanel-9)", "pkgconfig(switchboard-3)"],
+            {"bc", "zeitgeist"},
+            "/usr/lib64/wingpanel-9/libslingshot.so",
+        ),
+        (
+            "io.elementary.greeter",
+            ["pkgconfig(liblightdm-gobject-1)", "desktop-file-utils"],
+            {
+                "accountsservice", "gala", "gnome-settings-daemon", "gsettings-desktop-schemas",
+                "lightdm", "pantheon-initial-setup", "pantheon-settings-daemon",
+            },
+            "/usr/share/xgreeters/io.elementary.greeter.desktop",
+        ),
+        (
+            "pantheon-files",
+            ["pkgconfig(granite)", "pkgconfig(libgit2-glib-1.0)"],
+            {"gsettings-desktop-schemas", "gvfs", "pkexec", "tumbler", "zeitgeist"},
+            "/usr/bin/io.elementary.files",
+        ),
+        (
+            "io.elementary.session-settings",
+            ["pkgconfig(gnome-settings-daemon)", "pkgconfig(systemd)"],
+            {
+                "gala >= 9.0.0", "gnome-session", "gnome-settings-daemon",
+                "io.elementary.wingpanel",
+            },
+            "/usr/share/wayland-sessions/pantheon-wayland.desktop",
+        ),
+    ],
+)
+def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, main_file):
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    assert recipe["targets"] == ["ubuntu", "opensuse-tumbleweed"]
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    lines = spec.splitlines()
+    for requirement in build_requires:
+        assert f"BuildRequires: {requirement}" in lines
+    # rpm finds libraries itself; schemas, D-Bus services and executed programs
+    # are only in the package if the recipe names them.
+    assert rpm_requires(spec.split("%description\n", 1)[0]) == requires
+    listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert main_file in listed
+    smoke = recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+    assert main_file in smoke
+    # The verify container has only the package and what it requires.
+    commands = {command.split()[0] for command in smoke.split("&&")}
+    assert commands == {"test"}, "the smoke test runs a tool nothing installs"
+
+
+def test_pantheon_session_rpm_ships_the_whole_session():
+    """Without the .session file or the drop-in, the login entry starts nothing."""
+    name = "io.elementary.session-settings"
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    # `meson install` of 9.1.0 against gnome-settings-daemon 49 or later.
+    session = {
+        "/usr/lib/systemd/user/gnome-session@pantheon-wayland.target.d/session.conf",
+        "/usr/share/gnome-session/sessions/pantheon-wayland.session",
+        "/usr/share/wayland-sessions/pantheon-wayland.desktop",
+    }
+    listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert set(listed) == session | {"/usr/share/applications/pantheon-mimeapps.list"}
+    # Upstream's default falls back to a session only Ubuntu has.
+    assert "-Dfallback-session=gnome" in spec
+    smoke = recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+    assert {command.split()[-1] for command in smoke.split("&&")} == session
+
+
+def test_pantheon_files_rpm_splits_every_installed_file():
+    """An unpackaged file fails rpmbuild: #1433 left out the installed .vapi."""
+    # `meson install` of the pinned 7.3.3 on Tumbleweed, one entry per path or
+    # per directory the recipe lists whole.
+    runtime = {
+        "/usr/bin/io.elementary.files",
+        "/usr/bin/io.elementary.files-daemon",
+        "/usr/bin/io.elementary.files-pkexec",
+        "/usr/lib/systemd/user/io.elementary.files.xdg-desktop-portal.service",
+        "/usr/lib64/io.elementary.files",
+        "/usr/lib64/libpantheon-files-core.so.*",
+        "/usr/libexec/io.elementary.files.xdg-desktop-portal",
+        "/usr/share/applications/io.elementary.files.desktop",
+        "/usr/share/dbus-1/services/io.elementary.files.Filemanager1.service",
+        "/usr/share/dbus-1/services/io.elementary.files.service",
+        "/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.elementary.files.service",
+        "/usr/share/glib-2.0/schemas/io.elementary.files.gschema.xml",
+        "/usr/share/locale/*/LC_MESSAGES/io.elementary.files.mo",
+        "/usr/share/metainfo/io.elementary.files.metainfo.xml",
+        "/usr/share/polkit-1/actions/io.elementary.files.policy",
+        "/usr/share/xdg-desktop-portal/portals/io.elementary.files.portal",
+    }
+    development = {
+        "/usr/include/pantheon-files-core",
+        "/usr/lib64/libpantheon-files-core.so",
+        "/usr/lib64/pkgconfig/pantheon-files-core.pc",
+        "/usr/share/vala/vapi/pantheon-files-core.vapi",
+    }
+    recipe = tideforge.load_yaml(ROOT / "packages/pantheon-files/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")["pantheon-files.spec"]
+
+    def listed(stanza: str) -> set[str]:
+        return set(spec.split(f"{stanza}\n", 1)[1].split("\n\n", 1)[0].splitlines())
+
+    assert listed("%files") == runtime
+    assert listed("%files devel") == development
+    # The header and vapi use these; the generated .pc does not name them.
+    preamble = spec.split("%package devel\n", 1)[1].split("%description devel\n", 1)[0]
+    assert rpm_requires(preamble) == {
+        "%{name}%{?_isa} = %{version}-%{release}",
+        "pkgconfig(gee-0.8)",
+        "pkgconfig(granite)",
+        "pkgconfig(gtk+-3.0)",
+    }
+    # The verify cell installs -devel, so it has to look at both halves.
+    verify = recipe["verify"]["targets"]["opensuse-tumbleweed"]
+    assert verify["install_name"] == "pantheon-files-devel"
+    assert "/usr/lib64/pkgconfig/pantheon-files-core.pc" in verify["smoke"]
+    assert "/usr/share/vala/vapi/pantheon-files-core.vapi" in verify["smoke"]

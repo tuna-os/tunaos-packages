@@ -1,46 +1,99 @@
 schema: 1
 name: io.elementary.panel.power
-version: "8.0.2+git20260830.f8baf7a"
+version: "8.0.2+git20261213.a05fcca"
 release: tuna1
 summary: Pantheon power indicator
 description: >-
   The wingpanel power indicator.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
+  Tumbleweed, tunaos-packages#1272), which lack it.
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.2 tag
 # builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
-# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
-# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
-# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
-# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
-# back to a tag when upstream releases one that builds on resolute.
+# main uses Wingpanel.ServerType, so it needs wingpanel f3db703 or later, and
+# the GTK 4 bindings of the Vala 0.56.19 backport (packages/vala,
+# tunaos-packages#1196). It sets the brightness through gala 9's
+# io.elementary.gala.BrightnessManager, so it moves together with gala
+# (tunaos-packages#1450). Switch back to a tag when upstream releases one that
+# builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-power/archive/f8baf7a1d35d1a18a271dd752acbcbf23657ae8a.tar.gz
-  sha256: 7f5bf978d9c13f356af0003bfe2d41edd569c4c5a22bef057fb0698fbde38cb7
-  filename: io.elementary.panel.power-8.0.2+git20260830.f8baf7a.tar.gz
-  directory: panel-power-f8baf7a1d35d1a18a271dd752acbcbf23657ae8a
-# Upstream's packaging of the same era: the newest deb-packaging commit on or
-# before 2026-09-02. It names libwingpanel-9-dev and 8.0.2.
+  url: https://github.com/elementary/wingpanel-indicator-power/archive/a05fccab01492de8e3f938c92fe9c76e1ebea14c.tar.gz
+  sha256: d0117b6ef61f0e8fcf12d6099ca5e50e6506e3e6a3cd3836f5d5217fdb563272
+  filename: io.elementary.panel.power-8.0.2+git20261213.a05fcca.tar.gz
+  directory: panel-power-a05fccab01492de8e3f938c92fe9c76e1ebea14c
+# Upstream's packaging. It names libwingpanel-9-dev and 8.0.2, but
+# not gala: the patch adds gala (>= 9.0.0).
+#
+# openSUSE Tumbleweed: the RPM follows Factory's last spec,
+# https://src.opensuse.org/pool/wingpanel-indicator-power (8.0.2, commit
+# befd8974b99ca1a0bca1a6be5e44f8a7dea1060db5c6a15afdaf6b6216098bd1). Deltas:
+#   - this snapshot is the GTK 4 port, so it needs gtk4, granite-7 and
+#     wingpanel-9 instead of the GTK 3 libraries, and installs into
+#     wingpanel-9;
+#   - the translations stay in the main package, as in gala and wingpanel;
+#   - Requires the D-Bus services it reads, upower for batteries and
+#     gala 9 for brightness, and gsettings-desktop-schemas for the scroll
+#     settings.
 sources:
-  - url: https://github.com/elementary/wingpanel-indicator-power/archive/40d0eb9a53c7e3ace6852e5b1549839535ebf9a9.tar.gz
-    sha256: b18b647ef085ac663ec063367a1d84aa477cc73fe398a832b388b60486587d0c
-    filename: io.elementary.panel.power-deb-packaging-40d0eb9a53c7.tar.gz
+  - url: https://github.com/elementary/wingpanel-indicator-power/archive/156e8d87750980d2cbcba873e2a90ff2807c25e1.tar.gz
+    sha256: 4aaac94de7ef2071d2e722d27c6c6a3d7e95878591eb0d28837b02305ab24db9
+    filename: io.elementary.panel.power-deb-packaging-156e8d877509.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
+dependencies:
+  build:
+    targets:
+      opensuse-tumbleweed:
+        - gcc
+        - meson
+        - ninja
+        - pkgconf-pkg-config
+        - vala
+        - gettext-tools
+        - pkgconfig(glib-2.0)
+        - pkgconfig(gobject-2.0)
+        - pkgconfig(granite-7)
+        - pkgconfig(gtk4)
+        - pkgconfig(libgtop-2.0)
+        - pkgconfig(libudev)
+        - pkgconfig(wingpanel-9)
+  runtime:
+    targets:
+      opensuse-tumbleweed:
+        - gala >= 9.0.0
+        - gsettings-desktop-schemas
+        - upower
 outputs:
   deb:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.panel.power-deb-packaging-40d0eb9a53c7.tar.gz
-      snapshot: {base: "8.0.2", commit: f8baf7a1d35d1a18a271dd752acbcbf23657ae8a, date: "20260830"}
+      debian_tree: io.elementary.panel.power-deb-packaging-156e8d877509.tar.gz
+      snapshot: {base: "8.0.2", commit: a05fccab01492de8e3f938c92fe9c76e1ebea14c, date: "20261213"}
+      patches:
+        - path: packages/io.elementary.panel.power/patches/0001-require-vala-0.56.19.patch
+          sha256: 3157873e8a6d4f30e2dbcfab60f38272fee1b27e976b026996520ab1b138edab
+  rpm:
+    files:
+      - usr/lib64/wingpanel-9/libpower.so
+      - usr/share/glib-2.0/schemas/io.elementary.panel.power.gschema.xml
+      - usr/share/locale/*/LC_MESSAGES/io.elementary.panel.power.mo
+      - usr/share/metainfo/io.elementary.panel.power.metainfo.xml
 files:
   common:
     - usr/share/doc/io.elementary.panel.power/copyright
 verify:
   install_name: io.elementary.panel.power
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.power)" = 8.0.2+git20260830.f8baf7a+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.power)" = 8.0.2+git20261213.a05fcca+tuna1
     && dpkg -L io.elementary.panel.power | grep -q -F '/usr/share/doc/io.elementary.panel.power'
-targets: [ubuntu]
+  targets:
+    opensuse-tumbleweed:
+      install_name: io.elementary.panel.power
+      smoke: test -f /usr/lib64/wingpanel-9/libpower.so
+# Build gala in this cell: it needs gala 9, and the published index serves 8.6.2
+# until the gala 9 set is published as one wave. Remove it after that
+# (packaging/debian/README.md, "The gala 9 set").
+ci: {peers: [gala]}
+targets: [ubuntu, opensuse-tumbleweed]

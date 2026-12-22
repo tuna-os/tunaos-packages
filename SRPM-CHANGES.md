@@ -2,6 +2,26 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## malcontent tinycdb source from Debian (2026-12-22)
+
+`src/deps/malcontent/malcontent.spec` and
+`src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec` fetch
+`tinycdb-0.81.tar.gz` from Debian instead of `www.corpit.ru`, which stalls
+partway through the file over HTTPS and held build legs until the 360-minute
+limit. The bytes are identical: `%prep` checks the SHA-256 that malcontent's own
+`subprojects/tinycdb.wrap` declares. Nothing in the built packages changes, so
+the Release numbers stay as they are.
+
+## Asahi EL10 tiny-dfr source digests (2026-12-22)
+
+`src/asahi/tiny-dfr/tiny-dfr.spec` Release 3 checks the SHA-256 of the upstream
+source and of the published vendor archive in `%prep`, before it extracts them.
+Both digests match `packaging/tiny-dfr/package.yaml`. The package is now in the
+`asahi-runtime` tier of `build-order-asahi-aarch64.yml` (#1117). It BuildRequires
+`pkgconfig(cairo-gobject)`, which `cairo-sys-rs` probes and no other EL10 devel
+package pulls in. It also undefines `_debugsource_packages`: the cargo release
+build records no source paths, and rpmbuild rejects the empty file list.
+
 ## Hummingbird malcontent bootstrap pass in bootstrap-06 (2026-12-20)
 
 `src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec` is a copy of
@@ -154,3 +174,4 @@ The GNOME 50 and GNOME 51 Alma package-factory chains now:
 *   **`libebur128`**: Backported from Rawhide (dependency for Pipewire 1.6).
 *   **`libzip`**: Backported from Rawhide (dependency for Localsearch).
 *   **`glycin`**: Built from local SRPM to resolve `gdk-pixbuf2` obsolescence conflicts in Rawhide spec.
+*   **`mozjs140`**: Bumped to `140.17.0` (retaining bundled ICU) and added `rust-configure.patch` (Mozilla D330023 from Fedora `f44`) so `detect_rustc_target` maps `*-redhat-linux-gnu` to `unknown` when `rustc` >= 1.100 reports multiple target candidates (#1251).

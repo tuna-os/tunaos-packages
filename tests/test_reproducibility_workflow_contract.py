@@ -18,7 +18,7 @@ def test_reproducibility_workflow_structure():
     on_events = doc.get("on") or doc.get(True) or {}
     assert "schedule" in on_events
     # Weekly (Mondays), not daily: the daily run failed 18/18 (#1322).
-    assert [e["cron"] for e in on_events["schedule"]] == ["0 7 * * 1"]
+    assert [e["cron"] for e in on_events["schedule"]] == ["0 11 * * 1"]
     assert "workflow_dispatch" in on_events
     assert "pull_request" in on_events
 

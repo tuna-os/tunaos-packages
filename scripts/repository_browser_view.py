@@ -27,8 +27,12 @@ from site_shell import (  # noqa: F401
 # step short of the question people actually arrive with.
 ADD_REPO = {
     "rpm": ("dnf config-manager addrepo "
-            "--set=baseurl={url} --set=name=tunaos --set=gpgcheck=0"),
-    "deb": ("echo 'deb [trusted=yes] {url} ./' | "
+            "--set=baseurl={url} --set=name=tunaos --set=gpgcheck=1 "
+            "--set=gpgkey=https://repo.tunaos.org/public.gpg"),
+    # .asc: apt ignores an armored key under any other extension.
+    "deb": ("curl -fsSL https://repo.tunaos.org/public.gpg | "
+            "sudo tee /etc/apt/keyrings/tunaos.asc >/dev/null\n"
+            "echo 'deb [signed-by=/etc/apt/keyrings/tunaos.asc] {url} ./' | "
             "sudo tee /etc/apt/sources.list.d/tunaos.list"),
     "pkg.tar.zst": "# add to /etc/pacman.conf:\n[{name}]\nServer = {url}",
     "gpkg": ("# /etc/portage/binrepos.conf/tunaos.conf (lsign public.gpg in "
@@ -237,14 +241,11 @@ def render_repo_index(row: dict, contents: dict, now: dt.datetime) -> str:
         how = (f"<h2>Using it</h2><pre><code>"
                f"{esc(recipe.format(url=row['url'], name=row['target']))}"
                f"</code></pre>"
-               '<p class="reason">These lines turn signature checking OFF '
-               "(<code>gpgcheck=0</code> / <code>trusted=yes</code>), and "
-               "that is a compromise, not a recommendation. The packages and "
-               "the apt <code>InRelease</code> ARE signed &mdash; but the "
-               "public key is not published at a URL this page can point you "
-               "at, so there is currently no way to state a verifying recipe "
-               "that works. Until there is, treat this repository as one you "
-               "are choosing to trust on the strength of its transport.</p>")
+               '<p class="reason">The packages are signed. The key is '
+               "<code>https://repo.tunaos.org/public.gpg</code>, the same "
+               "file as <code>public.gpg</code> in the tunaos-packages "
+               "repository. Do not turn signature checking off to make an "
+               "install work; report the failure instead.</p>")
 
     body = [
         f"<h1>{esc(row['target'])} <span class=\"arch\">{esc(arches)}</span>"

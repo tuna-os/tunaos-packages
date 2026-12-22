@@ -36,7 +36,13 @@ from ..model import (
     provides_entries,
     source_filename,
 )
-from ..targets import DEFAULT_ROOT, TargetSpec, target_dependencies, target_runtime_dependencies
+from ..targets import (
+    DEFAULT_ROOT,
+    TargetSpec,
+    load_targets,
+    target_dependencies,
+    target_runtime_dependencies,
+)
 
 UPSTREAM_PACKAGING_SUITES = {"ubuntu": "resolute"}
 UPSTREAM_PACKAGING_FORMATS = {
@@ -100,11 +106,21 @@ def upstream_deb_packaging(
         )
     if upstream["format"] not in UPSTREAM_PACKAGING_FORMATS:
         fail("upstream_packaging.format must be one of: " + ", ".join(UPSTREAM_PACKAGING_FORMATS))
+    all_targets = load_targets(root / "manifests" / "package-factory.yaml")
     targets = raw.get("targets")
+    deb_targets = (
+        [
+            item
+            for item in targets
+            if all_targets.get(item, {}).get("format") == "deb"
+        ]
+        if isinstance(targets, list)
+        else []
+    )
     if (
         not isinstance(targets, list)
-        or len(targets) != 1
-        or UPSTREAM_PACKAGING_SUITES.get(targets[0]) != upstream["suite"]
+        or len(deb_targets) != 1
+        or UPSTREAM_PACKAGING_SUITES.get(deb_targets[0]) != upstream["suite"]
     ):
         fail(
             "upstream Debian packaging requires one target and that target's suite: "
@@ -135,7 +151,12 @@ def upstream_deb_packaging(
     release = raw.get("release")
     if not isinstance(release, str) or not re.fullmatch(r"tuna[1-9][0-9]*", release):
         fail("upstream packaging release must be tunaN")
-    sources = raw.get("sources", [])
+    deb_target = deb_targets[0]
+    sources = [
+        item
+        for item in raw.get("sources", [])
+        if not isinstance(item, dict) or "targets" not in item or deb_target in item["targets"]
+    ]
     if len(sources) != 1:
         fail("upstream packaging closure is exactly its packaging archive")
     tree = sources[0]
@@ -200,14 +221,11 @@ def native_deb_source(
     if "native_source" not in deb:
         return None
     native = deb["native_source"]
-    if not isinstance(native, dict) or set(native) != {
-        "version",
-        "suite",
-        "dsc",
-        "debian_tar",
-        "patch",
-    }:
-        fail("outputs.deb.native_source requires version, suite, dsc, debian_tar and patch")
+    if not isinstance(native, dict) or not (
+        {"version", "suite", "dsc", "debian_tar"} <= set(native)
+        <= {"version", "suite", "dsc", "debian_tar", "patch"}
+    ):
+        fail("outputs.deb.native_source requires version, suite, dsc and debian_tar")
     if raw.get("targets") != ["ubuntu"] or native["suite"] != "resolute":
         fail("native Debian source packaging requires the Ubuntu Resolute target")
     upstream = str(raw["version"])
@@ -257,20 +275,21 @@ def native_deb_source(
         fail("native source dsc must be retained under .tuna-source without extraction")
     if any("targets" in source for source in raw.get("sources", [])):
         fail("native source closure may not filter auxiliary sources by target")
-    patch = native["patch"]
-    if not isinstance(patch, dict) or set(patch) != {"path", "sha256"}:
-        fail("native source patch requires path and sha256")
-    path = Path(str(patch["path"]))
-    if (
-        path.is_absolute()
-        or ".." in path.parts
-        or path.parent != Path("packages") / raw["name"] / "patches"
-    ):
-        fail("native source patch must belong to this owned recipe's patches directory")
-    if not path.name.endswith(".patch") or not (root / path).is_file():
-        fail("native source patch must be a maintained .patch file")
-    if hashlib.sha256((root / path).read_bytes()).hexdigest() != patch["sha256"]:
-        fail("native source patch checksum mismatch")
+    if "patch" in native:
+        patch = native["patch"]
+        if not isinstance(patch, dict) or set(patch) != {"path", "sha256"}:
+            fail("native source patch requires path and sha256")
+        path = Path(str(patch["path"]))
+        if (
+            path.is_absolute()
+            or ".." in path.parts
+            or path.parent != Path("packages") / raw["name"] / "patches"
+        ):
+            fail("native source patch must belong to this owned recipe's patches directory")
+        if not path.name.endswith(".patch") or not (root / path).is_file():
+            fail("native source patch must be a maintained .patch file")
+        if hashlib.sha256((root / path).read_bytes()).hexdigest() != patch["sha256"]:
+            fail("native source patch checksum mismatch")
     return native
 
 
@@ -287,18 +306,24 @@ def render_deb(
     raw = model.raw
     native = native_deb_source(model, root=root)
     if native is not None:
-        patch = root / native["patch"]["path"]
-        changelog = (
+        entries = (
+            "  * Correct native tuna-shell-gtk masked password-event deltas.\n"
+            "    Preserve Ubuntu source packaging and raw-key privacy guards."
+            if "patch" in native
+            else "  * Rebuild the checksum-locked upstream source package for Ubuntu Resolute."
+        )
+        rendered = {}
+        if "patch" in native:
+            patch = root / native["patch"]["path"]
+            rendered[f"debian/patches/{patch.name}"] = patch.read_text()
+        rendered["native-changelog"] = (
             f"{raw['name']} ({raw['version']}-{raw['release']}) "
             f"{native['suite']}; urgency=medium\n\n"
-            "  * Correct native tuna-shell-gtk masked password-event deltas.\n"
-            "    Preserve Ubuntu source packaging and raw-key privacy guards.\n\n"
-            " -- TunaOS Package Factory <packages@tunaos.org>  Sat, 31 Oct 2026 00:00:00 +0000\n\n"
+            f"{entries}\n\n"
+            " -- TunaOS Package Factory <packages@tunaos.org>  "
+            "Sat, 31 Oct 2026 00:00:00 +0000\n\n"
         )
-        return {
-            f"debian/patches/{patch.name}": patch.read_text(),
-            "native-changelog": changelog,
-        }
+        return rendered
     upstream = upstream_deb_packaging(model, root=root)
     if upstream is not None:
         entry = [

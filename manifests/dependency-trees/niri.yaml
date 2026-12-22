@@ -1,6 +1,8 @@
 schema: 1
 tree: niri-dms
-targets: [el10, eln, ubuntu, debian, opensuse-tumbleweed, arch]
+targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch]
+# The trixie queue currently covers only niri, xwayland-satellite, and
+# cpptrace-devel; the DMS-related roots below remain for other targets.
 roots: [niri, dms, dms-cli, dms-greeter, dgop, danksearch, dankcalendar, iio-niri]
 nodes:
   niri: {source: niri-wm/niri, needs: [cargo-toolchain, wayland-stack, libseat, libdisplay-info-devel]}

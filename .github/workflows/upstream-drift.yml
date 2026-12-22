@@ -30,13 +30,12 @@ name: Upstream Drift
 #
 # The revision gate keeps this cheap: the expensive part is downloading the
 # reference index, and it is skipped entirely unless the upstream revision has
-# actually changed. Hourly rather than daily because "as soon as they are
-# published" is the requirement; a HEAD-sized fetch of repomd.xml per target
-# per hour is not a meaningful load on anyone.
+# actually changed. Check every six hours: it bounds the time to notice a new
+# upstream revision without repeatedly polling an unchanged repomd.xml.
 
 on:
   schedule:
-    - cron: '25 * * * *'
+    - cron: '25 */6 * * *'
   workflow_dispatch:
     inputs:
       target:

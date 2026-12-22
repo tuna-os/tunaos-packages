@@ -221,7 +221,9 @@ def sample_cells(
 # environment, not the product: dnf history and repolist carry timestamps, and
 # build.log is a tee of the whole build. Two honest builds never match on it, so
 # an A/B comparison that hashed it failed every Alma cell regardless of the RPM.
-EVIDENCE_DIRS = frozenset({"buildroots"})
+# peers/ holds the siblings a cell built against (ci.peers). A peer that diverges
+# is a finding for the peer's own cell, not for each package that uses it.
+EVIDENCE_DIRS = frozenset({"buildroots", "peers"})
 
 
 def digest_artifacts_dir(
