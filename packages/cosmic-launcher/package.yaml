@@ -73,7 +73,8 @@ dependencies:
   build:
     # smithay-client-toolkit's build.rs finds xkbcommon through pkg-config;
     # libxkbcommon-dev alone does not pull the binary into a deb buildroot, so
-    # the deb targets below name it.
+    # the three deb targets below name it. The others already have it: EL -devel
+    # packages with a .pc file require it, and the Gentoo stage3 ships it.
     capabilities:
       - rust
       - wayland-dev
