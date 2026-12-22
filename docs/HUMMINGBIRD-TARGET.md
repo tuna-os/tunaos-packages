@@ -602,7 +602,8 @@ remain for a later slice.
 
 The gap measurement does not walk the dependencies of a package Hummingbird
 already ships, so it never lists what such a package itself lacks. Four sources
-that kde and niri need are missed this way and are declared in `bootstrap-07`:
+that kde and niri need are missed this way. `openpgm` is declared in
+`bootstrap-07` and the other three in `bootstrap-08`:
 
 | Source | Provides | Needed by |
 |---|---|---|
@@ -626,12 +627,18 @@ to each index and running the installability check gave no new blocker on either
 architecture. If a later index drops `sdl2-compat` or `SDL3`, add the missing one
 to the list, or the aarch64 ratchet will refuse the wave.
 
-`tiers=bootstrap-07` builds these four too, plus `stoken` and `ppp` from the GNOME
-slice above. The same simulation of the whole tier on aarch64 reported
+No single tier builds all four: `tiers=bootstrap-08` leaves out `openpgm`, and
+`tiers=bootstrap-07` builds only `openpgm` of the four, plus `stoken` and `ppp`
+from the GNOME slice above. The same simulation with both tiers on aarch64 reported
 `libxml2.so.2` as a new GNOME blocker, needed by `stoken-libs`. Rawhide's `stoken`
 is linked to that old soname, while Hummingbird ships `libxml2.so.16`. A build in
 our root should link to `.so.16`, but no build has confirmed it. Until one has,
 use the `packages=` list, so that `stoken` cannot hold these four back.
+
+A pull request that only adds packages to `bootstrap-*` tiers of a build order
+now builds those tiers plus the canary tier, not the full chain. Any other edit
+to the build order still selects the full chain, unless shared factory code
+changed too, in which case only the canary tier builds.
 
 **When Hummingbird moves `qt6-qtbase` to a new minor version**, rebuild
 `layer-07` (`qt6-qtdeclarative` and its siblings) before any `tiers`-limited leg

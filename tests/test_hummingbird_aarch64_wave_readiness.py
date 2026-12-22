@@ -221,16 +221,17 @@ def _tiers_of(path: str) -> list[str]:
     return [t["name"] for t in order["tiers"] for p in t["packages"] if p.get("path") == path]
 
 
-def test_deps_missing_under_target_packages_are_built_in_bootstrap_07() -> None:
+def test_deps_missing_under_target_packages_are_built_in_bootstrap_tiers() -> None:
     """kde and niri need these beneath packages Hummingbird already ships, where
     the gap measurement does not look: glx-utils (mesa-demos) and libts (tslib)
     for qt6-qtbase-gui, libpgm (openpgm) for zeromq, libnewt (newt) for
     NetworkManager-tui (#1308)."""
     catalog = yaml.safe_load((ROOT / "manifests" / "hummingbird-desktops.yaml").read_text())
     declared = [p.get("distgit") for t in catalog["bootstrap"] for p in t["packages"]]
-    for name in ("mesa-demos", "newt", "openpgm", "tslib"):
+    for name, tier in (("mesa-demos", "bootstrap-08"), ("newt", "bootstrap-08"),
+                       ("openpgm", "bootstrap-07"), ("tslib", "bootstrap-08")):
         assert declared.count(name) == 1, name
-        assert _tiers_of(f"src/hummingbird/{name}") == ["bootstrap-07"], name
+        assert _tiers_of(f"src/hummingbird/{name}") == [tier], name
 
 
 def test_malcontent_bootstrap_pass_is_declared_and_full_build_stays_in_layer_08() -> None:

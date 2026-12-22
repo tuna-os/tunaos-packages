@@ -94,6 +94,9 @@ tiers:
         distgit: stoken
       - path: src/hummingbird/ppp
         distgit: ppp
+
+  - name: bootstrap-08
+    packages:
       - path: src/hummingbird/mesa-demos
         distgit: mesa-demos
       - path: src/hummingbird/newt
