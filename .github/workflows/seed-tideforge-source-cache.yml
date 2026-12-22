@@ -1,21 +1,19 @@
 name: Seed Tideforge source cache
 
-# PR branches can read main's actions/cache scope but cannot write to it, so
-# something on main has to populate the content-addressed source store or
-# every PR pays a cold first run. This seeds one cache entry per recipe,
-# keyed only on the recipe's pinned sha256 digests — the same key every
-# build target restores. Unchanged recipes are a restore-hit and a no-op
-# (actions/cache skips the save and the fetch script never touches the
-# network), so re-runs are cheap and idempotent.
+# Puts every recipe's pinned sources in the content-addressed ORAS store on
+# ghcr.io, which every build reads before it goes to the upstream server.
+#
+# One job for all recipes. This used to be a job per recipe: about 98 jobs of
+# 12 seconds, which took from 4 minutes to 4 hours as each waited for a runner
+# (measured 2026-12-22). A source already in the store costs one small request.
 
 on:
   push:
     branches: [main]
     paths:
       - packages/**/package.yaml
-      - scripts/fetch-tideforge-sources.py
+      - scripts/seed-tideforge-sources.py
       - scripts/tideforge_cache.py
-      - .github/actions/tideforge-source-cache/action.yml
       - .github/workflows/seed-tideforge-source-cache.yml
   workflow_dispatch:
 
@@ -27,39 +25,13 @@ permissions:
   contents: read
 
 jobs:
-  list-recipes:
-    name: List recipes
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    outputs:
-      packages: ${{ steps.list.outputs.packages }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - id: list
-        run: |
-          set -euo pipefail
-          # _template is a placeholder recipe whose source URL is not real;
-          # seeding it can only ever fail the run (it did, first seed run).
-          packages=$(ls packages/*/package.yaml | xargs -n1 dirname | xargs -n1 basename | grep -v '^_template$' | jq -R . | jq -cs .)
-          echo "packages=$packages" >> "$GITHUB_OUTPUT"
-
   seed:
-    name: ${{ matrix.package }}
-    needs: list-recipes
+    name: Seed all recipes
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      # Every job is seconds of work; cap parallelism so a recipe-wide push
-      # does not crowd out real builds queuing for org runners (see #130).
-      max-parallel: 8
-      matrix:
-        package: ${{ fromJSON(needs.list-recipes.outputs.packages) }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -68,10 +40,6 @@ jobs:
         with:
           python-version: '3.15'
       - run: python3 -m pip install --require-hashes -r requirements-publish.txt
-      - name: Restore the content-addressed source cache
-        uses: $/.github/actions/tideforge-source-cache
-        with:
-          recipe: packages/${{ matrix.package }}/package.yaml
       - name: Install ORAS
         uses: $/.github/actions/install-oras
       - name: Log in to GHCR
@@ -79,13 +47,7 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Populate the store for this recipe
-        run: |
-          set -euo pipefail
-          python3 scripts/fetch-tideforge-sources.py \
-            "packages/${MATRIX_PACKAGE}/package.yaml" \
-            "$RUNNER_TEMP/tideforge-seed-sources" \
-            --cache-dir "$HOME/.cache/tideforge/sources"
+      - name: Store the sources that are missing
+        run: python3 scripts/seed-tideforge-sources.py
         env:
-          MATRIX_PACKAGE: ${{ matrix.package }}
           TIDEFORGE_ORAS_PUSH: "1"
