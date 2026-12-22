@@ -213,6 +213,43 @@ def test_recipe_changed_with_shared_code_still_builds_its_cells(tmp_path):
     assert len({cell["id"] for cell in selected}) == len(selected)
 
 
+def test_renderer_backend_pr_uses_the_canaries_of_its_format(tmp_path):
+    # Run 51111122523: a backends/rpm.py edit put every RPM recipe in the
+    # rotation, which picked Alma cells whose toolchain is not published yet.
+    root = repo(tmp_path)
+    other = root / "packages" / "aaa" / "package.yaml"
+    other.parent.mkdir()
+    other.write_text("name: aaa\ntargets: [el10, debian]\n")
+    cells = planner.all_cells(root)
+    backend = "scripts/tideforge_compiler/backends/rpm.py"
+
+    selected = planner.select_cells(cells, [backend], canary_common=True)
+    assert selected == [cell for cell in planner.canary_cells(cells) if cell["format"] == "rpm"]
+    assert {cell["package"] for cell in selected if cell["engine"] == "tideforge"} == {"demo"}
+
+    # A recipe or native source changed in the same diff still builds all its cells.
+    selected = planner.select_cells(
+        cells,
+        [backend, "packages/aaa/package.yaml", "src/gnome/mutter/mutter.spec"],
+        canary_common=True,
+    )
+    ids = [cell["id"] for cell in selected]
+    assert len(ids) == len(set(ids))
+    assert {(cell["package"], cell["target"]) for cell in selected if cell["engine"] == "tideforge"} == {
+        ("aaa", "debian"), ("aaa", "el10"), ("demo", "el10")
+    }
+    assert "gnome" in ids
+
+    # A format script beside it still selects every cell of its own format.
+    selected = planner.select_cells(
+        cells, [backend, "scripts/assemble-deb-source-tree.py"], canary_common=True
+    )
+    assert {cell["id"] for cell in cells if cell["format"] == "deb"} <= {cell["id"] for cell in selected}
+
+    # Runs that do not ask for canaries keep the whole format.
+    assert planner.select_cells(cells, [backend]) == [cell for cell in cells if cell["format"] == "rpm"]
+
+
 def test_native_canary_scope_has_a_distinct_identity(tmp_path):
     root = repo(tmp_path)
     registry = root / "manifests" / "package-builds.yaml"
