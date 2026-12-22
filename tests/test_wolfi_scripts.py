@@ -358,3 +358,73 @@ def test_wolfi_recipes_plan_uses_seed_sha_on_push(tmp_path):
 
     # Non-ancestor SEED_SHA falls back to PUSH_BASE.
     assert run_plan('push', '1', c_side, push_base=c_cancelled) == '--changed wolfi/recipes/dracut.yaml'
+
+    # A seed with a recipe's main package but not its subpackage builds that recipe.
+    (repo / 'wolfi/recipes/appstream.yaml').write_text(
+        'package:\n  name: appstream\n  version: "1.0"\n  epoch: 0\n'
+        'subpackages:\n  - name: ${{package.name}}-dev\n'
+    )
+    git('add', 'wolfi/recipes/appstream.yaml')
+    git('commit', '-m', 'add a subpackage')
+    c_sub = git('rev-parse', 'HEAD')
+    assert run_plan('push', '1', c_sub) == '--changed wolfi/recipes/appstream.yaml'
+
+    # The complete seed builds nothing.
+    (repo / 'wolfi/packages/x86_64/appstream-dev-1.0-r0.apk').write_bytes(b'apk')
+    assert run_plan('push', '1', c_sub) == 'none'
+
+    # A failure of order.py fails the step; it is not an empty list.
+    (repo / 'wolfi/recipes/broken.yaml').write_text('package:\n  name: other\n  version: "1.0"\n')
+    with pytest.raises(subprocess.CalledProcessError):
+        run_plan('push', '1', c_sub)
+
+
+def _run_publish_check(tmp_path, apks, recipe_name='foo'):
+    """Run the completeness check from wolfi-publish.yml, without the step's gh calls."""
+    workflow = yaml.safe_load((REPO / '.github/workflows/wolfi-publish.yml').read_text())
+    scripts = [s['run'] for job in workflow['jobs'].values() for s in job['steps']
+               if s.get('name') == "Take the packages main's run built for this commit"]
+    assert len(scripts) == 1
+    start, end = "python3 - <<'PY'\n", '\nPY\n'
+    assert scripts[0].count(start) == 1
+    body = scripts[0].split(start)[1]
+    assert body.count(end) == 1
+    check = 'set -euo pipefail\n' + start + body.split(end)[0] + end
+
+    (tmp_path / 'wolfi/scripts').mkdir(parents=True)
+    (tmp_path / 'wolfi/recipes').mkdir()
+    (tmp_path / 'wolfi/packages/x86_64').mkdir(parents=True)
+    shutil.copy2(ROOT / 'scripts/order.py', tmp_path / 'wolfi/scripts/order.py')
+    (tmp_path / 'wolfi/recipes/foo.yaml').write_text(yaml.safe_dump({
+        'package': {'name': recipe_name, 'version': '1.1', 'epoch': 2},
+        'subpackages': [{'name': '${{package.name}}-dev'}],
+    }))
+    for apk in apks:
+        (tmp_path / 'wolfi/packages/x86_64' / apk).write_bytes(b'apk')
+    return subprocess.run(['bash', '-c', check], cwd=tmp_path, capture_output=True, text=True)
+
+
+def test_wolfi_publish_check_passes_on_exact_match(tmp_path):
+    res = _run_publish_check(tmp_path, ['foo-1.1-r2.apk', 'foo-dev-1.1-r2.apk'])
+    assert res.returncode == 0, res.stderr
+    assert '2 packages' in res.stdout
+
+
+@pytest.mark.parametrize('apks, named', [
+    (['foo-dev-1.1-r2.apk'], ['foo-1.1-r2.apk']),
+    (['foo-1.1-r2.apk'], ['foo-dev-1.1-r2.apk']),
+    (['foo-1.1-r2.apk', 'foo-dev-1.1-r2.apk', 'foo-1.2-r0.apk'], ['foo-1.2-r0.apk']),
+    # Both lists are reported, not only the first.
+    (['foo-1.1-r2.apk', 'deleted-1.0-r0.apk'], ['foo-dev-1.1-r2.apk', 'deleted-1.0-r0.apk']),
+], ids=['missing-main', 'missing-subpackage', 'extra', 'missing-and-extra'])
+def test_wolfi_publish_check_fails_and_names_the_packages(tmp_path, apks, named):
+    res = _run_publish_check(tmp_path, apks)
+    assert res.returncode != 0
+    reported = [w for w in res.stderr.split() if w.endswith('.apk')]
+    assert sorted(reported) == sorted(named)
+
+
+def test_wolfi_publish_check_fails_when_order_fails(tmp_path):
+    res = _run_publish_check(tmp_path, ['foo-1.1-r2.apk', 'foo-dev-1.1-r2.apk'], recipe_name='other')
+    assert res.returncode != 0
+    assert 'must match the file name' in res.stderr
