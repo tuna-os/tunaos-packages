@@ -55,6 +55,7 @@ FORMAT_INPUTS = {
 TIDEFORGE_COMMON_MODULE = re.compile(
     r"^scripts/tideforge_compiler/(?:[^/]+\.py|backends/__init__\.py)$"
 )
+TIDEFORGE_BACKEND = re.compile(r"^scripts/tideforge_compiler/backends/[^/]+\.py$")
 NATIVE_INPUTS = build_chain_inputs.COMMON_INPUTS | build_chain_inputs.ALMA_INPUTS
 DISTGIT_INPUTS = build_chain_inputs.DISTGIT_INPUTS
 DEPENDENCY_TREE_CHANGE = re.compile(r"^manifests/dependency-trees/[^/]+\.ya?ml$")
@@ -423,6 +424,17 @@ def select_cells(
     # the latter is exercised in its own first tier. Both are bounded on PRs
     # rather than rebuilding every family end to end.
     renderer_only = []
+    if canary_common:
+        # A backend renders every recipe of its format, like the shared code
+        # above, so one canary per target covers it. Build chains bring their
+        # own specs and never run one. A format's other scripts still select
+        # every cell of that format.
+        backend_formats = affected_formats({path for path in changed if TIDEFORGE_BACKEND.match(path)}) or set()
+        formats = affected_formats({path for path in changed if not TIDEFORGE_BACKEND.match(path)}) or set()
+        rendered = [
+            cell for cell in cells if cell["engine"] == "tideforge" and cell["format"] in backend_formats - formats
+        ]
+        selected += [cell for cell in canary_cells(rendered) if cell["package"] not in changed_packages]
     for cell in cells:
         if cell["engine"] == "tideforge" and cell["package"] in changed_packages:
             selected.append(cell)
