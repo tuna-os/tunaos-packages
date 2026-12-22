@@ -15,6 +15,7 @@ from __future__ import annotations
 import importlib.util
 import pathlib
 import re
+import shutil
 
 import pytest
 
@@ -55,42 +56,97 @@ def test_every_inventory_entry_exists(script):
     assert (ROOT / script).is_file()
 
 
-def test_common_inventory_covers_helpers_invoked_by_the_chain():
-    chain = "\n".join(
-        (ROOT / path).read_text()
-        for path in (
-            "scripts/build-chain.sh",
-            "scripts/lib/build-chain/repo.sh",
-            "scripts/lib/build-chain/podman.sh",
-            "scripts/lib/build-chain/mock.sh",
-        )
+# Both spellings the chain uses: ${SCRIPT_DIR}/<file> and
+# ${REPO_ROOT}/scripts/<file>. Any extension counts, and so does a nested path.
+INVOKED = re.compile(
+    r"\$(?:\{SCRIPT_DIR\}|SCRIPT_DIR\b|(?:\{REPO_ROOT\}|REPO_ROOT\b)\"?/scripts)"
+    r"\"?/([A-Za-z0-9_][A-Za-z0-9_./-]*)"
+)
+
+
+def executable_lines(text: str) -> str:
+    """Drop comment lines: repo.sh names diff-buildroots.py in one."""
+    return "\n".join(
+        line for line in text.splitlines() if not line.lstrip().startswith("#")
     )
-    # Only executable invocations, not comments (repo.sh mentions
-    # diff-buildroots.py in a comment).
-    executable = "\n".join(
-        line for line in chain.splitlines() if not line.lstrip().startswith("#")
+
+
+def invoked_scripts(root: pathlib.Path) -> set[str]:
+    """Every script the chain and its modules invoke, repository-relative.
+
+    The modules are globbed, never listed: a list here would drift the same way
+    the two production lists did.
+    """
+    files = [
+        root / "scripts" / "build-chain.sh",
+        *sorted((root / "scripts" / "lib" / "build-chain").glob("*.sh")),
+    ]
+    return {
+        f"scripts/{name}"
+        for path in files
+        for name in INVOKED.findall(executable_lines(path.read_text()))
+    }
+
+
+def declared_scripts(root: pathlib.Path) -> frozenset[str]:
+    return (
+        inputs.COMMON_INPUTS
+        | inputs.ALMA_INPUTS
+        | inputs.DISTGIT_INPUTS
+        | inputs.backend_modules(root)
     )
-    called = set(
-        re.findall(
-            r"(?:SCRIPT_DIR|REPO_ROOT)(?:\})/([A-Za-z0-9_.-]+\.py)",
-            executable,
-        )
-    )
+
+
+def test_inventory_covers_every_script_invoked_by_the_chain():
+    called = invoked_scripts(ROOT)
+    # One known call per spelling, so a scan that finds nothing cannot pass.
+    assert "scripts/parse-build-order.py" in called
+    assert "scripts/extract-buildroot-manifest.py" in called
+    assert inputs.backend_modules(ROOT) <= called
+    undeclared = called - declared_scripts(ROOT)
+    assert not undeclared, f"executed but not in the shared inventory: {sorted(undeclared)}"
+
+
+def test_inventory_covers_every_script_invoked_by_the_cell_runner():
     # Only the runner's build-chain branch: the Tideforge branch invokes a
     # different set of scripts that is hashed by action_inputs(), not here.
     runner = (ROOT / "scripts" / "run-package-factory-cell.sh").read_text()
     branch = runner.split("if [[ $engine == build-chain ]]; then", 1)[1].split("exit 0", 1)[0]
-    branch = "\n".join(
-        line for line in branch.splitlines() if not line.lstrip().startswith("#")
+    called = set(
+        re.findall(r"\bscripts/[A-Za-z0-9_][A-Za-z0-9_./-]*", executable_lines(branch))
     )
-    called.update(re.findall(r"scripts/([A-Za-z0-9_.-]+\.py)", branch))
-    covered = {
-        pathlib.PurePosixPath(path).name
-        for path in (
-            inputs.COMMON_INPUTS | inputs.ALMA_INPUTS | inputs.DISTGIT_INPUTS
-        )
-    }
-    assert called <= covered, f"executed but not in the shared inventory: {sorted(called - covered)}"
+    assert "scripts/build-chain.sh" in called
+    undeclared = called - declared_scripts(ROOT)
+    assert not undeclared, f"executed but not in the shared inventory: {sorted(undeclared)}"
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        'python3 "${SCRIPT_DIR}/undeclared-helper.py"',
+        'bash "${SCRIPT_DIR}/undeclared-helper.sh"',
+        'python3 "${REPO_ROOT}/scripts/undeclared-helper.py"',
+        'bash "$REPO_ROOT/scripts/undeclared-helper.sh"',
+    ],
+)
+@pytest.mark.parametrize(
+    "caller",
+    [
+        "scripts/build-chain.sh",
+        *sorted(inputs.backend_modules(ROOT)),
+        "scripts/lib/build-chain/a-future-module.sh",
+    ],
+)
+def test_an_undeclared_helper_is_detected_wherever_it_is_added(tmp_path, caller, call):
+    shutil.copytree(
+        ROOT / "scripts" / "lib" / "build-chain",
+        tmp_path / "scripts" / "lib" / "build-chain",
+    )
+    shutil.copy(ROOT / "scripts" / "build-chain.sh", tmp_path / "scripts")
+    with (tmp_path / caller).open("a") as script:
+        script.write(f"\n{call}\n")
+    undeclared = invoked_scripts(tmp_path) - declared_scripts(tmp_path)
+    assert {pathlib.PurePosixPath(path).stem for path in undeclared} == {"undeclared-helper"}
 
 
 def test_backend_modules_are_discovered_from_disk():

@@ -47,15 +47,14 @@ FORMAT_INPUTS = {
     "scripts/gentoo-files-check.sh": {"gpkg"},
 }
 NATIVE_INPUTS = build_chain_inputs.COMMON_INPUTS | build_chain_inputs.ALMA_INPUTS
-# build-chain.sh sources its backends from scripts/lib/build-chain/; a module
-# edit changes the native build exactly as an edit to build-chain.sh does.
 DISTGIT_INPUTS = build_chain_inputs.DISTGIT_INPUTS
 DEPENDENCY_TREE_CHANGE = re.compile(r"^manifests/dependency-trees/[^/]+\.ya?ml$")
 TARGET_QUEUE_CHANGE = re.compile(r"^manifests/target-queues/[^/]+\.ya?ml$")
 
 
-
 def touches_native_inputs(changed: set[str]) -> bool:
+    # build-chain.sh sources its backends from scripts/lib/build-chain/; a module
+    # edit changes the native build exactly as an edit to build-chain.sh does.
     return build_chain_inputs.touches_build_chain(changed)
 
 
