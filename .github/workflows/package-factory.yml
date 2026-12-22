@@ -1,6 +1,11 @@
 name: Package Factory
 run-name: Package Factory ${{ github.event.inputs.parent_run_id && format('batch {0} for {1}', github.event.inputs.batch_index, github.event.inputs.parent_run_id) || github.event_name }}
 
+# Check-only: this workflow builds and retains CI artifacts but does not publish
+# RPMs. Publication is a separate manual workflow
+# (publish-build-chain-rpms.yml), which reuses output banked here when it finds
+# any and builds the rest itself. So `cancel-in-progress` stays on for main
+# pushes: cancelling a superseded run cannot interrupt a publishing lane.
 on:
   # `closed` added alongside the default [opened, synchronize, reopened] so a
   # merged (or simply closed) PR gets ONE MORE event on this exact
