@@ -11,6 +11,7 @@ dependency_pattern='^([a-z0-9][a-z0-9+.-]*)([[:space:]]+\([^)]*\))?[[:space:]]+b
 apt3_dependency_pattern='^[[:space:]]*[0-9]+\.[[:space:]]+[a-z0-9][a-z0-9+.-]*:[a-z0-9][a-z0-9-]*[[:space:]]+Depends[[:space:]]+([a-z0-9][a-z0-9+.-]*)(:[a-z0-9][a-z0-9-]*)?([[:space:]]+\([^)]*\))?[[:space:]]*$'
 apt3_no_choices_pattern='^[[:space:]]+but none of the choices are installable:[[:space:]]*$'
 apt3_empty_choices_pattern='^[[:space:]]+\[no choices\][[:space:]]*$'
+apt3_context_pattern='^[[:space:]]+Unable to satisfy dependencies\. Reached two conflicting decisions:[[:space:]]*$'
 saw_deferred=false
 apt3_report=false
 apt3_dependency_count=0
@@ -20,6 +21,15 @@ for ((i = 0; i < ${#lines[@]}; i++)); do
   if [[ $line == "E: Unable to satisfy dependencies. Reached two conflicting decisions:" ]]; then
     [[ $apt3_report == false ]] || exit 1
     apt3_report=true
+    continue
+  fi
+  # With its default internal solver, trixie's apt 3.0 prints the classic report
+  # and then the 3.0 solver's report, indented under this second E: line.
+  if [[ $line == "E: The following information from --solver 3.0 may provide additional context:" ]]; then
+    [[ $apt3_report == false && $((i + 1)) -lt ${#lines[@]} ]] || exit 1
+    [[ ${lines[i + 1]} =~ $apt3_context_pattern ]] || exit 1
+    apt3_report=true
+    i=$((i + 1))
     continue
   fi
   if [[ $apt3_report == true && $line == *"Depends:"* ]]; then

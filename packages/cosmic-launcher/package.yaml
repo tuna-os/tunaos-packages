@@ -71,8 +71,11 @@ build:
     - cargo build --release --offline --frozen
 dependencies:
   build:
+    # smithay-client-toolkit's build.rs finds xkbcommon through pkg-config;
+    # libxkbcommon-dev alone does not pull the binary into a deb buildroot.
     capabilities:
       - rust
+      - pkg-config
       - wayland-dev
       - libxkbcommon-dev
     targets:
