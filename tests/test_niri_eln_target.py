@@ -7,6 +7,8 @@ or already-published rpm/eln indexes.
 """
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,10 @@ import pytest
 yaml = pytest.importorskip("yaml")
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import tideforge  # noqa: E402
+
 TARGET_QUEUES = ROOT / "manifests" / "target-queues" / "niri.yaml"
 DEP_TREES = ROOT / "manifests" / "dependency-trees" / "niri.yaml"
 
@@ -84,10 +90,60 @@ def test_niri_alma_mirror_targets_are_preserved(package: str) -> None:
 
 def test_quickshell_is_new_enough_for_eln_toolchain() -> None:
     """0.3.0 fails on ELN (GCC 17 / Qt 6.12) with `Meta Types must be fully
-    defined` in the hyprland, i3 and pipewire moc objects; 0.3.2 fixes it."""
+    defined` in the hyprland, i3 and pipewire moc objects. 0.3.2 fixes that
+    error only; the separate GCC 17 crash is covered by the tests below."""
     recipe = load_recipe("quickshell")
     version = tuple(int(x) for x in str(recipe["version"]).split("."))
     assert version >= (0, 3, 2)
     assert recipe["version"] in recipe["source"]["url"]
     assert recipe["source"]["directory"] == f"quickshell-{recipe['version']}"
-    assert "prepare" not in recipe["build"]
+
+
+GCC17_GUARD = (
+    'if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" '
+    "AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 17)"
+)
+
+
+def test_quickshell_eln_spec_works_around_the_gcc17_crash() -> None:
+    """GCC 17 segfaults in its IPA inline pass on quickshell-core. The rendered
+    spec must patch in -fno-ipa-cp before configuring, for GCC >= 17 only, and
+    must append to the distro hardening flags rather than replace them."""
+    rendered = tideforge.render_rpm(load_recipe("quickshell"), "eln")
+    spec = next(text for name, text in rendered.items() if name.endswith(".spec"))
+    before_cmake, found, _ = spec.partition("\n%cmake ")
+    assert found
+    assert "-fno-ipa-cp" in before_cmake
+    assert GCC17_GUARD in before_cmake
+    assert "-DCMAKE_CXX_FLAGS" not in spec
+    assert "CXXFLAGS=" not in spec
+
+
+def run_quickshell_prepare(source: Path) -> subprocess.CompletedProcess:
+    script = tideforge.prepare_commands(load_recipe("quickshell"))
+    return subprocess.run(["bash", "-euc", script], cwd=source, check=False)
+
+
+def test_quickshell_prepare_inserts_the_guarded_block_after_project(tmp_path: Path) -> None:
+    cmakelists = tmp_path / "CMakeLists.txt"
+    cmakelists.write_text(
+        "cmake_minimum_required(VERSION 3.20)\n"
+        'project(quickshell VERSION "0.3.2" LANGUAGES CXX C)\n'
+        "add_subdirectory(src)\n",
+        encoding="utf-8",
+    )
+    assert run_quickshell_prepare(tmp_path).returncode == 0
+    assert cmakelists.read_text(encoding="utf-8").splitlines() == [
+        "cmake_minimum_required(VERSION 3.20)",
+        'project(quickshell VERSION "0.3.2" LANGUAGES CXX C)',
+        GCC17_GUARD,
+        "add_compile_options(-fno-ipa-cp)",
+        "add_link_options(-fno-ipa-cp)",
+        "endif()",
+        "add_subdirectory(src)",
+    ]
+
+
+def test_quickshell_prepare_fails_when_the_project_line_changes(tmp_path: Path) -> None:
+    (tmp_path / "CMakeLists.txt").write_text("project(renamed)\n", encoding="utf-8")
+    assert run_quickshell_prepare(tmp_path).returncode != 0
