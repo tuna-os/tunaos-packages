@@ -49,9 +49,28 @@ def test_release_above_one_is_a_gentoo_revision():
 
 def test_tuna_desktop_renders_a_one_package_overlay():
     rendered = tideforge.render(TUNA, "gentoo")
-    assert set(rendered) == {"profiles/repo_name", "metadata/layout.conf", EBUILD_PATH}
+    assert set(rendered) == {
+        "profiles/repo_name", "profiles/categories", "metadata/layout.conf", EBUILD_PATH,
+    }
     assert rendered["profiles/repo_name"] == "tunaos\n"
     assert "masters = gentoo" in rendered["metadata/layout.conf"]
+
+
+def test_every_overlay_declares_the_categories_gentoo_does_not_have():
+    """`ebuild manifest` dies with a KeyError on a category no repo lists.
+
+    Recipes render into one shared overlay (a wave, the published zip) and each
+    writes this file, so its content must not depend on the recipe.
+    """
+    in_gentoo = {"gui-wm"}
+    used, contents = set(), set()
+    for path in sorted((ROOT / "packages").glob("*/package.yaml")):
+        recipe = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if "gentoo" in (recipe.get("targets") or []):
+            used.add(recipe["outputs"]["gpkg"]["category"])
+            contents.add(tideforge.render(recipe, "gentoo")["profiles/categories"])
+    assert len(contents) == 1
+    assert set(contents.pop().split()) == used - in_gentoo
 
 
 def test_the_ebuild_uses_cargo_eclass_at_the_recipe_floor():
