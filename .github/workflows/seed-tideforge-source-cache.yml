@@ -19,7 +19,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}
-  cancel-in-progress: false
+  # Every run covers all recipes, so a newer one replaces an older one.
+  cancel-in-progress: true
 
 permissions:
   contents: read
