@@ -87,6 +87,19 @@ def test_each_arm_runs_the_gate_and_records_its_verdict(job, gate_step, record_s
 
 
 @pytest.mark.parametrize("job", ["native-package", "native-baseline"])
+def test_each_arm_pulls_the_target_image_with_retries_before_the_gate(job):
+    """Only the native arm did. The carrier's gate left the pull to a bare
+    `docker run`, so one registry failure read as a portability regression."""
+    steps = SPEC["jobs"][job]["steps"]
+    gate = next(i for i, s in enumerate(steps) if s.get("id") == "gate")
+    pulls = [s for s in steps[:gate]
+             if "scripts/pull-container-image.sh" in s.get("run", "")]
+    assert pulls, f"{job}: the gate pulls its image without retries"
+    assert pulls[0]["env"]["MATRIX_IMAGE"] == steps[gate]["env"]["IMAGE"], job
+    assert '"${MATRIX_IMAGE}"' in pulls[0]["run"], job
+
+
+@pytest.mark.parametrize("job", ["native-package", "native-baseline"])
 def test_the_upload_comes_after_the_verdict_is_recorded(job):
     """Uploading first ships a row with no gate_success, which makes the
     parity check vacuous for that leg."""

@@ -145,6 +145,13 @@ jobs:
           MATRIX_PACKAGE: ${{ matrix.package }}
           MATRIX_TARGET: ${{ matrix.target }}
           MATRIX_ARCHITECTURE: ${{ matrix.architecture }}
+      # The native arm pulls its image the same way. Without this, the gate's
+      # own `docker run` pulls it once, and a registry failure reads as a
+      # portability regression.
+      - name: Pull the target image
+        run: scripts/pull-container-image.sh "${MATRIX_IMAGE}"
+        env:
+          MATRIX_IMAGE: ${{ matrix.image }}
       - name: Read Arch package metadata
         if: matrix.target == 'arch'
         run: |
