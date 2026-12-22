@@ -19,8 +19,8 @@ tests write. Exceptions go in ``tests/doc_references_allowlist.txt``, each with
 a one-line reason.
 
 Nothing here uses the network. CI fetches the base before it runs pytest and
-names it in ``DOC_REFS_BASE`` (``.tekton/lint.yaml`` for pull requests,
-``.github/workflows/lint.yml`` for the merge queue).
+names it in ``DOC_REFS_BASE`` (``.github/workflows/lint.yml``, for pull requests
+and the merge queue).
 
 Run standalone (for a Markdown-only change)::
 
@@ -519,47 +519,14 @@ def test_an_explicit_base_must_resolve(repo: Path, no_ci: pytest.MonkeyPatch, ba
         resolve_base(repo)
 
 
-def test_the_pull_request_pipeline_gives_the_resolver_its_base(
-    repo: Path, no_ci: pytest.MonkeyPatch
-):
-    """Run the fetch of .tekton/lint.yaml's clone step, then the resolver as its checks step does."""
-    text = (REPO / ".tekton/lint.yaml").read_text(encoding="utf-8")
-    spec = yaml.safe_load(text)["spec"]
-    params = {param["name"]: param["value"] for param in spec["params"]}
-    assert params["base_branch"] == "{{ target_branch }}"
-    (task,) = spec["pipelineSpec"]["tasks"]
-    assert {"name": "base_branch", "value": "$(params.base_branch)"} in task["params"]
-    steps = {step["name"]: step for step in task["taskSpec"]["steps"]}
-    assert {"name": "BASE_BRANCH", "value": "$(params.base_branch)"} in steps["clone"]["env"]
-    checks_env = {item["name"]: item["value"] for item in steps["checks"]["env"]}
-
-    _test_git(repo, "checkout", "-q", "-b", "feature")
-    _commit(repo, {"README.md": "[x](nope.md) and `scripts/nope.sh`.\n"})
-    revision = _commit(repo, {"last.md": "Fine.\n"})
-    _test_git(repo, "checkout", "-q", "main")
-    _commit(repo, {"more-debt.md": "Broken [link](missing.md).\n"})
-
-    # The rest of the step fetches the consumer checkout from GitHub.
-    fetch, marker, _ = steps["clone"]["script"].partition("# lint.yml's")
-    assert marker
-    workspace = repo.parent / "workspace"
-    workspace.mkdir()
-    env = {**os.environ, "REPO": repo.as_uri(), "REV": revision, "BASE_BRANCH": "main"}
-    subprocess.run(["bash", "-c", fetch], cwd=workspace, env=env, check=True)
-
-    no_ci.setenv("DOC_REFS_BASE", checks_env["DOC_REFS_BASE"])
-    checkout = workspace / "repo"
-    assert _test_git(checkout, "rev-parse", "HEAD").strip() == revision
-    base = resolve_base(checkout)
-    assert base is not None
-    assert run(base, checkout) == [
-        "README.md:1: broken link (nope.md)",
-        "README.md:1: missing path `scripts/nope.sh`",
-    ]
-
-
-def test_the_merge_queue_gives_the_resolver_its_base():
+def test_ci_gives_the_resolver_its_base():
+    """lint.yml runs the resolver for every pull request and in the merge queue."""
     workflow = yaml.safe_load((REPO / ".github/workflows/lint.yml").read_text(encoding="utf-8"))
+    triggers = workflow[True]  # YAML 1.1 reads the key ``on`` as a boolean
+    # None: no filter, so a Markdown-only change runs it too.
+    assert triggers["pull_request"] is None
+    assert triggers["merge_group"] is None
+    assert "if" not in workflow["jobs"]["pytest"]
     steps = workflow["jobs"]["pytest"]["steps"]
     checkout = next(step for step in steps if "actions/checkout@" in step.get("uses", ""))
     assert checkout["with"]["fetch-depth"] == 0

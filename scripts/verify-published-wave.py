@@ -17,7 +17,7 @@ knowledge of package names, so it works for any family.
 
 TWO THINGS IT HAS TO MODEL
 
-  '+' RENAMING   publish-rpm-wave.sh renames '+' to '.' in filenames, because
+  '+' RENAMING   publish-rpm-wave.sh renames '+' (and '^') to '.', because
                  librepo percent-encodes '+' while the repo.tunaos.org worker
                  looks up raw paths, so those files 404 at install time (run
                  32411090239). The index therefore holds the RENAMED name and
@@ -39,21 +39,25 @@ deriving it here would bake in an assumption that is false one target over.
 from __future__ import annotations
 
 import argparse
-import gzip
 import re
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from rpm_primary_index import read_primary  # noqa: E402
+
 TIMEOUT = 60
 FETCH_ATTEMPTS = 6
 
 
 def published_names(staged: Path) -> set[str]:
-    """Filenames as they will appear in the index, after the '+' rename."""
+    """Filenames as they will appear in the index, after the '+' and '^' rename."""
     return {
-        p.name.replace("+", ".")
+        p.name.replace("+", ".").replace("^", ".")
         for p in staged.rglob("*.rpm")
         if not p.name.endswith(".src.rpm")
     }
@@ -102,9 +106,7 @@ def indexed_names(served_url: str) -> set[str]:
     if not href:
         raise RuntimeError(f"no primary index in {repomd_url}")
     primary_url = base + href
-    raw = fetch(primary_url)
-    if href.endswith(".gz"):
-        raw = gzip.decompress(raw)
+    raw = read_primary(href, fetch(primary_url))
     # Index hrefs are repo-relative paths; only the basename is comparable.
     return {h.decode().rsplit("/", 1)[-1]
             for h in re.findall(rb'<location[^>]*href="([^"]+)"', raw)}

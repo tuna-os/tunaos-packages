@@ -20,6 +20,32 @@ targets, and publishes only validated repositories to Cloudflare R2.
 The authoritative target and R2-path contract is
 [`manifests/package-factory.yaml`](https://github.com/tuna-os/tunaos-packages/blob/main/manifests/package-factory.yaml).
 
+### EL10 aarch64 indices
+
+Issue #1251 names four aarch64 indices after their x86_64 paths. These are the
+prefixes that serve them:
+
+| Index named in #1251 | Prefix that serves it | Carries |
+|---|---|---|
+| `gnome50/10-stream-aarch64` | `gnome50/10-stream-aarch64` | GNOME 50 |
+| `xfce/10-stream-aarch64` | `xfce/10-stream-aarch64` | XFCE session, `gtkgreet` |
+| `repo/10-stream-aarch64` | `rpm/el10/aarch64` | COSMIC (Tideforge); XFCE is in the `xfce` prefix |
+| `repo/10/aarch64` | `rpm/el10/aarch64` | `tuna-desktop` (Tideforge) |
+
+`rpm/el10/aarch64` is the index the Tideforge publisher writes and the el10
+target declares. Do not create the two `repo/...` prefixes as duplicates of it.
+All of them are read from GHCR through `scripts/ghcr-repo-shim.sh`
+(`http://127.0.0.1:8735/<prefix>/`), not from `repo.tunaos.org`.
+Dispatch `check-el10-aarch64-closures.yml` to measure whether the desktops
+install from them.
+
+The `xfce` leg also enables `rpm/el10/aarch64`, because `gtkgreet` requires
+`greetd` and only that index serves it. The named packages must still come from
+the `xfce` prefix. Known remaining gap: #1251 names `xfwm4`, but no index
+carries it and `build-order-xfce.yml` does not build it (its compositor is
+`xfwl4`). The leg reports that and stays red until `xfwm4` is published or the
+issue drops it; the other packages are still measured.
+
 ## One contract, one build engine per target
 
 The contract is shared; the engines are not.  A package counts only when it
@@ -102,8 +128,35 @@ resumes where the last stopped.
 
 The bounded, resumable full run is `build-chain-fanout.yml`: band shards run
 on hosted runners, each skips packages the published index already serves
-(`--served-nvrs`), and every wave publishes. `converge.yml` re-runs it daily
-until the open stack stage closes or stops moving.
+(`--served-nvrs`), and every wave publishes. Dispatch it directly to run one
+wave; that is enough to measure job wall times. `converge.yml` is only needed
+for the automated multi-wave loop, and it is currently `disabled_manually`.
+
+A shard stops dispatching packages after 3 hours (`CHAIN_BUDGET_SECONDS`) and
+has about 2 more hours, inside its 5-hour job timeout, for setup and for the
+packages in flight to drain. Packages it deferred are built by the next wave.
+
+No complete run has been measured yet:
+
+- **x86_64 was never measured.** In runs 50644920183 and 50782561715 the
+  x86_64 shards failed in `chain-band.yml` at `Extract utah repo on cache
+  miss`, before building anything. The extraction worked; a trailing
+  `find | head` diagnostic broke its own pipe under `pipefail`. This was a
+  defect, not the cold-index fail-fast described below.
+- **aarch64 did not finish.** In run 50782561715 one aarch64 shard was
+  cancelled at the 5-hour job timeout.
+- **That wave was not published.** The publish job of run 50782561715 was
+  cancelled while waiting, because a newer request replaced it in the shared
+  `publish-rpms` concurrency group.
+
+A shard can still go red by design on a cold index: a dependency not yet in
+the served index fails on one shard, and heals on the next wave after the
+collector merges what the other shards built. Judge convergence by
+served-index movement through `plan-converge.py` (`continue`, `blocked`, or
+`packages-ready`), never by shard greenness, but check which step failed
+before calling a red shard a cold-index failure. Keep #821 open until a run
+finishes every job without timeout or cancellation and the served index
+advances.
 
 ## Upstream source policy
 
