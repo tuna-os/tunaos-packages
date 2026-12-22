@@ -427,5 +427,33 @@ check_package_exists() {
         return 0
     fi
 
+    # A *-bootstrap spec is a reduced pass of a package whose full build has a
+    # higher Release (malcontent-bootstrap 0.14.0-3 vs malcontent 0.14.0-4).
+    # Once the index serves the full build, rebuilding the lower-release
+    # bootstrap NVR would overwrite it on ORAS, so skip when the same binary
+    # package is already served at an EVR >= this one.
+    if [[ "$pkg_name" == *-bootstrap && ${#SERVED_NVRS_SET[@]} -gt 0 ]]; then
+        local want_rel="${nvr##*-}" rest="${nvr%-*}"
+        local want_ver="${rest##*-}" want_name="${rest%-*}"
+        local served s_rel s_rest s_ver s_name
+        for served in "${!SERVED_NVRS_SET[@]}"; do
+            s_rel="${served##*-}"; s_rest="${served%-*}"
+            s_ver="${s_rest##*-}"; s_name="${s_rest%-*}"
+            [[ "$s_name" == "$want_name" ]] || continue
+            if python3 -I - "$(dirname "${BASH_SOURCE[0]}")/../../rpm_vercmp.py" \
+                    "${s_ver}-${s_rel}" "${want_ver}-${want_rel}" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rpm_vercmp", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+sys.exit(0 if m.compare_evr(sys.argv[2], sys.argv[3]) >= 0 else 1)
+PY
+            then
+                echo "==> [${pkg_name}] Skipping: ${served} (>= ${nvr}) already served by the published index"
+                return 0
+            fi
+        done
+    fi
+
     return 1
 }

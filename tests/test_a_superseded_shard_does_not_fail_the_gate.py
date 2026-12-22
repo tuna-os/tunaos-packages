@@ -1,13 +1,13 @@
-"""The gate reads chains, not three independent shard results (#684).
+"""The gate reads chains, not independent shard results (#684).
 
 `plan-package-factory.py` gives every full-chain build-chain cell a
-continuation in each later shard -- `<id>-c1`, `<id>-c2`, both carrying
-`base_id` = the original id -- and the shards are chained, so a continuation
-resumes its predecessor's partial by `base_id`. Because the action key is
-derived from inputs that do not change between a cell and its continuations,
-a continuation of an ALREADY-FINISHED chain cache-hits and succeeds without
-building. So a successful last continuation means the chain is complete
-either way.
+continuation in each later shard -- `<id>-c1`, `<id>-c2`, and so on, all
+carrying `base_id` = the original id -- and the shards are chained, so a
+continuation resumes its predecessor's partial by `base_id`. Because the
+action key is derived from inputs that do not change between a cell and its
+continuations, a continuation of an ALREADY-FINISHED chain cache-hits and
+succeeds without building. So a successful last continuation means the chain
+is complete either way.
 
 Run 33840428161 is what this is for: build-0 failed on a transient upstream
 fetch, build-1 resumed the partial, built through the failed package and
@@ -52,12 +52,25 @@ CHAIN_1 = matrix(cell("gnome50-el10-x86_64-c1", base="gnome50-el10-x86_64"))
 CHAIN_2 = matrix(cell("gnome50-el10-x86_64-c2", base="gnome50-el10-x86_64"))
 
 
+def evaluate(plan: str, counts: list[int], results: list[str],
+             matrices: list[str]) -> tuple[bool, list[str]]:
+    """Pad compact three-shard cases with the empty shards used by the gate."""
+    empty_shards = gate.SHARDS - len(counts)
+    assert empty_shards >= 0
+    return gate.evaluate(
+        plan,
+        counts + [0] * empty_shards,
+        results + [""] * empty_shards,
+        matrices + [""] * empty_shards,
+    )
+
+
 # ── the case that motivated it ───────────────────────────────────────────────
 
 
 def test_run_33840428161_would_now_pass():
     """build-0 failure, both continuations green."""
-    ok, notes = gate.evaluate(
+    ok, notes = evaluate(
         "success", [1, 1, 1],
         ["failure", "success", "success"],
         [CHAIN_0, CHAIN_1, CHAIN_2],
@@ -67,7 +80,7 @@ def test_run_33840428161_would_now_pass():
 
 
 def test_a_chain_that_only_needed_one_continuation_passes():
-    ok, _ = gate.evaluate(
+    ok, _ = evaluate(
         "success", [1, 1, 0], ["failure", "success", ""], [CHAIN_0, CHAIN_1, ""],
     )
     assert ok
@@ -79,7 +92,7 @@ def test_a_chain_that_only_needed_one_continuation_passes():
 def test_a_failed_last_continuation_still_fails():
     """Nothing runs after it, so nothing supersedes it. This is the
     'chain extension silently died' case the old gate existed to catch."""
-    ok, notes = gate.evaluate(
+    ok, notes = evaluate(
         "success", [1, 1, 1],
         ["success", "success", "failure"],
         [CHAIN_0, CHAIN_1, CHAIN_2],
@@ -89,7 +102,7 @@ def test_a_failed_last_continuation_still_fails():
 
 
 def test_a_failed_middle_continuation_fails_when_the_last_also_fails():
-    ok, _ = gate.evaluate(
+    ok, _ = evaluate(
         "success", [1, 1, 1],
         ["success", "failure", "failure"],
         [CHAIN_0, CHAIN_1, CHAIN_2],
@@ -98,14 +111,14 @@ def test_a_failed_middle_continuation_fails_when_the_last_also_fails():
 
 
 def test_every_shard_green_passes():
-    ok, notes = gate.evaluate(
+    ok, notes = evaluate(
         "success", [1, 1, 1], ["success"] * 3, [CHAIN_0, CHAIN_1, CHAIN_2],
     )
     assert ok and not notes
 
 
 def test_a_failed_plan_fails_whatever_the_shards_say():
-    ok, _ = gate.evaluate(
+    ok, _ = evaluate(
         "failure", [1, 1, 1], ["success"] * 3, [CHAIN_0, CHAIN_1, CHAIN_2],
     )
     assert not ok
@@ -122,7 +135,7 @@ def test_an_uncontinued_cell_in_a_failed_shard_keeps_it_red():
         cell("gnome50-el10-x86_64"),
         cell("some-tideforge-cell", engine="tideforge"),
     )
-    ok, notes = gate.evaluate(
+    ok, notes = evaluate(
         "success", [2, 1, 1],
         ["failure", "success", "success"],
         [shard0, CHAIN_1, CHAIN_2],
@@ -135,7 +148,7 @@ def test_overflow_in_a_later_shard_is_not_a_continuation():
     """>200-cell overflow lands in build-1 with no base_id and nothing after
     it. Its failure must stand."""
     overflow = matrix(cell("cell-201"), cell("cell-202"))
-    ok, notes = gate.evaluate(
+    ok, notes = evaluate(
         "success", [200, 2, 0],
         ["success", "failure", ""],
         [matrix(cell("cell-1")), overflow, ""],
@@ -146,7 +159,7 @@ def test_overflow_in_a_later_shard_is_not_a_continuation():
 
 def test_one_chain_carried_does_not_excuse_another_that_was_not():
     a0, b0 = cell("family-a"), cell("family-b")
-    ok, notes = gate.evaluate(
+    ok, notes = evaluate(
         "success", [2, 1, 0],
         ["failure", "success", ""],
         [matrix(a0, b0), matrix(cell("family-a-c1", base="family-a")), ""],
@@ -156,21 +169,21 @@ def test_one_chain_carried_does_not_excuse_another_that_was_not():
 
 
 def test_a_skipped_shard_with_planned_cells_is_not_forgiven_by_itself():
-    ok, _ = gate.evaluate(
+    ok, _ = evaluate(
         "success", [1, 0, 0], ["skipped", "", ""], [CHAIN_0, "", ""],
     )
     assert not ok
 
 
 def test_an_empty_shard_is_not_checked():
-    ok, notes = gate.evaluate(
+    ok, notes = evaluate(
         "success", [1, 0, 0], ["success", "skipped", "skipped"], [CHAIN_0, "", ""],
     )
     assert ok and not notes
 
 
 def test_an_unreadable_matrix_fails_rather_than_guesses():
-    ok, notes = gate.evaluate(
+    ok, notes = evaluate(
         "success", [1, 1, 0], ["failure", "success", ""], ["", CHAIN_1, ""],
     )
     assert not ok
@@ -183,7 +196,7 @@ def test_an_unreadable_matrix_fails_rather_than_guesses():
 def test_the_gate_runs_this_script_and_feeds_it_the_matrices():
     body = WORKFLOW.read_text()
     assert "scripts/gate-shard-results.py" in body
-    for index in range(3):
+    for index in range(gate.SHARDS):
         assert f"needs.plan.outputs.matrix_{index}" in body, (
             "the gate cannot reconcile chains without the planner's matrices"
         )

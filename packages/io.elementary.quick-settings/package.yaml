@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.quick-settings
-version: "1.4.0+git20260901.34d4538"
+version: "1.4.0+git20260922.fb721d4"
 release: tuna1
 summary: Pantheon quick settings
 description: >-
@@ -9,19 +9,16 @@ description: >-
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 1.4.0 tag
 # builds against pkg-config wingpanel (wingpanel 8, GTK 3); main is ported to
-# GTK 4 and wingpanel-9. Pinned to the era of the published wingpanel
-# (9eda202, 2026-09-02): later commits use Wingpanel.ServerType (wingpanel
-# 548769a, 09-12, after wingpanel adopted GTK 4.20 API that resolute's valac
-# 0.56.18 lacks) or Gtk.Svg, which those bindings also lack (tunaos-
-# packages#1194, run 47555560728). Switch back to a tag when upstream releases
-# one that builds on resolute.
+# GTK 4 and wingpanel-9. main uses Wingpanel.ServerType, so it needs wingpanel
+# f3db703 or later, and the GTK 4 bindings of the Vala 0.56.19 backport
+# (packages/vala, tunaos-packages#1196). Switch back to a tag when upstream
+# releases one that builds on resolute.
 source:
-  url: https://github.com/elementary/quick-settings/archive/34d4538176b751dc4fe2266e7cd646d26b927a46.tar.gz
-  sha256: a453382efff635bcb3b5439fab31e3259d4ec8efac814d109f739fddbf72abe7
-  filename: io.elementary.quick-settings-1.4.0+git20260901.34d4538.tar.gz
-  directory: quick-settings-34d4538176b751dc4fe2266e7cd646d26b927a46
-# Upstream's packaging of the same era: the newest deb-packaging commit on or
-# before 2026-09-02. It names libwingpanel-9-dev and 1.4.0.
+  url: https://github.com/elementary/quick-settings/archive/fb721d4b5640a2a25ae011370c8fe8aaff8d93f4.tar.gz
+  sha256: d3101cbcd3c2f470d0a6fd90be0d952c14b9471094700e28689866a3a99fd520
+  filename: io.elementary.quick-settings-1.4.0+git20260922.fb721d4.tar.gz
+  directory: quick-settings-fb721d4b5640a2a25ae011370c8fe8aaff8d93f4
+# Upstream's packaging. It names libwingpanel-9-dev and 1.4.0.
 sources:
   - url: https://github.com/elementary/quick-settings/archive/25ea5aa914591f812aee709e478391fd7810acb5.tar.gz
     sha256: b813bd3156b532d71f6f3056a3a50062f6180e9761ab384901baf3c31de0cf21
@@ -35,13 +32,16 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.quick-settings-deb-packaging-25ea5aa91459.tar.gz
-      snapshot: {base: "1.4.0", commit: 34d4538176b751dc4fe2266e7cd646d26b927a46, date: "20260901"}
+      snapshot: {base: "1.4.0", commit: fb721d4b5640a2a25ae011370c8fe8aaff8d93f4, date: "20260922"}
+      patches:
+        - path: packages/io.elementary.quick-settings/patches/0001-require-vala-0.56.19.patch
+          sha256: 328cad880d5aef9e317bfde0f378ff0269eb6f031032d77f37c035d05919ae9b
 files:
   common:
     - usr/share/doc/io.elementary.quick-settings/copyright
 verify:
   install_name: io.elementary.quick-settings
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.quick-settings)" = 1.4.0+git20260901.34d4538+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.quick-settings)" = 1.4.0+git20260922.fb721d4+tuna1
     && dpkg -L io.elementary.quick-settings | grep -q -F '/usr/share/doc/io.elementary.quick-settings'
 targets: [ubuntu]

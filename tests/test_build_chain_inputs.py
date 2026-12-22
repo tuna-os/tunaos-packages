@@ -44,6 +44,9 @@ def test_inventory_is_one_module_used_by_both_readers():
         "scripts/run-package-factory-cell.sh",
         "scripts/parse-build-order.py",
         "scripts/extract-buildroot-manifest.py",
+        "scripts/ghcr-repo-shim.sh",
+        "scripts/ghcr-repo-shim.py",
+        "scripts/rpm_vercmp.py",
         "scripts/candidate-rpm-repository.py",
         "scripts/alma-rpmbuild-guard.py",
         "scripts/alma-candidate-snapshot.py",
@@ -56,10 +59,12 @@ def test_every_inventory_entry_exists(script):
     assert (ROOT / script).is_file()
 
 
-# Both spellings the chain uses: ${SCRIPT_DIR}/<file> and
-# ${REPO_ROOT}/scripts/<file>. Any extension counts, and so does a nested path.
+# Every spelling the chain uses: ${SCRIPT_DIR}/<file>, ${REPO_ROOT}/scripts/<file>
+# and, from a module in lib/build-chain/, $(dirname "${BASH_SOURCE[0]}")/../../<file>.
+# Any extension counts, and so does a nested path.
 INVOKED = re.compile(
-    r"\$(?:\{SCRIPT_DIR\}|SCRIPT_DIR\b|(?:\{REPO_ROOT\}|REPO_ROOT\b)\"?/scripts)"
+    r"\$(?:\{SCRIPT_DIR\}|SCRIPT_DIR\b|(?:\{REPO_ROOT\}|REPO_ROOT\b)\"?/scripts"
+    r"|\(dirname \"\$\{BASH_SOURCE\[0\]\}\"\)/\.\./\.\.)"
     r"\"?/([A-Za-z0-9_][A-Za-z0-9_./-]*)"
 )
 
@@ -102,6 +107,7 @@ def test_inventory_covers_every_script_invoked_by_the_chain():
     # One known call per spelling, so a scan that finds nothing cannot pass.
     assert "scripts/parse-build-order.py" in called
     assert "scripts/extract-buildroot-manifest.py" in called
+    assert "scripts/rpm_vercmp.py" in called
     assert inputs.backend_modules(ROOT) <= called
     undeclared = called - declared_scripts(ROOT)
     assert not undeclared, f"executed but not in the shared inventory: {sorted(undeclared)}"
@@ -127,6 +133,7 @@ def test_inventory_covers_every_script_invoked_by_the_cell_runner():
         'bash "${SCRIPT_DIR}/undeclared-helper.sh"',
         'python3 "${REPO_ROOT}/scripts/undeclared-helper.py"',
         'bash "$REPO_ROOT/scripts/undeclared-helper.sh"',
+        'python3 "$(dirname "${BASH_SOURCE[0]}")/../../undeclared-helper.py"',
     ],
 )
 @pytest.mark.parametrize(

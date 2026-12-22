@@ -102,8 +102,35 @@ resumes where the last stopped.
 
 The bounded, resumable full run is `build-chain-fanout.yml`: band shards run
 on hosted runners, each skips packages the published index already serves
-(`--served-nvrs`), and every wave publishes. `converge.yml` re-runs it daily
-until the open stack stage closes or stops moving.
+(`--served-nvrs`), and every wave publishes. Dispatch it directly to run one
+wave; that is enough to measure job wall times. `converge.yml` is only needed
+for the automated multi-wave loop, and it is currently `disabled_manually`.
+
+A shard stops dispatching packages after 3 hours (`CHAIN_BUDGET_SECONDS`) and
+has about 2 more hours, inside its 5-hour job timeout, for setup and for the
+packages in flight to drain. Packages it deferred are built by the next wave.
+
+No complete run has been measured yet:
+
+- **x86_64 was never measured.** In runs 50644920183 and 50782561715 the
+  x86_64 shards failed in `chain-band.yml` at `Extract utah repo on cache
+  miss`, before building anything. The extraction worked; a trailing
+  `find | head` diagnostic broke its own pipe under `pipefail`. This was a
+  defect, not the cold-index fail-fast described below.
+- **aarch64 did not finish.** In run 50782561715 one aarch64 shard was
+  cancelled at the 5-hour job timeout.
+- **That wave was not published.** The publish job of run 50782561715 was
+  cancelled while waiting, because a newer request replaced it in the shared
+  `publish-rpms` concurrency group.
+
+A shard can still go red by design on a cold index: a dependency not yet in
+the served index fails on one shard, and heals on the next wave after the
+collector merges what the other shards built. Judge convergence by
+served-index movement through `plan-converge.py` (`continue`, `blocked`, or
+`packages-ready`), never by shard greenness, but check which step failed
+before calling a red shard a cold-index failure. Keep #821 open until a run
+finishes every job without timeout or cancellation and the served index
+advances.
 
 ## Upstream source policy
 

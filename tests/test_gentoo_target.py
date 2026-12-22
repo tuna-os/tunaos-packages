@@ -471,9 +471,11 @@ def test_cosmic_app_library_renders_as_a_gentoo_cargo_leaf():
     assert "inherit cargo" in ebuild
     assert "dev-libs/wayland" in ebuild
     assert "x11-libs/libxkbcommon" in ebuild
-    assert "dev-build/just" in ebuild
+    assert "dev-build/just" not in ebuild
     assert "pop-os/cosmic-app-library" in ebuild
-    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    # Direct installs (not `just install`): trixie's just cannot parse the justfile.
+    assert "just rootdir=${D}" not in ebuild
+    assert "install -Dm0755 target/release/cosmic-app-library ${D}/usr/bin/cosmic-app-library" in ebuild
     # The icon theme is a separate wave member, not a dependency of this leaf.
     assert "cosmic-icon-theme" not in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
@@ -600,3 +602,77 @@ def test_cosmic_files_renders_as_a_gentoo_cargo_leaf():
     assert "just rootdir=${D} prefix=/usr install" in ebuild
     assert "cosmic-icon-theme" not in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+
+
+def test_gh_report_failure_escapes_annotation(tmp_path):
+    log = tmp_path / "failure.log"
+    log.write_text("100% broken\nsecond line\r\nthird\n")
+    summary = tmp_path / "summary.md"
+    result = subprocess.run(
+        ["bash", "-c", f'source "{ROOT}/scripts/gh-annotate.sh"; gh_report_failure "gentoo build failed (a/b)" "$1"', "x", str(log)],
+        env={"PATH": "/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(summary)},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    lines = result.stdout.splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("::error title=gentoo build failed (a/b)::")
+    assert lines[0].endswith("100%25 broken%0Asecond line%0D%0Athird")
+    assert "100% broken" in summary.read_text()
+
+
+def test_gh_report_failure_without_log_is_silent(tmp_path):
+    result = subprocess.run(
+        ["bash", "-c", f'source "{ROOT}/scripts/gh-annotate.sh"; gh_report_failure t "$1"', "x", str(tmp_path / "none")],
+        env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
+    )
+    assert result.returncode == 0 and result.stdout == ""
+
+
+def test_gh_report_failure_escapes_title_and_fences(tmp_path):
+    log = tmp_path / "failure.log"
+    log.write_text("a ``` b\n")
+    summary = tmp_path / "summary.md"
+    result = subprocess.run(
+        ["bash", "-c", f'source "{ROOT}/scripts/gh-annotate.sh"; gh_report_failure "x: a,b" "$1"', "x", str(log)],
+        env={"PATH": "/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(summary)},
+        capture_output=True, text=True,
+    )
+    assert result.stdout.startswith("::error title=x%3A a%2Cb::")
+    assert "a ` `` b" in summary.read_text()
+
+
+def test_fail_emerge_without_portage_dir_writes_failure_log(tmp_path):
+    script = (ROOT / "scripts/gentoo-build-cell.sh").read_text()
+    start = script.index("fail_emerge() {")
+    body = script[start:script.index("\n}\n", start) + 3]
+    body = body.replace("/var/tmp/portage", str(tmp_path / "missing")).replace("/work/failure.log", str(tmp_path / "failure.log"))
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail; atoms=(a/b); {body}\nfail_emerge onlydeps'],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 1
+    assert "emerge onlydeps failed for a/b (no build.log)" in (tmp_path / "failure.log").read_text()
+
+
+def test_gpkg_branch_reports_failure_and_keeps_exit_status(tmp_path):
+    script = (ROOT / "scripts/run-package-factory-cell.sh").read_text()
+    start = script.index('    rm -f "$root/failure.log"')
+    end = script.index('exit "$status"', start)
+    end = script.index("\n    fi\n", end) + len("\n    fi\n")
+    body = script[start:end]
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "docker").write_text("#!/bin/sh\nprintf 'boom 100%%\\nline2\\n' > \"$FAKE_ROOT/failure.log\"\nexit 7\n")
+    (stub / "docker").chmod(0o755)
+    root = tmp_path / "root"
+    root.mkdir()
+    result = subprocess.run(
+        ["bash", "-c", f'set -eEuo pipefail; cd "{ROOT}"; root="$FAKE_ROOT"; image=img; atoms=(a/b); {body}\necho unreachable'],
+        capture_output=True, text=True,
+        env={"PATH": f"{stub}:/usr/bin:/bin", "FAKE_ROOT": str(root)},
+    )
+    assert result.returncode == 7
+    assert "unreachable" not in result.stdout
+    assert "::error title=gentoo build failed (a/b)::boom 100%25%0Aline2" in result.stdout

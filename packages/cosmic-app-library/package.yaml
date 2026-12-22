@@ -46,34 +46,32 @@ dependencies:
   build:
     capabilities:
       - rust
+      - pkg-config
       - wayland-dev
       - libxkbcommon-dev
     targets:
       el10:
         - cargo
         - lld
-        - just
       alma10:
         - tunaos-rust193 >= 1.93.0
         - cargo
         - lld
-        - just
       alma10-kitten:
         - tunaos-rust193 >= 1.93.0
         - cargo
         - lld
-        - just
       ubuntu:
         - cargo
         - lld
-        - just
       debian:
         - cargo
         - lld
-        - just
+      trixie:
+        - pkg-config
+        - lld
       gentoo:
         - llvm-core/lld
-        - dev-build/just
   runtime:
     targets:
       el10:
@@ -84,6 +82,7 @@ dependencies:
         - cosmic-icon-theme >= 1.9.0
       ubuntu: []
       debian: []
+      trixie: []
       # cosmic-icon-theme is a separate wave member; omitted so this standalone
       # leaf cell resolves.
       gentoo: [dev-libs/wayland, x11-libs/libxkbcommon]
@@ -95,8 +94,14 @@ files:
     - usr/share/metainfo/com.system76.CosmicAppLibrary.metainfo.xml
 install:
   commands:
-    - just rootdir={destdir} prefix=/usr install
-    - mkdir -p {destdir}/usr/share/metainfo && mv {destdir}/usr/share/appdata/com.system76.CosmicAppLibrary.metainfo.xml {destdir}/usr/share/metainfo/com.system76.CosmicAppLibrary.metainfo.xml
+    # Not `just install`: trixie's just is too old to parse the justfile's
+    # `cargo::` module-path dependencies, and just parses the whole file up
+    # front. These are the upstream `install` recipe's four installs, with
+    # the metainfo going straight to usr/share/metainfo.
+    - install -Dm0755 target/release/cosmic-app-library {destdir}/usr/bin/cosmic-app-library
+    - install -Dm0644 target/xdgen/com.system76.CosmicAppLibrary.desktop {destdir}/usr/share/applications/com.system76.CosmicAppLibrary.desktop
+    - install -Dm0644 target/xdgen/com.system76.CosmicAppLibrary.metainfo.xml {destdir}/usr/share/metainfo/com.system76.CosmicAppLibrary.metainfo.xml
+    - install -Dm0644 data/icons/com.system76.CosmicAppLibrary.svg {destdir}/usr/share/icons/hicolor/scalable/apps/com.system76.CosmicAppLibrary.svg
 verify:
   smoke: test -x /usr/bin/cosmic-app-library && test -f /usr/share/applications/com.system76.CosmicAppLibrary.desktop
 targets:
@@ -105,6 +110,7 @@ targets:
   - alma10-kitten
   - ubuntu
   - debian
+  - trixie
   - gentoo
 # Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
 # vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.

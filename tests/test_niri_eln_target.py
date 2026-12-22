@@ -23,6 +23,7 @@ WAVE1_PREREQS = (
     "ninja-build",
     "libseat",
     "wayland-protocols",
+    "cpptrace-devel",
 )
 WAVE1_ROOTS = ("niri", "greetd", "dgop", "danksearch")
 ALMA_MIRRORED_NIRI_RECIPES = ("dms", "dms-cli", "dms-greeter", "iio-niri")

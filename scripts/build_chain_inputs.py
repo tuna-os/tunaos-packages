@@ -32,6 +32,9 @@ COMMON_INPUTS = frozenset({
     "scripts/build-chain.sh",
     "scripts/parse-build-order.py",
     "scripts/extract-buildroot-manifest.py",
+    "scripts/ghcr-repo-shim.sh",
+    "scripts/ghcr-repo-shim.py",  # started by ghcr-repo-shim.sh
+    "scripts/rpm_vercmp.py",
 })
 
 ALMA_INPUTS = frozenset({

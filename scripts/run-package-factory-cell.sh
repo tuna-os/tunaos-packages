@@ -97,13 +97,16 @@ case ${FORMAT:?} in
     # prefix, and xfwl4's BuildRequires only resolve from the second. URLs
     # never contain whitespace, so word-splitting in the container is safe.
     published_index="$(python3 scripts/published_index.py "$target" "${ARCHITECTURE:-}" --join)"
+    # repo.tunaos.org is gone: read it from GHCR through the local shim; the
+    # containers that read it run with --network host (docs/R2-GHCR-MIGRATION.md).
+    published_index="$(bash "$(dirname "${BASH_SOURCE[0]}")/ghcr-repo-shim.sh" map "$published_index")"
     root="$out/rpm"
     python3 scripts/tideforge.py render "$recipe" --target "$target" --output "$root/rpmbuild/SPECS"
     mkdir -p "$root/rpmbuild"/{BUILD,BUILDROOT,RPMS,SOURCES,SRPMS}
     python3 scripts/fetch-tideforge-sources.py "$recipe" "$root/rpmbuild/SOURCES" \
       --cache-dir "$HOME/.cache/tideforge/sources"
     if [[ $target == opensuse-tumbleweed ]]; then
-      docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+      docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
         --volume "$PWD/scripts:/scripts:ro" \
         --volume "$root:/work" "$image" bash -lc '
@@ -146,7 +149,7 @@ case ${FORMAT:?} in
       mkdir -p "$out/artifacts/buildroots"
       cp -a "$root/evidence" "$out/artifacts/buildroots/alma"
     else
-      docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+      docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
@@ -239,6 +242,9 @@ case ${FORMAT:?} in
     # distro's archive and a cross-cell BuildRequires was unsatisfiable by
     # construction.
     published_index="$(python3 scripts/published_index.py "$target" "${ARCHITECTURE:-}" --join)"
+    # repo.tunaos.org is gone: read it from GHCR through the local shim; the
+    # containers that read it run with --network host (docs/R2-GHCR-MIGRATION.md).
+    published_index="$(bash "$(dirname "${BASH_SOURCE[0]}")/ghcr-repo-shim.sh" map "$published_index")"
     python3 scripts/tideforge.py render "$recipe" --target "$target" --output "$root/rendered"
     python3 scripts/assemble-deb-source-tree.py "$recipe" "$root" "$target"
     native_deb_source="$(python3 - "$recipe" <<'PY'
@@ -250,10 +256,10 @@ deb = recipe.get("outputs", {}).get("deb", {})
 print("1" if "native_source" in deb else "upstream" if "upstream_packaging" in deb else "0")
 PY
 )"
-    docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
+    docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
-      --volume "$root:/work" "$image" bash -lc '
+      --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" bash -lc '
         set -euo pipefail
         export DEBIAN_FRONTEND=noninteractive
         # Ubuntu keeps a large share of Debian-synced packages in `universe`,
@@ -294,7 +300,7 @@ PY
         for published_url in ${PUBLISHED_INDEX:-}; do
           printf "deb [trusted=yes] %s ./\n" "$published_url" \
             > "/etc/apt/sources.list.d/tunaos-published-${published_n}.list"
-          published_host=$(printf "%s" "$published_url" | sed -E "s#^[a-z]+://([^/]+).*#\\1#")
+          published_host=$(printf "%s" "$published_url" | sed -E "s#^[a-z]+://([^/:]+).*#\\1#")
           printf "Package: *\nPin: origin \"%s\"\nPin-Priority: 100\n" "$published_host" \
             > "/etc/apt/preferences.d/tunaos-published-${published_n}.pref"
           published_n=$((published_n + 1))
@@ -304,12 +310,71 @@ PY
           # source as a warning and still exits 0, so the only way to notice
           # is to read it. A declared index that cannot be fetched is a
           # buildroot fault and must say so here, not as a missing package.
-          apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
-          cat /tmp/apt-update.log
-          if grep -q "Failed to fetch" /tmp/apt-update.log; then
-            echo "ERROR: a declared published index could not be fetched (see above)." >&2
+          # A parallel wave (25 cells) hits repo.tunaos.org at once, so retry
+          # transient or rate-limited fetches: 3 attempts, 10s then 30s apart.
+          published_attempt=1
+          while :; do
+            published_rc=0
+            apt-get update > /tmp/apt-update.log 2>&1 || published_rc=$?
+            cat /tmp/apt-update.log
+            if [ "$published_rc" -eq 0 ] && ! grep -q "Failed to fetch" /tmp/apt-update.log; then
+              break
+            fi
+            [ "$published_attempt" -ge 3 ] && break
+            published_wait=10
+            [ "$published_attempt" -eq 2 ] && published_wait=30
+            echo "WARN: published index fetch failed (attempt $published_attempt/3); retrying in ${published_wait}s" >&2
+            sleep "$published_wait"
+            published_attempt=$((published_attempt + 1))
+          done
+          if [ "$published_rc" -ne 0 ] || grep -q "Failed to fetch" /tmp/apt-update.log; then
+            # Classify: only a failure on a declared published index is a
+            # published-index fault. Failures on the distro archive alone are
+            # transient mirror trouble and must not blame the index.
+            : > /tmp/apt-published-patterns
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              printf "%s\n" "${published_url%/}" >> /tmp/apt-published-patterns
+            done
+            published_failed=0
+            grep -E "Failed to fetch|^Err:" /tmp/apt-update.log > /tmp/apt-failed-lines || true
+            if [ -s /tmp/apt-published-patterns ] && grep -qF -f /tmp/apt-published-patterns /tmp/apt-failed-lines; then
+              published_failed=1
+            fi
+            if [ "$published_failed" -eq 0 ]; then
+              echo "ERROR: the distro archive could not be fetched after 3 attempts (transient mirror fault, not a recipe or published-index problem)" >&2
+              echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+              grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+              exit 1
+            fi
+            echo "ERROR: a declared published index could not be fetched (see below)." >&2
             echo "       The buildroot cannot see factory-built packages; failing here" >&2
             echo "       rather than later as an unexplained missing dependency." >&2
+            # Evidence goes last so it lands in the job log tail. Every
+            # diagnostic is `|| true`: it must not change the exit path.
+            echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+            grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+            echo "--- apt version ---" >&2
+            apt --version >&2 || true
+            apt_helper=/usr/lib/apt/apt-helper
+            rm -f /tmp/probe-summary.log
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              for probe_file in InRelease Release; do
+                echo "--- probe: apt-helper download-file ${published_url%/}/${probe_file} ---" >&2
+                rm -f "/tmp/probe-${probe_file}"
+                probe_rc=0
+                "$apt_helper" -o Debug::Acquire::https=true -o Debug::Acquire::http=true download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" > "/tmp/probe-${probe_file}.log" 2>&1 || probe_rc=$?
+                cat "/tmp/probe-${probe_file}.log" >&2 || true
+                echo "probe exit status: $probe_rc" >&2
+                probe_status=$(grep -E "^HTTP/[0-9.]+ [0-9]{3}" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+                probe_err=$(grep -E "^(Err|E):|Failed to fetch" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+                printf "%s\n" "published-index probe summary: ${published_url%/}/${probe_file} rc=${probe_rc} status=${probe_status:-none} err=${probe_err:-none}" >> /tmp/probe-summary.log
+              done
+            done
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              apt_err=$(grep -F "${published_url%/}" /tmp/apt-update.log | grep -E "^(Err|E):|Failed to fetch" | tail -n 1 | tr -d "\r") || true
+              printf "%s\n" "published-index apt summary: ${published_url%/} err=${apt_err:-none}" >> /tmp/probe-summary.log
+            done
+            cat /tmp/probe-summary.log >&2 || true
             exit 1
           fi
         fi
@@ -319,7 +384,6 @@ PY
         # not going to be installed" lines for packages that are fine. Printing
         # the policy for each declared build-dep first names the real one, so a
         # failure here does not need a second run to interpret.
-        echo "==> build-dependency availability"
         # `|| true` is load-bearing: a recipe whose only Build-Depends is
         # debhelper-compat (every build_system: data package, wayland-protocols
         # included) leaves grep with nothing to print, and grep exits 1 on no
@@ -333,14 +397,69 @@ PY
             | grep -vE "^$|^debhelper-compat" || true
         )
         if [ -z "$declared_deps" ]; then
-          echo "(none declared beyond debhelper-compat)"
+          print_build_dependency_availability() {
+            echo "==> build-dependency availability"
+            echo "(none declared beyond debhelper-compat)"
+          }
         else
-          printf "%s\n" "$declared_deps" | while read -r dep; do
-            printf "%-28s %s\n" "$dep" \
-              "$(apt-cache policy "$dep" 2>/dev/null | awk "/Candidate:/{print \$2; found=1} END{if(!found) print \"NOT AVAILABLE\"}")"
-          done
+          print_build_dependency_availability() {
+            echo "==> build-dependency availability"
+            printf "%s\n" "$declared_deps" | while read -r dep; do
+              printf "%-28s %s\n" "$dep" \
+                "$(apt-cache policy "$dep" 2>/dev/null | awk "/Candidate:/{print \$2; found=1} END{if(!found) print \"NOT AVAILABLE\"}")"
+            done
+          }
         fi
-        apt-get build-dep -y --no-install-recommends "$PWD"
+        print_build_dependency_availability
+        bash /scripts/apt-version-gap-pins.sh "$PWD" \
+          | tee /tmp/apt-version-gap-pins.log
+        if grep -q "^Wrote version-gap apt pin:" /tmp/apt-version-gap-pins.log; then
+          print_build_dependency_availability
+        fi
+        apt_preferences_dir=${APT_PREFERENCES_DIR:-/etc/apt/preferences.d}
+        print_build_dep_failure_diagnostics() {
+          echo "==> apt preferences" >&2
+          for preference in "$apt_preferences_dir"/*; do
+            [ -f "$preference" ] || continue
+            cat "$preference" >&2 || true
+          done
+
+          echo "==> versioned build-dependency policy" >&2
+          mapfile -t versioned_deps < <(
+            awk "/^Build-Depends:/ { f=1; sub(/^Build-Depends:[[:space:]]*/, \"\"); printf \"%s\", \$0; next } f && /^[^[:space:]]/ { exit } f { sub(/^[[:space:]]+/, \"\"); printf \" %s\", \$0 } END { print \"\" }" debian/control \
+              | tr "," "\n" | tr "|" "\n" \
+              | sed -nE "s/^[[:space:]]*([a-z0-9][a-z0-9+.-]*)(:[a-z0-9][a-z0-9-]*)?[[:space:]]*\\([^)]*[<>=][[:space:]]*[^)]*\\).*/\\1/p" \
+              | sort -u
+          )
+          for dep in "${versioned_deps[@]}"; do
+            echo "==> apt-cache policy $dep" >&2
+            apt-cache policy "$dep" >&2 || true
+          done
+
+          mapfile -t pinned_sources < <(
+            for preference in "$apt_preferences_dir"/*; do
+              [ -f "$preference" ] || continue
+              sed -nE "s/^Package: src:([a-z0-9][a-z0-9+.-]*)$/\\1/p" "$preference"
+            done | sort -u
+          )
+          for source in "${pinned_sources[@]}"; do
+            source_binaries=$(
+              apt-cache dumpavail 2>/dev/null \
+                | awk -v source="$source" "BEGIN { RS=\"\"; FS=\"\\n\" } { package=\"\"; source_name=\"\"; for (i=1; i<=NF; i++) { if (\$i ~ /^Package: /) { package=\$i; sub(/^Package: /, \"\", package) } else if (\$i ~ /^Source: /) { source_name=\$i; sub(/^Source: /, \"\", source_name); split(source_name, source_parts, \" \"); source_name=source_parts[1] } } if (package != \"\" && (source_name == source || (source_name == \"\" && package == source))) print package }" \
+                | sort -u || true
+            )
+            while IFS= read -r binary; do
+              [ -n "$binary" ] || continue
+              echo "==> apt-cache policy $binary (source $source)" >&2
+              apt-cache policy "$binary" >&2 || true
+            done <<< "$source_binaries"
+          done
+        }
+        apt-get build-dep -y --no-install-recommends "$PWD" || {
+          rc=$?
+          print_build_dep_failure_diagnostics
+          exit "$rc"
+        }
         if [ "$NATIVE_DEB_SOURCE" = 1 ]; then
           # Build the changed quilt source, including the exact original
           # tarball, before compiling the native binary package.
@@ -433,10 +552,18 @@ PY
 )
       atoms+=("$atom")
     done
+    rm -f "$root/failure.log"
+    status=0
     docker run --rm --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env ATOMS="${atoms[*]}" \
       --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" \
-      bash /scripts/gentoo-build-cell.sh
+      bash /scripts/gentoo-build-cell.sh || status=$?
+    if ((status != 0)); then
+      # shellcheck source=scripts/gh-annotate.sh
+      source "$PWD/scripts/gh-annotate.sh"
+      gh_report_failure "gentoo build failed (${atoms[*]})" "$root/failure.log"
+      exit "$status"
+    fi
     cp "$root"/artifacts/*.gpkg.tar "$out/artifacts/"
     ;;
   *) echo "unsupported package format: $FORMAT" >&2; exit 2 ;;

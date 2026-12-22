@@ -157,16 +157,58 @@ Labels for format, target and architecture describe scope, not native
 validation. Callers must use the planner for their format and retain its
 signature and solver gates. The code supplies the isolated RPM candidate and
 an opt-in branch for build-chain RPMs. The opt-in branch is live for the
-Hummingbird x86_64 cell only; the candidate rehearsal for that cell was
-dispatched as run 48456230885 (isolated candidate tag, no R2, live tag untouched).
-That run used a pinned seed that has since moved. The rehearsal can now be
-dispatched as `cell=hummingbird-x86_64` with defaults: `seed_digest=current`
+Hummingbird x86_64 cell only. The first candidate rehearsal for that cell,
+run 48456230885, used a pinned seed and failed at the RPM key import, before any
+OCI step. The rehearsal now takes `cell=hummingbird-x86_64` with defaults:
+`seed_digest=current`
 resolves the live tag's digest under the `publish-rpms` lock, then validates it
 and runs the same Cosign, GPG, RPM and native checks; an empty `wave_run_id`
 resolves the newest completed main publisher run with an unexpired artifact for
-the cell. An explicit digest keeps the stale-pin check. Evidence is uploaded as
+the cell, and only waves whose `publish-oras` job for that cell succeeded (the live
+ORAS publisher accepted them). The rehearsal merges the wave like the live ORAS publisher (hold back breaking builds, prune to current builds, then the unchanged reverse-dependency gate) on `ubuntu-24.04`. An explicit digest keeps the stale-pin check. Evidence is uploaded as
 `oci-candidate-evidence-<cell>-<12 hex of the candidate digest>`.
 No other publisher, consumer pin, HTTP route or credential has changed.
+
+#### Hummingbird x86_64 rehearsal receipt
+
+- Run [50672652465](https://github.com/tuna-os/tunaos-packages/actions/runs/50672652465),
+  `publish-oci-candidate.yml` on `main`, dispatched 2026-12-20 with
+  `cell=hummingbird-x86_64`, `seed_digest=current` and an empty `wave_run_id`.
+  Its single job, `candidate`, concluded success.
+- The wave resolved to publisher run 48186472228 (head
+  `e4e23fa17341772655b2a7e414089f51f70de101`).
+- The seed was the live `hummingbird-x86_64` tag digest, resolved under the
+  `publish-rpms` lock and recorded in the step summary and `seed-signature.json`.
+- Evidence artifact: `oci-candidate-evidence-hummingbird-x86_64-98dd6dec7f34`.
+  The candidate digest starts with `sha256:98dd6dec7f34`; the full digest is in
+  the artifact's `candidate.digest` file. Retention is 30 days (expires around
+  2027-01-19).
+
+The publish step runs under `set -euo pipefail`, so success proves: the
+candidate was pushed to the isolated tag
+`hummingbird-x86_64-candidate-50672652465-1`; it was Cosign-signed and verified
+against the `publish-oci-candidate.yml@refs/heads/main` identity
+(`candidate-signature.json`); it was pulled back by digest; `diff -qr` against
+the staged repo was clean; and `scripts/verify-native-rpm-repository.sh` passed
+on the round-trip tree. There were no R2 calls and the live tag was untouched.
+
+Limits: this qualifies upload, download and extraction of the Hummingbird
+x86_64 family as it is published today, which is the accumulated tree held by
+the live tag. The seed layer recorded for the 2026-12-09 live tag was
+6,854,010,880 bytes
+uncompressed (about 6.9 GB; read from the OCI manifest of seed
+`sha256:9e04086d...`, recorded in the #912 thread). The candidate's own layer
+size is not restated here; read it from the evidence artifact. No workflow sets
+`ORAS_MAX_LAYER_BYTES`, so the run passed under the default 9,000,000,000-byte
+ceiling. The older "32 GB" figure for this family (see *Capacity and runtime*)
+is not what the live tag published at that point; treat it as stale. If the
+family grows past 9 GB it needs a new rehearsal with an explicit override. This
+does not cover the larger `hummingbird-aarch64` layer (about 19.5 GB), which needs its own
+rehearsal with `ORAS_MAX_LAYER_BYTES` set explicitly. It is not
+install-qualified and not a production cutover. The next gate is a
+fresh-consumer pull of exact signed digests with R2 paths denied, through a full
+image build and boot. Further cells, production rollout and any R2 deletion
+still need separate owner authorization.
 
 APT and Pacman remain native clients. Before cutover, materialize the verified
 tree as a local repository or get approval for a compatible HTTP origin.
@@ -280,7 +322,9 @@ The check uses the actual archive, so it catches both cases.
 Both digest passes use bounded reads and no second temporary archive.
 
 A larger repository needs an explicit override.
-An example is the 32 GB `hummingbird` x86_64 family.
+An example is the `hummingbird-aarch64` family (about 19.5 GB). The
+`hummingbird` x86_64 family once measured about 32 GB, but its published layer
+is now about 6.9 GB and fits the default ceiling.
 Use `--max-layer-bytes N` on `prepare`, or set `ORAS_MAX_LAYER_BYTES=N`.
 
 N must be a positive integer of bytes.
@@ -394,3 +438,32 @@ workflow downloads each file that R2 still serves and compares it with the
 commit. If the bytes differ, the workflow stops, because a route must not
 change the key that clients trust. `build.yml` and `build-distributed.yml`
 do not upload these files any more.
+
+## repo.tunaos.org is gone
+
+On 2026-12-19 the owner deleted the R2 bucket `bluefin`, and the DNS record of
+`repo.tunaos.org` went with it. The packages are still on GHCR: every route
+in `GHCR_ROUTES` names a public artifact, and the publishers still write
+there. Only the HTTP host is gone.
+
+`scripts/ghcr-repo-shim.py` runs the routing of `workers/repo-proxy.ts` on the
+machine that needs a repository. It reads `GHCR_ROUTES` from
+`workers/wrangler.toml`, maps a path to an artifact and a file, and sends the
+blob from ghcr.io. A path with no route gets 404. A registry error gets 502.
+Nothing falls back to another source. `scripts/ghcr-repo-shim.sh ensure`
+starts it on `127.0.0.1:8735` when it is not already up.
+
+- **Mock buildroots.** `mock/*.cfg` keep the canonical URLs. The podman
+  backend maps them to `http://127.0.0.1:8735/` where it copies the configs
+  for mock, and keeps their mtime. It runs mock with `--network host`, so the
+  chroot can reach the shim. `build-chain.sh` starts the shim.
+- **Publish verification.** The jobs that list or install from a served
+  repository start the shim first. Each reads the canonical
+  `https://repo.tunaos.org/...` name through it. Receipts keep that name.
+- **Signatures.** Nothing changes. The shim serves `/public.gpg` only when
+  the GHCR bytes equal the committed `public.gpg`. apt keeps `signed-by`,
+  pacman keeps `SigLevel = Required`, and portage keeps `verify-signature`.
+
+tunaOS image builds use the same shim (tunaOS ADR 0019). Publish to GHCR
+only, and verify against GHCR through the shim. Do not add an R2 or
+`repo.tunaos.org` fallback.

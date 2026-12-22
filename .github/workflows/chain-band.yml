@@ -39,7 +39,7 @@ permissions:
 jobs:
   shard:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 350
+    timeout-minutes: 300
     strategy:
       # One red shard must not cancel its siblings: every finished package
       # still reaches the collector, and the next run heals the failure.
@@ -85,6 +85,10 @@ jobs:
       # The installability checker names those packages; withholding them
       # from the skip list is what makes the next wave rebuild them in the
       # root they belong to.
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
       - name: List what the published index already serves
         env:
           INPUTS_TARGET: ${{ inputs.target }}
@@ -94,7 +98,7 @@ jobs:
           set -euo pipefail
           except=()
           if [ "${INPUTS_TARGET}" = hummingbird ]; then
-            pip install -q pyyaml zstandard
+            pip install -q -r requirements-ci.txt
             python3 scripts/check-hummingbird-installability.py \
               --arch "${INPUTS_ARCHITECTURE}" --print-rebuild-names \
               > /tmp/rebuild-names.txt
@@ -123,17 +127,19 @@ jobs:
           ALLOW_EMPTY: ${{ inputs.architecture == 'aarch64' }}
         run: |
           set -euo pipefail
-          pip install -q pyyaml
+          pip install -q -r requirements-ci.txt
           if [ -f /tmp/utah-root/.provenance.json ]; then
             echo "utah repo cache hit"
             exit 0
           fi
-          pin=$(python3 -c 'import yaml; print(yaml.safe_load(open("manifests/package-factory.yaml"))["targets"]["hummingbird"]["gap_measurement"]["consumed_indexes"][0]["index"])')
+          pin=$(python3 scripts/factory_contract.py consumed-index hummingbird utah-packages)
           echo "utah pin: $pin arch: $UTAH_ARCH"
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
           [ "$ALLOW_EMPTY" = "true" ] && args+=(--allow-empty)
           python3 scripts/materialize-consumed-repo.py "${args[@]}"
-          find /tmp/utah-root -maxdepth 3 | head -8
+          # Count, never truncate with head: it exits early, find gets SIGPIPE
+          # and pipefail fails the step on any repo bigger than the pipe.
+          echo "utah repo files: $(find /tmp/utah-root -type f | wc -l)"
       - name: Write this shard's package list
         env:
           SHARD_JSON: ${{ toJSON(matrix.shard) }}
@@ -158,10 +164,10 @@ jobs:
           # Set only for hummingbird (the materialise steps above run only
           # there); build-chain.sh ignores it for every other target.
           UTAH_REPO_DIR: ${{ inputs.target == 'hummingbird' && '/tmp/utah-root' || '' }}
-          # A shard holds a fraction of a band; 4.5h of budget inside the
-          # 350-minute ceiling is generous, and the drain semantics match
-          # the single-runner chain.
-          CHAIN_BUDGET_SECONDS: 16200
+          # The budget only stops new dispatches: after 3h nothing new
+          # starts, leaving about 2h of this 5h job for setup and for packages
+          # in flight to drain. The next wave picks up what was deferred.
+          CHAIN_BUDGET_SECONDS: 10800
         run: bash scripts/run-package-factory-cell.sh
       - name: Stage only what this shard built
         if: always()

@@ -1,5 +1,6 @@
 """Opt-in production gates do not silently cut over or allow R2 backsliding."""
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -32,7 +33,9 @@ def test_workflow_separates_legacy_and_opt_in_paths():
     doc = yaml.safe_load((ROOT / '.github/workflows/publish-build-chain-rpms.yml').read_text())
     trigger = doc.get('on', doc.get(True))
     assert trigger['workflow_dispatch']['inputs']['distribution']['default'] == 'r2'
-    assert doc['concurrency'] == {'group': 'publish-rpms', 'cancel-in-progress': False}
+    assert doc['concurrency']['cancel-in-progress'] is False
+    assert "|| 'publish-rpms'" in doc['concurrency']['group']
+    assert 'publish-rpms-dry-run-' in doc['concurrency']['group']
     # R2 only on an explicit r2 dispatch; neither ORAS transport reaches it.
     assert "inputs.distribution == 'r2'" in doc['jobs']['publish']['if']
     assert "inputs.distribution == 'r2'" in doc['jobs']['verify']['if']
@@ -266,3 +269,31 @@ def test_plan_job_reports_seed_digest_read_only():
     step = next(s for s in plan['steps'] if 'seed digest' in s.get('name', ''))
     assert step['if'] == "${{ inputs.distribution != 'r2' }}"
     assert '${{' not in step['run'] and 'push' not in step['run']
+
+
+def test_unadmitted_cell_is_named_with_the_fix():
+    with pytest.raises(ValueError, match=r'not admitted: arm .*distribution=r2'):
+        a.validate(['cell', 'arm'], 'oras', 'true', ['cell'], {})
+
+
+def test_not_enabled_has_its_own_message():
+    with pytest.raises(ValueError, match='not enabled'):
+        a.validate(['cell'], 'oras', '', ['cell'], {})
+
+
+def test_missing_seed_error_carries_the_live_digest(monkeypatch):
+    monkeypatch.setattr(a, 'live_digest', lambda cell: SEED)
+    with pytest.raises(ValueError) as e:
+        a.validate(['cell'], 'oras', 'true', ['cell'], {})
+    assert 'oras_seeds=' + json.dumps({'cell': SEED}) in str(e.value)
+
+
+def test_missing_seed_and_tag_hints_bootstrap(monkeypatch):
+    monkeypatch.setattr(a, 'live_digest', lambda cell: None)
+    with pytest.raises(ValueError, match='cell has no tag or could not be read; use distribution=oras-bootstrap'):
+        a.validate(['cell'], 'oras', 'true', ['cell'], {})
+
+
+def test_live_digest_returns_none_without_oras(monkeypatch):
+    monkeypatch.setenv('PATH', '/nonexistent')
+    assert a.live_digest('cell') is None

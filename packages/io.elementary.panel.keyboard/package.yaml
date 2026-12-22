@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.panel.keyboard
-version: "2.4.2+git20260629.a1c6bed"
+version: "2.4.2+git20260915.2d086e0"
 release: tuna1
 summary: Pantheon keyboard indicator
 description: >-
@@ -9,18 +9,22 @@ description: >-
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 2.4.2 tag
 # builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
-# Pinned to the era of the published wingpanel (9eda202, 2026-09-02): later
-# commits use Wingpanel.ServerType (wingpanel 548769a, 09-12, after wingpanel
-# adopted GTK 4.20 API that resolute's valac 0.56.18 lacks) or Gtk.Svg, which
-# those bindings also lack (tunaos-packages#1194, run 47555560728). Switch
-# back to a tag when upstream releases one that builds on resolute.
+# main uses Wingpanel.ServerType, so it needs wingpanel f3db703 or later, and
+# the GTK 4 bindings of the Vala 0.56.19 backport (packages/vala,
+# tunaos-packages#1196). Pinned to 2d086e0, the last commit that works with
+# the gala 8.6.2 this repo ships: 2ce4300 calls get_caps_lock_state and
+# get_num_lock_state on gala's DesktopIntegration, which gala 8.6.2 lacks, and
+# 6e392db uses the gala 9 D-Bus name. To move past it, move gala to 9.x in the
+# same change. Switch back to a tag when upstream releases one that builds on
+# resolute.
 source:
-  url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f.tar.gz
-  sha256: b200c155e6bb21de16faeaef4e5b62cd7295b4b2c8c04b31d817d832dea4b70f
-  filename: io.elementary.panel.keyboard-2.4.2+git20260629.a1c6bed.tar.gz
-  directory: panel-keyboard-a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f
-# Upstream's packaging of the same era: the newest deb-packaging commit on or
-# before 2026-09-02. It names libwingpanel-9-dev and 2.4.2.
+  url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/2d086e0177d7aa9a9e6aa4eb11fa7fb77c628c76.tar.gz
+  sha256: 222d3461eebf334bdc584f08a5a6acfdb9d501291fb763d204d86ef51b70a6f5
+  filename: io.elementary.panel.keyboard-2.4.2+git20260915.2d086e0.tar.gz
+  directory: panel-keyboard-2d086e0177d7aa9a9e6aa4eb11fa7fb77c628c76
+# Upstream's packaging. It names libwingpanel-9-dev and 2.4.2. Held at
+# c875de1: the newer 1769268 depends on gala (>= 9.0.0), and this repo ships
+# 8.6.2.
 sources:
   - url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/c875de1a561e0e864d1d7fdf648c3a9e33ac159b.tar.gz
     sha256: 04c9798417dbc9dc2ee08ef4325261e4dc2eef25c5c0088efdccfe1e61a7ecf0
@@ -34,13 +38,16 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.panel.keyboard-deb-packaging-c875de1a561e.tar.gz
-      snapshot: {base: "2.4.2", commit: a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f, date: "20260629"}
+      snapshot: {base: "2.4.2", commit: 2d086e0177d7aa9a9e6aa4eb11fa7fb77c628c76, date: "20260915"}
+      patches:
+        - path: packages/io.elementary.panel.keyboard/patches/0001-require-vala-0.56.19.patch
+          sha256: deed0fc355cabe6e370fe6a585ea3863322564ffae450c704cbe20ae0aabc3fd
 files:
   common:
     - usr/share/doc/io.elementary.panel.keyboard/copyright
 verify:
   install_name: io.elementary.panel.keyboard
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.keyboard)" = 2.4.2+git20260629.a1c6bed+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.keyboard)" = 2.4.2+git20260915.2d086e0+tuna1
     && dpkg -L io.elementary.panel.keyboard | grep -q -F '/usr/share/doc/io.elementary.panel.keyboard'
 targets: [ubuntu]

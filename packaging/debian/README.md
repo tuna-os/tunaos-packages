@@ -29,8 +29,8 @@ They do not verify the archive signature.
 The complete Ubuntu `debian/` directory remains authoritative.
 Assembly does not regenerate `control`, `rules`, copyright, install files,
 the wrapper, maintainer behavior or the existing `unity-a11y.patch`.
-It only appends the maintained Tuna patch to quilt's series and prepends
-an entry to the downstream changelog.
+It appends a maintained Tuna patch to quilt's series when the recipe declares
+one, and prepends an entry to the downstream changelog.
 
 The renderer rejects an invalid mode for native sources before assembly can
 replace package files. Recipes that generate package files keep their existing behavior.
@@ -149,6 +149,38 @@ has closed.
 Retire the owned patch when the native source supplies the correction.
 Do not keep a runtime shim or force an unrelated backport.
 
+## Vala backport for Pantheon on Resolute
+
+`packages/vala/package.yaml` rebuilds Debian Vala 0.56.19-1 as
+`0.56.19-1+tuna1`, preserving its source packaging. The `valac` and GTK 4
+binding smoke checks prove that `InterfaceContrast`,
+`gtk_interface_color_scheme` and `class Svg` are available. Settings-daemon
+9.1.0 is unpinned on the backport. Wingpanel requires it too, and is pinned
+to `f3db703` (2026-12-08). Its limit is now gala, not Vala: the next upstream
+commits rename the gala D-Bus interfaces from `org.pantheon.gala` to
+`io.elementary.gala`, which needs gala 9, and this repo ships gala 8.6.2.
+Move wingpanel past `f3db703` only together with gala 9.
+
+The eight indicators, applications-menu and quick-settings have moved to
+snapshots that use `Wingpanel.ServerType`. Their patches require the Vala
+backport and `libwingpanel-9-dev (>= 8.0.4+git20261208)`, so a build cannot
+use the older wingpanel. The companion packages in this repo limit three of
+them:
+
+- `io.elementary.panel.keyboard` stays at `2d086e0`, and its packaging at
+  `c875de1`. Later source calls gala 9 APIs, and packaging `1769268` depends
+  on `gala (>= 9.0.0)`.
+- `io.elementary.panel.power` stays at `e05723d`, because `d17362e` uses the
+  `BrightnessManager` of gala 9. Its packaging stays at `40d0eb9`, because
+  `156e8d8` drops `libnotify-dev`, which `e05723d` still needs.
+- `io.elementary.panel.bluetooth` keeps packaging `52178a8`, because `0cb9d22`
+  depends on `io.elementary.bluetooth-daemon (>= 8.0.0)`. This repo ships 1.1.0.
+
+The DEB buildroot keeps published packages at priority 100 by default; when an
+archive candidate misses a versioned `Build-Depends` and the published index
+has a matching version, `scripts/apt-version-gap-pins.sh` temporarily raises
+only that source package from the published host to priority 600 for the build.
+
 ## Upstream packaging at a release tag
 
 Some upstream projects keep their own `debian/` directory.
@@ -216,6 +248,9 @@ outputs:
   The tilde makes that release sort above the snapshot when upstream tags it.
 - Pin the packaging branch head, because it tracks `main`.
   A tag build uses the release commit of the packaging instead.
+  Hold the packaging back when its head requires a newer companion package than
+  this repo ships. For example, wingpanel stays at `dae52e0` because the next
+  packaging commit depends on `gala (>= 9.0.0)`.
 - When upstream releases a tag that builds, change the recipe back to the tag.
 
 Use upstream's packages as they are.

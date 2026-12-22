@@ -16,6 +16,7 @@ env:
 jobs:
   seed-repo:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -96,6 +97,7 @@ jobs:
   consolidate-base-tools:
     needs: build-base-tools
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -176,6 +178,7 @@ jobs:
   consolidate-build-tools:
     needs: build-build-tools
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -252,6 +255,7 @@ jobs:
   consolidate-glib2-bootstrap:
     needs: build-glib2-bootstrap
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -331,6 +335,7 @@ jobs:
   consolidate-bootstrap-libs:
     needs: build-bootstrap-libs
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -407,6 +412,7 @@ jobs:
   consolidate-cairo-layer:
     needs: build-cairo-layer
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -483,6 +489,7 @@ jobs:
   consolidate-gi-bootstrap:
     needs: build-gi-bootstrap
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -559,6 +566,7 @@ jobs:
   consolidate-glib2-full:
     needs: build-glib2-full
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -635,6 +643,7 @@ jobs:
   consolidate-gi-full:
     needs: build-gi-full
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -715,6 +724,7 @@ jobs:
   consolidate-core-libraries:
     needs: build-core-libraries
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -794,6 +804,7 @@ jobs:
   consolidate-system-tools:
     needs: build-system-tools
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -874,6 +885,7 @@ jobs:
   consolidate-gtk-core:
     needs: build-gtk-core
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -953,6 +965,7 @@ jobs:
   consolidate-desktop-foundations:
     needs: build-desktop-foundations
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -1029,6 +1042,7 @@ jobs:
   consolidate-parental-controls:
     needs: build-parental-controls
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -1106,6 +1120,7 @@ jobs:
   consolidate-shell-foundations:
     needs: build-shell-foundations
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -1184,6 +1199,7 @@ jobs:
   consolidate-gnome-shell:
     needs: build-gnome-shell
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -1262,6 +1278,7 @@ jobs:
   consolidate-session-layer:
     needs: build-session-layer
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -1338,6 +1355,7 @@ jobs:
   consolidate-post-session:
     needs: build-post-session
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Install createrepo_c
         run: sudo apt-get update -q && sudo apt-get install -y -q createrepo-c
@@ -1365,6 +1383,7 @@ jobs:
     needs: consolidate-post-session
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
