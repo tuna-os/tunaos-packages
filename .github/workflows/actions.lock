@@ -53,6 +53,8 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
+    '.github/workflows/check-el10-aarch64-closures.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/converge.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'

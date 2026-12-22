@@ -20,6 +20,32 @@ targets, and publishes only validated repositories to Cloudflare R2.
 The authoritative target and R2-path contract is
 [`manifests/package-factory.yaml`](https://github.com/tuna-os/tunaos-packages/blob/main/manifests/package-factory.yaml).
 
+### EL10 aarch64 indices
+
+Issue #1251 names four aarch64 indices after their x86_64 paths. These are the
+prefixes that serve them:
+
+| Index named in #1251 | Prefix that serves it | Carries |
+|---|---|---|
+| `gnome50/10-stream-aarch64` | `gnome50/10-stream-aarch64` | GNOME 50 |
+| `xfce/10-stream-aarch64` | `xfce/10-stream-aarch64` | XFCE session, `gtkgreet` |
+| `repo/10-stream-aarch64` | `rpm/el10/aarch64` | COSMIC (Tideforge); XFCE is in the `xfce` prefix |
+| `repo/10/aarch64` | `rpm/el10/aarch64` | `tuna-desktop` (Tideforge) |
+
+`rpm/el10/aarch64` is the index the Tideforge publisher writes and the el10
+target declares. Do not create the two `repo/...` prefixes as duplicates of it.
+All of them are read from GHCR through `scripts/ghcr-repo-shim.sh`
+(`http://127.0.0.1:8735/<prefix>/`), not from `repo.tunaos.org`.
+Dispatch `check-el10-aarch64-closures.yml` to measure whether the desktops
+install from them.
+
+The `xfce` leg also enables `rpm/el10/aarch64`, because `gtkgreet` requires
+`greetd` and only that index serves it. The named packages must still come from
+the `xfce` prefix. Known remaining gap: #1251 names `xfwm4`, but no index
+carries it and `build-order-xfce.yml` does not build it (its compositor is
+`xfwl4`). The leg reports that and stays red until `xfwm4` is published or the
+issue drops it; the other packages are still measured.
+
 ## One contract, one build engine per target
 
 The contract is shared; the engines are not.  A package counts only when it
