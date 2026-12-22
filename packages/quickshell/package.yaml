@@ -30,22 +30,30 @@ build:
   # false positive, so this drops it at the source instead of exempting the
   # check. The cell's own `quickshell --help` smoke test is the backstop if
   # anything did depend on it.
-  # ELN (GCC 17 / Qt 6.12) had two separate blockers:
+  # ELN (GCC 17 / Qt 6.12) had three separate blockers:
   #   1. 0.3.0 hits `Meta Types must be fully defined` in the moc-combined
   #      hyprland-ipc, i3-ipc and pipewire objects. 0.3.2 moves those
   #      accessors out of line, so stay on >=0.3.2.
-  #   2. GCC 17.0.0-0.2.eln161 segfaults in its IPA inline pass on
-  #      quickshell-core's mocs_compilation.cpp, 0.3.2 included.
-  #      -fno-ipa-cp avoids the crash; -fno-lto does not. `prepare` below
-  #      adds it for GCC >= 17 only, on top of the distro flags. Remove
-  #      `prepare` once ELN's GCC no longer crashes.
+  #   2. GCC 17.0.0-0.2.eln161 segfaults in its IPA inline pass while
+  #      compiling quickshell-core's mocs_compilation.cpp, 0.3.2 included.
+  #      -fno-ipa-cp avoids the crash; -fno-lto does not. Fedora has a report
+  #      with the same symptom (ELN, Qt 6, `during IPA pass: inline`):
+  #      https://bugzilla.redhat.com/show_bug.cgi?id=2602187
+  #   3. The LTO link of src/quickshell then fails with undefined references
+  #      such as `QString::size() const [clone ._assume.0]`. That needs
+  #      -fno-lto at link time; the distro's -ffat-lto-objects lets the
+  #      objects link without LTO. No upstream report was found for this one
+  #      (searched 2026-12-22).
+  # `prepare` below works around 2 and 3 for GCC >= 17 only, on top of the
+  # distro flags. Drop each flag once ELN's GCC builds without it, and
+  # `prepare` when both are gone.
   cmake_options: [-DUSE_JEMALLOC=OFF, -DCMAKE_SKIP_INSTALL_RPATH=ON]
   prepare:
     # GNU sed expands each \n, so the block lands right after project().
     - |-
-      sed -i '/^project(quickshell /a if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 17)\nadd_compile_options(-fno-ipa-cp)\nadd_link_options(-fno-ipa-cp)\nendif()' CMakeLists.txt
+      sed -i '/^project(quickshell /a if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 17)\nadd_compile_options(-fno-ipa-cp)\nadd_link_options(-fno-ipa-cp -fno-lto)\nendif()' CMakeLists.txt
     # Fail loudly if an upstream bump changes the project() line.
-    - grep -q -- -fno-ipa-cp CMakeLists.txt
+    - grep -q -- '-fno-ipa-cp -fno-lto' CMakeLists.txt
 dependencies:
   build:
     # Toolchain and Qt build-time deps are listed per-target: a common list

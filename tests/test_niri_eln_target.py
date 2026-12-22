@@ -91,7 +91,8 @@ def test_niri_alma_mirror_targets_are_preserved(package: str) -> None:
 def test_quickshell_is_new_enough_for_eln_toolchain() -> None:
     """0.3.0 fails on ELN (GCC 17 / Qt 6.12) with `Meta Types must be fully
     defined` in the hyprland, i3 and pipewire moc objects. 0.3.2 fixes that
-    error only; the separate GCC 17 crash is covered by the tests below."""
+    error only; the separate GCC 17 compile crash and LTO link failure are
+    covered by the tests below."""
     recipe = load_recipe("quickshell")
     version = tuple(int(x) for x in str(recipe["version"]).split("."))
     assert version >= (0, 3, 2)
@@ -105,16 +106,26 @@ GCC17_GUARD = (
 )
 
 
-def test_quickshell_eln_spec_works_around_the_gcc17_crash() -> None:
-    """GCC 17 segfaults in its IPA inline pass on quickshell-core. The rendered
-    spec must patch in -fno-ipa-cp before configuring, for GCC >= 17 only, and
-    must append to the distro hardening flags rather than replace them."""
+GCC17_BLOCK = [
+    GCC17_GUARD,
+    "add_compile_options(-fno-ipa-cp)",
+    "add_link_options(-fno-ipa-cp -fno-lto)",
+    "endif()",
+]
+
+
+def test_quickshell_eln_spec_works_around_gcc17() -> None:
+    """GCC 17 segfaults in its IPA inline pass on quickshell-core, and its LTO
+    link leaves undefined `._assume.0` clones. The rendered spec must patch in
+    -fno-ipa-cp (compile and link) and -fno-lto (link) before configuring, for
+    GCC >= 17 only, and must append to the distro hardening flags rather than
+    replace them."""
     rendered = tideforge.render_rpm(load_recipe("quickshell"), "eln")
     spec = next(text for name, text in rendered.items() if name.endswith(".spec"))
     before_cmake, found, _ = spec.partition("\n%cmake ")
     assert found
-    assert "-fno-ipa-cp" in before_cmake
-    assert GCC17_GUARD in before_cmake
+    # The spec carries the sed command, so its line breaks are literal \n.
+    assert "\\n".join(GCC17_BLOCK) in before_cmake
     assert "-DCMAKE_CXX_FLAGS" not in spec
     assert "CXXFLAGS=" not in spec
 
@@ -136,10 +147,7 @@ def test_quickshell_prepare_inserts_the_guarded_block_after_project(tmp_path: Pa
     assert cmakelists.read_text(encoding="utf-8").splitlines() == [
         "cmake_minimum_required(VERSION 3.20)",
         'project(quickshell VERSION "0.3.2" LANGUAGES CXX C)',
-        GCC17_GUARD,
-        "add_compile_options(-fno-ipa-cp)",
-        "add_link_options(-fno-ipa-cp)",
-        "endif()",
+        *GCC17_BLOCK,
         "add_subdirectory(src)",
     ]
 
