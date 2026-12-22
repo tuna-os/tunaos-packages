@@ -242,29 +242,15 @@ def test_trixie_launcher_install_avoids_unsupported_just_modules():
         assert path in justfile
 
 
-def test_trixie_recipes_with_xkbcommon_headers_also_get_pkg_config():
+def test_deb_recipes_with_xkbcommon_headers_also_get_pkg_config():
     """Run 50907223407: cosmic-launcher had the headers but no pkg-config binary.
 
     smithay-client-toolkit's build.rs probes xkbcommon through pkg-config, and
     neither libxkbcommon-dev nor the minimal deb buildroot pulls it in.
     """
     for name in sorted(ALL_COSMIC_ROOTS):
-        build = tideforge.target_dependencies(_load_recipe(name), "trixie")
-        if "libxkbcommon-dev" in build:
-            assert "pkg-config" in build, name
-
-
-def test_launcher_pkg_config_is_scoped_to_trixie():
-    """Sid and Ubuntu need it too, but cannot install the launcher yet.
-
-    Their published indexes serve cosmic-icon-theme 1.4.0 and the launcher
-    needs 1.9.0. Add pkg-config there once a newer icon theme is published.
-    """
-    recipe = _load_recipe("cosmic-launcher")
-    providers = {"pkg-config", "pkgconf-pkg-config", "virtual/pkgconfig"}
-    scoped = {
-        target
-        for target in recipe["targets"]
-        if providers & set(tideforge.target_dependencies(recipe, target))
-    }
-    assert scoped == {"trixie"}
+        recipe = _load_recipe(name)
+        for target in sorted({"debian", "trixie", "ubuntu"} & set(recipe["targets"])):
+            build = tideforge.target_dependencies(recipe, target)
+            if "libxkbcommon-dev" in build:
+                assert "pkg-config" in build, f"{name} on {target}"
