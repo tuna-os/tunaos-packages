@@ -184,8 +184,10 @@ endpoint: tunaOS pins the digest in `image-versions.yaml` and bind-mounts
 `/repository` as a `file://` repo for the desktop install, the way it consumes
 `projectbluefin/utah-packages` for hummingbird:gnome. A digest names exactly
 the index an image was built against; a bucket sync cannot move under it.
-Installed systems keep reading `https://repo.tunaos.org` (maintainer directive
-2026-09-03: no more COPR, build in GitHub like utah-packages; #673).
+Installed systems read the same GHCR artifacts through a local shim on
+`127.0.0.1:8735`, which `contrib/install.sh` installs. `repo.tunaos.org` is gone
+(docs/R2-GHCR-MIGRATION.md; maintainer directive 2026-09-03: no more COPR,
+build in GitHub like utah-packages; #673).
 
 ### What enforces this today
 

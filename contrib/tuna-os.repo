@@ -1,14 +1,17 @@
+# repo.tunaos.org is gone. The packages are served from GHCR by a local shim
+# on 127.0.0.1:8735: run contrib/install.sh, which installs it, the key and
+# this file (docs/R2-GHCR-MIGRATION.md).
 [tuna-os]
 name=Tuna OS - $releasever
-baseurl=https://repo.tunaos.org/repo/$releasever/$basearch/
+baseurl=http://127.0.0.1:8735/repo/$releasever/$basearch/
 enabled=1
 # gpgcheck=1 verifies each RPM against the tuna-os signing key -- every
-# repo.tunaos.org publish pipeline signs its RPMs with `rpmsign --addsign`
+# publish pipeline signs its RPMs with `rpmsign --addsign`
 # before upload (see tuna-os/tunaos-packages#394). repo_gpgcheck stays 0:
 # repomd.xml isn't detached-signed (no repomd.xml.asc published), so =1
 # there would hard-fail every dnf transaction rather than add a check.
 gpgcheck=1
-gpgkey=https://repo.tunaos.org/public.gpg
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-tunaos
 repo_gpgcheck=0
 metadata_expire=3600
 priority=10

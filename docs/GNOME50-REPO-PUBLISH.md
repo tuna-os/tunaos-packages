@@ -50,5 +50,6 @@ The publish job executes the steps above, and the run summary prints the
 image digest. `verify` then asserts every published package resolves from the
 served index.
 
-For installed systems the live endpoint stays `https://repo.tunaos.org`; the
-OCI digest is the image build's input.
+Installed systems read the family index from GHCR through the local shim that
+`contrib/install.sh` installs (`repo.tunaos.org` is gone). The OCI digest is
+the image build's input.

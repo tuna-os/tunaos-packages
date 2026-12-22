@@ -1,0 +1,18 @@
+# Serves the tunaOS package repositories from GHCR on 127.0.0.1:8735.
+# repo.tunaos.org is gone; contrib/install.sh installs this unit.
+[Unit]
+Description=tunaOS package repositories from GHCR
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/tunaos-repo/scripts/ghcr-repo-shim.py --bind 127.0.0.1 --port 8735 --pin-key /etc/pki/rpm-gpg/RPM-GPG-KEY-tunaos
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
