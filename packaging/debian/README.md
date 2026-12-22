@@ -353,4 +353,6 @@ The PR gate, the push to `main` and the publishers use the same scripts, so they
 - The peer's recipe is part of the action key of the cell.
 - The cell keeps the peer in `artifacts/peers/`. Publishers do not ship it from there:
   add the peer to the wave as a package of its own.
+- The action cache restores the peer to the same directory. The SBOM and the
+  reproducibility check of the cell leave it out.
 - Each cell builds the peer again, so remove the key after the wave is published.

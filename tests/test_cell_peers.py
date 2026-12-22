@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -30,6 +32,7 @@ def _load(name: str, filename: str):
 
 tideforge = _load("tideforge_for_peers", "tideforge.py")
 cache = _load("action_cache_for_peers", "tideforge-action-cache.py")
+reproducibility = _load("reproducibility_for_peers", "verify-reproducibility.py")
 
 
 def _recipe(root: Path, name: str, **fields) -> Path:
@@ -126,7 +129,7 @@ case "$root" in */peers/gala/*) name=gala ;; esac
 [ "${DOCKER_FAIL:-}" != "$name" ] || exit 1
 echo "$name sees $( [ -z "$peers" ] || (cd "$peers" && find . -type f) )" >> "$DOCKER_LOG"
 mkdir -p "$root/artifacts" "$root/rpmbuild/RPMS"
-touch "$root/artifacts/$name.deb" "$root/rpmbuild/RPMS/$name.rpm"
+echo "$name" | tee "$root/artifacts/$name.deb" > "$root/rpmbuild/RPMS/$name.rpm"
 """,
     }
     for name, body in stubs.items():
@@ -166,6 +169,68 @@ def test_the_cell_builds_the_peer_first_and_keeps_it_out_of_its_own_packages(fac
     # The one bounded re-run after an upstream fetch fault keeps a built peer.
     _, builds = factory(**env)
     assert builds == [f"head sees ./gala/gala.{suffix}"]
+
+
+def _steps(path: str) -> list[dict]:
+    document = yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
+    return document["runs"]["steps"] if "runs" in document else document["jobs"]["build"]["steps"]
+
+
+def _step(path: str, name: str) -> dict:
+    return next(step for step in _steps(path) if step.get("name") == name)
+
+
+GATE = ".github/workflows/package-factory-cell.yml"
+PUBLISHER = ".github/actions/tideforge-cached-cell/action.yml"
+
+
+@pytest.mark.parametrize("recorder", [GATE, PUBLISHER])
+@pytest.mark.parametrize(
+    ("env", "suffix"),
+    [({}, "deb"), ({"FORMAT": "rpm", "TARGET": "opensuse-tumbleweed"}, "rpm")],
+)
+def test_a_recorded_and_restored_cell_keeps_the_peer_out_of_its_own_packages(
+    factory, tmp_path, recorder, env, suffix
+):
+    completed, _ = factory(**env)
+    assert completed.returncode == 0, completed.stderr
+    key = "sha256:" + "a" * 64
+    # The recorder's own shell, on what the build left behind.
+    subprocess.run(
+        ["bash", "-c", _step(recorder, "Record a new ActionResult")["run"]], cwd=tmp_path, check=True,
+        env={
+            **os.environ, "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+            "MATRIX_ID": "cell", "CELL_ID": "cell", "STEPS_IDENTITY_OUTPUTS_KEY": key, "KEY": key,
+        },
+    )
+    result = json.loads((tmp_path / ".factory/cell/action-result.json").read_text(encoding="utf-8"))
+    cache.promote_to_cas(result, factory.artifacts, tmp_path / "cas")
+    cache.restore_from_cas(key, tmp_path / "cas", tmp_path / "restored")
+
+    def tree(root: Path) -> dict[str, bytes]:
+        return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+    restored = tmp_path / "restored/artifacts"
+    assert [path.name for path in restored.glob(f"*.{suffix}")] == [f"head.{suffix}"]
+    # Verify still needs the peer on a hit, from the directory it reads.
+    assert (restored / f"peers/gala/gala.{suffix}").is_file()
+    assert tree(restored) == tree(factory.artifacts)
+
+
+def test_the_attested_sbom_leaves_the_peers_out():
+    # Syft reads packages in subdirectories, and the SBOM is attested for the
+    # packages this cell ships.
+    step = _step(GATE, "Generate SPDX SBOM")
+    assert step["env"]["SYFT_EXCLUDE"] == "./peers/**"
+
+
+def test_a_divergent_peer_does_not_count_against_the_cell_that_uses_it(tmp_path):
+    for build in ("a", "b"):
+        (tmp_path / build / "peers/gala").mkdir(parents=True)
+        (tmp_path / build / "head.deb").write_text("same", encoding="utf-8")
+        (tmp_path / build / "peers/gala/gala.deb").write_text(build, encoding="utf-8")
+    verdict = reproducibility.compare_two_dirs(tmp_path / "a", tmp_path / "b")
+    assert verdict["reproducible"], verdict
 
 
 def test_a_recipe_without_peers_builds_alone(factory):

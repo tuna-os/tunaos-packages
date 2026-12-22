@@ -405,6 +405,7 @@ jobs:
               \( -name '*.rpm' -o -name '*.deb' -o -name '*.pkg.tar.*' -o -name '*.gpkg.tar' \) -print0)
           python3 scripts/tideforge-action-cache.py result \
             --action-key "${STEPS_IDENTITY_OUTPUTS_KEY}" "${artifacts[@]}" \
+            --artifact-dir ".factory/${MATRIX_ID}/artifacts" \
             > ".factory/${MATRIX_ID}/action-result.json"
           python3 scripts/tideforge-action-cache.py verify \
             --result ".factory/${MATRIX_ID}/action-result.json" \
@@ -431,6 +432,10 @@ jobs:
             > ../metadata/SHA256SUMS
       - name: Generate SPDX SBOM
         uses: anchore/sbom-action@v0.24.4
+        env:
+          # The SBOM is attested for the packages this cell ships. The
+          # siblings it only built against (ci.peers) are not among them.
+          SYFT_EXCLUDE: ./peers/**
         with:
           path: .factory/${{ matrix.id }}/artifacts
           format: spdx-json

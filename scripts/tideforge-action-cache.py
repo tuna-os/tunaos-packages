@@ -380,9 +380,50 @@ def artifact(path: pathlib.Path) -> dict[str, Any]:
     return {"name": safe_artifact_name(path.name), "size": path.stat().st_size, "digest": digest_file(path)}
 
 
-def create_result(key: str, paths: Iterable[pathlib.Path]) -> dict[str, Any]:
+def artifact_location(entry: dict[str, Any]) -> pathlib.PurePosixPath:
+    """Where an entry belongs below the artifact directory.
+
+    An entry has a `path` only when it is in a subdirectory. Publishers ship
+    the top level, so a restore must not move `peers/` (`ci.peers`) there.
+    """
+    name = safe_artifact_name(str(entry.get("name", "")))
+    if "path" not in entry:
+        return pathlib.PurePosixPath(name)
+    raw = entry["path"]
+    path = pathlib.PurePosixPath(raw if isinstance(raw, str) else "")
+    if (
+        path.as_posix() != raw
+        or path.is_absolute()
+        or ".." in path.parts
+        or len(path.parts) < 2
+        or path.name != name
+    ):
+        raise SystemExit(f"unsafe artifact path in result: {raw!r}")
+    return path
+
+
+def located_artifact(path: pathlib.Path, artifact_dir: pathlib.Path) -> dict[str, Any]:
+    entry = artifact(path)
+    try:
+        relative = path.resolve().relative_to(artifact_dir.resolve())
+    except ValueError as exc:
+        raise SystemExit(f"artifact is outside {artifact_dir}: {path}") from exc
+    if len(relative.parts) > 1:
+        entry["path"] = relative.as_posix()
+    return entry
+
+
+def create_result(
+    key: str,
+    paths: Iterable[pathlib.Path],
+    artifact_dir: pathlib.Path | None = None,
+) -> dict[str, Any]:
+    """Record the artifacts, and with `artifact_dir` the subdirectory of each."""
     require_sha256(key, "action key")
-    artifacts = [artifact(path) for path in paths]
+    artifacts = [
+        artifact(path) if artifact_dir is None else located_artifact(path, artifact_dir)
+        for path in paths
+    ]
     if not artifacts:
         raise SystemExit("an ActionResult must contain at least one artifact")
     names = [entry["name"] for entry in artifacts]
@@ -451,7 +492,8 @@ def verify_result(
     for expected in entries:
         if not isinstance(expected, dict):
             raise SystemExit("malformed artifact entry")
-        name = safe_artifact_name(str(expected.get("name", "")))
+        location = artifact_location(expected)
+        name = location.name
         if name in seen:
             raise SystemExit(f"duplicate artifact name in result: {name}")
         seen.add(name)
@@ -459,7 +501,11 @@ def verify_result(
         if not isinstance(expected.get("size"), int) or expected["size"] < 0:
             raise SystemExit("artifact size must be a non-negative integer")
         path = candidates.get(name)
-        if path is None or artifact(path) != expected:
+        # Results from before `path` was recorded match on the name alone.
+        if path is not None and "path" in expected and path != artifact_dir / location:
+            path = None
+        recorded = {field: value for field, value in expected.items() if field != "path"}
+        if path is None or artifact(path) != recorded:
             raise SystemExit(f"artifact verification failed: {name}")
 
 
@@ -667,7 +713,8 @@ def restore_from_cas(
     artifact_dest_dir.mkdir(parents=True, exist_ok=True)
 
     for art in result.get("artifacts", []):
-        name = safe_artifact_name(art.get("name", ""))
+        location = artifact_location(art)
+        name = location.name
         digest = require_sha256(art.get("digest", ""), "artifact digest")
         size = art.get("size")
         blob_src = cas_dir / blob_path(digest)
@@ -678,7 +725,8 @@ def restore_from_cas(
             raise SystemExit(f"corrupted blob in CAS for {name}: {digest}")
         if len(payload) != size:
             raise SystemExit(f"size mismatch in CAS for {name}: expected {size}, got {len(payload)}")
-        dest_file = artifact_dest_dir / name
+        dest_file = artifact_dest_dir / location
+        dest_file.parent.mkdir(parents=True, exist_ok=True)
         dest_file.write_bytes(payload)
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -721,6 +769,7 @@ def main() -> int:
     result_parser = commands.add_parser("result")
     result_parser.add_argument("--action-key", required=True)
     result_parser.add_argument("--artifact", action="append", required=True)
+    result_parser.add_argument("--artifact-dir", required=True, type=pathlib.Path)
 
     verify_parser = commands.add_parser("verify")
     verify_parser.add_argument("--result", required=True)
@@ -791,7 +840,8 @@ def main() -> int:
         inputs = native_action_inputs(args)
         print(json.dumps({"action_key": action_key(inputs), "inputs": inputs}, sort_keys=True))
     elif args.command == "result":
-        print(json.dumps(create_result(args.action_key, map(pathlib.Path, args.artifact)), sort_keys=True))
+        result = create_result(args.action_key, map(pathlib.Path, args.artifact), args.artifact_dir)
+        print(json.dumps(result, sort_keys=True))
     elif args.command == "verify":
         result = json.loads(pathlib.Path(args.result).read_text(encoding="utf-8"))
         verify_result(
