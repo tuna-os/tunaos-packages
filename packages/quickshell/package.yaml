@@ -31,6 +31,20 @@ build:
   # check. The cell's own `quickshell --help` smoke test is the backstop if
   # anything did depend on it.
   cmake_options: [-DUSE_JEMALLOC=OFF, -DCMAKE_SKIP_INSTALL_RPATH=ON]
+  # ELN ships GCC 17. GCC 16+ rejects `if constexpr (ptr == nullptr)` on a
+  # member-pointer template parameter ("&Class::member != 0" is not a
+  # constant expression), which breaks src/core/util.hpp and
+  # src/dbus/properties.hpp. Testing the parameter's TYPE is equivalent for
+  # every compiler (the parameter is either nullptr_t or a member pointer),
+  # so this is applied on all targets; it is the same change as the Wolfi
+  # recipe's gcc16-member-pointer-constexpr.patch. Each sed is followed by a
+  # grep so a source bump that moves the lines fails loudly instead of
+  # silently skipping the fix.
+  prepare:
+    - sed -i 's/if constexpr (signal == nullptr)/if constexpr (std::is_null_pointer_v<decltype(signal)>)/; s/if constexpr (signal != nullptr)/if constexpr (!std::is_null_pointer_v<decltype(signal)>)/' src/core/util.hpp
+    - grep -q 'is_null_pointer_v<decltype(signal)>' src/core/util.hpp
+    - sed -i 's/if constexpr (updatedPtr != nullptr)/if constexpr (!std::is_null_pointer_v<decltype(updatedPtr)>)/' src/dbus/properties.hpp
+    - grep -q 'is_null_pointer_v<decltype(updatedPtr)>' src/dbus/properties.hpp
 dependencies:
   build:
     # Toolchain and Qt build-time deps are listed per-target: a common list

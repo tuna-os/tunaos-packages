@@ -80,3 +80,14 @@ def test_niri_alma_mirror_targets_are_preserved(package: str) -> None:
     recipe = load_recipe(package)
     assert "alma10" in recipe["targets"], package
     assert "alma10-kitten" in recipe["targets"], package
+
+
+def test_quickshell_prepare_fixes_gcc16_member_pointer_constexpr() -> None:
+    """ELN's GCC 17 rejects `signal == nullptr` in `if constexpr`; the recipe
+    must rewrite those tests (as Wolfi's gcc16 patch does) before building."""
+    recipe = load_recipe("quickshell")
+    prepare = "\n".join(recipe["build"]["prepare"])
+    assert "is_null_pointer_v<decltype(signal)>" in prepare
+    assert "is_null_pointer_v<decltype(updatedPtr)>" in prepare
+    assert "src/core/util.hpp" in prepare
+    assert "src/dbus/properties.hpp" in prepare
