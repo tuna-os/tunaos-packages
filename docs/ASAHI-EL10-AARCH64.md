@@ -9,7 +9,7 @@ This family builds the runtime pieces for Apple Silicon that CentOS Hyperscale
 | --- | --- | --- |
 | `tiny-dfr` and `tiny-dfr.service` | `src/asahi/tiny-dfr/` | Spec sets `pkgconfig(librsvg-2.0) >= 2.50` for EL10 (`2.57.1`). In the build order. `%prep` checks the SHA-256 of the upstream source and of the published vendor archive. |
 | `update-m1n1` kernel-install hook | `src/asahi/update-m1n1-hook/` | Spec installs `/usr/lib/kernel/install.d/15-update-m1n1.install` to match Fedora `asahi-scripts` and `verify-asahi-image.sh`. |
-| `kernel-16k` with `apple-isp.ko` | none | Not built. See below. |
+| `apple-isp.ko` for `kernel-16k` | `src/asahi/apple-isp-kmod/` | Out-of-tree module package for the unmodified Hyperscale `kernel-16k` 6.16.4-0.hs100.hs+asahi.el10. In the build order. See below. |
 
 ## Publishing the tiny-dfr vendor archive
 
@@ -69,14 +69,32 @@ Inspection of the `packages-asahi` filelists and `c10s-hs+asahi` sources shows:
   `/etc/sysconfig/update-m1n1` only, with no file under
   `/usr/lib/kernel/install.d`.
 
-So item 3 needs a kernel rebuild with `CONFIG_V4L_PLATFORM_DRIVERS=y` and
-`CONFIG_VIDEO_APPLE_ISP=m`, which this change does not add.
+The missing symbol gates only the Kconfig menu. The shipped kernel has every
+module that `apple-isp.ko` depends on except `videobuf2-dma-sg.ko`
+(`CONFIG_VIDEOBUF2_DMA_SG`, which only the dropped driver selects). So a kernel
+rebuild is not needed.
+
+## `apple-isp-kmod`
+
+The package builds `apple-isp.ko` and `videobuf2-dma-sg.ko` against
+`kernel-16k-devel` and installs them in
+`/lib/modules/<kernel release>/extra/apple-isp/`.
+
+- The modules load only on the kernel build named in the spec. If any `kernel-16k`
+  is installed, the RPM requires that exact build. The requirement is conditional
+  because the factory's clean-install check cannot see the Hyperscale repository.
+  An image must therefore install `kernel-16k` itself.
+- The modules are not signed. The Hyperscale kernel does not set
+  `CONFIG_MODULE_SIG_FORCE`, so it loads them and marks the kernel as tainted.
+- For a new Hyperscale kernel, change the pins at the top of the spec together:
+  the kernel version and release, both commits and both digests. First check
+  whether the new kernel ships `apple-isp.ko`; if it does, remove the package.
 
 ## Not verified
 
 No signed index has been verified at the publish prefix yet, and the Touch Bar
-daemon has not been tested on hardware. `tiny-dfr` is in the build order, and its
-vendor archive is published in the prerelease
+daemon and the camera module have not been tested on hardware. `tiny-dfr` is in
+the build order, and its vendor archive is published in the prerelease
 `tiny-dfr-vendor-6267754535c16bd2c1006b946aa032561d8432b3` (producer run
 50899245960) with SHA-256
 `f5996f37db565fa5c652bb1af471f913076debaf658882a84ab85abc20437100`.
