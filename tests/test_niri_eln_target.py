@@ -91,7 +91,7 @@ def test_niri_alma_mirror_targets_are_preserved(package: str) -> None:
 def test_quickshell_is_new_enough_for_eln_toolchain() -> None:
     """0.3.0 fails on ELN (GCC 17 / Qt 6.12) with `Meta Types must be fully
     defined` in the hyprland, i3 and pipewire moc objects. 0.3.2 fixes that
-    error only; the separate GCC 17 compile crash and LTO link failure are
+    error only; the separate GCC 17 compile crash and link failures are
     covered by the tests below."""
     recipe = load_recipe("quickshell")
     version = tuple(int(x) for x in str(recipe["version"]).split("."))
@@ -108,18 +108,20 @@ GCC17_GUARD = (
 
 GCC17_BLOCK = [
     GCC17_GUARD,
-    "add_compile_options(-fno-ipa-cp)",
+    "add_compile_options(-fno-ipa-cp -fno-ipa-icf)",
     "add_link_options(-fno-ipa-cp -fno-lto)",
     "endif()",
 ]
 
 
 def test_quickshell_eln_spec_works_around_gcc17() -> None:
-    """GCC 17 segfaults in its IPA inline pass on quickshell-core, and its LTO
-    link leaves undefined `._assume.0` clones. The rendered spec must patch in
-    -fno-ipa-cp (compile and link) and -fno-lto (link) before configuring, for
-    GCC >= 17 only, and must append to the distro hardening flags rather than
-    replace them."""
+    """GCC 17 segfaults in its IPA inline pass on quickshell-core without
+    -fno-ipa-cp. Undefined `._assume.0` clones then break the final link from
+    two places: the LTO link (-fno-lto at link time) and the native code of the
+    pipewire objects (-fno-ipa-icf at compile time). -fno-lto must stay out of
+    the compile options, where it crashes GCC on peak.cpp. The rendered spec
+    must patch the flags in before configuring, for GCC >= 17 only, and must
+    append to the distro hardening flags rather than replace them."""
     rendered = tideforge.render_rpm(load_recipe("quickshell"), "eln")
     spec = next(text for name, text in rendered.items() if name.endswith(".spec"))
     before_cmake, found, _ = spec.partition("\n%cmake ")
