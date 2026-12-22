@@ -571,5 +571,29 @@ moved since the 2026-12-19 measurement: the served one from revision
 unmodified served index, with no wave added, therefore failed the ratchet, which
 blamed a wave for blockers it did not add. Only the aarch64 entry of
 `docs/hummingbird-installability-baseline.json` was refreshed; the gate is
-unchanged. The served aarch64 index now carries `xfsprogs` and still lacks
-`malcontent`, so `malcontent` is the remaining base signal.
+unchanged. The served aarch64 index now carries both `xfsprogs` and
+`malcontent` (with `malcontent-libs`), so the base signal is in place.
+
+**Publishing a named list of packages.** The `packages` input of
+`publish-build-chain-rpms.yml` takes comma-separated source package names from
+the cell's build order: an entry's `distgit:` value or, if it has none, the last
+component of its `path`. The leg builds only those, tier by tier in build-order
+sequence. An unknown name fails the leg before anything is imported, and
+`packages` together with `tiers` is refused. The leg is a slice, so it does not
+use the action cache, a banked partial or the ORAS staging area, and it does not
+bank a partial.
+
+**First GNOME slice.** Measured 2026-12-22 on the live indexes, with target and
+served packages counted as had, GNOME on aarch64 needs a short list spread over
+`bootstrap-07` and `layer-00` to `layer-10`. Dispatch `cells=hummingbird-aarch64`
+with:
+
+```text
+packages=openpgm,stoken,ppp,satyr,libvorbis,oo7,samba,fprintd,libsoup3,gstreamer1-plugins-bad-free,libadwaita,libreport,gnome-control-center,nautilus
+```
+
+`openpgm` must be in the same wave. A simulation with Rawhide's aarch64 metadata
+showed that without it the installability ratchet reports a new blocker,
+`libpgm-5.3.so.0`, for GNOME, Niri and Tuna; with it there is no new blocker.
+`gnome-initial-setup` and `gnome-user-share` are not in the build order and
+remain for a later slice.

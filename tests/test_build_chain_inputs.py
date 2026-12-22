@@ -47,6 +47,7 @@ def test_inventory_is_one_module_used_by_both_readers():
         "scripts/ghcr-repo-shim.sh",
         "scripts/ghcr-repo-shim.py",
         "scripts/rpm_vercmp.py",
+        "scripts/resolve-named-packages.py",
         "scripts/candidate-rpm-repository.py",
         "scripts/alma-rpmbuild-guard.py",
         "scripts/alma-candidate-snapshot.py",
