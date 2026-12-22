@@ -72,8 +72,6 @@ def test_the_image_is_built_from_the_synced_tree_after_the_sync_up(steps):
     )
     script = (ROOT / "scripts" / "publish-repo-oci-image.sh").read_text(encoding="utf-8")
     assert "s,^${name},repository," in script, "the tree lands at /repository"
-    # FROM scratch: no base, so data, not a runnable image.
-    assert '"diff_ids":["sha256:%s","sha256:%s"]' in script
 
 
 def test_the_layer_is_written_once_not_through_container_storage(steps):
@@ -154,8 +152,9 @@ def test_the_factory_doc_says_what_the_image_is_for():
 def test_the_image_leads_with_a_small_metadata_layer(tmp_path):
     """The utah-packages contract (its publish-repository.yml): layers[0]
     holds only repository/repodata, so a consumer can resolve against the
-    index without pulling the multi-GB RPM payload; layers[1] is the whole
-    tree, repodata repeated, so /repository bind-mounts whole."""
+    index without pulling the multi-GB RPM payload; the payload layers after it
+    hold the whole tree, repodata repeated, so /repository bind-mounts whole.
+    A tree under the layer bound needs only one of them."""
     import hashlib
     import json
     import os
@@ -189,6 +188,8 @@ def test_the_image_leads_with_a_small_metadata_layer(tmp_path):
     config = json.loads((blobs / manifest["config"]["digest"][7:]).read_text(encoding="utf-8"))
     layers = manifest["layers"]
     assert len(layers) == 2
+    # FROM scratch: no base, so data, not a runnable image.
+    assert config["config"] == {}
     assert config["rootfs"]["diff_ids"] == [layer["digest"] for layer in layers]
     names = []
     for layer in layers:
@@ -245,3 +246,124 @@ def test_oci_image_records_target_arch_not_runner_arch(tmp_path):
 def test_publish_workflow_passes_matrix_arch_to_oci_image(steps):
     oci = _step(steps, "Publish the family index as an OCI image")
     assert oci["env"].get("REPO_ARCH") == "${{ matrix.architecture }}"
+
+
+def _publish(tmp_path, repo, **extra_env):
+    """Run the publisher with a skopeo that uploads nothing."""
+    import os
+    import subprocess
+
+    bindir = tmp_path / "bin"
+    bindir.mkdir(exist_ok=True)
+    fake = bindir / "skopeo"
+    fake.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$@" > "$SKOPEO_ARGS"\nprintf sha256:fake > "$5"\n',
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}",
+           "SKOPEO_ARGS": str(tmp_path / "skopeo.args"), **extra_env}
+    return subprocess.run(
+        ["bash", str(ROOT / "scripts" / "publish-repo-oci-image.sh"), str(repo),
+         "ghcr.io/example/x:t", str(tmp_path / "auth.json"), str(tmp_path / "digest"),
+         str(tmp_path / "layout")],
+        capture_output=True, text=True, env=env,
+    )
+
+
+def _sample_repo(tmp_path):
+    repo = tmp_path / "repo"
+    files = {
+        "repodata/repomd.xml": b"<repomd/>",
+        "build-chain/a-1-1.rpm": b"a" * 4000,
+        "build-chain/b-1-1.rpm": b"b" * 4000,
+        "build-chain/big-1-1.rpm": b"B" * 30000,
+        "build-chain/c 1-1.rpm": b"c" * 4000,
+        "build-chain/d-1-1.rpm": b"d" * 4000,
+        "z/e-1-1.rpm": b"e" * 4000,
+    }
+    for rel, data in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_bytes(data)
+    return repo, files
+
+
+def test_a_large_tree_is_split_into_bounded_payload_layers(tmp_path):
+    """Publish run 51010366112: hummingbird-aarch64 went up as one layer of
+    about 23 GB and GHCR answered 504; it documents 10 GB per layer and 10
+    minutes per upload."""
+    import json
+    import tarfile
+
+    bound = 10000
+    repo, files = _sample_repo(tmp_path)
+    result = _publish(tmp_path, repo, REPO_OCI_LAYER_BYTES=str(bound))
+    assert result.returncode == 0, result.stderr
+
+    layout = tmp_path / "layout"
+    blobs = layout / "blobs" / "sha256"
+    index = json.loads((layout / "index.json").read_text(encoding="utf-8"))
+    manifest = json.loads((blobs / index["manifests"][0]["digest"][7:]).read_text(encoding="utf-8"))
+    config = json.loads((blobs / manifest["config"]["digest"][7:]).read_text(encoding="utf-8"))
+    digests = [layer["digest"] for layer in manifest["layers"]]
+    assert config["rootfs"]["diff_ids"] == digests
+
+    contents = []
+    directories = []
+    for layer in manifest["layers"]:
+        blob = blobs / layer["digest"][7:]
+        assert blob.stat().st_size == layer["size"]
+        with tarfile.open(blob) as tar:
+            members = tar.getmembers()
+            contents.append({m.name: tar.extractfile(m).read() for m in members if m.isfile()})
+            directories.append([m.name for m in members if m.isdir()])
+            assert len(contents[-1]) + len(directories[-1]) == len(members)
+
+    assert set(contents[0]) == {"repository/repodata/repomd.xml"}
+    payload = contents[1:]
+    assert len(payload) > 1
+    names = [name for layer in payload for name in layer]
+    assert len(names) == len(set(names)), "a file is in two payload layers"
+    union = {name: data for layer in payload for name, data in layer.items()}
+    assert union == {f"repository/{rel}": data for rel, data in files.items()}
+    for layer in payload:
+        assert layer, "an empty payload layer"
+        # The bound is on file bytes; tar headers and padding come on top.
+        assert len(layer) == 1 or sum(map(len, layer.values())) <= bound
+    assert [set(layer) for layer in payload if "repository/build-chain/big-1-1.rpm" in layer] == [
+        {"repository/build-chain/big-1-1.rpm"}
+    ]
+    assert sorted(directories[1]) == [
+        "repository", "repository/build-chain", "repository/repodata", "repository/z",
+    ]
+    assert not any(directories[2:])
+
+    # Nothing but the image is left in the layout: no second copy of the tree.
+    assert {p.name for p in layout.iterdir()} == {"blobs", "index.json", "oci-layout"}
+    assert len(list(blobs.iterdir())) == len(digests) + 2
+    args = (tmp_path / "skopeo.args").read_text(encoding="utf-8").splitlines()
+    assert args[args.index("--retry-times") + 1] == "3"
+
+
+@pytest.mark.parametrize("bound", ["", "0", "-1", "2GB", "1.5", "010", "9" * 30])
+def test_an_invalid_layer_bound_is_refused(tmp_path, bound):
+    repo, _ = _sample_repo(tmp_path)
+    result = _publish(tmp_path, repo, REPO_OCI_LAYER_BYTES=bound)
+    assert result.returncode != 0
+    assert "REPO_OCI_LAYER_BYTES" in result.stderr
+    assert not (tmp_path / "skopeo.args").exists()
+
+
+def test_a_failed_tar_publishes_nothing(tmp_path):
+    """tar exits non-zero but still writes an archive when it cannot read a
+    file; that layer would silently lack it."""
+    import shutil
+
+    repo, _ = _sample_repo(tmp_path)
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    fake = bindir / "tar"
+    fake.write_text(f'#!/bin/sh\n{shutil.which("tar")} "$@"\nexit 2\n', encoding="utf-8")
+    fake.chmod(0o755)
+    assert _publish(tmp_path, repo).returncode != 0
+    assert not (tmp_path / "skopeo.args").exists()

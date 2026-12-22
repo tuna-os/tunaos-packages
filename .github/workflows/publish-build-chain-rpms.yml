@@ -553,7 +553,9 @@ jobs:
     # aborts -- a torn-down run must not race a fresh one for the prefix.
     if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Run 51010366112 (hummingbird-aarch64, about 23 GB) had used about 50
+    # minutes when its OCI image upload failed.
+    timeout-minutes: 120
     strategy:
       # Serial: one writer at a time per served prefix family.
       max-parallel: 1
@@ -788,8 +790,9 @@ jobs:
           mkdir -p "${DOCKER_CONFIG}"
           echo "${GITHUB_TOKEN}" | podman login ghcr.io -u "${GITHUB_ACTOR}" \
             --password-stdin --authfile "${DOCKER_CONFIG}/config.json"
-          # FROM scratch, repo/ at /repository in two layers: repodata alone
-          # first, then the whole tree (utah-packages' layer contract). Not
+          # FROM scratch, repo/ at /repository: repodata alone in the first
+          # layer (utah-packages' layer contract), then the whole tree in
+          # payload layers small enough for GHCR's per-layer limits. Not
           # `podman build` with COPY: that keeps three copies of the tree on
           # one disk (repo/, the container layer, the commit blob in
           # /var/tmp), and the 32 GB hummingbird prefix filled the 145 GB
