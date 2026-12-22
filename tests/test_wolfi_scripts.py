@@ -67,36 +67,6 @@ def test_configure_opts_have_no_unquoted_semicolon():
     assert not bad, f'quote the semicolon list in: {bad}'
 
 
-@pytest.fixture
-def repo(tmp_path):
-    r = tmp_path / 'repo'
-    (r / 'x86_64').mkdir(parents=True)
-    (r / 'x86_64' / 'APKINDEX.tar.gz').write_bytes(b'index')
-    (r / 'x86_64' / 'bootc-1.0-r0.apk').write_bytes(b'apk')
-    (r / 'tunaos-wolfi.rsa.pub').write_bytes(b'key')
-    return r
-
-
-def test_apk_repository_roundtrip(repo, tmp_path):
-    selected = d.scope('apk', 'wolfi', 'x86_64')
-    identity = d.prepare(repo, tmp_path / 'layout', selected)
-    assert d.prepare(repo, tmp_path / 'again', selected) == identity
-    d.extract(tmp_path / 'layout', identity, tmp_path / 'out', selected)
-    for p in repo.rglob('*'):
-        if p.is_file():
-            assert (tmp_path / 'out' / p.relative_to(repo)).read_bytes() == p.read_bytes()
-    index = json.loads((tmp_path / 'layout' / 'index.json').read_text())
-    assert d.read_blob(tmp_path / 'layout', index['manifests'][0], d.MANIFEST)
-
-
-def test_seeded_changed_leaves_out_what_it_builds_on():
-    # With a seed repository, bootc alone builds; ostree comes from the seed.
-    assert order('--seeded', '--changed', 'recipes/bootc.yaml') == ['bootc']
-    # Dependents still rebuild: a changed ostree rebuilds bootc.
-    names = order('--seeded', '--changed', 'recipes/ostree.yaml')
-    assert names.index('ostree') < names.index('bootc')
-
-
 def _setup_wolfi_sandbox(tmp_path, recipes):
     """Create an isolated wolfi/ tree with scripts, recipes, and a stub docker runner."""
     scripts = tmp_path / 'scripts'
@@ -260,3 +230,33 @@ def test_build_seeded_all_stale_clears_index_without_signing_empty_glob(tmp_path
     assert list(pkg_dir.iterdir()) == []
     assert 'deleted-1.0-r0.apk' in res.stdout
     assert not any(' sign ' in line or ' index ' in line for line in calls_log.read_text().splitlines())
+
+
+@pytest.fixture
+def repo(tmp_path):
+    r = tmp_path / 'repo'
+    (r / 'x86_64').mkdir(parents=True)
+    (r / 'x86_64' / 'APKINDEX.tar.gz').write_bytes(b'index')
+    (r / 'x86_64' / 'bootc-1.0-r0.apk').write_bytes(b'apk')
+    (r / 'tunaos-wolfi.rsa.pub').write_bytes(b'key')
+    return r
+
+
+def test_apk_repository_roundtrip(repo, tmp_path):
+    selected = d.scope('apk', 'wolfi', 'x86_64')
+    identity = d.prepare(repo, tmp_path / 'layout', selected)
+    assert d.prepare(repo, tmp_path / 'again', selected) == identity
+    d.extract(tmp_path / 'layout', identity, tmp_path / 'out', selected)
+    for p in repo.rglob('*'):
+        if p.is_file():
+            assert (tmp_path / 'out' / p.relative_to(repo)).read_bytes() == p.read_bytes()
+    index = json.loads((tmp_path / 'layout' / 'index.json').read_text())
+    assert d.read_blob(tmp_path / 'layout', index['manifests'][0], d.MANIFEST)
+
+
+def test_seeded_changed_leaves_out_what_it_builds_on():
+    # With a seed repository, bootc alone builds; ostree comes from the seed.
+    assert order('--seeded', '--changed', 'recipes/bootc.yaml') == ['bootc']
+    # Dependents still rebuild: a changed ostree rebuilds bootc.
+    names = order('--seeded', '--changed', 'recipes/ostree.yaml')
+    assert names.index('ostree') < names.index('bootc')
