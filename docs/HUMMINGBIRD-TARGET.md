@@ -564,3 +564,12 @@ package at an equal or higher EVR, so the bootstrap never overwrites it. Publish
 queues x86_64-only packages (for example the Intel media stack) and adds
 desktop blockers that the installability ratchet refuses. Remaining for #1252: an
 aarch64-measured gap for the desktop closure, one desktop at a time.
+
+**2026-12-22: aarch64 installability baseline re-measured.** Both indexes had
+moved since the 2026-12-19 measurement: the served one from revision
+`1792160459` to `1797820568`, the target from `1797652471` to `1797905329`. The
+unmodified served index, with no wave added, therefore failed the ratchet, which
+blamed a wave for blockers it did not add. Only the aarch64 entry of
+`docs/hummingbird-installability-baseline.json` was refreshed; the gate is
+unchanged. The served aarch64 index now carries `xfsprogs` and still lacks
+`malcontent`, so `malcontent` is the remaining base signal.
