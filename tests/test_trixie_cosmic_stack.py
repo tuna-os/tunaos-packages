@@ -254,3 +254,15 @@ def test_deb_recipes_with_xkbcommon_headers_also_get_pkg_config():
             build = tideforge.target_dependencies(recipe, target)
             if "libxkbcommon-dev" in build:
                 assert "pkg-config" in build, f"{name} on {target}"
+
+
+def test_launcher_pkg_config_stays_scoped_to_the_deb_targets():
+    """Only the deb buildroots lack the binary; leave the other targets alone."""
+    recipe = _load_recipe("cosmic-launcher")
+    providers = {"pkg-config", "pkgconf-pkg-config", "virtual/pkgconfig"}
+    scoped = {
+        target
+        for target in recipe["targets"]
+        if providers & set(tideforge.target_dependencies(recipe, target))
+    }
+    assert scoped == {"debian", "trixie", "ubuntu"}

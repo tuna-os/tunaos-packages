@@ -72,10 +72,10 @@ build:
 dependencies:
   build:
     # smithay-client-toolkit's build.rs finds xkbcommon through pkg-config;
-    # libxkbcommon-dev alone does not pull the binary into a deb buildroot.
+    # libxkbcommon-dev alone does not pull the binary into a deb buildroot, so
+    # the deb targets below name it.
     capabilities:
       - rust
-      - pkg-config
       - wayland-dev
       - libxkbcommon-dev
     targets:
@@ -94,14 +94,17 @@ dependencies:
         - lld
         - just
       ubuntu:
+        - pkg-config
         - cargo
         - lld
         - just
       debian:
+        - pkg-config
         - cargo
         - lld
         - just
       trixie:
+        - pkg-config
         - lld
         - just
       gentoo:
