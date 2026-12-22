@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import collections
 import configparser
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -158,12 +161,10 @@ def test_every_exception_is_needed_and_has_a_reason():
 # --- the key reaches the package manager ------------------------------------
 
 
-def test_mock_configs_name_the_key_the_backend_mounts():
-    """Mock copies /etc/pki/mock/RPM-GPG-KEY-* into the bootstrap chroot,
+def test_mock_configs_name_the_key_every_mock_path_provides():
+    """The tests below hold each path that runs mock to MOCK_KEY. Mock copies /etc/pki/mock/RPM-GPG-KEY-* into the bootstrap chroot,
     where dnf runs. Its bind-mount plugin does not run there, so a key under
     /keys is not readable (docs/troubleshooting.md, Curl37)."""
-    backend = (ROOT / "scripts/lib/build-chain/podman.sh").read_text(encoding="utf-8")
-    assert f'-v "${{REPO_ROOT}}/public.gpg:{MOCK_KEY}:ro,Z"' in backend
     for path in MOCK_CONFIGS:
         if path.name.startswith("alma10"):
             continue  # signed-candidate configs, staged by their own runner
@@ -171,6 +172,109 @@ def test_mock_configs_name_the_key_the_backend_mounts():
         for section in repos.sections():
             if repos[section].get("baseurl", "").startswith(HOST):
                 assert repos[section]["gpgkey"] == f"file://{MOCK_KEY}", path.name
+
+
+# Every file that runs mock, and the test that holds it to providing the key.
+MOCK_PATHS = {
+    "justfile": "test_just_build_provides_the_key_for_a_config_of_ours",
+    "scripts/build-local.sh": "test_build_local_mounts_the_key_where_it_runs_mock",
+    "scripts/lib/build-chain/mock.sh": "test_the_host_mock_backend_installs_the_key",
+    "scripts/lib/build-chain/podman.sh": "test_the_podman_backend_mounts_the_key",
+}
+
+
+def test_no_path_runs_mock_without_a_key_test():
+    files = [ROOT / "justfile", *SCRIPTS, *(ROOT / ".github").rglob("*.yml")]
+    runs_mock = {
+        path.relative_to(ROOT).as_posix() for path in files
+        if any(re.search(r"(?:^|[\s;&|])mock +(?:-r|--|\$)", line)
+               for line in script_lines(path.read_text(encoding="utf-8")))}
+    assert runs_mock == set(MOCK_PATHS)
+    assert all(name in globals() for name in MOCK_PATHS.values())
+
+
+def test_the_podman_backend_mounts_the_key():
+    backend = (ROOT / "scripts/lib/build-chain/podman.sh").read_text(encoding="utf-8")
+    assert f'-v "${{REPO_ROOT}}/public.gpg:{MOCK_KEY}:ro,Z"' in backend
+
+
+def test_build_local_mounts_the_key_where_it_runs_mock(tmp_path):
+    """Run the script against a stub podman and read the mock invocation."""
+    project = tmp_path / "project"
+    for name in ("scripts", "mock", "src", "build/SRPMS", "bin"):
+        (project / name).mkdir(parents=True)
+    shutil.copy(ROOT / "scripts/build-local.sh", project / "scripts")
+    (project / "mock/fedora-eln-ci.cfg").touch()
+    (project / "src/demo.spec").touch()
+    (project / "build/SRPMS/demo-1-1.src.rpm").touch()
+    calls = tmp_path / "calls"
+    stub = project / "bin/podman"
+    stub.write_text('#!/bin/bash\n[ "$1" = images ] && echo mock-builder:fedora-43\n'
+                    f'printf "%s\\0" "$*" >> "{calls}"\n', encoding="utf-8")
+    stub.chmod(0o755)
+    subprocess.run(
+        ["bash", "scripts/build-local.sh", "demo", "fedora-eln-ci"], cwd=project,
+        env={**os.environ, "PATH": f"{project / 'bin'}:{os.environ['PATH']}"},
+        check=True, capture_output=True)
+    [mock_run] = [c for c in calls.read_text(encoding="utf-8").split("\0") if "--init" in c]
+    assert "--configdir=/workspace/mock" in mock_run
+    assert f"-v {project}/public.gpg:{MOCK_KEY}:ro" in mock_run
+
+
+def ensure_mock_key(destination: Path | str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["bash", "-euo", "pipefail", "-c",
+         'source scripts/lib/build-chain/mock.sh; ensure_mock_key "$1"',
+         "bash", str(destination)],
+        cwd=ROOT, env={**os.environ, "REPO_ROOT": str(ROOT)},
+        capture_output=True, text=True)
+
+
+def test_the_host_mock_backend_installs_the_key(tmp_path):
+    key = tmp_path / "pki" / "RPM-GPG-KEY-tunaos"
+    committed = (ROOT / "public.gpg").read_bytes()
+    result = ensure_mock_key(key)
+    assert result.returncode == 0, result.stderr
+    assert key.read_bytes() == committed
+    assert key.stat().st_mode & 0o777 == 0o644  # mock drops privileges
+
+    key.write_text("a key from before a rotation", encoding="utf-8")
+    assert ensure_mock_key(key).returncode == 0
+    assert key.read_bytes() == committed
+
+    module = (ROOT / "scripts/lib/build-chain/mock.sh").read_text(encoding="utf-8")
+    assert f'"${{1:-{MOCK_KEY}}}"' in module
+    # Before any package starts: the packages build in parallel.
+    chain = script_lines((ROOT / "scripts/build-chain.sh").read_text(encoding="utf-8"))
+    [mock_check] = [line for line in chain if line.startswith("mock)") and "command -v" in line]
+    assert "ensure_mock_key || exit 1" in mock_check
+
+
+def test_the_host_mock_backend_says_how_to_install_a_key_it_cannot(tmp_path):
+    # A file where the directory should be fails for root too.
+    (tmp_path / "pki").write_text("", encoding="utf-8")
+    key = tmp_path / "pki" / "RPM-GPG-KEY-tunaos"
+    result = ensure_mock_key(key)
+    assert result.returncode != 0
+    assert f"sudo install -D -m 0644 {ROOT}/public.gpg {key}" in result.stderr
+
+
+def test_just_build_provides_the_key_for_a_config_of_ours():
+    recipe = (ROOT / "justfile").read_text(encoding="utf-8").split("\nbuild target:\n", 1)[1]
+    recipe = recipe.split("\n# ", 1)[0]
+    guard = recipe.index('if [ -f "mock/{{target}}.cfg" ]; then')
+    assert guard < recipe.index("ensure_mock_key") < recipe.index("mock -r")
+
+
+def test_the_mock_runner_image_carries_the_key_its_baked_configs_name():
+    containerfile = (ROOT / "mock/Containerfile").read_text(encoding="utf-8")
+    assert f"COPY --chmod=0644 --from=repo public.gpg {MOCK_KEY}\n" in containerfile
+    # The build context is mock/, so the key comes from a second one.
+    assert "--build-context repo=." in containerfile
+    workflow = (ROOT / ".github/workflows/build-mock-runner.yml").read_text(encoding="utf-8")
+    builds = workflow.split("podman build ")[1:]
+    assert builds and all("--build-context repo=. " in b.split("podman push", 1)[0] for b in builds)
+    assert "- 'public.gpg'\n" in workflow
 
 
 @pytest.mark.parametrize("script", [RUNNER, VERIFIER], ids=lambda p: p.name)
