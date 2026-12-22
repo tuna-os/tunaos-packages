@@ -1468,6 +1468,15 @@ def rpm_requires(preamble: str) -> set[str]:
             {"gsettings-desktop-schemas", "gvfs", "pkexec", "tumbler", "zeitgeist"},
             "/usr/bin/io.elementary.files",
         ),
+        (
+            "io.elementary.session-settings",
+            ["pkgconfig(gnome-settings-daemon)", "pkgconfig(systemd)"],
+            {
+                "gala >= 9.0.0", "gnome-session", "gnome-settings-daemon",
+                "io.elementary.wingpanel",
+            },
+            "/usr/share/wayland-sessions/pantheon-wayland.desktop",
+        ),
     ],
 )
 def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, main_file):
@@ -1487,6 +1496,25 @@ def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, ma
     # The verify container has only the package and what it requires.
     commands = {command.split()[0] for command in smoke.split("&&")}
     assert commands == {"test"}, "the smoke test runs a tool nothing installs"
+
+
+def test_pantheon_session_rpm_ships_the_whole_session():
+    """Without the .session file or the drop-in, the login entry starts nothing."""
+    name = "io.elementary.session-settings"
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    # `meson install` of 9.1.0 against gnome-settings-daemon 49 or later.
+    session = {
+        "/usr/lib/systemd/user/gnome-session@pantheon-wayland.target.d/session.conf",
+        "/usr/share/gnome-session/sessions/pantheon-wayland.session",
+        "/usr/share/wayland-sessions/pantheon-wayland.desktop",
+    }
+    listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert set(listed) == session | {"/usr/share/applications/pantheon-mimeapps.list"}
+    # Upstream's default falls back to a session only Ubuntu has.
+    assert "-Dfallback-session=gnome" in spec
+    smoke = recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+    assert {command.split()[-1] for command in smoke.split("&&")} == session
 
 
 def test_pantheon_files_rpm_splits_every_installed_file():
