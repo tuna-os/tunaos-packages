@@ -27,6 +27,7 @@ COMMON_INPUTS = {
     ".github/actions/tideforge-action-cache/action.yml",
     "scripts/run-package-factory-cell.sh",
     "scripts/verify-package-factory-cell.sh",
+    "scripts/add-cell-peer-repo.sh",
     "scripts/tideforge-action-cache.py",
     "scripts/tideforge.py",
     "scripts/factory_contract.py",

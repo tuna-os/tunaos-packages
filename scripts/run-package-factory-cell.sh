@@ -83,6 +83,28 @@ recipe=${RECIPE:?}
 python3 scripts/tideforge.py validate "$recipe"
 python3 scripts/verify-tideforge-source.py "$recipe" --cache-dir "$HOME/.cache/tideforge/sources"
 
+# ci.peers: siblings this recipe needs at a version the published index does
+# not serve yet (gala 9 and its users, #1450). Build each one with this same
+# script and resolve against it. The packages go below artifacts/, so the
+# action cache keeps them for verify, and no publisher ships them: publishers
+# take artifacts/*.deb and artifacts/*.rpm. The peer's own cell verifies it.
+peers=$(python3 scripts/tideforge.py peers "$recipe" --target "$target")
+peer_volume=()
+while IFS= read -r peer; do
+  [[ -n $peer ]] || continue
+  name=$(basename "$(dirname "$peer")")
+  peer_volume=(--volume "$out/artifacts/peers:/peers:ro")
+  # Complete once renamed: the bounded upstream re-run keeps it.
+  [[ ! -d $out/artifacts/peers/$name ]] || continue
+  echo "==> building peer $name"
+  OUT_DIR="$out/peers/$name" CELL_ID="$cell_id-peer-$name" PACKAGE="$name" RECIPE="$peer" \
+    bash "${BASH_SOURCE[0]}" < /dev/null
+  mkdir -p "$out/peers/$name.packages" "$out/artifacts/peers"
+  find "$out/peers/$name/artifacts" -maxdepth 1 -type f \( -name '*.deb' -o -name '*.rpm' \) \
+    -exec cp -t "$out/peers/$name.packages" {} +
+  mv "$out/peers/$name.packages" "$out/artifacts/peers/$name"
+done <<< "$peers"
+
 case ${FORMAT:?} in
   rpm)
     # Cross-cell BUILD dependency resolution — the build-side twin of #440's
@@ -108,7 +130,7 @@ case ${FORMAT:?} in
     if [[ $target == opensuse-tumbleweed ]]; then
       docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
-        --volume "$PWD/scripts:/scripts:ro" \
+        --volume "$PWD/scripts:/scripts:ro" ${peer_volume[@]+"${peer_volume[@]}"} \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
           # Retried, because download.opensuse.org is a redirector to mirrors
@@ -133,6 +155,7 @@ case ${FORMAT:?} in
             index_n=$((index_n + 1))
           done
           ((index_n == 0)) || bash /scripts/zypper-refresh-with-retry.sh
+          bash /scripts/add-cell-peer-repo.sh rpm
           zypper --non-interactive install rpm-build
           mapfile -t requirements < <(rpmspec -q --buildrequires /work/rpmbuild/SPECS/*.spec)
           ((${#requirements[@]} == 0)) || zypper --non-interactive install "${requirements[@]}"
@@ -259,6 +282,7 @@ PY
     docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
+      ${peer_volume[@]+"${peer_volume[@]}"} \
       --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" bash -lc '
         set -euo pipefail
         export DEBIAN_FRONTEND=noninteractive
@@ -296,6 +320,7 @@ PY
         # resolved and hid this.
         apt-get update -qq
         apt-get install -y --no-install-recommends build-essential ca-certificates
+        bash /scripts/add-cell-peer-repo.sh deb
         published_n=0
         for published_url in ${PUBLISHED_INDEX:-}; do
           printf "deb [trusted=yes] %s ./\n" "$published_url" \

@@ -258,6 +258,11 @@ case ${FORMAT:?} in
         set -euo pipefail
         mkdir /factory-repo
         cp /artifacts/*.rpm /factory-repo/
+        # ci.peers: unpublished siblings this cell built and resolved against.
+        if [ -d /artifacts/peers ]; then
+          # A glob, because the Tumbleweed image has no find.
+          cp -t /factory-repo /artifacts/peers/*/*.rpm
+        fi
         if command -v zypper >/dev/null; then
           bash /scripts/zypper-refresh-with-retry.sh
           zypper --non-interactive dup --no-allow-vendor-change
@@ -321,6 +326,10 @@ case ${FORMAT:?} in
         # package a hundred lines later. Same ordering as the build container.
         apt-get install -y --no-install-recommends dpkg-dev pkg-config ca-certificates
         mkdir /repo && cp /artifacts/*.deb /repo/ && cd /repo
+        # ci.peers: unpublished siblings this cell built and resolved against.
+        if [ -d /artifacts/peers ]; then
+          find /artifacts/peers -type f -name "*.deb" -exec cp -t /repo {} +
+        fi
         dpkg-scanpackages . /dev/null | gzip -9c > Packages.gz
         printf "deb [trusted=yes] file:/repo ./\n" > /etc/apt/sources.list.d/tideforge.list
         printf "Package: *\nPin: origin \"\"\nPin-Priority: 1001\n" > /etc/apt/preferences.d/tideforge.pref

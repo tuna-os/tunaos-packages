@@ -1,8 +1,13 @@
-Description: Require the Vala 0.56.19 compiler and GTK bindings
+Description: Require the Vala 0.56.19 compiler and GTK bindings, and gala 9
+ The gala plugin is built against libgala, so build it with the libgala of the
+ gala it runs in (tunaos-packages#1450).
 Forwarded: no
 ---
 --- a/debian/control
 +++ b/debian/control
+@@ -8 +8 @@
+-    libgala-dev (>= 8.3.0),
++    libgala-dev (>= 9.0.0),
 @@ -18 +18,2 @@
 -    valac (>= 0.26)
 +    valac (>= 0.56.19),
