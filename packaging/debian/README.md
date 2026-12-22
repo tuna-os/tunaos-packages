@@ -183,26 +183,6 @@ publish them together (tunaos-packages#1450):
 `io.elementary.settings-daemon` 9.1.0 already uses the gala 9 names. No other
 recipe uses the old names.
 
-openSUSE Tumbleweed ships its own builds of three of these. We checked them on
-2026-12-22 (tunaos-packages#1462). Their Factory specs carry no patches, and the
-x86_64 binaries contain the `org.pantheon.gala` names, so they do not work with
-gala 9:
-
-| Tumbleweed package | Version | Replaced by |
-|---|---|---|
-| `pantheon-dock` | 8.3.3-1.4 | `io.elementary.dock` |
-| `pantheon-settings-daemon` | 8.5.0-1.6 | `io.elementary.settings-daemon` |
-| `xdg-desktop-portal-pantheon` | 8.2.0-1.5 | `io.elementary.portals` |
-
-- Our RPMs provide the Tumbleweed name, and obsolete and conflict with the
-  Tumbleweed package and its `-lang` package, because they own the same files.
-- Install our packages by their own names. Our repository has a lower priority
-  than Tumbleweed's, so a request for `pantheon-settings-daemon`, such as the
-  one from `io.elementary.greeter`, selects Tumbleweed's build unless ours is
-  installed or named in the same transaction.
-- When Tumbleweed ships versions that use the gala 9 names, drop the
-  `opensuse-tumbleweed` target from these recipes.
-
 - Wingpanel stops at `b8c8d69`. `426ac8d` changes the `libwingpanel-9` soname
   from 8 to 0 under the same package name. To move past it, rebuild every plugin
   in the same change.
@@ -231,6 +211,28 @@ The DEB buildroot keeps published packages at priority 100 by default; when an
 archive candidate misses a versioned `Build-Depends` and the published index
 has a matching version, `scripts/apt-version-gap-pins.sh` temporarily raises
 only that source package from the published host to priority 600 for the build.
+
+#### Tumbleweed's own builds
+
+openSUSE Tumbleweed ships its own builds of three of these. We checked them on
+2026-12-22 (tunaos-packages#1462). Their Factory specs carry no patches, and the
+x86_64 and aarch64 binaries contain the `org.pantheon.gala` names, which gala 9
+does not export:
+
+| Tumbleweed package | x86_64 | aarch64 | Replaced by |
+|---|---|---|---|
+| `pantheon-dock` | 8.3.3-1.4 | 8.3.3-1.2 | `io.elementary.dock` |
+| `pantheon-settings-daemon` | 8.5.0-1.6 | 8.5.0-1.4 | `io.elementary.settings-daemon` |
+| `xdg-desktop-portal-pantheon` | 8.2.0-1.5 | 8.2.0-1.3 | `io.elementary.portals` |
+
+- Our RPMs provide the Tumbleweed name, and obsolete and conflict with the
+  Tumbleweed package and its `-lang` package, because they own the same files.
+- Install our packages by their own names. Our repository has a lower priority
+  than Tumbleweed's, so a request for `pantheon-settings-daemon`, such as the
+  one from `io.elementary.greeter`, selects Tumbleweed's build unless ours is
+  installed or named in the same transaction.
+- When Tumbleweed ships versions that use the gala 9 names, drop the
+  `opensuse-tumbleweed` target from these recipes.
 
 ## Upstream packaging at a release tag
 

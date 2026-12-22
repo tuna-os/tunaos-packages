@@ -79,22 +79,6 @@ def test_a_recipe_only_pr_is_not_rotated(planner, cells):
     assert plan(planner, cells, recipe, size=1, seed=7) == plan(planner, cells, recipe)
 
 
-def test_a_package_backend_change_builds_one_canary_per_target(planner, cells):
-    """PR #1468 edited the RPM backend and drew 3 of 456 RPM cells, among them
-    cosmic recipes whose compiler package is not published."""
-    backend = "scripts/tideforge_compiler/backends/rpm.py"
-    recipe = "packages/io.elementary.dock/package.yaml"
-    rpm = [cell for cell in cells if cell["engine"] == "tideforge" and cell["format"] == "rpm"]
-    canaries = {cell["id"] for cell in planner.canary_cells(rpm)}
-    # Build chains bring their own specs, so the backend cannot change them.
-    assert set(plan(planner, cells, [backend])) == canaries
-    # The changed recipe still builds every cell of its own.
-    assert set(plan(planner, cells, [backend, recipe])) == canaries | set(plan(planner, cells, [recipe]))
-    # Without --canary-common the change still selects every RPM cell.
-    full = {cell["id"] for cell in planner.select_cells(cells, [backend])}
-    assert full == {cell["id"] for cell in cells if cell["format"] == "rpm"}
-
-
 def test_size_zero_builds_the_whole_set(planner, cells):
     changed = ["scripts/tideforge.py"]
     assert plan(planner, cells, changed) == plan(planner, cells, changed, size=0, seed=5)

@@ -78,9 +78,9 @@ outputs:
         - path: packages/io.elementary.settings-daemon/patches/0001-require-vala-0.56.19.patch
           sha256: b40886d88b22ff7f251425a39ddbd524c02582591d0553aca2d39a22927fb5cb
   rpm:
-    # Replaces Tumbleweed's pantheon-settings-daemon, which owns the same
-    # files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts also
-    # covers a later Tumbleweed version, which Obsoletes does not match.
+    # Replaces Tumbleweed's pantheon-settings-daemon, which owns the
+    # same files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts
+    # also covers a later Tumbleweed version, which Obsoletes does not match.
     provides: ["pantheon-settings-daemon = %{version}-%{release}"]
     obsoletes:
       - "pantheon-settings-daemon < %{version}-%{release}"

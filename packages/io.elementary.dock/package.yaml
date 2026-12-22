@@ -68,9 +68,9 @@ outputs:
       debian_tree: io.elementary.dock-deb-packaging-828f9a927eb3.tar.gz
       snapshot: {base: "9.0.0", commit: a035a7296f044b396c41447f843d5ac6b4da1113, date: "20261215"}
   rpm:
-    # Replaces Tumbleweed's pantheon-dock, which owns the same
-    # files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts also
-    # covers a later Tumbleweed version, which Obsoletes does not match.
+    # Replaces Tumbleweed's pantheon-dock, which owns the
+    # same files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts
+    # also covers a later Tumbleweed version, which Obsoletes does not match.
     provides: ["pantheon-dock = %{version}-%{release}"]
     obsoletes:
       - "pantheon-dock < %{version}-%{release}"

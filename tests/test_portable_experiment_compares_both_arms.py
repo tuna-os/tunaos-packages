@@ -23,7 +23,6 @@ while the workflow still ships the old one.
 from __future__ import annotations
 
 import json
-import os
 import pathlib
 import re
 import subprocess
@@ -85,23 +84,6 @@ def test_each_arm_runs_the_gate_and_records_its_verdict(job, gate_step, record_s
         "is what decides")
     assert "verify-package-factory-cell.sh" in gate["run"], job
     assert "gate_success" in step(job, record_step)["run"], job
-
-
-@pytest.mark.parametrize("job", ["native-package", "native-baseline"])
-@pytest.mark.parametrize(("failures", "runs", "passes"), [(0, 1, True), (1, 2, True), (2, 2, False)])
-def test_a_red_gate_is_run_once_more_before_it_counts(tmp_path, job, failures, runs, passes):
-    """The gate downloads from live mirrors, so one bad fetch on one arm read
-    as a portability regression. A real defect fails both attempts."""
-    (tmp_path / "scripts").mkdir()
-    gate = tmp_path / "scripts/verify-package-factory-cell.sh"
-    gate.write_text(f'#!/bin/bash\necho run >> count\n[ "$(wc -l < count)" -gt {failures} ]\n')
-    gate.chmod(0o755)
-    (tmp_path / ".portable/out").mkdir(parents=True)
-    body = next(s["run"] for s in SPEC["jobs"][job]["steps"] if s.get("id") == "gate")
-    done = subprocess.run(["bash", "-e", "-c", body], cwd=tmp_path, capture_output=True, text=True,
-                          env={**os.environ, "GATE_RETRY_DELAY": "0"})
-    assert (tmp_path / "count").read_text().count("run") == runs
-    assert (done.returncode == 0) is passes, done.stderr
 
 
 @pytest.mark.parametrize("job", ["native-package", "native-baseline"])

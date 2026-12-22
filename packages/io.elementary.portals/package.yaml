@@ -70,9 +70,9 @@ outputs:
       format: "3.0 (native)"
       debian_tree: io.elementary.portals-deb-packaging-8b554d5af0ce.tar.gz
   rpm:
-    # Replaces Tumbleweed's xdg-desktop-portal-pantheon, which owns the same
-    # files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts also
-    # covers a later Tumbleweed version, which Obsoletes does not match.
+    # Replaces Tumbleweed's xdg-desktop-portal-pantheon, which owns the
+    # same files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts
+    # also covers a later Tumbleweed version, which Obsoletes does not match.
     provides: ["xdg-desktop-portal-pantheon = %{version}-%{release}"]
     obsoletes:
       - "xdg-desktop-portal-pantheon < %{version}-%{release}"

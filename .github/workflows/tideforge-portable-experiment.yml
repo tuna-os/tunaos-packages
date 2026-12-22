@@ -182,13 +182,7 @@ jobs:
           find .portable/out -maxdepth 1 -type f \
             \( -name '*.rpm' -o -name '*.deb' -o -name '*.pkg.tar.*' \) \
             -exec cp -t .portable/out/artifacts {} +
-          # The gate downloads from live mirrors, so one bad fetch on one arm
-          # would read as a portability regression. A real defect fails twice.
-          ./scripts/verify-package-factory-cell.sh || {
-            echo "::warning::${CELL_ID}: gate failed; running it once more"
-            sleep "${GATE_RETRY_DELAY:-60}"
-            ./scripts/verify-package-factory-cell.sh
-          }
+          ./scripts/verify-package-factory-cell.sh
       - name: Record the portable arm's gate verdict
         run: |
           gate=false
@@ -290,13 +284,7 @@ jobs:
           IMAGE: ${{ matrix.image }}
           RECIPE: ${{ matrix.recipe }}
           OUT_DIR: ${{ github.workspace }}/.baseline/out
-        # Same second attempt as the portable arm, so the arms stay comparable.
-        run: |
-          ./scripts/verify-package-factory-cell.sh || {
-            echo "::warning::${CELL_ID}: gate failed; running it once more"
-            sleep "${GATE_RETRY_DELAY:-60}"
-            ./scripts/verify-package-factory-cell.sh
-          }
+        run: ./scripts/verify-package-factory-cell.sh
       - name: Record the native arm's gate verdict
         run: |
           gate=false
