@@ -5,6 +5,8 @@ import importlib.util
 import re
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 
 _spec = importlib.util.spec_from_file_location(
@@ -41,3 +43,31 @@ def test_tiny_dfr_librsvg_floor_is_satisfied_by_el10() -> None:
     assert match, "expected pkgconfig(librsvg-2.0) >= <ver> BuildRequires"
     major, minor = (int(part) for part in match.group(1).split("."))
     assert (major, minor) <= (2, 57), f"floor {match.group(1)} exceeds EL10 2.57.1"
+
+
+def test_asahi_runtime_tier_builds_tiny_dfr_from_the_recipe_pins() -> None:
+    """The chain fetches sources unchecked, so %prep must verify the recipe's digests."""
+    order = yaml.safe_load(
+        (ROOT / "build-order-asahi-aarch64.yml").read_text(encoding="utf-8")
+    )
+    tier = next(tier for tier in order["tiers"] if tier["name"] == "asahi-runtime")
+    assert {"src/asahi/update-m1n1-hook", "src/asahi/tiny-dfr"} <= {
+        package["path"] for package in tier["packages"]
+    }
+
+    recipe = yaml.safe_load(
+        (ROOT / "packaging" / "tiny-dfr" / "package.yaml").read_text(encoding="utf-8")
+    )
+    spec_text = (ROOT / "src" / "asahi" / "tiny-dfr" / "tiny-dfr.spec").read_text(
+        encoding="utf-8"
+    )
+    pins = dict(re.findall(r"^%global (\w+) (\S+)$", spec_text, re.M))
+    assert recipe["source"]["directory"] == f"tiny-dfr-{pins['commit']}"
+    assert pins["source_sha256"] == recipe["source"]["sha256"]
+    assert pins["vendor_sha256"] == recipe["sources"][0]["sha256"]
+
+    prep = spec_text.split("\n%prep\n")[1].split("\n%build\n")[0]
+    source_check = 'echo "%{source_sha256}  %{SOURCE0}" | sha256sum -c -'
+    vendor_check = 'echo "%{vendor_sha256}  %{SOURCE1}" | sha256sum -c -'
+    assert prep.index(source_check) < prep.index("%autosetup")
+    assert prep.index(vendor_check) < prep.index("tar -xzf %{SOURCE1}")

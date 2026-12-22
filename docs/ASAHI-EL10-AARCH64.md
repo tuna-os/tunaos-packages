@@ -7,7 +7,7 @@ This family builds the runtime pieces for Apple Silicon that CentOS Hyperscale
 
 | Piece | Source | State |
 | --- | --- | --- |
-| `tiny-dfr` and `tiny-dfr.service` | `src/asahi/tiny-dfr/` | Spec sets `pkgconfig(librsvg-2.0) >= 2.50` for EL10 (`2.57.1`). The vendor archive can be published as a prerelease after authenticated input capture; it is not yet in the build order. |
+| `tiny-dfr` and `tiny-dfr.service` | `src/asahi/tiny-dfr/` | Spec sets `pkgconfig(librsvg-2.0) >= 2.50` for EL10 (`2.57.1`). In the build order. `%prep` checks the SHA-256 of the upstream source and of the published vendor archive. |
 | `update-m1n1` kernel-install hook | `src/asahi/update-m1n1-hook/` | Spec installs `/usr/lib/kernel/install.d/15-update-m1n1.install` to match Fedora `asahi-scripts` and `verify-asahi-image.sh`. |
 | `kernel-16k` with `apple-isp.ko` | none | Not built. See below. |
 
@@ -45,11 +45,12 @@ The release job publishes the archive only if its SHA-256 equals the one the
 `prepare` job reported after that check. The release notes give the SHA-256 and
 the producer run ID.
 
-After the prerelease exists:
+For a new vendor archive, after its prerelease exists:
 
 1. In `packaging/tiny-dfr/package.yaml`, re-pin the vendor hash from the published asset.
+   Set `vendor_sha256` in `src/asahi/tiny-dfr/tiny-dfr.spec` to the same value.
 2. Then re-add `src/asahi/tiny-dfr` under the `asahi-runtime` tier in
-   `build-order-asahi-aarch64.yml`.
+   `build-order-asahi-aarch64.yml` if it is not there.
 
 ## Measurement: `apple-isp.ko`
 
@@ -73,5 +74,10 @@ So item 3 needs a kernel rebuild with `CONFIG_V4L_PLATFORM_DRIVERS=y` and
 
 ## Not verified
 
-We did not run mock builds here. The vendor archive that `tiny-dfr` needs is not
-yet a release asset, and no signed index exists at the publish prefix.
+No signed index has been verified at the publish prefix yet, and the Touch Bar
+daemon has not been tested on hardware. `tiny-dfr` is in the build order, and its
+vendor archive is published in the prerelease
+`tiny-dfr-vendor-6267754535c16bd2c1006b946aa032561d8432b3` (producer run
+50899245960) with SHA-256
+`f5996f37db565fa5c652bb1af471f913076debaf658882a84ab85abc20437100`.
+The `asahi-el10-aarch64` factory cell is the build proof.

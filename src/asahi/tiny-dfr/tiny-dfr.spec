@@ -1,12 +1,15 @@
 # tiny-dfr for EL10 aarch64 Asahi images (tunaos-packages#1117).
 # Neither CentOS Hyperscale packages-asahi nor EPEL10 aarch64 ships it.
 # Pin and vendor archive are the ones packaging/tiny-dfr/package.yaml names;
-# keep the three values below in step with it.
+# keep the three values below in step with it. %%prep checks both digests
+# because the build chain downloads sources without verifying them.
 %global commit 6267754535c16bd2c1006b946aa032561d8432b3
+%global source_sha256 04e28d0108c7b0e3c67b7f088dddb7ba89d6a368f1291bdd3b386391cc11fe9a
+%global vendor_sha256 f5996f37db565fa5c652bb1af471f913076debaf658882a84ab85abc20437100
 
 Name:           tiny-dfr
 Version:        0.3.7
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Apple Silicon and T2 Touch Bar function-row daemon
 
 License:        MIT AND Apache-2.0
@@ -39,7 +42,9 @@ through DRM and libinput. It ships its systemd unit, backlight units and
 udev rules.
 
 %prep
+echo "%{source_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n tiny-dfr-%{commit}
+echo "%{vendor_sha256}  %{SOURCE1}" | sha256sum -c -
 tar -xzf %{SOURCE1}
 
 %build
@@ -73,6 +78,9 @@ cp -a etc/udev/rules.d/. %{buildroot}%{_udevrulesdir}/
 %{_udevrulesdir}/99-touchbar-tiny-dfr.rules
 
 %changelog
+* Tue Dec 22 2026 TunaOS packagers <packagers@tunaos.org> - 0.3.7-3
+- Verify the source and published vendor archive digests before extraction
+
 * Sat Dec 12 2026 TunaOS packagers <packagers@tunaos.org> - 0.3.7-2
 - Lower librsvg-2.0 BuildRequires floor to 2.50 for EL10 (AppStream ships 2.57.1)
 
