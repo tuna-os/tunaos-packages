@@ -12,6 +12,14 @@ limit. The bytes are identical: `%prep` checks the SHA-256 that malcontent's own
 `subprojects/tinycdb.wrap` declares. Nothing in the built packages changes, so
 the Release numbers stay as they are.
 
+## Asahi EL10 apple-isp kernel module (2026-12-22)
+
+`src/asahi/apple-isp-kmod/apple-isp-kmod.spec` is a new spec (#1117). It builds
+`apple-isp.ko` and `videobuf2-dma-sg.ko` out of tree against the published
+Hyperscale `kernel-16k-devel` 6.16.4-0.hs100.hs+asahi.el10, whose config drops
+both. The driver comes unmodified from that kernel's own `patch-6.16-redhat.patch`
+and `videobuf2-dma-sg.c` from Linux 6.16.4; `%prep` checks both SHA-256 digests.
+
 ## Asahi EL10 tiny-dfr source digests (2026-12-22)
 
 `src/asahi/tiny-dfr/tiny-dfr.spec` Release 3 checks the SHA-256 of the upstream
