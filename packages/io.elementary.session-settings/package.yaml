@@ -1,31 +1,29 @@
 schema: 1
 name: io.elementary.session-settings
-version: "9.0.0~git20261119.467f5c5"
+version: "9.1.0"
 release: tuna1
 summary: Pantheon session definitions
 description: >-
   The Pantheon session: its gnome-session definition, systemd user units and
   default mimetype associations. Also builds the transitional
-  pantheon-xsession-settings. On main the X11 session is off by default;
-  resolute's gnome-session 50 has no X11 session.
+  pantheon-xsession-settings. There is no X11 session.
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: GPL-3.0-only
-# Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.1.0 tag
-# copies gnome-settings-daemon autostart files at configure time, and
-# gnome-settings-daemon 50 no longer installs them (A11ySettings.desktop;
-# tunaos-packages#1181). Main skips that for gsd >= 49. Upstream's packaging
-# already names 9.0.0, which is not tagged yet, hence ~git: the real 9.0.0
-# sorts above this snapshot. Switch to the tag when upstream releases it.
+# elementary's release tag 9.1.0. The SHA-256 binds the archive bytes admitted.
+# Its session requires io.elementary.gala.service, which gala 9 installs in place
+# of io.elementary.gala.target, so it moves together with gala
+# (tunaos-packages#1450).
 source:
-  url: https://github.com/elementary/session-settings/archive/467f5c56e3c74d3974a038635cde2b7a6bb16872.tar.gz
-  sha256: 577a24bdbe84657824768aeedac0fce09ac78eaf6dffadd700d9394c9d20fbeb
-  filename: io.elementary.session-settings-9.0.0~git20261119.467f5c5.tar.gz
-  directory: session-settings-467f5c56e3c74d3974a038635cde2b7a6bb16872
-# Upstream's deb-packaging head, which tracks main and names 9.0.0.
+  url: https://github.com/elementary/session-settings/archive/refs/tags/9.1.0.tar.gz
+  sha256: 7f11be6cd6e73b09863f9015a47bcdea1d182faf861551276a6c0bf3fa6eb1bc
+  filename: io.elementary.session-settings-9.1.0.tar.gz
+  directory: session-settings-9.1.0
+# Upstream's packaging for 9.1.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
 sources:
-  - url: https://github.com/elementary/session-settings/archive/ee72ac296faed1b962b54165e12dc761ad906c03.tar.gz
-    sha256: 19dc365dd494941a383c3043db78e094edddf4670aeee5f26da6a74f4d3b6c9e
-    filename: io.elementary.session-settings-deb-packaging-ee72ac296fae.tar.gz
+  - url: https://github.com/elementary/session-settings/archive/95b0289ba681fc1496a7be6d0c119942730f2960.tar.gz
+    sha256: 52dad64b1c8231e7098e250b887399f2794704e88ebd1642e62573f8536eacbe
+    filename: io.elementary.session-settings-deb-packaging-95b0289ba681.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
@@ -34,22 +32,18 @@ outputs:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.session-settings-deb-packaging-ee72ac296fae.tar.gz
-      snapshot:
-        base: "9.0.0"
-        commit: 467f5c56e3c74d3974a038635cde2b7a6bb16872
-        date: "20261119"
-        unreleased: true
+      debian_tree: io.elementary.session-settings-deb-packaging-95b0289ba681.tar.gz
       # elementary-meta's pantheon-shell: nothing builds it for resolute.
+      # Upstream accepts any gala; the session needs the unit of gala 9.
       patches:
         - path: packages/io.elementary.session-settings/patches/0001-do-not-depend-on-the-pantheon-shell-metapackage.patch
-          sha256: 6d4d817eadd4e407f2af57aeabc826fdb992195189c0bd5fbc72e3dfe146a4b8
+          sha256: 73dc907134709fc0dc1ae922635539adc7a5f34fc9db878cd00824772c96174d
 files:
   common:
     - usr/share/wayland-sessions/pantheon-wayland.desktop
 verify:
   install_name: io.elementary.session-settings
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.session-settings)" = 9.0.0~git20261119.467f5c5+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.session-settings)" = 9.1.0+tuna1
     && dpkg -L io.elementary.session-settings | grep -q -F 'pantheon'
 targets: [ubuntu]

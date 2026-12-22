@@ -155,26 +155,42 @@ Do not keep a runtime shim or force an unrelated backport.
 `0.56.19-1+tuna1`, preserving its source packaging. The `valac` and GTK 4
 binding smoke checks prove that `InterfaceContrast`,
 `gtk_interface_color_scheme` and `class Svg` are available. Settings-daemon
-9.1.0 is unpinned on the backport. Wingpanel requires it too, and is pinned
-to `f3db703` (2026-12-08). Its limit is now gala, not Vala: the next upstream
-commits rename the gala D-Bus interfaces from `org.pantheon.gala` to
-`io.elementary.gala`, which needs gala 9, and this repo ships gala 8.6.2.
-Move wingpanel past `f3db703` only together with gala 9.
+9.1.0 is unpinned on the backport. Wingpanel, the eight indicators,
+applications-menu and quick-settings require it too. The patches of the ten
+plugins also require `libwingpanel-9-dev (>= 8.0.4+git20261208)`, so a build
+cannot use a wingpanel without `Wingpanel.ServerType`.
 
-The eight indicators, applications-menu and quick-settings have moved to
-snapshots that use `Wingpanel.ServerType`. Their patches require the Vala
-backport and `libwingpanel-9-dev (>= 8.0.4+git20261208)`, so a build cannot
-use the older wingpanel. The companion packages in this repo limit three of
-them:
+`io.elementary.panel.bluetooth` keeps packaging `52178a8`, because `0cb9d22`
+depends on `io.elementary.bluetooth-daemon (>= 8.0.0)`. This repo ships 1.1.0.
 
-- `io.elementary.panel.keyboard` stays at `2d086e0`, and its packaging at
-  `c875de1`. Later source calls gala 9 APIs, and packaging `1769268` depends
-  on `gala (>= 9.0.0)`.
-- `io.elementary.panel.power` stays at `e05723d`, because `d17362e` uses the
-  `BrightnessManager` of gala 9. Its packaging stays at `40d0eb9`, because
-  `156e8d8` drops `libnotify-dev`, which `e05723d` still needs.
-- `io.elementary.panel.bluetooth` keeps packaging `52178a8`, because `0cb9d22`
-  depends on `io.elementary.bluetooth-daemon (>= 8.0.0)`. This repo ships 1.1.0.
+### The gala 9 set
+
+gala 9 renamed its D-Bus interfaces from `org.pantheon.gala` to
+`io.elementary.gala`. It also replaced `io.elementary.gala.target` with
+`io.elementary.gala.service`. These packages use the names, so always move and
+publish them together (tunaos-packages#1450):
+
+| Package | Pin | Packaging | Uses |
+|---|---|---|---|
+| `gala` | tag 9.0.0 | `6c819dd` | exports the names |
+| `io.elementary.wingpanel` | `b8c8d69` | `b6c2c27` | `WingpanelInterface`, `PerformAction` |
+| `io.elementary.panel.keyboard` | `6e392db` | `1769268` | `DesktopIntegration` |
+| `io.elementary.panel.power` | `a05fcca` | `156e8d8` | `BrightnessManager` |
+| `io.elementary.dock` | `a035a72` | `828f9a9` | `DesktopIntegration`, `WindowDragProvider` |
+| `io.elementary.portals` | tag 9.0.0 | `8b554d5` | `DesktopIntegration` |
+| `io.elementary.session-settings` | tag 9.1.0 | `95b0289` | `io.elementary.gala.service` |
+
+`io.elementary.settings-daemon` 9.1.0 already uses the gala 9 names. No other
+recipe uses the old names.
+
+- Wingpanel stops at `b8c8d69`. `426ac8d` changes the `libwingpanel-9` soname
+  from 8 to 0 under the same package name. To move past it, rebuild every plugin
+  in the same change.
+- Wingpanel installs a gala plugin, so its patch requires
+  `libgala-dev (>= 9.0.0)`.
+- A cell resolves other recipes from the published index only. Wingpanel, the
+  keyboard and power indicators, dock and session-settings depend on
+  `gala (>= 9.0.0)`, so their cells cannot pass until gala 9 is published.
 
 The DEB buildroot keeps published packages at priority 100 by default; when an
 archive candidate misses a versioned `Build-Depends` and the published index
@@ -189,10 +205,10 @@ Pantheon uses this shape on grouper (tunaOS#5433).
 Use `outputs.deb.upstream_packaging` to rebuild that packaging:
 
 ```yaml
-version: "8.6.2"
+version: "9.0.0"
 release: tuna1
 source:
-  url: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
+  url: https://github.com/elementary/gala/archive/refs/tags/9.0.0.tar.gz
 sources:
   - url: https://github.com/elementary/gala/archive/<full commit>.tar.gz
     filename: gala-deb-packaging-<commit>.tar.gz
@@ -249,8 +265,9 @@ outputs:
 - Pin the packaging branch head, because it tracks `main`.
   A tag build uses the release commit of the packaging instead.
   Hold the packaging back when its head requires a newer companion package than
-  this repo ships. For example, wingpanel stays at `dae52e0` because the next
-  packaging commit depends on `gala (>= 9.0.0)`.
+  this repo ships. For example, `io.elementary.panel.bluetooth` stays at
+  `52178a8` because the next packaging commit depends on
+  `io.elementary.bluetooth-daemon (>= 8.0.0)`.
 - When upstream releases a tag that builds, change the recipe back to the tag.
 
 Use upstream's packages as they are.

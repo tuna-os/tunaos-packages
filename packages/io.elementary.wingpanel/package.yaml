@@ -1,6 +1,6 @@
 schema: 1
 name: io.elementary.wingpanel
-version: "8.0.4+git20261208.f3db703"
+version: "8.0.4+git20261216.b8c8d69"
 release: tuna1
 summary: Pantheon top panel
 description: >-
@@ -13,18 +13,18 @@ license: LGPL-2.1-or-later
 # supports mutter 48 at most (libmutter-16); resolute ships mutter 50. Upstream
 # added mutter 50 support on main only (8bc5eeb). The Vala 0.56.19 backport
 # (packages/vala, tunaos-packages#1196) provides the GTK 4 bindings main needs.
-# Pinned to f3db703, the last commit before 5a62002 (2026-12-15), which renamed
-# the gala D-Bus interfaces to io.elementary.gala for gala 9. This repo ships
-# gala 8.6.2, which exports org.pantheon.gala: to move past f3db703, move gala
-# to 9.x in the same change. Switch back to a tag when upstream releases one
-# that builds on resolute.
+# It uses the io.elementary.gala D-Bus names of gala 9, so it moves together with
+# gala (tunaos-packages#1450). Pinned to b8c8d69, the commit that completes the
+# rename: 426ac8d, two commits later, changes the libwingpanel-9 soname from 8 to
+# 0 under the same package name. To move past it, rebuild every plugin in the same
+# change. Switch back to a tag when upstream releases one that builds on resolute.
 source:
-  url: https://github.com/elementary/wingpanel/archive/f3db70302cc6995cfdfd6c55a65db5f9f45b9db1.tar.gz
-  sha256: 9dd3190561d536e0655051972210b31a0ed4aa48e64729b72b4b0af6aa25475f
-  filename: io.elementary.wingpanel-8.0.4+git20261208.f3db703.tar.gz
-  directory: wingpanel-f3db70302cc6995cfdfd6c55a65db5f9f45b9db1
-# The last deb-packaging commit for gala 8: the next one, b6c2c278, depends on
-# gala (>= 9.0.0). Its changelog still names the last tag, 8.0.4.
+  url: https://github.com/elementary/wingpanel/archive/b8c8d69fd93d5b0b07f5432e1e77f069386759d6.tar.gz
+  sha256: 50b58652769c674803d3adbcf0b71695d19a6f7b0b0d04a15ca04642eaa00040
+  filename: io.elementary.wingpanel-8.0.4+git20261216.b8c8d69.tar.gz
+  directory: wingpanel-b8c8d69fd93d5b0b07f5432e1e77f069386759d6
+# The deb-packaging head, which depends on gala (>= 9.0.0). Its changelog still
+# names the last tag, 8.0.4.
 #
 # openSUSE Tumbleweed: the RPM follows Factory's last spec,
 # https://src.opensuse.org/pool/wingpanel (8.0.3, commit
@@ -38,9 +38,9 @@ source:
 # archlinux/packaging/packages/wingpanel commit
 # 5cb8f090c5641a851976393823769789a9f768d9. Drop it once the pin includes it.
 sources:
-  - url: https://github.com/elementary/wingpanel/archive/dae52e0bf46b6cdbd33d117eaf17b16fc184d8f6.tar.gz
-    sha256: 600259edd9423be65e16f6c8fd2c309e83f053521ba6dd32ae19fcde01489eb8
-    filename: io.elementary.wingpanel-deb-packaging-dae52e0bf46b.tar.gz
+  - url: https://github.com/elementary/wingpanel/archive/b6c2c278c9fb53116e215c2ea4c6837f8e9723f8.tar.gz
+    sha256: 714728df2614394bf0394bd8050bb88721d9b75759d2fde8be2a2e88b1baed01
+    filename: io.elementary.wingpanel-deb-packaging-b6c2c278c9fb.tar.gz
     destination: .
     strip_components: 1
   - url: https://github.com/elementary/wingpanel/commit/16a8e884aaae53551ddd40094756f93c1dd00c98.patch?full_index=1
@@ -66,7 +66,7 @@ dependencies:
         - pkgconf-pkg-config
         - vala
         - gettext-tools
-        - pkgconfig(gala)
+        - pkgconfig(gala) >= 9.0.0
         - pkgconfig(gee-0.8)
         - pkgconfig(gio-2.0)
         - pkgconfig(gio-unix-2.0)
@@ -81,16 +81,20 @@ dependencies:
         - pkgconfig(mutter-mtk-51)
         - pkgconfig(wayland-client)
         - pkgconfig(wayland-scanner)
+  # The D-Bus names must match: gala 8 exports org.pantheon.gala.
+  runtime:
+    targets:
+      opensuse-tumbleweed: [gala >= 9.0.0]
 outputs:
   deb:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.wingpanel-deb-packaging-dae52e0bf46b.tar.gz
-      snapshot: {base: "8.0.4", commit: f3db70302cc6995cfdfd6c55a65db5f9f45b9db1, date: "20261208"}
+      debian_tree: io.elementary.wingpanel-deb-packaging-b6c2c278c9fb.tar.gz
+      snapshot: {base: "8.0.4", commit: b8c8d69fd93d5b0b07f5432e1e77f069386759d6, date: "20261216"}
       patches:
         - path: packages/io.elementary.wingpanel/patches/0001-require-vala-0.56.19.patch
-          sha256: 9a2fb09172c3f313e48af3497912642893c97ce4317fd1dd632d4c0975f5d559
+          sha256: 6ecfce9f2dd16c29ed2223b6b084559712881d4ab04dd52a37fc8da755bd4141
   rpm:
     files:
       - usr/bin/io.elementary.wingpanel
@@ -118,7 +122,7 @@ files:
 verify:
   install_name: io.elementary.wingpanel
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.wingpanel)" = 8.0.4+git20261208.f3db703+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.wingpanel)" = 8.0.4+git20261216.b8c8d69+tuna1
     && dpkg -L io.elementary.wingpanel | grep -q -F '/usr/bin/io.elementary.wingpanel'
   targets:
     opensuse-tumbleweed:
