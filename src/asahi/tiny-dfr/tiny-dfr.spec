@@ -7,6 +7,10 @@
 %global source_sha256 04e28d0108c7b0e3c67b7f088dddb7ba89d6a368f1291bdd3b386391cc11fe9a
 %global vendor_sha256 f5996f37db565fa5c652bb1af471f913076debaf658882a84ab85abc20437100
 
+# The cargo release profile records no source paths, so debugsourcefiles.list
+# is empty and rpmbuild rejects it. Same workaround as xfwl4.spec.
+%undefine _debugsource_packages
+
 Name:           tiny-dfr
 Version:        0.3.7
 Release:        3%{?dist}
@@ -24,6 +28,8 @@ BuildRequires:  cargo
 BuildRequires:  rust
 BuildRequires:  gcc
 BuildRequires:  pkgconfig(cairo)
+# cairo-sys-rs probes cairo-gobject.pc; EL10 ships it in cairo-gobject-devel.
+BuildRequires:  pkgconfig(cairo-gobject)
 BuildRequires:  pkgconfig(libinput)
 BuildRequires:  pkgconfig(freetype2)
 BuildRequires:  pkgconfig(fontconfig)
@@ -80,6 +86,8 @@ cp -a etc/udev/rules.d/. %{buildroot}%{_udevrulesdir}/
 %changelog
 * Tue Dec 22 2026 TunaOS packagers <packagers@tunaos.org> - 0.3.7-3
 - Verify the source and published vendor archive digests before extraction
+- Add the cairo-gobject BuildRequires that cairo-sys-rs needs
+- Drop the debugsource subpackage, which is empty for this cargo build
 
 * Sat Dec 12 2026 TunaOS packagers <packagers@tunaos.org> - 0.3.7-2
 - Lower librsvg-2.0 BuildRequires floor to 2.50 for EL10 (AppStream ships 2.57.1)

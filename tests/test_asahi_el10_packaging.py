@@ -71,3 +71,20 @@ def test_asahi_runtime_tier_builds_tiny_dfr_from_the_recipe_pins() -> None:
     vendor_check = 'echo "%{vendor_sha256}  %{SOURCE1}" | sha256sum -c -'
     assert prep.index(source_check) < prep.index("%autosetup")
     assert prep.index(vendor_check) < prep.index("tar -xzf %{SOURCE1}")
+
+
+def test_tiny_dfr_requires_cairo_gobject() -> None:
+    """cairo-sys-rs probes cairo-gobject.pc, which no other EL10 devel package pulls in."""
+    spec_text = (ROOT / "src" / "asahi" / "tiny-dfr" / "tiny-dfr.spec").read_text(
+        encoding="utf-8"
+    )
+    build_requires = re.findall(r"^BuildRequires:\s*(\S+)", spec_text, re.M)
+    assert "pkgconfig(cairo-gobject)" in build_requires
+
+
+def test_tiny_dfr_disables_the_empty_debugsource_package() -> None:
+    """The cargo release build records no source paths, so rpmbuild rejects debugsource."""
+    spec_text = (ROOT / "src" / "asahi" / "tiny-dfr" / "tiny-dfr.spec").read_text(
+        encoding="utf-8"
+    )
+    assert re.search(r"^%undefine _debugsource_packages$", spec_text, re.M)

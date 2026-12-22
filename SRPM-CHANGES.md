@@ -7,7 +7,10 @@ This document tracks all manual modifications made to SRPM specifications and so
 `src/asahi/tiny-dfr/tiny-dfr.spec` Release 3 checks the SHA-256 of the upstream
 source and of the published vendor archive in `%prep`, before it extracts them.
 Both digests match `packaging/tiny-dfr/package.yaml`. The package is now in the
-`asahi-runtime` tier of `build-order-asahi-aarch64.yml` (#1117).
+`asahi-runtime` tier of `build-order-asahi-aarch64.yml` (#1117). It BuildRequires
+`pkgconfig(cairo-gobject)`, which `cairo-sys-rs` probes and no other EL10 devel
+package pulls in. It also undefines `_debugsource_packages`: the cargo release
+build records no source paths, and rpmbuild rejects the empty file list.
 
 ## Hummingbird malcontent bootstrap pass in bootstrap-06 (2026-12-20)
 
