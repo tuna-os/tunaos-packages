@@ -24,7 +24,10 @@ def test_pending_recipe_binds_actual_ci_capture_and_offline_native_build():
     assert receipt["producer"]["sourceRevision"] == "dd0c94685ca05e6232e8e85bc210713c66768155"
     assert recipe["source"]["sha256"] == receipt["artifacts"]["tiny-dfr-source.tar.gz"]["sha256"]
     assert recipe["source"]["url"] == receipt["upstream"]["url"]
-    assert recipe["sources"][0]["sha256"] == receipt["artifacts"]["tiny-dfr-vendor.tar.gz"]["sha256"]
+    # The published release asset (producer run 50899245960), not the first capture:
+    # the receipt only records its vendor digest, which changes between captures.
+    assert recipe["sources"][0]["sha256"] == (
+        "f5996f37db565fa5c652bb1af471f913076debaf658882a84ab85abc20437100")
     assert recipe["license"] == "MIT AND Apache-2.0"
     assert "cargo build --release --locked --offline" in recipe["build"]["commands"]
     assert recipe["targets"] == ["opensuse-tumbleweed"]

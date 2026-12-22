@@ -2,6 +2,16 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Asahi EL10 tiny-dfr source digests (2026-12-22)
+
+`src/asahi/tiny-dfr/tiny-dfr.spec` Release 3 checks the SHA-256 of the upstream
+source and of the published vendor archive in `%prep`, before it extracts them.
+Both digests match `packaging/tiny-dfr/package.yaml`. The package is now in the
+`asahi-runtime` tier of `build-order-asahi-aarch64.yml` (#1117). It BuildRequires
+`pkgconfig(cairo-gobject)`, which `cairo-sys-rs` probes and no other EL10 devel
+package pulls in. It also undefines `_debugsource_packages`: the cargo release
+build records no source paths, and rpmbuild rejects the empty file list.
+
 ## Hummingbird malcontent bootstrap pass in bootstrap-06 (2026-12-20)
 
 `src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec` is a copy of
