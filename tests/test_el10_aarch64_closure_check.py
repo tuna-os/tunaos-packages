@@ -143,6 +143,10 @@ def test_the_workflow_is_a_manual_read_only_measurement() -> None:
     # gtkgreet requires greetd, which only the Tideforge index serves (#482).
     assert {leg["leg"]: leg["extra"] for leg in job["strategy"]["matrix"]["include"]} == {
         "gnome": "", "xfce": "rpm/el10/aarch64", "cosmic": "", "tuna": ""}
+    # #1251 names xfwm4, but the EL10 stack is Wayland-only: xfwl4 replaces it.
+    packages = {leg["leg"]: leg["packages"] for leg in job["strategy"]["matrix"]["include"]}
+    assert packages["xfce"].split() == [
+        "xfce4-session", "xfwl4", "thunar", "xfce4-terminal", "gtkgreet"]
     assert job["env"]["EXTRA_PREFIXES"] == "${{ matrix.extra }}"
     assert "--env EXTRA_PREFIXES" in text
     for forbidden in ("secrets.", "continue-on-error"):
