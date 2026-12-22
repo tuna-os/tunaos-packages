@@ -17,6 +17,8 @@ on:
       # gnome config) shipped silently stale.
       - 'mock/Containerfile'
       - 'mock/*.cfg'
+      # The signing key the baked configs name.
+      - 'public.gpg'
   workflow_dispatch:
 
 env:
@@ -51,6 +53,7 @@ jobs:
           podman build \
             --pull=always \
             -f mock/Containerfile \
+            --build-context repo=. \
             -t "${IMAGE}:${TAG}" \
             -t "${IMAGE}:${TAG}-${{ github.sha }}" \
             mock/
@@ -92,6 +95,7 @@ jobs:
           podman build \
             --pull=always \
             -f mock/Containerfile \
+            --build-context repo=. \
             -t "${IMAGE}:${TAG}-aarch64" \
             -t "${IMAGE}:${TAG}-aarch64-${{ github.sha }}" \
             mock/

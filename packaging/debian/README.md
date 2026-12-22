@@ -223,7 +223,7 @@ gala 9:
   ```
 
   For openSUSE Tumbleweed, dispatch `publish-tideforge-rpms.yml` with
-  `gala,io.elementary.wingpanel,io.elementary.panel.keyboard,io.elementary.panel.power,io.elementary.dock,io.elementary.settings-daemon,io.elementary.portals`.
+  `gala,io.elementary.wingpanel,io.elementary.panel.keyboard,io.elementary.panel.power,io.elementary.dock,io.elementary.settings-daemon,io.elementary.portals,io.elementary.session-settings`.
 - After that, remove `ci.peers` from the seven recipes: their cells then use the
   published gala.
 

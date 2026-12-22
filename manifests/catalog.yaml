@@ -5528,11 +5528,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.session-settings
+      rpm:
+        tideforge: packages/io.elementary.session-settings
     upstream:
       version: 9.1.0
       source: https://github.com/elementary/session-settings/archive/refs/tags/9.1.0.tar.gz
       sha256: 7f11be6cd6e73b09863f9015a47bcdea1d182faf861551276a6c0bf3fa6eb1bc
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:

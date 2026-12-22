@@ -136,15 +136,10 @@ jobs:
           # A seed can lack a recipe's package: a cancelled main run, or a recipe merged while
           # another run was pending. Build those too, so each main run leaves a complete set.
           if [[ -n $SEEDED && $mode != --all ]]; then
-            mapfile -t absent < <(python3 - <<'PY'
-          import pathlib, yaml
-          have = {p.name for p in pathlib.Path('wolfi/packages/x86_64').glob('*.apk')}
-          for r in sorted(pathlib.Path('wolfi/recipes').glob('*.yaml')):
-              pkg = yaml.safe_load(r.read_text())['package']
-              if f"{pkg['name']}-{pkg['version']}-r{pkg.get('epoch', 0)}.apk" not in have:
-                  print(r.as_posix())
-          PY
-            )
+            # Assigned first, so that a failure of order.py fails the step.
+            absent_list=$(python3 wolfi/scripts/order.py --missing wolfi/packages/x86_64)
+            absent=()
+            [[ -z $absent_list ]] || mapfile -t absent <<< "$absent_list"
             if ((${#absent[@]})); then
               echo "Not in the seed: ${absent[*]}"
               [[ $mode == none ]] && mode=--changed

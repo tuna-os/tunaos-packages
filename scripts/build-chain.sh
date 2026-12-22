@@ -872,7 +872,7 @@ main() {
     if ! $DRY_RUN; then
         case "$BACKEND" in
             podman) command -v podman   &>/dev/null || { err "podman not found";   exit 1; } ;;
-            mock)   command -v mock     &>/dev/null || { err "mock not found";     exit 1; } ;;
+            mock)   command -v mock     &>/dev/null || { err "mock not found";     exit 1; }; ensure_mock_key || exit 1 ;;
             native) command -v rpmbuild &>/dev/null || { err "rpmbuild not found"; exit 1; } ;;
         esac
         # The mock configs read the tunaOS repositories from GHCR through

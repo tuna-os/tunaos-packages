@@ -126,10 +126,12 @@ def test_packages_that_need_gala_9_say_so():
         ]
         assert any(line.startswith(floor) for line in lines), f"{package} accepts gala 8"
     # The RPM declares its own dependencies, without upstream's debian/ tree.
-    dependencies = _recipe("io.elementary.wingpanel")["dependencies"]
     target = "opensuse-tumbleweed"
-    assert "pkgconfig(gala) >= 9.0.0" in dependencies["build"]["targets"][target]
-    assert "gala >= 9.0.0" in dependencies.get("runtime", {}).get("targets", {}).get(target, [])
+    wingpanel = _recipe("io.elementary.wingpanel")["dependencies"]
+    assert "pkgconfig(gala) >= 9.0.0" in wingpanel["build"]["targets"][target]
+    for package in ("io.elementary.wingpanel", "io.elementary.session-settings"):
+        runtime = _recipe(package).get("dependencies", {}).get("runtime", {})
+        assert "gala >= 9.0.0" in runtime.get("targets", {}).get(target, []), package
 
 
 def test_cells_that_need_gala_9_build_it_until_it_is_published():
