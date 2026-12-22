@@ -10,6 +10,12 @@ on:
       days:
         description: Days to measure on each side of the cutover
         default: '7'
+      workflow:
+        description: Workflow file to measure
+        default: 'lint.yml'
+      job:
+        description: Exact job name to measure; '*' means every job in the workflow
+        default: 'Python Tests'
 
 permissions:
   contents: read
@@ -33,10 +39,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CUTOVER: ${{ inputs.cutover }}
           DAYS: ${{ inputs.days }}
+          WORKFLOW: ${{ inputs.workflow }}
+          JOB: ${{ inputs.job }}
           REPO: ${{ github.repository }}
         run: |
           python3 -I scripts/measure-python-tests-ci.py \
-            --repo "$REPO" --workflow lint.yml --job 'Python Tests' \
+            --repo "$REPO" --workflow "$WORKFLOW" --job "$JOB" \
             --cutover "$CUTOVER" --days "$DAYS" \
             --json "$RUNNER_TEMP/python-tests-ci-measurement.json"
 
