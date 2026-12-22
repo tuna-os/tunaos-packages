@@ -64,7 +64,9 @@ def workflow():
 def test_rehearsal_is_manual_main_only_and_uses_the_live_lock():
     doc = workflow()
     assert list(doc.get('on', doc.get(True))) == ['workflow_dispatch']
-    assert doc['concurrency'] == {'group': 'publish-rpms', 'cancel-in-progress': False}
+    assert doc['concurrency'] == {
+        'group': 'publish-rpms', 'cancel-in-progress': False, 'queue': 'max',
+    }
     assert doc['jobs']['candidate']['if'] == "github.ref == 'refs/heads/main'"
 
 

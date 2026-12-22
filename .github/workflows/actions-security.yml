@@ -20,10 +20,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# This repository's own pull requests run these checks on the cluster, in
+# seconds, without waiting for a hosted runner: .tekton/actions-security.yaml,
+# check "Pipelines as Code CI / tunaos-packages-actions-security".
+# The jobs here are skipped for them. A fork's code never runs on the cluster,
+# so forks stay here. Keep tool versions and commands the same in both files.
 jobs:
   # Fails when .github/workflows/actions.lock is out of sync with the
   # workflows or a locked pin no longer verifies upstream.
   lockfile:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-slim
     timeout-minutes: 60
     permissions:
@@ -44,6 +50,7 @@ jobs:
   # repository red on day one. Move a repository to required by fixing the
   # sites the report names, then relying on the pytest check.
   job-installs:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -60,6 +67,7 @@ jobs:
 
   # Report uncapped jobs before making the timeout policy enforceable.
   timeout-audit:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -76,6 +84,7 @@ jobs:
 
   # Security lint for workflows. Fails on any finding.
   zizmor:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

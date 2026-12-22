@@ -177,11 +177,14 @@ jobs:
     # SHARED with the other publishers: each replaces a served prefix with its
     # local tree, so the destination matches the source, and two running at
     # once can delete each other's packages (#124 / INCIDENT-repo-wipe-gnome).
-    # Held only on this job so the build matrix does not sit in the group's
-    # single pending slot and get cancelled by a newer publisher.
+    # Held only on this job so the build matrix does not hold the lock and
+    # keep every other publisher waiting.
     concurrency:
       group: publish-rpms
       cancel-in-progress: false
+      # queue: max keeps every waiting publisher, in order; the default keeps one
+      # and cancels it when a newer one queues (#1117).
+      queue: max
     permissions:
       contents: read
       # packages: write to pull/push a GHCR-routed prefix; id-token: write

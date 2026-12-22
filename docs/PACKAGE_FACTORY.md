@@ -57,7 +57,7 @@ and the Rawhide-root `GLIBC_2.44` leak in `docs/HUMMINGBIRD-TARGET.md` §2).
 
 | Target | Engine | Root | Runtime gate |
 |---|---|---|---|
-| EL10 | mock + native specs (`src/gnome-50`, `src/gnome-51`, `src/deps`, `src/xfce-wayland`) | `centos-stream-10-ci` (+CRB, EPEL as build inputs) | clean-install cell (the Lima/GDM boot workflow `build-gnome50-verify.yml` was retired in #430) |
+| EL10 | mock + native specs (`src/gnome-5*`, `src/deps`, `src/xfce-wayland`) | `centos-stream-10-ci` (+CRB, EPEL as build inputs) | clean-install cell (the Lima/GDM boot workflow `build-gnome50-verify.yml` was retired in #430) |
 | Fedora | mock + native specs | `fedora-44-ci` | clean-install cell |
 | Fedora ELN | mock + native specs / Tideforge | `fedora-eln-ci` | clean-install cell |
 | Hummingbird | mock + Rawhide dist-git imports | Fedora 44 + public-hummingbird by priority (`hummingbird-ci*.cfg`) | static installability walk + `dnf --assumeno` inside the pinned bootc-os image |
@@ -146,7 +146,8 @@ No complete run has been measured yet:
   cancelled at the 5-hour job timeout.
 - **That wave was not published.** The publish job of run 50782561715 was
   cancelled while waiting, because a newer request replaced it in the shared
-  `publish-rpms` concurrency group.
+  `publish-rpms` concurrency group. Publishers now queue in order in that
+  group with `queue: max`, so a newer request no longer replaces a waiting one.
 
 A shard can still go red by design on a cold index: a dependency not yet in
 the served index fails on one shard, and heals on the next wave after the

@@ -23,6 +23,7 @@ def test_publish_job_holds_the_shared_lock(wf):
     assert wf["jobs"]["publish"]["concurrency"] == {
         "group": "publish-rpms",
         "cancel-in-progress": False,
+        "queue": "max",
     }
 
 
