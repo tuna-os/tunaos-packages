@@ -211,7 +211,27 @@ def test_shard_wall_clock_is_well_under_the_job_limit():
     assert timeout and budget
     timeout_minutes = int(timeout.group(1))
     assert timeout_minutes < 330
-    assert int(budget.group(1)) < timeout_minutes * 60
+    # The budget only stops new dispatches; packages in flight still drain.
+    # With 30 minutes between the two, run 50782561715 lost an aarch64 band2
+    # shard to the job timeout.
+    assert timeout_minutes * 60 - int(budget.group(1)) >= 7200
+
+
+def test_utah_extraction_diagnostic_cannot_break_its_own_pipe(band):
+    steps = [s for s in band["jobs"]["shard"]["steps"]
+             if s.get("name") == "Extract utah repo on cache miss"]
+    assert len(steps) == 1
+    script = steps[0]["run"]
+    assert "set -euo pipefail" in script
+    assert not re.search(r"\bfind\b[^\n]*\|\s*head\b", script), (
+        "head exits early, find dies of SIGPIPE, and pipefail reds the step: "
+        "every x86_64 shard of run 50644920183 stopped here"
+    )
+    materialize = [line for line in script.splitlines()
+                   if "materialize-consumed-repo.py" in line]
+    assert materialize and all("||" not in line for line in materialize), (
+        "a failed utah extraction must fail the shard"
+    )
 
 
 def test_missing_classifier_logs_are_unreached_not_blockers(tmp_path):

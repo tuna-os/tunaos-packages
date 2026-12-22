@@ -6,6 +6,13 @@ on:
       matrix:
         required: true
         type: string
+      runner:
+        # `hosted` keeps every cell on the planner's GitHub-hosted label.
+        # `runs-on` sends build-chain cells to the AWS pool in
+        # .github/runs-on.yml. The caller decides; see package-factory.yml.
+        required: false
+        default: hosted
+        type: string
 
 permissions:
   contents: read
@@ -24,7 +31,15 @@ permissions:
 jobs:
   build:
     name: ${{ matrix.id }}
-    runs-on: ${{ matrix.runner }}
+    # Only build-chain cells move: they are compile-bound and hours long.
+    # Tideforge cells take minutes and stay hosted. A pull request never
+    # reaches the AWS pool, whatever the caller passes, because its code is
+    # not trusted there. timeout-minutes stays 360 on both paths so the two
+    # can be compared; the AWS pool just gets more done in it.
+    runs-on: ${{ inputs.runner == 'runs-on' && matrix.engine == 'build-chain' && github.event_name != 'pull_request'
+      && format('runs-on={0}/runner={1}', github.run_id,
+                matrix.architecture == 'aarch64' && 'chain-arm64' || 'chain-amd64')
+      || matrix.runner }}
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -40,6 +55,9 @@ jobs:
       - name: Install planner dependency
         run: |
           python -m pip install --require-hashes -r requirements-publish.txt
+      - name: Install ORAS for Tideforge source downloads
+        if: matrix.engine == 'tideforge'
+        uses: $/.github/actions/install-oras
       - name: Restore source downloads
         if: matrix.engine == 'tideforge'
         uses: $/.github/actions/tideforge-source-cache
@@ -285,6 +303,10 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q createrepo-c podman rpm gnupg
+          # The AWS pool's images keep Ubuntu's default of 1, and rootless
+          # podman then dies at its first clone(); GitHub's images already
+          # set 0. Same line as publish-build-chain-rpms.yml.
+          sudo sysctl -e -w kernel.apparmor_restrict_unprivileged_userns=0
       # Hummingbird build-chain cells resolve utah-shipped BuildRequires
       # from the mock config's [utah] repo, which is a file:// bind-mount
       # with no HTTP baseurl: materialise the pinned OCI digest first

@@ -18,18 +18,18 @@ Two different claims live near each other; do not confuse them:
 
 | gate type | declared (×) | implemented in CI | evidence / next step |
 |---|---:|---|---|
-| container-build | 12 | ✅ | factory build matrix |
-| mock-build | 5 | ✅ | factory build matrix (mock buildroots) |
-| rpm-md-stage-install | 7 | partial | `Clean-install` jobs; per-family coverage not yet universal |
-| apt-stage-install | 7 | partial | same |
+| container-build | 15 | ✅ | factory build matrix |
+| mock-build | 10 | ✅ | factory build matrix (mock buildroots) |
+| rpm-md-stage-install | 13 | partial | `Clean-install` jobs; per-family coverage not yet universal |
+| apt-stage-install | 9 | partial | same |
 | pacman-stage-install | 3 | partial | same |
-| greetd-login | 7 | ❌ | **first to implement** — most-declared runtime gate, gates COSMIC and niri both; model on `build-gnome50-verify.yml`'s Lima+VNC approach (the worked example the readiness doc names; #430 retired it, so read it from history as described below). No skeleton is committed: an unimplemented workflow in `.github/workflows/` reads as a gate that exists, and this ledger's whole point is the difference between declared and implemented. The workflow lands with its Lima boot-and-judge steps, in the same change that flips this row. |
-| cosmic-session-smoke | 3 | ❌ | after greetd-login (shares the boot harness) |
-| niri-session-smoke | 5 | ❌ | after greetd-login (same) |
-| xfce-wayland-session-smoke | 4 | ❌ | same harness, xfce session target |
-| gnome-session-smoke | 3 | ❌ | `build-gnome50-verify.yml` did this for native GNOME until #430 retired it; port it from history, don't reinvent |
+| greetd-login | 12 | ❌ | **first to implement** — most-declared runtime gate, gates COSMIC and niri both; model on `build-gnome50-verify.yml`'s Lima+VNC approach (the worked example the readiness doc names; #430 retired it, so read it from history as described below). No skeleton is committed: an unimplemented workflow in `.github/workflows/` reads as a gate that exists, and this ledger's whole point is the difference between declared and implemented. The workflow lands with its Lima boot-and-judge steps, in the same change that flips this row. |
+| cosmic-session-smoke | 6 | ❌ | after greetd-login (shares the boot harness) |
+| niri-session-smoke | 7 | ❌ | after greetd-login (same) |
+| xfce-wayland-session-smoke | 5 | ❌ | same harness, xfce session target |
+| gnome-session-smoke | 5 | ❌ | `build-gnome50-verify.yml` did this for native GNOME until #430 retired it; port it from history, don't reinvent |
 | plasma-session-smoke | 2 | ❌ | same harness, plasma session target |
-| selinux-enforcing | 1 | ❌ | boots the stage-install VM with enforcing=1 and asserts no denials for the payload's scriptlets |
+| selinux-enforcing | 3 | ❌ | boots the stage-install VM with enforcing=1 and asserts no denials for the payload's scriptlets |
 
 Counts come from the measurement in [TIDEFORGE-READINESS.md](TIDEFORGE-READINESS.md).
 Recount when queue manifests change. Do not edit numbers from memory.

@@ -102,6 +102,7 @@ jobs:
         with:
           python-version: '3.15'
       - run: pip install pyyaml==6.0.3
+      - uses: $/.github/actions/install-oras
       - name: Restore the content-addressed source cache
         uses: $/.github/actions/tideforge-source-cache
         with:
