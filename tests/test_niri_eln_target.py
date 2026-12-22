@@ -7,6 +7,8 @@ or already-published rpm/eln indexes.
 """
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,10 @@ import pytest
 yaml = pytest.importorskip("yaml")
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import tideforge  # noqa: E402
+
 TARGET_QUEUES = ROOT / "manifests" / "target-queues" / "niri.yaml"
 DEP_TREES = ROOT / "manifests" / "dependency-trees" / "niri.yaml"
 
@@ -25,7 +31,7 @@ WAVE1_PREREQS = (
     "wayland-protocols",
     "cpptrace-devel",
 )
-WAVE1_ROOTS = ("niri", "greetd", "dgop", "danksearch")
+ELN_ROOTS = ("niri", "quickshell", "greetd", "dgop", "danksearch")
 ALMA_MIRRORED_NIRI_RECIPES = ("dms", "dms-cli", "dms-greeter", "iio-niri")
 
 
@@ -44,7 +50,7 @@ def test_niri_dependency_tree_and_target_queue_declare_eln() -> None:
     assert eln_queue["format"] == "rpm"
     assert eln_queue["implementation"] == "tideforge-rpm"
     assert eln_queue["gates"]
-    assert eln_queue["roots"] == list(WAVE1_ROOTS)
+    assert eln_queue["roots"] == list(ELN_ROOTS)
 
     nodes = set(tree_data["nodes"])
     for root in eln_queue["roots"]:
@@ -53,8 +59,8 @@ def test_niri_dependency_tree_and_target_queue_declare_eln() -> None:
         assert "eln" in recipe["targets"], root
 
 
-@pytest.mark.parametrize("package", WAVE1_PREREQS + WAVE1_ROOTS)
-def test_niri_eln_wave1_recipes_declare_eln_and_preserve_el10_deps(package: str) -> None:
+@pytest.mark.parametrize("package", WAVE1_PREREQS + ELN_ROOTS)
+def test_niri_eln_recipes_declare_eln_and_preserve_el10_deps(package: str) -> None:
     recipe = load_recipe(package)
     assert "eln" in recipe["targets"], package
 
@@ -63,7 +69,16 @@ def test_niri_eln_wave1_recipes_declare_eln_and_preserve_el10_deps(package: str)
         targets_map = (deps.get(phase) or {}).get("targets") or {}
         if "el10" in targets_map:
             assert "eln" in targets_map, (package, phase)
-            assert targets_map["eln"] == targets_map["el10"], (package, phase)
+            expected = list(targets_map["el10"])
+            if package == "quickshell" and phase == "build":
+                # Fedora-family naming: wayland-protocols ships as
+                # wayland-protocols-devel, and vulkan-headers is not pulled
+                # in transitively (CMake find_package(VulkanHeaders)).
+                expected = [
+                    "wayland-protocols-devel" if d == "wayland-protocols" else d
+                    for d in expected
+                ] + ["vulkan-headers"]
+            assert targets_map["eln"] == expected, (package, phase)
 
 
 @pytest.mark.parametrize("package", ALMA_MIRRORED_NIRI_RECIPES)
@@ -71,3 +86,74 @@ def test_niri_alma_mirror_targets_are_preserved(package: str) -> None:
     recipe = load_recipe(package)
     assert "alma10" in recipe["targets"], package
     assert "alma10-kitten" in recipe["targets"], package
+
+
+def test_quickshell_is_new_enough_for_eln_toolchain() -> None:
+    """0.3.0 fails on ELN (GCC 17 / Qt 6.12) with `Meta Types must be fully
+    defined` in the hyprland, i3 and pipewire moc objects. 0.3.2 fixes that
+    error only; the separate GCC 17 compile crash and link failures are
+    covered by the tests below."""
+    recipe = load_recipe("quickshell")
+    version = tuple(int(x) for x in str(recipe["version"]).split("."))
+    assert version >= (0, 3, 2)
+    assert recipe["version"] in recipe["source"]["url"]
+    assert recipe["source"]["directory"] == f"quickshell-{recipe['version']}"
+
+
+GCC17_GUARD = (
+    'if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" '
+    "AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 17)"
+)
+
+
+GCC17_BLOCK = [
+    GCC17_GUARD,
+    "add_compile_options(-fno-ipa-cp -fno-ipa-icf)",
+    "add_link_options(-fno-ipa-cp -fno-lto)",
+    "endif()",
+]
+
+
+def test_quickshell_eln_spec_works_around_gcc17() -> None:
+    """GCC 17 segfaults in its IPA inline pass on quickshell-core without
+    -fno-ipa-cp. Undefined `._assume.0` clones then break the final link from
+    two places: the LTO link (-fno-lto at link time) and the native code of the
+    pipewire objects (-fno-ipa-icf at compile time). -fno-lto must stay out of
+    the compile options, where it crashes GCC on peak.cpp. The rendered spec
+    must patch the flags in before configuring, for GCC >= 17 only, and must
+    append to the distro hardening flags rather than replace them."""
+    rendered = tideforge.render_rpm(load_recipe("quickshell"), "eln")
+    spec = next(text for name, text in rendered.items() if name.endswith(".spec"))
+    before_cmake, found, _ = spec.partition("\n%cmake ")
+    assert found
+    # The spec carries the sed command, so its line breaks are literal \n.
+    assert "\\n".join(GCC17_BLOCK) in before_cmake
+    assert "-DCMAKE_CXX_FLAGS" not in spec
+    assert "CXXFLAGS=" not in spec
+
+
+def run_quickshell_prepare(source: Path) -> subprocess.CompletedProcess:
+    script = tideforge.prepare_commands(load_recipe("quickshell"))
+    return subprocess.run(["bash", "-euc", script], cwd=source, check=False)
+
+
+def test_quickshell_prepare_inserts_the_guarded_block_after_project(tmp_path: Path) -> None:
+    cmakelists = tmp_path / "CMakeLists.txt"
+    cmakelists.write_text(
+        "cmake_minimum_required(VERSION 3.20)\n"
+        'project(quickshell VERSION "0.3.2" LANGUAGES CXX C)\n'
+        "add_subdirectory(src)\n",
+        encoding="utf-8",
+    )
+    assert run_quickshell_prepare(tmp_path).returncode == 0
+    assert cmakelists.read_text(encoding="utf-8").splitlines() == [
+        "cmake_minimum_required(VERSION 3.20)",
+        'project(quickshell VERSION "0.3.2" LANGUAGES CXX C)',
+        *GCC17_BLOCK,
+        "add_subdirectory(src)",
+    ]
+
+
+def test_quickshell_prepare_fails_when_the_project_line_changes(tmp_path: Path) -> None:
+    (tmp_path / "CMakeLists.txt").write_text("project(renamed)\n", encoding="utf-8")
+    assert run_quickshell_prepare(tmp_path).returncode != 0
