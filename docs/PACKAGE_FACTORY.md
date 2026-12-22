@@ -57,7 +57,7 @@ and the Rawhide-root `GLIBC_2.44` leak in `docs/HUMMINGBIRD-TARGET.md` §2).
 
 | Target | Engine | Root | Runtime gate |
 |---|---|---|---|
-| EL10 | mock + native specs (`src/gnome-5x`, `src/deps`, `src/xfce-wayland`) | `centos-stream-10-ci` (+CRB, EPEL as build inputs) | clean-install cell (the Lima/GDM boot workflow `build-gnome50-verify.yml` was retired in #430) |
+| EL10 | mock + native specs (`src/gnome-50`, `src/gnome-51`, `src/deps`, `src/xfce-wayland`) | `centos-stream-10-ci` (+CRB, EPEL as build inputs) | clean-install cell (the Lima/GDM boot workflow `build-gnome50-verify.yml` was retired in #430) |
 | Fedora | mock + native specs | `fedora-44-ci` | clean-install cell |
 | Fedora ELN | mock + native specs / Tideforge | `fedora-eln-ci` | clean-install cell |
 | Hummingbird | mock + Rawhide dist-git imports | Fedora 44 + public-hummingbird by priority (`hummingbird-ci*.cfg`) | static installability walk + `dnf --assumeno` inside the pinned bootc-os image |
@@ -440,6 +440,11 @@ or build difference that cannot be made portable.
 Use `outputs.arch` for pacman metadata. Set `conflicts`, `replaces`, and `backup`
 to lists. Tideforge emits these as PKGBUILD arrays. These fields do not change
 RPM or Debian relations.
+
+Use `outputs.rpm.provides`, `obsoletes` and `conflicts` for RPM relations. Each is
+a list of strings that Tideforge writes to the main package of the spec, so they
+can use macros such as `%{version}-%{release}`. `io.elementary.dock` uses them to
+replace a distribution package that owns the same files.
 
 `tuna-desktop` conflicts with and replaces `roost`. Its `backup` list names
 `etc/pam.d/tuna-lock` and `etc/pam.d/roost-lock`. Use exact relative paths from
