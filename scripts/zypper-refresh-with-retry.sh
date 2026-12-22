@@ -32,10 +32,19 @@
 #                    routing is sticky enough that it usually does not. All
 #                    four attempts failed identically in run 32593296994.
 #
-# So this handles the brief case and honestly fails the persistent one, which
-# is the correct behaviour: a repository whose index names files no reachable
-# mirror serves is broken, and pretending otherwise would publish against a
-# package universe we could not actually read.
+#   the last attempt so it leaves the redirector for one mirror openSUSE runs
+#                    itself, where the index and the files come from the same
+#                    host. Measured on 2026-12-22, after two cells ran out of
+#                    retries twice over: six of eight US mirrors on the
+#                    redirector's list answered 404 for the current primary.xml
+#                    (four had indexes over a year old), while this
+#                    one served every file of the current snapshot. zypper
+#                    checks the repository signatures there as it does anywhere.
+#
+# If that mirror cannot be read either, this honestly fails, which is the
+# correct behaviour: a repository whose index names files no reachable mirror
+# serves is broken, and pretending otherwise would publish against a package
+# universe we could not actually read.
 #
 # The same posture scripts/pull-container-image.sh takes for transient
 # registry failures. A real breakage still fails: the attempts are bounded
@@ -44,6 +53,14 @@ set -euo pipefail
 
 attempts=${ZYPPER_REFRESH_ATTEMPTS:-4}
 delay=${ZYPPER_REFRESH_DELAY:-5}
+repos_dir=${ZYPP_REPOS_DIR:-/etc/zypp/repos.d}
+fallback_mirror=slc-mirror.opensuse.org
+
+leave_redirector() {
+  echo "last attempt: reading openSUSE from ${fallback_mirror}, not the redirector" >&2
+  sed -i -E "s#https?://download\.opensuse\.org/#https://${fallback_mirror}/#" \
+    "$repos_dir"/*.repo || true
+}
 
 for attempt in $(seq 1 "$attempts"); do
   if zypper --non-interactive --gpg-auto-import-keys refresh; then
@@ -57,7 +74,8 @@ for attempt in $(seq 1 "$attempts"); do
     echo "       download.opensuse.org serves repomd.xml from one source and" >&2
     echo "       redirects the DATA FILE request to a mirror that may be on a" >&2
     echo "       different snapshot and has deleted the file repomd names." >&2
-    echo "       Retrying cannot fix that — it re-lands on the same pair." >&2
+    echo "       Retrying cannot fix that — it re-lands on the same pair — so" >&2
+    echo "       the last attempt read ${fallback_mirror} and failed too." >&2
     echo "       Measured on 2026-08-22 for one appdata-icons.tar.gz:" >&2
     echo "         download.opensuse.org  rev 1787317599  names it  404" >&2
     echo "         cdn.opensuse.org       rev 1787317599  names it  404" >&2
@@ -71,4 +89,5 @@ for attempt in $(seq 1 "$attempts"); do
   zypper --non-interactive clean --metadata || true
   sleep "$delay"
   delay=$((delay * 2))
+  [ "$((attempt + 1))" -lt "$attempts" ] || leave_redirector
 done

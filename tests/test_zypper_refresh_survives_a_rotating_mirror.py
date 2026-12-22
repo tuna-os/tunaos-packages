@@ -126,6 +126,54 @@ def test_a_real_failure_still_fails(tmp_path, bash_available):
     assert sum("refresh" in call for call in result.log) == 3
 
 
+# Fails for as long as any repository still points at the redirector.
+REDIRECTOR_STAYS_SKEWED = """\
+case "$*" in
+  *refresh*)
+    if grep -q "//download.opensuse.org/" "$ZYPP_REPOS_DIR"/*.repo; then
+      echo "File './repodata/abc-primary.xml.zst' not found on medium" >&2
+      exit 6
+    fi ;;
+esac
+"""
+
+
+def test_the_last_attempt_leaves_a_redirector_that_stays_skewed(tmp_path, bash_available):
+    """Two cells of run 50988610872 ran out of retries, and again on the
+    cell's re-run. The last attempt has to leave the redirector, and only the
+    openSUSE repositories may move."""
+    repos = tmp_path / "repos.d"
+    repos.mkdir()
+    oss = repos / "repo-oss.repo"
+    oss.write_text(
+        "[repo-oss]\nbaseurl=http://download.opensuse.org/tumbleweed/repo/oss/\n",
+        encoding="utf-8",
+    )
+    ours = repos / "tunaos-published-0.repo"
+    ours_text = "[tunaos-published-0]\nbaseurl=http://127.0.0.1:8735/rpm/\n"
+    ours.write_text(ours_text, encoding="utf-8")
+
+    result = run_with_fake_zypper(
+        tmp_path, REDIRECTOR_STAYS_SKEWED, ZYPPER_REFRESH_ATTEMPTS="3", ZYPP_REPOS_DIR=str(repos)
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert sum("refresh" in call for call in result.log) == 3
+    assert "baseurl=https://slc-mirror.opensuse.org/tumbleweed/repo/oss/" in oss.read_text(encoding="utf-8")
+    assert ours.read_text(encoding="utf-8") == ours_text
+
+
+def test_a_brief_failure_keeps_the_redirector(tmp_path, bash_available):
+    repos = tmp_path / "repos.d"
+    repos.mkdir()
+    oss = repos / "repo-oss.repo"
+    text = "[repo-oss]\nbaseurl=http://download.opensuse.org/tumbleweed/repo/oss/\n"
+    oss.write_text(text, encoding="utf-8")
+    result = run_with_fake_zypper(tmp_path, REFRESH_FAILS_ONCE, ZYPP_REPOS_DIR=str(repos))
+    assert result.returncode == 0, result.stderr
+    assert oss.read_text(encoding="utf-8") == text
+
+
 def test_it_succeeds_without_retrying_when_the_mirror_is_healthy(tmp_path, bash_available):
     result = run_with_fake_zypper(tmp_path, "exit 0")
     assert result.returncode == 0
