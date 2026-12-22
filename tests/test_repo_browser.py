@@ -548,17 +548,15 @@ def test_a_stamp_it_cannot_parse_is_shown_rather_than_crashing():
     assert site.stamp("who knows") == "who knows"
 
 
-def test_turning_signature_checking_off_is_justified_not_just_done():
-    """The recipes carry gpgcheck=0 / trusted=yes on a repository that IS
-    signed -- the apt InRelease holds a real PGP signature. The reason is
-    that no public key is published at a URL to verify against. A page that
-    prints the insecure line without saying so teaches it as normal."""
-    page = index_page()
-    assert "gpgcheck=0" in page
-    lowered = page.lower()
-    assert "signature checking off" in lowered
-    assert "are signed" in lowered
-    assert "public key is not published" in lowered
+def test_the_recipes_check_signatures_with_the_published_key():
+    """They said gpgcheck=0 / trusted=yes because no public key was served.
+    public.gpg is served at the root of the repository host (#1008)."""
+    for recipe in (site.ADD_REPO["rpm"], site.ADD_REPO["deb"]):
+        assert "https://repo.tunaos.org/public.gpg" in recipe
+        assert "trusted=yes" not in recipe and "gpgcheck=0" not in recipe
+    assert "gpgcheck=1" in site.ADD_REPO["rpm"]
+    assert "signed-by=/etc/apt/keyrings/tunaos.asc" in site.ADD_REPO["deb"]
+    assert "gpgcheck=0" not in index_page()
 
 
 def test_long_urls_wrap_at_boundaries_not_mid_token():

@@ -40,13 +40,20 @@
 # The same posture scripts/pull-container-image.sh takes for transient
 # registry failures. A real breakage still fails: the attempts are bounded
 # and the last failure's own output is what the log ends on.
+#
+# ZYPPER_GPG_AUTO_IMPORT=0 stops accepting signing keys that a repository
+# offers. Set it once a repo with a pinned key is configured: auto-import
+# would trust whatever key that repo serves (#1008).
 set -euo pipefail
+
+import_keys=(--gpg-auto-import-keys)
+[ "${ZYPPER_GPG_AUTO_IMPORT:-1}" = 1 ] || import_keys=()
 
 attempts=${ZYPPER_REFRESH_ATTEMPTS:-4}
 delay=${ZYPPER_REFRESH_DELAY:-5}
 
 for attempt in $(seq 1 "$attempts"); do
-  if zypper --non-interactive --gpg-auto-import-keys refresh; then
+  if zypper --non-interactive ${import_keys[@]+"${import_keys[@]}"} refresh; then
     [ "$attempt" -eq 1 ] || echo "zypper refresh succeeded on attempt ${attempt}" >&2
     exit 0
   fi

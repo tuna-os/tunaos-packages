@@ -139,6 +139,13 @@ def test_the_gpg_auto_import_is_preserved(tmp_path, bash_available):
     assert any("--gpg-auto-import-keys" in call for call in result.log), result.log
 
 
+def test_a_caller_with_a_pinned_key_can_refuse_offered_keys(tmp_path, bash_available):
+    """Auto-import would trust the key a published repo serves (#1008)."""
+    result = run_with_fake_zypper(tmp_path, "exit 0", ZYPPER_GPG_AUTO_IMPORT="0")
+    assert result.returncode == 0, result.stderr
+    assert result.log == ["--non-interactive refresh"]
+
+
 def test_no_script_refreshes_zypper_without_retrying():
     """Swept across every script, not just the one I happened to look at first.
 
