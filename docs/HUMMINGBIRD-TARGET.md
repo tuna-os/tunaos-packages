@@ -611,9 +611,27 @@ that kde and niri need are missed this way and are declared in `bootstrap-07`:
 | `openpgm` | `libpgm-5.3.so.0` | Hummingbird's `zeromq` |
 | `newt` | `libnewt.so.0.52` | `NetworkManager-tui`, a niri root (missing on aarch64) |
 
-Publish them with `tiers=bootstrap-07`. That tier also holds `stoken` and `ppp`
-from the GNOME slice above. To build only these four, use
-`packages=mesa-demos,newt,openpgm,tslib` instead.
+Publish exactly these four with:
+
+```text
+packages=mesa-demos,newt,openpgm,tslib
+```
+
+`tslib` also needs `libSDL2-2.0.so.0`, because Fedora builds it with
+`--with-sdl2`. `sdl2-compat` provides that library and needs `SDL3`. Both are
+queued only in `layer-07`, but they do not have to join this wave: on 2026-12-22
+the served aarch64 index (revision `1797932275`) and the x86_64 ORAS image
+(revision `1797951869`) already carried both. Adding Rawhide's builds of the four
+to each index and running the installability check gave no new blocker on either
+architecture. If a later index drops `sdl2-compat` or `SDL3`, add the missing one
+to the list, or the aarch64 ratchet will refuse the wave.
+
+`tiers=bootstrap-07` builds these four too, plus `stoken` and `ppp` from the GNOME
+slice above. The same simulation of the whole tier on aarch64 reported
+`libxml2.so.2` as a new GNOME blocker, needed by `stoken-libs`. Rawhide's `stoken`
+is linked to that old soname, while Hummingbird ships `libxml2.so.16`. A build in
+our root should link to `.so.16`, but no build has confirmed it. Until one has,
+use the `packages=` list, so that `stoken` cannot hold these four back.
 
 **When Hummingbird moves `qt6-qtbase` to a new minor version**, rebuild
 `layer-07` (`qt6-qtdeclarative` and its siblings) before any `tiers`-limited leg

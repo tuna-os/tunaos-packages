@@ -124,6 +124,18 @@ def test_the_documented_gnome_slice_resolves_against_the_real_order(tmp_path):
     assert len(out.read_text().splitlines()) == len(names)
 
 
+def test_the_documented_1308_wave_resolves_to_only_its_four_packages(tmp_path):
+    section = DOC.read_text(encoding="utf-8").split(
+        "## Dependencies missing beneath the target's own packages (#1308)", 1)[1].split("\n## ", 1)[0]
+    commands = re.findall(r"^packages=(\S+)$", section, re.M)
+    assert commands == ["mesa-demos,newt,openpgm,tslib"]
+    out = tmp_path / "paths"
+    done = resolve(ORDER, commands[0], out, "--target", "hummingbird")
+    assert done.returncode == 0, done.stderr
+    assert sorted(out.read_text().splitlines()) == [
+        f"src/hummingbird/{n}" for n in ("mesa-demos", "newt", "openpgm", "tslib")]
+
+
 # --- the declared tier -------------------------------------------------------
 
 def test_bootstrap_07_is_declared_and_mirrored_after_bootstrap_06():
