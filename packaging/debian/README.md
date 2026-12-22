@@ -214,10 +214,12 @@ only that source package from the published host to priority 600 for the build.
 
 #### Tumbleweed's own builds
 
-openSUSE Tumbleweed ships its own builds of three of these. We checked them on
-2026-12-22 (tunaos-packages#1462). Their Factory specs carry no patches, and the
-x86_64 and aarch64 binaries contain the `org.pantheon.gala` names, which gala 9
-does not export:
+openSUSE Tumbleweed ships its own builds of three of these. On 2026-12-22 we
+downloaded the six RPMs listed below, for both architectures, and searched their
+payloads (tunaos-packages#1462). Each one contains `org.pantheon.gala` and
+`org.pantheon.gala.DesktopIntegration`, which gala 9 does not export. The dock
+uses the new `io.elementary.gala` name only for window drags. The Factory specs
+carry no patches. We did not test these builds in a session.
 
 | Tumbleweed package | x86_64 | aarch64 | Replaced by |
 |---|---|---|---|
