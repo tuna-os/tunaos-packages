@@ -202,6 +202,9 @@ is the enforcement, in two workflows:
   `PACKAGE_FACTORY_ROUND_ROBIN_SIZE` of them (repository variable, default 3,
   `0` builds all), chosen by run number. Cells whose own recipe, manifest or
   sources changed always build. The push to `main` builds the whole set.
+  An edit confined to one target's entries in a `package.yaml` (a `targets`
+  or `environment_by_target` mapping) builds only the targets it reaches. Any
+  other edit to the recipe or its directory builds every target it declares.
 - **`package-factory-cell.yml`** is the single reusable build boundary every
   cell runs through. It derives a content-addressed action key from the
   cell's exact inputs, restores only an exact cached result (and re-verifies
@@ -500,7 +503,8 @@ library.
 The `gentoo` target (format `gpkg`, [ADR 0002](adr/0002-gentoo-overlay-and-gpkg-binhost.md))
 renders a recipe into an ebuild in a one-package overlay named `tunaos`. The
 recipe must use `build_system: custom` and declare `outputs.gpkg.category`
-(the ebuild's category, e.g. `gui-wm`). A recipe that needs the `rust`
+(the ebuild's category, e.g. `gui-wm`; one that Gentoo itself does not have
+goes in `GENTOO_OVERLAY_CATEGORIES`). A recipe that needs the `rust`
 capability inherits `cargo.eclass`; `build.rust_version` sets its
 `RUST_MIN_VER`. The cell emerges the ebuild inside the target's stage3 into a
 gpkg, and its verify installs that gpkg into a fresh stage3 with no overlay.

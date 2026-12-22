@@ -334,6 +334,63 @@ def affected_formats(changed: set[str]) -> set[str] | None:
     return formats
 
 
+def recipe_view(recipe: dict[str, Any], target: str) -> dict[str, Any] | None:
+    """What one target reads of a recipe, or None when it does not declare it.
+
+    Only the two per-target map spellings are narrowed (a ``targets`` mapping
+    and ``environment_by_target``). Everything else, target lists on sources
+    included, is kept whole, so a key this does not know counts as a change.
+    """
+    if target not in (recipe.get("targets") or []):
+        return None
+
+    def narrow(value: Any) -> Any:
+        if isinstance(value, list):
+            return [narrow(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        return {
+            key: narrow(item.get(target))
+            if key in {"targets", "environment_by_target"} and isinstance(item, dict)
+            else narrow(item)
+            for key, item in value.items()
+        }
+
+    return narrow({key: value for key, value in recipe.items() if key != "targets"})
+
+
+def unchanged_recipe_targets(
+    root: pathlib.Path, base: str, cells: list[dict[str, Any]], changed_files: list[str]
+) -> set[tuple[str, str]]:
+    """(package, target) pairs whose recipe edit does not reach that target.
+
+    Only a package whose sole changed file is its package.yaml qualifies: a
+    patch or asset beside it is not attributable to a target. A recipe that is
+    new, or unreadable at the base, keeps every cell.
+    """
+    changed: dict[str, set[str]] = {}
+    for path in (path.strip() for path in changed_files):
+        if match := RECIPE_CHANGE.match(path):
+            changed.setdefault(match.group(1), set()).add(path)
+    unchanged = set()
+    for package, paths in changed.items():
+        path = f"packages/{package}/package.yaml"
+        if paths != {path} or not (root / path).is_file():
+            continue
+        try:
+            old = yaml_at_revision(root, base, path)
+        except (subprocess.CalledProcessError, yaml.YAMLError):
+            continue
+        current = load_yaml(root / path)
+        for cell in cells:
+            if cell["engine"] != "tideforge" or cell["package"] != package:
+                continue
+            target = cell["target"]
+            if recipe_view(old, target) == recipe_view(current, target):
+                unchanged.add((package, target))
+    return unchanged
+
+
 def select_cells(
     cells: list[dict[str, Any]],
     changed_files: list[str] | None,
@@ -342,6 +399,7 @@ def select_cells(
     changed_native_ids: set[str] | None = None,
     changed_capabilities: set[tuple[str, str]] | None = None,
     changed_graph_ids: set[str] | None = None,
+    unchanged_targets: set[tuple[str, str]] | None = None,
     canary_common: bool = False,
     root: pathlib.Path | None = None,
 ) -> list[dict[str, Any]]:
@@ -352,6 +410,20 @@ def select_cells(
         return []
     formats = affected_formats(changed)
     changed_packages = {match.group(1) for path in changed if (match := RECIPE_CHANGE.match(path))}
+    # Read apart from affected_formats(), which stops at a common input: an
+    # edited format adapter still builds the changed recipe's cells with it.
+    adapter_formats = {name for path in changed for name in FORMAT_INPUTS.get(path, ())}
+
+    def recipe_changed(cell: dict[str, Any]) -> bool:
+        return (
+            cell["engine"] == "tideforge"
+            and cell["package"] in changed_packages
+            and (
+                (cell["package"], cell["target"]) not in (unchanged_targets or set())
+                or cell["format"] in adapter_formats
+            )
+        )
+
     if formats is None:
         if not canary_common:
             return cells
@@ -362,7 +434,7 @@ def select_cells(
         return canaries + [
             cell
             for cell in cells
-            if cell["engine"] == "tideforge" and cell["package"] in changed_packages and cell["id"] not in picked
+            if recipe_changed(cell) and cell["id"] not in picked
         ]
     if "manifests/package-factory.yaml" in changed:
         if changed_targets is None:
@@ -374,7 +446,7 @@ def select_cells(
             cell
             for cell in cells
             if cell["target"] in changed_targets
-            or (cell["engine"] == "tideforge" and cell["package"] in changed_packages)
+            or recipe_changed(cell)
             or (
                 cell["engine"] == "tideforge"
                 and changed_capabilities is not None
@@ -401,7 +473,7 @@ def select_cells(
         # Preserve full builds for actual manifest/source edits in the same diff.
         owners = [
             cell for cell in cells
-            if (cell["engine"] == "tideforge" and cell["package"] in changed_packages)
+            if recipe_changed(cell)
             or (cell["engine"] == "build-chain" and any(
                 path == cell["manifest"]
                 or any(path.startswith(prefix) for prefix in cell["source_paths"])
@@ -422,7 +494,7 @@ def select_cells(
     # rather than rebuilding every family end to end.
     renderer_only = []
     for cell in cells:
-        if cell["engine"] == "tideforge" and cell["package"] in changed_packages:
+        if recipe_changed(cell):
             selected.append(cell)
             continue
         if formats and cell["format"] in formats:
@@ -835,7 +907,9 @@ def main() -> int:
         if args.changed_files:
             changed = args.changed_files.read_text(encoding="utf-8").splitlines()
         target_changes = native_changes = capability_changes = graph_changes = None
+        unchanged_targets: set[tuple[str, str]] = set()
         if args.base:
+            unchanged_targets = unchanged_recipe_targets(args.root, args.base, cells, changed or [])
             try:
                 target_changes, native_changes, capability_changes = changed_contracts(args.root, args.base)
                 graph_changes = changed_graph_cells(args.root, args.base, cells, changed or [])
@@ -849,6 +923,7 @@ def main() -> int:
             changed_native_ids=native_changes,
             changed_capabilities=capability_changes,
             changed_graph_ids=graph_changes,
+            unchanged_targets=unchanged_targets,
             root=args.root,
             canary_common=args.canary_common,
         )

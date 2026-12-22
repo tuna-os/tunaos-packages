@@ -72,8 +72,9 @@ build:
 dependencies:
   build:
     # smithay-client-toolkit's build.rs finds xkbcommon through pkg-config;
-    # libxkbcommon-dev alone does not pull the binary into a deb buildroot, so
-    # the deb targets below name it.
+    # libxkbcommon-dev alone does not pull the binary into a deb buildroot.
+    # Only trixie names it so far: sid and ubuntu need it too, but cannot
+    # install this package until their indexes serve cosmic-icon-theme >= 1.9.0.
     capabilities:
       - rust
       - wayland-dev
@@ -94,12 +95,10 @@ dependencies:
         - lld
         - just
       ubuntu:
-        - pkg-config
         - cargo
         - lld
         - just
       debian:
-        - pkg-config
         - cargo
         - lld
         - just
