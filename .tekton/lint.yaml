@@ -31,6 +31,7 @@ spec:
   params:
     - {name: repo_url, value: "{{ repo_url }}"}
     - {name: revision, value: "{{ revision }}"}
+    - {name: base_branch, value: "{{ target_branch }}"}
   taskRunTemplate:
     serviceAccountName: pac-runner
   timeouts:
@@ -47,6 +48,7 @@ spec:
     params:
       - {name: repo_url}
       - {name: revision}
+      - {name: base_branch}
     workspaces:
       - {name: source}
       - {name: cache}
@@ -58,10 +60,12 @@ spec:
         params:
           - {name: repo_url, value: $(params.repo_url)}
           - {name: revision, value: $(params.revision)}
+          - {name: base_branch, value: $(params.base_branch)}
         taskSpec:
           params:
             - {name: repo_url}
             - {name: revision}
+            - {name: base_branch}
           workspaces:
             - {name: source}
             - {name: cache}
@@ -82,19 +86,23 @@ spec:
               env:
                 - {name: REPO, value: $(params.repo_url)}
                 - {name: REV, value: $(params.revision)}
+                - {name: BASE_BRANCH, value: $(params.base_branch)}
               script: |
                 #!/bin/bash
                 set -euo pipefail
                 git init -q repo
                 cd repo
+                # Full history of both commits (under 10 MB for main):
+                # tests/test_doc_references.py needs their merge base, and a
+                # depth limit can hide it. It reads the base as refs/pr/base.
                 # GitHub occasionally answers a fresh SHA with "not our ref";
                 # retry rather than fail the check on it.
                 for attempt in 1 2 3 4; do
-                  git fetch -q --depth 1 "$REPO" "$REV" && break
+                  git fetch -q --no-tags "$REPO" "$REV" "+refs/heads/$BASE_BRANCH:refs/pr/base" && break
                   [ "$attempt" = 4 ] && exit 1
                   sleep $((attempt * 10))
                 done
-                git checkout -q FETCH_HEAD
+                git checkout -q --detach "$REV"
                 git log -1 --oneline
                 # lint.yml's "Checkout exact consumer schemas and validators".
                 consumer=$(python3 - <<'PY'
@@ -123,6 +131,8 @@ spec:
               env:
                 - {name: PYTHONPATH, value: "scripts:."}
                 - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+                # Fetched by the clone step. The test fails if it is missing.
+                - {name: DOC_REFS_BASE, value: refs/pr/base}
                 - {name: TUNAOS_CONSUMER_ROOT, value: $(workspaces.source.path)/repo/.test-deps/tunaos}
                 - {name: ACTIONLINT_VERSION, value: "1.7.12"}
                 - {name: YAMLLINT_VERSION, value: "1.37.1"}
