@@ -188,9 +188,23 @@ recipe uses the old names.
   in the same change.
 - Wingpanel installs a gala plugin, so its patch requires
   `libgala-dev (>= 9.0.0)`.
-- A cell resolves other recipes from the published index only. Wingpanel, the
-  keyboard and power indicators, dock and session-settings depend on
-  `gala (>= 9.0.0)`, so their cells cannot pass until gala 9 is published.
+- Wingpanel, the keyboard and power indicators, dock and session-settings depend
+  on `gala (>= 9.0.0)`, and the published index serves 8.6.2. They declare
+  `ci: {peers: [gala]}`, so each cell builds gala 9 first and resolves against it
+  (see "Peers: siblings that are not published yet").
+- Publish the set in one dispatch of `publish-tideforge-debs.yml`, for both
+  architectures. The publisher replaces the index once, so the served D-Bus names
+  always match:
+
+  ```text
+  packages: gala,io.elementary.wingpanel,io.elementary.panel.keyboard,io.elementary.panel.power,io.elementary.dock,io.elementary.portals,io.elementary.session-settings
+  distros:  ubuntu
+  ```
+
+  For openSUSE Tumbleweed, dispatch `publish-tideforge-rpms.yml` with
+  `gala,io.elementary.wingpanel`.
+- After that, remove `ci.peers` from the five recipes: their cells then use the
+  published gala.
 
 The DEB buildroot keeps published packages at priority 100 by default; when an
 archive candidate misses a versioned `Build-Depends` and the published index
@@ -319,3 +333,24 @@ The validator and assembly enforce these rules:
 A recipe can only use build dependencies from the target archive or a published index.
 Verify installs the package from its own build and the published index only.
 So publish the packages that other recipes build against or depend on first.
+If that order would break what the index serves, use peers.
+
+### Peers: siblings that are not published yet
+
+Some recipes must move together, so none of them can be published first.
+For these, name the sibling in the recipe that needs it:
+
+```yaml
+ci: {peers: [gala]}
+```
+
+The cell builds each peer from its recipe in this repository.
+The peer then outranks the archive and the published index, in the build and in verify.
+The PR gate, the push to `main` and the publishers use the same scripts, so they all do this.
+
+- Peers are for DEB targets and openSUSE Tumbleweed. The validator rejects other targets.
+- A peer must enable the same target, and cannot have peers of its own.
+- The peer's recipe is part of the action key of the cell.
+- The cell keeps the peer in `artifacts/peers/`. Publishers do not ship it from there:
+  add the peer to the wave as a package of its own.
+- Each cell builds the peer again, so remove the key after the wave is published.

@@ -77,7 +77,14 @@ from .targets import (  # noqa: E402
     target_dependencies,
     target_runtime_dependencies,
 )
-from .validation import validate, validate_common, validate_source, validate_verify  # noqa: E402
+from .validation import (  # noqa: E402
+    cell_peer_recipes,
+    cell_peers,
+    validate,
+    validate_common,
+    validate_source,
+    validate_verify,
+)
 
 __all__ = [
     "BACKENDS",
@@ -143,6 +150,8 @@ __all__ = [
     "target_dependencies",
     "target_recipe",
     "target_runtime_dependencies",
+    "cell_peer_recipes",
+    "cell_peers",
     "validate",
     "validate_common",
     "validate_source",

@@ -46,4 +46,8 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.session-settings)" = 9.1.0+tuna1
     && dpkg -L io.elementary.session-settings | grep -q -F 'pantheon'
+# Build gala in this cell: it needs gala 9, and the published index serves 8.6.2
+# until the gala 9 set is published as one wave. Remove it after that
+# (packaging/debian/README.md, "The gala 9 set").
+ci: {peers: [gala]}
 targets: [ubuntu]

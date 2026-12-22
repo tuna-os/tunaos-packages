@@ -19,6 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build_chain_inputs  # noqa: E402  (needs the path above)
 import consumer_contract
 import factory_contract  # noqa: E402  (needs the path above)
+from tideforge_compiler import cell_peer_recipes, cell_peers  # noqa: E402
 
 SCHEMA = 1
 DEFAULT_LEASE_TTL = 2400
@@ -200,6 +201,9 @@ def action_inputs(args: argparse.Namespace) -> dict[str, Any]:
         renderers += tuple(compiler_inputs)
     if args.target in {"alma10", "alma10-kitten"}:
         renderers += ("scripts/run-alma-rpm.sh", "scripts/alma-compiler-policy.sh", "scripts/target_platform.py")
+    peers = cell_peer_recipes(recipe, args.target) if cell_peers(recipe_data) else []
+    if peers:
+        renderers += ("scripts/add-cell-peer-repo.sh",)
     renderer_digests = {}
     for relative in renderers:
         path = root / relative
@@ -230,6 +234,12 @@ def action_inputs(args: argparse.Namespace) -> dict[str, Any]:
             "source_date_epoch": int(args.source_date_epoch),
         },
     }
+    if peers:
+        # The cell builds these siblings and resolves against them.
+        result["peer_recipes"] = [
+            {"path": relative_recipe_path(peer, root), "tree": digest_tree(peer.parent)}
+            for peer in peers
+        ]
     return attach_consumer_inputs(result, args, factory)
 
 

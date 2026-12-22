@@ -130,3 +130,18 @@ def test_packages_that_need_gala_9_say_so():
     target = "opensuse-tumbleweed"
     assert "pkgconfig(gala) >= 9.0.0" in dependencies["build"]["targets"][target]
     assert "gala >= 9.0.0" in dependencies.get("runtime", {}).get("targets", {}).get(target, [])
+
+
+def test_cells_that_need_gala_9_build_it_until_it_is_published():
+    """The published index has gala 8 until this set is published as one wave."""
+    needs_gala_9 = {
+        "io.elementary.wingpanel",
+        "io.elementary.panel.keyboard",
+        "io.elementary.panel.power",
+        "io.elementary.dock",
+        "io.elementary.session-settings",
+    }
+    # portals only calls gala over D-Bus: no package dependency to resolve.
+    for package in GALA_9_SET:
+        peers = (_recipe(package).get("ci") or {}).get("peers", [])
+        assert peers == (["gala"] if package in needs_gala_9 else []), package

@@ -47,4 +47,8 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.panel.keyboard)" = 2.4.2+git20261215.6e392db+tuna1
     && dpkg -L io.elementary.panel.keyboard | grep -q -F '/usr/share/doc/io.elementary.panel.keyboard'
+# Build gala in this cell: it needs gala 9, and the published index serves 8.6.2
+# until the gala 9 set is published as one wave. Remove it after that
+# (packaging/debian/README.md, "The gala 9 set").
+ci: {peers: [gala]}
 targets: [ubuntu]
