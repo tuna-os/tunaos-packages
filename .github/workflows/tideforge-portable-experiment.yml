@@ -61,15 +61,21 @@ jobs:
           cache: false
       - name: Install Python dependencies
         run: pip install pyyaml==6.0.3
+      # The same source store the native arm reads. Without it every payload
+      # downloads from upstream, and one rate limit there skips every carrier.
+      - uses: $/.github/actions/install-oras
+      - uses: $/.github/actions/tideforge-source-cache
+        with:
+          recipe: ${{ matrix.recipe }}
       - name: Build and reseal the portable payload
         run: |
           export SOURCE_DATE_EPOCH=$(git log -1 --format=%at -- "${MATRIX_RECIPE}")
-          mkdir -p .portable/cache .portable/first .portable/second
+          mkdir -p .portable/first .portable/second
           args=(
             --recipe "${MATRIX_RECIPE}"
             --architecture x86_64
             --build-contract "go-$(go version | tr ' ' '-')-linux-x86_64"
-            --cache-dir .portable/cache
+            --cache-dir "$HOME/.cache/tideforge/sources"
           )
           mkdir -p benchmark-data
           started=$(date +%s%N)

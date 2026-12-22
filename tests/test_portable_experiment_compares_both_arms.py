@@ -99,6 +99,20 @@ def test_each_arm_pulls_the_target_image_with_retries_before_the_gate(job):
     assert '"${MATRIX_IMAGE}"' in pulls[0]["run"], job
 
 
+def test_the_payload_arm_reads_the_same_source_store_as_the_native_arm():
+    """The payload job downloaded every source from upstream, so one 429 from
+    gitlab.freedesktop.org failed it and skipped every carrier, while the
+    native arm built the same recipe from the store."""
+    steps = SPEC["jobs"]["payload"]["steps"]
+    uses = [s.get("uses", "") for s in steps]
+    build = next(i for i, s in enumerate(steps)
+                 if s.get("name") == "Build and reseal the portable payload")
+    assert "$/.github/actions/install-oras" in uses[:build]
+    restore = uses[:build].index("$/.github/actions/tideforge-source-cache")
+    assert steps[restore]["with"]["recipe"] == "${{ matrix.recipe }}"
+    assert '--cache-dir "$HOME/.cache/tideforge/sources"' in steps[build]["run"]
+
+
 @pytest.mark.parametrize("job", ["native-package", "native-baseline"])
 def test_the_upload_comes_after_the_verdict_is_recorded(job):
     """Uploading first ships a row with no gate_success, which makes the
