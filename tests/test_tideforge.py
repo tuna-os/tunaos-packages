@@ -1428,3 +1428,30 @@ def test_wingpanel_indicator_rpm_ships_its_plugin(indicator):
     assert plugin in listed
     assert not [path for path in listed if path.startswith("/usr/share/doc/")]
     assert plugin in recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+
+
+@pytest.mark.parametrize(
+    ("name", "build_requires", "main_file"),
+    [
+        ("io.elementary.quick-settings", ["pkgconfig(wingpanel-9)", "pkgconfig(packagekit-glib2)"],
+         "/usr/lib64/wingpanel-9/libquick-settings.so"),
+        ("io.elementary.applications-menu", ["pkgconfig(wingpanel-9)", "pkgconfig(switchboard-3)"],
+         "/usr/lib64/wingpanel-9/libslingshot.so"),
+        ("io.elementary.greeter", ["pkgconfig(liblightdm-gobject-1)", "desktop-file-utils"],
+         "/usr/share/xgreeters/io.elementary.greeter.desktop"),
+        ("pantheon-files", ["pkgconfig(granite)", "pkgconfig(libgit2-glib-1.0)"],
+         "/usr/bin/io.elementary.files"),
+    ],
+)
+def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, main_file):
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    assert recipe["targets"] == ["ubuntu", "opensuse-tumbleweed"]
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    lines = spec.splitlines()
+    for requirement in build_requires:
+        assert f"BuildRequires: {requirement}" in lines
+    listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert main_file in listed
+    smoke = recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+    assert main_file in smoke
+    assert "dpkg" not in smoke
