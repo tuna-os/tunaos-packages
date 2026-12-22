@@ -1407,3 +1407,24 @@ def test_wingpanel_rpm_devel_lists_only_installed_files():
     }
     assert all(owned.values()), "installed development files the subpackage omits"
     assert set(listed) == set().union(*owned.values()), "listed files upstream does not install"
+
+
+@pytest.mark.parametrize(
+    "indicator",
+    [
+        "bluetooth", "datetime", "keyboard", "network",
+        "nightlight", "notifications", "power", "sound",
+    ],
+)
+def test_wingpanel_indicator_rpm_ships_its_plugin(indicator):
+    """Wingpanel loads each indicator from the indicatorsdir in wingpanel-9.pc."""
+    name = f"io.elementary.panel.{indicator}"
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    assert recipe["targets"] == ["ubuntu", "opensuse-tumbleweed"]
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    assert "BuildRequires: pkgconfig(wingpanel-9)" in spec.splitlines()
+    listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    plugin = f"/usr/lib64/wingpanel-9/lib{indicator}.so"
+    assert plugin in listed
+    assert not [path for path in listed if path.startswith("/usr/share/doc/")]
+    assert plugin in recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]

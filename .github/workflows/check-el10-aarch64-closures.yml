@@ -28,11 +28,11 @@ jobs:
             packages: gnome-shell
             extra: ''
             minimum: gnome-shell=50
-          # xfwm4 is a known gap: no index carries it yet, so this leg stays red
-          # until one does (docs/PACKAGE_FACTORY.md).
+          # #1251 names xfwm4, but the EL10 stack is Wayland-only and its
+          # compositor is xfwl4 (docs/PACKAGE_FACTORY.md).
           - leg: xfce
             prefix: xfce/10-stream-aarch64
-            packages: xfce4-session xfwm4 thunar xfce4-terminal gtkgreet
+            packages: xfce4-session xfwl4 thunar xfce4-terminal gtkgreet
             # gtkgreet requires greetd, which only the Tideforge index serves.
             extra: rpm/el10/aarch64
             minimum: ''

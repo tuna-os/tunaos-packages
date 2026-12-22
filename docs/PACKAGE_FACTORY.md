@@ -41,10 +41,9 @@ install from them.
 
 The `xfce` leg also enables `rpm/el10/aarch64`, because `gtkgreet` requires
 `greetd` and only that index serves it. The named packages must still come from
-the `xfce` prefix. Known remaining gap: #1251 names `xfwm4`, but no index
-carries it and `build-order-xfce.yml` does not build it (its compositor is
-`xfwl4`). The leg reports that and stays red until `xfwm4` is published or the
-issue drops it; the other packages are still measured.
+the `xfce` prefix. The leg measures `xfwl4` in place of the `xfwm4`
+named in #1251: the EL10 XFCE stack is Wayland-only, `xfwl4` is its compositor,
+and EL10 does not build the X11 window manager.
 
 ## One contract, one build engine per target
 
