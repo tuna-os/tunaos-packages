@@ -66,6 +66,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          # tests/test_doc_references.py needs the merge base with DOC_REFS_BASE.
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-python@v7.1.0
@@ -113,6 +115,7 @@ jobs:
         env:
           PYTHONPATH: scripts:.
           PYTHONDONTWRITEBYTECODE: '1'
+          DOC_REFS_BASE: ${{ github.event.merge_group.base_sha || 'origin/main' }}
           TUNAOS_CONSUMER_ROOT: ${{ github.workspace }}/.test-deps/tunaos
         run: |
           echo "=== Python Tests ==="
