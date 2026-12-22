@@ -264,6 +264,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: apple-isp-kmod
+    family: asahi
+    packaging:
+      rpm:
+        native: src/asahi/apple-isp-kmod
+    upstream:
+      version: '%{kernel_version}'
+      source: https://gitlab.com/CentOS/Hyperscale/rpms/kernel/-/raw/%{distgit_commit}/patch-6.16-redhat.patch
+      spec: src/asahi/apple-isp-kmod/apple-isp-kmod.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: apple-isp-kmod
+    family: asahi-aarch64
+    packaging:
+      rpm:
+        native: src/asahi/apple-isp-kmod
+    upstream:
+      version: '%{kernel_version}'
+      source: https://gitlab.com/CentOS/Hyperscale/rpms/kernel/-/raw/%{distgit_commit}/patch-6.16-redhat.patch
+      spec: src/asahi/apple-isp-kmod/apple-isp-kmod.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
   - name: appstream
     family: hummingbird-desktops
     packaging:
@@ -10404,6 +10433,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: openpgm
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: openpgm
+    upstream:
+      distgit: openpgm
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: openrgb
     family: hummingbird-desktops
     packaging:
@@ -11259,6 +11301,19 @@ packages:
         distgit: powerdevil
     upstream:
       distgit: powerdevil
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: ppp
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: ppp
+    upstream:
+      distgit: ppp
     targets:
       - hummingbird
     membership: runtime
@@ -12682,13 +12737,14 @@ packages:
       pkg.tar.zst:
         tideforge: packages/quickshell
     upstream:
-      version: 0.3.0
-      source: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.0.tar.gz
-      sha256: 5229069b0f1d375f34b0a04a4e6a69156e2f010995d9ec5a943793424e589b5d
+      version: 0.3.2
+      source: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz
+      sha256: 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7
     targets:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -12704,15 +12760,16 @@ packages:
       pkg.tar.zst:
         tideforge: packages/quickshell
     upstream:
-      version: 0.3.0
-      source: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.0.tar.gz
-      sha256: 5229069b0f1d375f34b0a04a4e6a69156e2f010995d9ec5a943793424e589b5d
+      version: 0.3.2
+      source: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz
+      sha256: 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7
     targets:
       - alma10
       - alma10-kitten
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -13422,6 +13479,19 @@ packages:
         distgit: startup-notification
     upstream:
       distgit: startup-notification
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: stoken
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: stoken
+    upstream:
+      distgit: stoken
     targets:
       - hummingbird
     membership: runtime

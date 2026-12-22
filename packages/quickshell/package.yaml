@@ -1,14 +1,14 @@
 schema: 1
 name: quickshell
-version: "0.3.0"
+version: "0.3.2"
 release: 1
 summary: Flexible QtQuick-based desktop shell toolkit
 description: A QtQuick desktop shell toolkit required by DankMaterialShell and TunaOS's Niri experience.
 license: LGPL-3.0-or-later
 source:
-  url: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.0.tar.gz
-  sha256: 5229069b0f1d375f34b0a04a4e6a69156e2f010995d9ec5a943793424e589b5d
-  directory: quickshell-0.3.0
+  url: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz
+  sha256: 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7
+  directory: quickshell-0.3.2
 build_system: cmake
 build:
   # EL10 carries no native jemalloc development package. Quickshell makes it
@@ -30,7 +30,39 @@ build:
   # false positive, so this drops it at the source instead of exempting the
   # check. The cell's own `quickshell --help` smoke test is the backstop if
   # anything did depend on it.
+  # ELN (GCC 17 / Qt 6.12) had four separate blockers:
+  #   1. 0.3.0 hits `Meta Types must be fully defined` in the moc-combined
+  #      hyprland-ipc, i3-ipc and pipewire objects. 0.3.2 moves those
+  #      accessors out of line, so stay on >=0.3.2.
+  #   2. GCC 17.0.0-0.2.eln161 segfaults in its IPA inline pass while
+  #      compiling quickshell-core's mocs_compilation.cpp, 0.3.2 included.
+  #      -fno-ipa-cp avoids the crash; -fno-lto and -fno-ipa-icf do not.
+  #      Fedora has a report with the same symptom (ELN, Qt 6, `during IPA
+  #      pass: inline`): https://bugzilla.redhat.com/show_bug.cgi?id=2602187
+  #   3. The LTO link of src/quickshell then fails with undefined references
+  #      such as `QString::size() const [clone ._assume.0]`. That needs
+  #      -fno-lto at link time, so the linker uses the native code that the
+  #      distro's -ffat-lto-objects puts in each object.
+  #   4. That native code has undefined `._assume.0` references of its own in
+  #      five quickshell-service-pipewire objects (mocs_compilation, qml,
+  #      peak, node, device), which no link flag can fix. They are a side
+  #      effect of -fno-ipa-cp: without it the five objects are clean. Adding
+  #      -fno-ipa-icf at compile time removes them. To reproduce, compile
+  #      src/services/pipewire/peak.cpp with -fno-ipa-cp only and look for
+  #      undefined `_assume` symbols with `readelf -sW`.
+  # Keep -fno-lto out of the compile options: peak.cpp then crashes GCC
+  # (`during IPA pass: sra`). No upstream report was found for 3 or 4
+  # (searched 2026-12-22, with GCC's Bugzilla unavailable).
+  # `prepare` below works around 2 to 4 for GCC >= 17 only, on top of the
+  # distro flags. Retest without -fno-ipa-cp first when ELN's GCC is updated:
+  # 4 goes away with it. Remove `prepare` when no flag is needed.
   cmake_options: [-DUSE_JEMALLOC=OFF, -DCMAKE_SKIP_INSTALL_RPATH=ON]
+  prepare:
+    # GNU sed expands each \n, so the block lands right after project().
+    - |-
+      sed -i '/^project(quickshell /a if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 17)\nadd_compile_options(-fno-ipa-cp -fno-ipa-icf)\nadd_link_options(-fno-ipa-cp -fno-lto)\nendif()' CMakeLists.txt
+    # Fail loudly if an upstream bump changes the project() line.
+    - grep -q -- '-fno-ipa-cp -fno-lto' CMakeLists.txt
 dependencies:
   build:
     # Toolchain and Qt build-time deps are listed per-target: a common list
@@ -134,6 +166,7 @@ dependencies:
       # depends on libglib2.0-dev, checked rather than assumed. That accounts
       # for every module in the list above, so this round is intended to be
       # the last dependency round for deb.
+      eln: [cmake, gcc-c++, qt6-qtbase-devel, qt6-qtbase-private-devel, qt6-qtdeclarative-devel, qt6-qtwayland-devel, qt6-qtshadertools-devel, pipewire-devel, pam-devel, polkit-devel, libdrm-devel, mesa-libgbm-devel, cli11-devel, cpptrace-devel, wayland-protocols-devel, vulkan-headers]
       el10: [cmake, gcc-c++, qt6-qtbase-devel, qt6-qtbase-private-devel, qt6-qtdeclarative-devel, qt6-qtwayland-devel, qt6-qtshadertools-devel, pipewire-devel, pam-devel, polkit-devel, libdrm-devel, mesa-libgbm-devel, cli11-devel, cpptrace-devel, wayland-protocols]
       alma10: [cmake, gcc-c++, qt6-qtbase-devel, qt6-qtbase-private-devel, qt6-qtdeclarative-devel, qt6-qtwayland-devel, qt6-qtshadertools-devel, pipewire-devel, pam-devel, polkit-devel, libdrm-devel, mesa-libgbm-devel, cli11-devel, cpptrace-devel, wayland-protocols]
       alma10-kitten: [cmake, gcc-c++, qt6-qtbase-devel, qt6-qtbase-private-devel, qt6-qtdeclarative-devel, qt6-qtwayland-devel, qt6-qtshadertools-devel, pipewire-devel, pam-devel, polkit-devel, libdrm-devel, mesa-libgbm-devel, cli11-devel, cpptrace-devel, wayland-protocols]
@@ -175,4 +208,4 @@ files:
     - usr/share/icons/hicolor/scalable/apps/org.quickshell.svg
 verify:
   smoke: "quickshell --help"
-targets: [el10, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, eln, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]

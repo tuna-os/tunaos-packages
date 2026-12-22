@@ -10,4 +10,4 @@ def test_oras_staging_pull_is_skipped_when_tiers_is_set():
     text = WORKFLOW.read_text()
     m = re.search(r"^      - name: Pull this cell's RPMs staged in ORAS\n((?:        .*\n)+)", text, re.M)
     assert m, "staging pull step not found"
-    assert re.search(r"^        if: \$\{\{ inputs\.tiers == '' \}\}$", m.group(1), re.M)
+    assert re.search(r"^        if: \$\{\{ inputs\.tiers == '' && [^|]*\}\}$", m.group(1), re.M)

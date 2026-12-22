@@ -143,6 +143,56 @@ def test_apt3_deferred_install_rejects_unrelated_error(tmp_path: Path) -> None:
     assert result.returncode != 0
 
 
+# Captured from trixie's apt-get 3.0.4. Its default solver is still the internal
+# one, which appends the 3.0 solver's report under a second E: line.
+APT304_COSMIC_SESSION_CONFLICT = """\
+The following packages have unmet dependencies:
+ cosmic-session : Depends: cosmic-comp (>= 1.9.0) but it is not installable
+                  Depends: cosmic-icon-theme (>= 1.9.0) but it is not installable
+                  Depends: cosmic-launcher (>= 1.9.0) but it is not installable
+E: Unable to correct problems, you have held broken packages.
+E: The following information from --solver 3.0 may provide additional context:
+   Unable to satisfy dependencies. Reached two conflicting decisions:
+   1. cosmic-session:amd64=1.9.0-1 is selected for install
+   2. cosmic-session:amd64 Depends cosmic-comp (>= 1.9.0)
+      but none of the choices are installable:
+      [no choices]
+"""
+
+
+def test_apt304_internal_solver_report_allows_declared_peers(tmp_path: Path) -> None:
+    peers = ["cosmic-comp", "cosmic-icon-theme", "cosmic-launcher"]
+    result = _check_deferred_dependencies(
+        tmp_path, APT304_COSMIC_SESSION_CONFLICT, "\n".join(peers)
+    )
+    assert result.returncode == 0, result.stderr
+    assert sorted(set(result.stdout.splitlines())) == peers
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        # An undeclared peer in either half of the report.
+        ("Depends: cosmic-launcher (>= 1.9.0)", "Depends: libx11-6"),
+        ("Depends cosmic-comp (>= 1.9.0)", "Depends libx11-6"),
+        # The context header must introduce a dependency conflict, nothing else.
+        ("   Unable to satisfy dependencies. Reached two conflicting decisions:", "   Broken cache"),
+        # A peer that exists but cannot be installed is not a missing peer.
+        ("[no choices]", "- cosmic-comp:amd64 is not selected for install"),
+    ],
+)
+def test_apt304_internal_solver_report_still_fails_closed(
+    tmp_path: Path, old: str, new: str
+) -> None:
+    assert old in APT304_COSMIC_SESSION_CONFLICT
+    result = _check_deferred_dependencies(
+        tmp_path,
+        APT304_COSMIC_SESSION_CONFLICT.replace(old, new),
+        "cosmic-comp cosmic-icon-theme cosmic-launcher",
+    )
+    assert result.returncode != 0
+
+
 def test_tideforge_verify_can_read_recipes_without_deferred_dependencies() -> None:
     result = subprocess.run(
         [

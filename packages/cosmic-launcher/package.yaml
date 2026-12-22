@@ -71,6 +71,10 @@ build:
     - cargo build --release --offline --frozen
 dependencies:
   build:
+    # smithay-client-toolkit's build.rs finds xkbcommon through pkg-config;
+    # libxkbcommon-dev alone does not pull the binary into a deb buildroot, so
+    # the three deb targets below name it. The others already have it: EL -devel
+    # packages with a .pc file require it, and the Gentoo stage3 ships it.
     capabilities:
       - rust
       - wayland-dev
@@ -91,14 +95,17 @@ dependencies:
         - lld
         - just
       ubuntu:
+        - pkg-config
         - cargo
         - lld
         - just
       debian:
+        - pkg-config
         - cargo
         - lld
         - just
       trixie:
+        - pkg-config
         - lld
         - just
       gentoo:

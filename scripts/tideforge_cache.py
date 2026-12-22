@@ -72,7 +72,7 @@ def oras_pull(cache_dir: Path, sha256: str) -> bool:
     tag = f"{ORAS_REPO}:{sha256}"
     try:
         subprocess.run(
-            ["oras", "pull", "--plain-http=false", tag, "--output", str(cache_dir)],
+            ["oras", "pull", tag, "--output", str(cache_dir)],
             check=True, capture_output=True, text=True, timeout=60,
         )
     except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired, OSError):
@@ -88,18 +88,22 @@ def oras_push(cache_dir: Path, sha256: str) -> bool:
     """
     if not ORAS_PUSH_ENABLED:
         return False
-    blob = cache_dir / sha256
-    if not blob.is_file():
+    if not (cache_dir / sha256).is_file():
         return False
     tag = f"{ORAS_REPO}:{sha256}"
     try:
+        # From inside the directory, by its bare name: oras refuses an
+        # absolute path, and a pull recreates the file under the pushed name.
         subprocess.run(
-            ["oras", "push", "--plain-http=false", tag, str(blob)],
-            check=True, capture_output=True, text=True, timeout=60,
+            ["oras", "push", tag, sha256],
+            check=True, capture_output=True, text=True, timeout=600, cwd=cache_dir,
         )
         return True
-    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired, OSError):
-        return False
+    except subprocess.CalledProcessError as error:
+        logger.warning("source %s: push failed: %s", sha256[:12], error.stderr.strip()[:300])
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as error:
+        logger.warning("source %s: push failed: %s", sha256[:12], error)
+    return False
 
 
 def oras_lookup(cache_dir: Path, sha256: str) -> bytes | None:

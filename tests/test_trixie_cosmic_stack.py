@@ -240,3 +240,17 @@ def test_trixie_launcher_install_avoids_unsupported_just_modules():
         "icon-dst := icon-size-dir / (appid + '.svg')",
     ):
         assert path in justfile
+
+
+def test_deb_recipes_with_xkbcommon_headers_also_get_pkg_config():
+    """Run 50907223407: cosmic-launcher had the headers but no pkg-config binary.
+
+    smithay-client-toolkit's build.rs probes xkbcommon through pkg-config, and
+    neither libxkbcommon-dev nor the minimal deb buildroot pulls it in.
+    """
+    for name in sorted(ALL_COSMIC_ROOTS):
+        recipe = _load_recipe(name)
+        for target in sorted({"debian", "trixie", "ubuntu"} & set(recipe["targets"])):
+            build = tideforge.target_dependencies(recipe, target)
+            if "libxkbcommon-dev" in build:
+                assert "pkg-config" in build, f"{name} on {target}"
