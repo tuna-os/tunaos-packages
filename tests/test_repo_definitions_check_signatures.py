@@ -29,6 +29,7 @@ MOCK_CONFIGS = sorted((ROOT / "mock").glob("*.cfg"))
 CONTRIB = sorted(p for p in (ROOT / "contrib").rglob("*") if p.is_file())
 SCRIPTS = sorted(p for p in (ROOT / "scripts").rglob("*")
                  if p.suffix in {".sh", ".py"} and p.is_file())
+TEST_YAML = sorted((ROOT / "tests").glob("*.yaml"))
 RUNNER = ROOT / "scripts" / "run-package-factory-cell.sh"
 VERIFIER = ROOT / "scripts" / "verify-package-factory-cell.sh"
 MOCK_KEY = "/etc/pki/mock/RPM-GPG-KEY-tunaos"
@@ -79,6 +80,19 @@ def contrib_repos(text: str) -> configparser.ConfigParser:
     return parse_ini("\n".join(
         re.sub(r"^EOF$", "", stanza, flags=re.M) for stanza in stanzas
     ).replace("\\$", "$"))
+
+
+def yaml_repos(text: str) -> list[configparser.ConfigParser]:
+    """Stanzas in each string of a YAML document, such as a VM's provision
+    script. Loading the YAML removes the indentation of a block scalar."""
+    def strings(node):
+        if isinstance(node, str):
+            yield node
+        elif isinstance(node, (dict, list)):
+            for child in node.values() if isinstance(node, dict) else node:
+                yield from strings(child)
+
+    return [contrib_repos(string) for string in strings(yaml.safe_load(text))]
 
 
 def script_lines(text: str) -> list[str]:
@@ -140,6 +154,17 @@ def test_contrib_stanzas_check_signatures(path):
     assert {s: p for s in repos.sections() if (p := stanza_problems(repos[s]))} == {}
 
 
+@pytest.mark.parametrize("path", TEST_YAML, ids=lambda p: p.name)
+def test_yaml_embedded_stanzas_check_signatures(path):
+    text = path.read_text(encoding="utf-8")
+    stanzas = [repos[s] for repos in yaml_repos(text) for s in repos.sections()]
+    named = re.findall(rf"^[^#\n]*baseurl *= *({re.escape(HOST)}.*)$", text, re.M)
+    read = [s["baseurl"] for s in stanzas if s.get("baseurl", "").startswith(HOST)]
+    assert sorted(read) == sorted(named), (
+        f"{path.name}: the reader misses a stanza on {HOST}")
+    assert {s.name: p for s in stanzas if (p := stanza_problems(s))} == {}
+
+
 @pytest.mark.parametrize("path", SCRIPTS, ids=lambda p: p.name)
 def test_script_repo_lines_check_signatures(path):
     assert script_problems(path.read_text(encoding="utf-8")) == []
@@ -149,6 +174,7 @@ def test_every_exception_is_needed_and_has_a_reason():
     unchecked = set()
     sources = [mock_repos(p) for p in MOCK_CONFIGS]
     sources += [contrib_repos(p.read_text(encoding="utf-8")) for p in CONTRIB]
+    sources += [r for p in TEST_YAML for r in yaml_repos(p.read_text(encoding="utf-8"))]
     for repos in sources:
         for section in repos.sections():
             baseurl = repos[section].get("baseurl", "")
