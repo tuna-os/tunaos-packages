@@ -156,6 +156,23 @@ def test_native_policy_changes_invalidate_arch_selection():
     assert planner.FORMAT_INPUTS['scripts/arch-native-policy.sh'] == {'pkg.tar.zst'}
 
 
+def test_the_publish_only_verifier_selects_no_build_cells():
+    """Only the publisher's verify job runs arch-verify-published.sh, so an Arch
+    build cell says nothing about an edit to it. Run 50980915926 built (and
+    failed on) unrelated Arch recipes for exactly such an edit."""
+    script = 'scripts/arch-verify-published.sh'
+    cell_code = ['.github/workflows/package-factory-cell.yml', 'scripts/run-package-factory-cell.sh',
+                 'scripts/verify-package-factory-cell.sh', 'scripts/arch-clean-install.sh']
+    assert not [path for path in cell_code if Path(script).name in (ROOT / path).read_text()]
+    cells = planner.all_cells(ROOT)
+    assert planner.select_cells(cells, [script], canary_common=True, root=ROOT) == []
+    # The scripts a cell does run still select every Arch cell.
+    arch = {cell['id'] for cell in cells if cell['format'] == 'pkg.tar.zst'}
+    for used in ('scripts/arch-clean-install.sh', 'scripts/arch-native-policy.sh'):
+        selected = planner.select_cells(cells, [used], canary_common=True, root=ROOT)
+        assert {cell['id'] for cell in selected} == arch
+
+
 @pytest.mark.parametrize('repositories', ['aur', 'core', 'extra', 'core\ncore\nextra'])
 def test_missing_or_duplicate_required_native_repositories_block(tmp_path, repositories):
     result = helper(tmp_path, repositories=repositories)
