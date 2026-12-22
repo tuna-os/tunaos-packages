@@ -146,7 +146,8 @@ No complete run has been measured yet:
   cancelled at the 5-hour job timeout.
 - **That wave was not published.** The publish job of run 50782561715 was
   cancelled while waiting, because a newer request replaced it in the shared
-  `publish-rpms` concurrency group.
+  `publish-rpms` concurrency group. Publishers now queue in order in that
+  group with `queue: max`, so a newer request no longer replaces a waiting one.
 
 A shard can still go red by design on a cold index: a dependency not yet in
 the served index fails on one shard, and heals on the next wave after the

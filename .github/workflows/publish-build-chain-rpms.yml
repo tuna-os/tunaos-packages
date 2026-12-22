@@ -69,10 +69,10 @@ on:
         # can cover what took four.
         #
         # If the RunsOn app turns out not to serve this repo, the run sits
-        # `queued` with zero jobs. The recovery is to dispatch again with
-        # `hosted`: this workflow's shared concurrency group keeps at most
-        # one PENDING run, so the newer dispatch cancels the stuck one,
-        # while cancel-in-progress: false still protects a RUNNING leg.
+        # `queued` with zero jobs. Cancel that run by hand, then
+        # dispatch again with `hosted`: publishers queue in order
+        # (`queue: max` below), so a newer dispatch waits behind the stuck
+        # run instead of replacing it.
         description: "Runner pool: hosted (GitHub) or runs-on (AWS, 16 vCPU)"
         required: false
         default: hosted
@@ -93,11 +93,14 @@ concurrency:
   # the pull-down/push-up dance safe.
   #
   # A dry run publishes nothing (every publish step is gated on
-  # !inputs.dry_run), so it gets a group of its own. Left in the shared
-  # group, any queued publisher replaced it as the single PENDING entry
-  # and it was cancelled before it started (#1308).
+  # !inputs.dry_run), so it gets a group of its own. In the shared
+  # group it would wait behind every queued publisher, and hold up the
+  # ones after it, for nothing (#1308).
   group: ${{ inputs.dry_run && format('publish-rpms-dry-run-{0}', github.run_id) || 'publish-rpms' }}
   cancel-in-progress: false
+  # queue: max keeps every waiting publisher, in order; the default keeps one
+  # and cancels it when a newer one queues (#1117).
+  queue: max
 
 jobs:
   plan:
