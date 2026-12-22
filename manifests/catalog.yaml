@@ -10395,6 +10395,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: openpgm
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: openpgm
+    upstream:
+      distgit: openpgm
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: openrgb
     family: hummingbird-desktops
     packaging:
@@ -11250,6 +11263,19 @@ packages:
         distgit: powerdevil
     upstream:
       distgit: powerdevil
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: ppp
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: ppp
+    upstream:
+      distgit: ppp
     targets:
       - hummingbird
     membership: runtime
@@ -13413,6 +13439,19 @@ packages:
         distgit: startup-notification
     upstream:
       distgit: startup-notification
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: stoken
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: stoken
+    upstream:
+      distgit: stoken
     targets:
       - hummingbird
     membership: runtime

@@ -18,7 +18,27 @@ export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:?}
 export TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8
 
 if [[ $engine == build-chain ]]; then
-    if grep -q '^[[:space:]]*distgit:' "${MANIFEST:?}"; then
+    # PACKAGES: a short list of source package names from the build order
+    # (#1252). Resolve all of it first, so a bad name fails before any import.
+    named_file=""
+    if [[ -n ${PACKAGES:-} ]]; then
+      if [[ -n ${TIERS:-} || -n ${CHAIN_PACKAGES_FILE:-} ]]; then
+        echo "PACKAGES cannot be combined with TIERS or CHAIN_PACKAGES_FILE" >&2
+        exit 2
+      fi
+      named_file="$out/named-packages.txt"
+      named_distgit=$(python3 scripts/resolve-named-packages.py \
+        --build-order "${MANIFEST:?}" --packages "$PACKAGES" --target "$target" \
+        --paths-file "$named_file")
+      # No dist-git name means nothing to import.
+      if [[ -n $named_distgit ]]; then
+        import_args=()
+        while IFS= read -r name; do import_args+=(--package "$name"); done <<< "$named_distgit"
+        python3 scripts/import-fedora-distgit.py "${import_args[@]}" \
+          --branch rawhide --state "$out/import-state.json" \
+          --release-bump
+      fi
+    elif grep -q '^[[:space:]]*distgit:' "${MANIFEST:?}"; then
       tier_args=()
       if [[ -n ${TIERS:-} ]]; then
         IFS=',' read -ra selected_tiers <<< "$TIERS"
@@ -46,6 +66,11 @@ if [[ $engine == build-chain ]]; then
           --target "$target" --with-checks)
     if [[ -n ${TIERS:-} ]]; then
       args+=(--stream --tiers "$TIERS")
+    fi
+    # No --stream here: a named list can span layers (nautilus needs the
+    # libadwaita built in the same leg), and only the tier loop waits.
+    if [[ -n $named_file ]]; then
+      args+=(--packages-file "$named_file")
     fi
     # Fan-out shards (build-chain-fanout.yml): each shard builds a disjoint
     # slice of the band's packages, and the served-NVR list keeps every

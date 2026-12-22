@@ -308,3 +308,15 @@ bootstrap:
   - name: bootstrap-06
     packages:
       - path: src/hummingbird/malcontent-bootstrap
+  # What the aarch64 GNOME closure lacks and the x86_64-measured order does not
+  # list (#1252): the served zeromq needs libpgm-5.3.so.0 (openpgm),
+  # openconnect needs libstoken.so.1 (stoken), and the closure needs ppp.  No
+  # aarch64 repository we enable carries any of them.
+  - name: bootstrap-07
+    packages:
+      - path: src/hummingbird/openpgm
+        distgit: openpgm
+      - path: src/hummingbird/stoken
+        distgit: stoken
+      - path: src/hummingbird/ppp
+        distgit: ppp
