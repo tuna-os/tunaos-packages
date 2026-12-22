@@ -23,6 +23,8 @@ source:
 # (7.3.3-2, commit 42c5570e7c0ee05a47efd95153ef5bc87ac2a651). Deltas:
 #   - the header, pkg-config file, vapi and .so link go to -devel. Upstream
 #     installs pantheon-files-core.vapi but no .deps file;
+#   - -devel Requires Gee, Granite and GTK 3, which the header and vapi use: the
+#     generated .pc names no dependencies, so rpm cannot find them;
 #   - Requires tumbler, the thumbnail D-Bus service, as upstream's deb does;
 #     Arch has it as optional;
 #   - Requires gsettings-desktop-schemas, which owns the interface and privacy
@@ -102,7 +104,11 @@ outputs:
       - name: devel
         summary: Development files for pantheon-files
         description: Header, pkg-config metadata, and Vala bindings for building Files plugins.
-        requires: ["%{name}%{?_isa} = %{version}-%{release}"]
+        requires:
+          - "%{name}%{?_isa} = %{version}-%{release}"
+          - pkgconfig(gee-0.8)
+          - pkgconfig(granite)
+          - pkgconfig(gtk+-3.0)
         files:
           - usr/include/pantheon-files-core
           - usr/lib64/libpantheon-files-core.so
@@ -120,5 +126,7 @@ verify:
     opensuse-tumbleweed:
       install_name: pantheon-files-devel
       smoke: >-
-        test -x /usr/bin/io.elementary.files && pkg-config --modversion pantheon-files-core
+        test -x /usr/bin/io.elementary.files
+        && test -f /usr/lib64/pkgconfig/pantheon-files-core.pc
+        && test -f /usr/share/vala/vapi/pantheon-files-core.vapi
 targets: [ubuntu, opensuse-tumbleweed]
