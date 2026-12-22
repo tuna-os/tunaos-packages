@@ -82,12 +82,12 @@ def test_niri_alma_mirror_targets_are_preserved(package: str) -> None:
     assert "alma10-kitten" in recipe["targets"], package
 
 
-def test_quickshell_prepare_fixes_gcc16_member_pointer_constexpr() -> None:
-    """ELN's GCC 17 rejects `signal == nullptr` in `if constexpr`; the recipe
-    must rewrite those tests (as Wolfi's gcc16 patch does) before building."""
+def test_quickshell_is_new_enough_for_eln_toolchain() -> None:
+    """0.3.0 fails on ELN (GCC 17 / Qt 6.12) with `Meta Types must be fully
+    defined` in the hyprland, i3 and pipewire moc objects; 0.3.2 fixes it."""
     recipe = load_recipe("quickshell")
-    prepare = "\n".join(recipe["build"]["prepare"])
-    assert "is_null_pointer_v<decltype(signal)>" in prepare
-    assert "is_null_pointer_v<decltype(updatedPtr)>" in prepare
-    assert "src/core/util.hpp" in prepare
-    assert "src/dbus/properties.hpp" in prepare
+    version = tuple(int(x) for x in str(recipe["version"]).split("."))
+    assert version >= (0, 3, 2)
+    assert recipe["version"] in recipe["source"]["url"]
+    assert recipe["source"]["directory"] == f"quickshell-{recipe['version']}"
+    assert "prepare" not in recipe["build"]

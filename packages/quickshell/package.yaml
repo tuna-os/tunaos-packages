@@ -1,14 +1,14 @@
 schema: 1
 name: quickshell
-version: "0.3.0"
+version: "0.3.2"
 release: 1
 summary: Flexible QtQuick-based desktop shell toolkit
 description: A QtQuick desktop shell toolkit required by DankMaterialShell and TunaOS's Niri experience.
 license: LGPL-3.0-or-later
 source:
-  url: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.0.tar.gz
-  sha256: 5229069b0f1d375f34b0a04a4e6a69156e2f010995d9ec5a943793424e589b5d
-  directory: quickshell-0.3.0
+  url: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz
+  sha256: 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7
+  directory: quickshell-0.3.2
 build_system: cmake
 build:
   # EL10 carries no native jemalloc development package. Quickshell makes it
@@ -30,21 +30,10 @@ build:
   # false positive, so this drops it at the source instead of exempting the
   # check. The cell's own `quickshell --help` smoke test is the backstop if
   # anything did depend on it.
+  # 0.3.0 does not compile on ELN (GCC 17 / Qt 6.12): the moc-combined
+  # hyprland-ipc, i3-ipc and pipewire objects hit `Meta Types must be fully
+  # defined`. 0.3.2 moves those accessors out of line, so stay on >=0.3.2.
   cmake_options: [-DUSE_JEMALLOC=OFF, -DCMAKE_SKIP_INSTALL_RPATH=ON]
-  # ELN ships GCC 17. GCC 16+ rejects `if constexpr (ptr == nullptr)` on a
-  # member-pointer template parameter ("&Class::member != 0" is not a
-  # constant expression), which breaks src/core/util.hpp and
-  # src/dbus/properties.hpp. Testing the parameter's TYPE is equivalent for
-  # every compiler (the parameter is either nullptr_t or a member pointer),
-  # so this is applied on all targets; it is the same change as the Wolfi
-  # recipe's gcc16-member-pointer-constexpr.patch. Each sed is followed by a
-  # grep so a source bump that moves the lines fails loudly instead of
-  # silently skipping the fix.
-  prepare:
-    - sed -i 's/if constexpr (signal == nullptr)/if constexpr (std::is_null_pointer_v<decltype(signal)>)/; s/if constexpr (signal != nullptr)/if constexpr (!std::is_null_pointer_v<decltype(signal)>)/' src/core/util.hpp
-    - grep -q 'is_null_pointer_v<decltype(signal)>' src/core/util.hpp
-    - sed -i 's/if constexpr (updatedPtr != nullptr)/if constexpr (!std::is_null_pointer_v<decltype(updatedPtr)>)/' src/dbus/properties.hpp
-    - grep -q 'is_null_pointer_v<decltype(updatedPtr)>' src/dbus/properties.hpp
 dependencies:
   build:
     # Toolchain and Qt build-time deps are listed per-target: a common list
