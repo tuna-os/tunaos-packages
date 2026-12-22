@@ -35,7 +35,11 @@ build_package_podman() {
     # shellcheck disable=SC2064
     trap "rm -rf '${builddir}'" RETURN
 
+    # Bare, so that a failure still reaches the ERR trap; then checked, because
+    # the retry pass calls this from an `if`, where `set -e` does nothing.
     prepare_sources "$builddir" "$spec" "$abs_pkg_dir"
+    local staged=$?
+    ((staged == 0)) || return 1
     if $ALMA_CANDIDATE && ! $FORCE && check_package_exists "$pkg_name" "$spec" "$builddir"; then
         return 0
     fi
