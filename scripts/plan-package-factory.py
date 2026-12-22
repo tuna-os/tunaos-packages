@@ -27,6 +27,7 @@ COMMON_INPUTS = {
     ".github/actions/tideforge-action-cache/action.yml",
     "scripts/run-package-factory-cell.sh",
     "scripts/verify-package-factory-cell.sh",
+    "scripts/add-cell-peer-repo.sh",
     "scripts/tideforge-action-cache.py",
     "scripts/tideforge.py",
     "scripts/factory_contract.py",
@@ -36,11 +37,12 @@ COMMON_INPUTS = {
     "scripts/factory-batches.py",
     "scripts/plan-package-factory.py",
 }
+# Only scripts a build cell runs. arch-verify-published.sh is absent on purpose:
+# nothing but publish-tideforge-arch.yml runs it, against the served repository.
 FORMAT_INPUTS = {
     "scripts/assemble-deb-source-tree.py": {"deb"},
     "scripts/arch-clean-install.sh": {"pkg.tar.zst"},
     "scripts/arch-native-policy.sh": {"pkg.tar.zst"},
-    "scripts/arch-verify-published.sh": {"pkg.tar.zst"},
     "scripts/gentoo-build-cell.sh": {"gpkg"},
     "scripts/gentoo-clean-install.sh": {"gpkg"},
     "scripts/tideforge_compiler/backends/rpm.py": {"rpm"},

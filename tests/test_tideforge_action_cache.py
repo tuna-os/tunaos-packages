@@ -170,6 +170,41 @@ def test_result_rejects_path_traversal_empty_and_duplicate_artifacts(tmp_path):
         cache.verify_result(duplicate, tmp_path)
 
 
+def test_result_records_where_a_nested_artifact_belongs(tmp_path):
+    action = "sha256:" + "c" * 64
+    top, nested = tmp_path / "demo.deb", tmp_path / "peers/dep/dep.deb"
+    nested.parent.mkdir(parents=True)
+    top.write_bytes(b"demo")
+    nested.write_bytes(b"dep")
+    result = cache.create_result(action, [top, nested], tmp_path)
+    assert [entry.get("path") for entry in result["artifacts"]] == [None, "peers/dep/dep.deb"]
+    cache.verify_result(result, tmp_path, action)
+    # The right bytes in the wrong place are what a publisher would ship.
+    nested.rename(tmp_path / "dep.deb")
+    with pytest.raises(SystemExit, match="verification failed"):
+        cache.verify_result(result, tmp_path, action)
+    with pytest.raises(SystemExit, match="outside"):
+        cache.create_result(action, [top], tmp_path / "peers")
+
+
+@pytest.mark.parametrize(
+    "path", ["../dep.deb", "/dep.deb", "peers/../../dep.deb", "peers//dep.deb", "peers/other.deb", "dep.deb", "", 1, None]
+)
+def test_an_unsafe_recorded_path_is_refused_by_verify_and_restore(tmp_path, path):
+    action = "sha256:" + "c" * 64
+    package = tmp_path / "artifacts/dep.deb"
+    package.parent.mkdir()
+    package.write_bytes(b"dep")
+    result = cache.create_result(action, [package])
+    cache.promote_to_cas(result, package.parent, tmp_path / "cas")
+    result["artifacts"][0]["path"] = path
+    with pytest.raises(SystemExit, match="unsafe artifact path"):
+        cache.verify_result(result, package.parent)
+    (tmp_path / "cas" / cache.result_path(action)).write_bytes(cache.canonical_json(result))
+    with pytest.raises(SystemExit, match="unsafe artifact path"):
+        cache.restore_from_cas(action, tmp_path / "cas", tmp_path / "out")
+
+
 def test_r2_path_is_canonical():
     key = "sha256:" + "f" * 64
     assert cache.result_path(key) == "actions/sha256/" + "f" * 64 + ".json"

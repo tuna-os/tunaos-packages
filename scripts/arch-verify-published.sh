@@ -59,11 +59,14 @@ native_repositories=$(bash "$policy" repositories)
     done <<< "$native_repositories"
 } > /tmp/tunaos-pacman.conf
 
-pacman --config /tmp/tunaos-pacman.conf -Sy --noconfirm
-
 names=$(echo "$PACKAGES" | tr ',' ' ')
+# One full upgrade, never -Sy followed by -S: that is an Arch partial upgrade
+# (see arch-clean-install.sh). Run 50907228324 failed on it on aarch64: python
+# now depends on openssl-3, which owns the libcrypto.so.3 and libssl.so.3 that
+# the image's outdated openssl 3.6 still owned. openssl 4 no longer ships them,
+# so upgrading it in the same transaction clears the conflict.
 # shellcheck disable=SC2086
-pacman --config /tmp/tunaos-pacman.conf -S --noconfirm $names
+pacman --config /tmp/tunaos-pacman.conf -Syu --noconfirm $names
 # shellcheck disable=SC2086
 pacman -Q $names
 
