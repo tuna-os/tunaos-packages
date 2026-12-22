@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import re
 import subprocess
 from pathlib import Path
 
@@ -1428,3 +1429,140 @@ def test_wingpanel_indicator_rpm_ships_its_plugin(indicator):
     assert plugin in listed
     assert not [path for path in listed if path.startswith("/usr/share/doc/")]
     assert plugin in recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+
+
+def rpm_requires(preamble: str) -> set[str]:
+    return set(re.findall(r"^Requires:\s*(.+?)\s*$", preamble, re.MULTILINE))
+
+
+@pytest.mark.parametrize(
+    ("name", "build_requires", "requires", "main_file"),
+    [
+        (
+            "io.elementary.quick-settings",
+            ["pkgconfig(wingpanel-9)", "pkgconfig(packagekit-glib2)"],
+            {
+                "accountsservice", "gnome-settings-daemon", "gsettings-desktop-schemas",
+                "pantheon-settings-daemon",
+            },
+            "/usr/lib64/wingpanel-9/libquick-settings.so",
+        ),
+        (
+            "io.elementary.applications-menu",
+            ["pkgconfig(wingpanel-9)", "pkgconfig(switchboard-3)"],
+            {"bc", "zeitgeist"},
+            "/usr/lib64/wingpanel-9/libslingshot.so",
+        ),
+        (
+            "io.elementary.greeter",
+            ["pkgconfig(liblightdm-gobject-1)", "desktop-file-utils"],
+            {
+                "accountsservice", "gala", "gnome-settings-daemon", "gsettings-desktop-schemas",
+                "lightdm", "pantheon-initial-setup", "pantheon-settings-daemon",
+            },
+            "/usr/share/xgreeters/io.elementary.greeter.desktop",
+        ),
+        (
+            "pantheon-files",
+            ["pkgconfig(granite)", "pkgconfig(libgit2-glib-1.0)"],
+            {"gsettings-desktop-schemas", "gvfs", "pkexec", "tumbler", "zeitgeist"},
+            "/usr/bin/io.elementary.files",
+        ),
+        (
+            "io.elementary.session-settings",
+            ["pkgconfig(gnome-settings-daemon)", "pkgconfig(systemd)"],
+            {
+                "gala >= 9.0.0", "gnome-session", "gnome-settings-daemon",
+                "io.elementary.wingpanel",
+            },
+            "/usr/share/wayland-sessions/pantheon-wayland.desktop",
+        ),
+    ],
+)
+def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, main_file):
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    assert recipe["targets"] == ["ubuntu", "opensuse-tumbleweed"]
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    lines = spec.splitlines()
+    for requirement in build_requires:
+        assert f"BuildRequires: {requirement}" in lines
+    # rpm finds libraries itself; schemas, D-Bus services and executed programs
+    # are only in the package if the recipe names them.
+    assert rpm_requires(spec.split("%description\n", 1)[0]) == requires
+    listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert main_file in listed
+    smoke = recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+    assert main_file in smoke
+    # The verify container has only the package and what it requires.
+    commands = {command.split()[0] for command in smoke.split("&&")}
+    assert commands == {"test"}, "the smoke test runs a tool nothing installs"
+
+
+def test_pantheon_session_rpm_ships_the_whole_session():
+    """Without the .session file or the drop-in, the login entry starts nothing."""
+    name = "io.elementary.session-settings"
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    # `meson install` of 9.1.0 against gnome-settings-daemon 49 or later.
+    session = {
+        "/usr/lib/systemd/user/gnome-session@pantheon-wayland.target.d/session.conf",
+        "/usr/share/gnome-session/sessions/pantheon-wayland.session",
+        "/usr/share/wayland-sessions/pantheon-wayland.desktop",
+    }
+    listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert set(listed) == session | {"/usr/share/applications/pantheon-mimeapps.list"}
+    # Upstream's default falls back to a session only Ubuntu has.
+    assert "-Dfallback-session=gnome" in spec
+    smoke = recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+    assert {command.split()[-1] for command in smoke.split("&&")} == session
+
+
+def test_pantheon_files_rpm_splits_every_installed_file():
+    """An unpackaged file fails rpmbuild: #1433 left out the installed .vapi."""
+    # `meson install` of the pinned 7.3.3 on Tumbleweed, one entry per path or
+    # per directory the recipe lists whole.
+    runtime = {
+        "/usr/bin/io.elementary.files",
+        "/usr/bin/io.elementary.files-daemon",
+        "/usr/bin/io.elementary.files-pkexec",
+        "/usr/lib/systemd/user/io.elementary.files.xdg-desktop-portal.service",
+        "/usr/lib64/io.elementary.files",
+        "/usr/lib64/libpantheon-files-core.so.*",
+        "/usr/libexec/io.elementary.files.xdg-desktop-portal",
+        "/usr/share/applications/io.elementary.files.desktop",
+        "/usr/share/dbus-1/services/io.elementary.files.Filemanager1.service",
+        "/usr/share/dbus-1/services/io.elementary.files.service",
+        "/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.elementary.files.service",
+        "/usr/share/glib-2.0/schemas/io.elementary.files.gschema.xml",
+        "/usr/share/locale/*/LC_MESSAGES/io.elementary.files.mo",
+        "/usr/share/metainfo/io.elementary.files.metainfo.xml",
+        "/usr/share/polkit-1/actions/io.elementary.files.policy",
+        "/usr/share/xdg-desktop-portal/portals/io.elementary.files.portal",
+    }
+    development = {
+        "/usr/include/pantheon-files-core",
+        "/usr/lib64/libpantheon-files-core.so",
+        "/usr/lib64/pkgconfig/pantheon-files-core.pc",
+        "/usr/share/vala/vapi/pantheon-files-core.vapi",
+    }
+    recipe = tideforge.load_yaml(ROOT / "packages/pantheon-files/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")["pantheon-files.spec"]
+
+    def listed(stanza: str) -> set[str]:
+        return set(spec.split(f"{stanza}\n", 1)[1].split("\n\n", 1)[0].splitlines())
+
+    assert listed("%files") == runtime
+    assert listed("%files devel") == development
+    # The header and vapi use these; the generated .pc does not name them.
+    preamble = spec.split("%package devel\n", 1)[1].split("%description devel\n", 1)[0]
+    assert rpm_requires(preamble) == {
+        "%{name}%{?_isa} = %{version}-%{release}",
+        "pkgconfig(gee-0.8)",
+        "pkgconfig(granite)",
+        "pkgconfig(gtk+-3.0)",
+    }
+    # The verify cell installs -devel, so it has to look at both halves.
+    verify = recipe["verify"]["targets"]["opensuse-tumbleweed"]
+    assert verify["install_name"] == "pantheon-files-devel"
+    assert "/usr/lib64/pkgconfig/pantheon-files-core.pc" in verify["smoke"]
+    assert "/usr/share/vala/vapi/pantheon-files-core.vapi" in verify["smoke"]

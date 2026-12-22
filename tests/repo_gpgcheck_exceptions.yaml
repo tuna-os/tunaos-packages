@@ -1,0 +1,18 @@
+# Prefixes on repo.tunaos.org that a committed repo definition may read with
+# repo_gpgcheck=0, each with its reason (tunaos-packages#1008). Read by
+# tests/test_repo_definitions_check_signatures.py.
+#
+# This covers the metadata signature only. Package signatures (gpgcheck=1)
+# have no exceptions. Every publisher signs repomd.xml now
+# (scripts/sign-repomd.sh), so the next publish of a prefix removes its need
+# for a line here: set repo_gpgcheck=1 in the definition and delete the line.
+# The test fails on a line that no definition uses.
+gnome49/10-stream-x86_64: >-
+  Not published since metadata signing landed: repodata/repomd.xml.asc is a 404
+  (checked through scripts/ghcr-repo-shim.sh, 2026-12-22).
+xfce/10-stream-x86_64: >-
+  Not published since metadata signing landed: repodata/repomd.xml.asc is a 404
+  (checked through scripts/ghcr-repo-shim.sh, 2026-12-22).
+asahi/10-stream-aarch64: >-
+  Cannot be shown signed: GHCR answers 403 for the artifact this prefix routes
+  to (checked through scripts/ghcr-repo-shim.sh, 2026-12-22).

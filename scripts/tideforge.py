@@ -37,6 +37,7 @@ from tideforge_compiler import (  # noqa: E402
     cargo_config_commands,
     cargo_lock_flag,
     cargo_options,
+    cell_peer_recipes,
     cmake_generator,
     cmake_options,
     configure_options,
@@ -223,6 +224,11 @@ def main() -> None:
         required=True,
         choices=["smoke", "install_name", "deferred_runtime_dependencies"],
     )
+    peers_parser = commands.add_parser(
+        "peers", help="recipes this recipe's cell builds first (ci.peers), one path per line"
+    )
+    peers_parser.add_argument("recipe", type=Path)
+    peers_parser.add_argument("--target", required=True)
     args = parser.parse_args()
     recipe = load_yaml(args.recipe)
     target = getattr(args, "target", None)
@@ -241,6 +247,9 @@ def main() -> None:
                 indent=2,
             )
         )
+    elif args.command == "peers":
+        for path in cell_peer_recipes(args.recipe, target):
+            print(path)
     elif args.command == "verify":
         value = verify_metadata(recipe, target).get(args.field)
         if args.field == "deferred_runtime_dependencies":
@@ -293,6 +302,7 @@ __all__ = [
     "cargo_config_commands",
     "cargo_lock_flag",
     "cargo_options",
+    "cell_peer_recipes",
     "cmake_generator",
     "cmake_options",
     "configure_options",

@@ -20,12 +20,19 @@ REPO_FILE="${REPO_ROOT}/contrib/tuna-os.repo"
 # though it declares a gpgkey= right next to them -- the key was fetched and
 # imported for nothing, since nothing ever checked package signatures
 # against it. Every publish pipeline signs its RPMs (rpmsign --addsign), so
-# gpgcheck=1 is real protection; repo_gpgcheck stays 0 because repomd.xml
-# isn't detached-signed yet (no repomd.xml.asc published) and =1 would
-# hard-fail every dnf transaction instead of adding a check.
+# gpgcheck=1 is real protection.
 @test "tuna-os.repo: enables gpgcheck" {
   run grep -c '^gpgcheck=1$' "${REPO_FILE}"
   [ "$output" -eq 1 ]
   run grep -c '^gpgcheck=0$' "${REPO_FILE}"
+  [ "$output" -eq 0 ]
+}
+
+# tunaos-packages#509, #1008: every publisher writes repodata/repomd.xml.asc
+# (scripts/sign-repomd.sh), so image builds must check the index too.
+@test "tuna-os.repo: enables repo_gpgcheck" {
+  run grep -c '^repo_gpgcheck=1$' "${REPO_FILE}"
+  [ "$output" -eq 1 ]
+  run grep -c '^repo_gpgcheck=0$' "${REPO_FILE}"
   [ "$output" -eq 0 ]
 }

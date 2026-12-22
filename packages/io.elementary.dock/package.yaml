@@ -1,24 +1,26 @@
 schema: 1
 name: io.elementary.dock
-version: "8.3.3"
+version: "9.0.0+git20261215.a035a72"
 release: tuna1
 summary: Pantheon dock
 description: >-
   The Pantheon dock.
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: GPL-3.0-or-later
-# elementary's release tag 8.3.3. The SHA-256 binds the archive bytes admitted.
+# Snapshot of elementary's main: the 9.0.0 tag still calls org.pantheon.gala,
+# and gala 9 exports io.elementary.gala (8ec6893, after the tag). Moves
+# together with gala (tunaos-packages#1450). Switch back to a tag when
+# upstream releases 9.1.0.
 source:
-  url: https://github.com/elementary/dock/archive/refs/tags/8.3.3.tar.gz
-  sha256: e397d49110a91ef352e17c78b423aa966b8b12ea67c60765eea540abcd8c5cd5
-  filename: io.elementary.dock-8.3.3.tar.gz
-  directory: dock-8.3.3
-# Upstream's packaging for 8.3.3: the newest deb-packaging commit whose
-# changelog names this release. It holds only debian/.
+  url: https://github.com/elementary/dock/archive/a035a7296f044b396c41447f843d5ac6b4da1113.tar.gz
+  sha256: 5bb58896d1ab8d6c5e75b69368ab9be8477ec2ec13c4c2969b85c843c18683d6
+  filename: io.elementary.dock-9.0.0+git20261215.a035a72.tar.gz
+  directory: dock-a035a7296f044b396c41447f843d5ac6b4da1113
+# The deb-packaging head: it names 9.0.0 and depends on gala (>= 9.0.0).
 sources:
-  - url: https://github.com/elementary/dock/archive/b423a974112c40661ae4a981a046ed2e17672d56.tar.gz
-    sha256: 3fe37a8eb1e580328901f903d07c75daa9df2266827d888984a09f35bf0f2586
-    filename: io.elementary.dock-deb-packaging-b423a974112c.tar.gz
+  - url: https://github.com/elementary/dock/archive/828f9a927eb30b8f323c49a4b2096cfae9ab8bd1.tar.gz
+    sha256: a630cd9ec4c16e40bdbe9cd6169f7a112392090e4be46367c76d25401f1cb479
+    filename: io.elementary.dock-deb-packaging-828f9a927eb3.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
@@ -27,13 +29,18 @@ outputs:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.dock-deb-packaging-b423a974112c.tar.gz
+      debian_tree: io.elementary.dock-deb-packaging-828f9a927eb3.tar.gz
+      snapshot: {base: "9.0.0", commit: a035a7296f044b396c41447f843d5ac6b4da1113, date: "20261215"}
 files:
   common:
     - usr/bin/io.elementary.dock
 verify:
   install_name: io.elementary.dock
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.dock)" = 8.3.3+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.dock)" = 9.0.0+git20261215.a035a72+tuna1
     && dpkg -L io.elementary.dock | grep -q -F '/usr/bin/io.elementary.dock'
+# Build gala in this cell: it needs gala 9, and the published index serves 8.6.2
+# until the gala 9 set is published as one wave. Remove it after that
+# (packaging/debian/README.md, "The gala 9 set").
+ci: {peers: [gala]}
 targets: [ubuntu]

@@ -1,24 +1,26 @@
 schema: 1
 name: io.elementary.portals
-version: "8.2.0"
+version: "9.0.0"
 release: tuna1
 summary: Pantheon desktop portals
 description: >-
   The xdg-desktop-portal backend for Pantheon. io.elementary.mail depends on it.
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: GPL-3.0-or-later
-# elementary's release tag 8.2.0. The SHA-256 binds the archive bytes admitted.
+# elementary's release tag 9.0.0. The SHA-256 binds the archive bytes admitted.
+# It uses the io.elementary.gala D-Bus names of gala 9, so it moves together with
+# gala (tunaos-packages#1450).
 source:
-  url: https://github.com/elementary/portals/archive/refs/tags/8.2.0.tar.gz
-  sha256: dd53105b93ae41e90ccdfe032366dc63ac245ac6dcda2479408033b732506223
-  filename: io.elementary.portals-8.2.0.tar.gz
-  directory: portals-8.2.0
-# Upstream's packaging for 8.2.0: the newest deb-packaging commit whose
+  url: https://github.com/elementary/portals/archive/refs/tags/9.0.0.tar.gz
+  sha256: ae7331c927044b74712a4e7b207be410329ee602c9a3bda914744980f5b06c43
+  filename: io.elementary.portals-9.0.0.tar.gz
+  directory: portals-9.0.0
+# Upstream's packaging for 9.0.0: the newest deb-packaging commit whose
 # changelog names this release. It holds only debian/.
 sources:
-  - url: https://github.com/elementary/portals/archive/b8f28825260b45374c6b6d2d0341e6047b0725aa.tar.gz
-    sha256: 368b251e664e3bf1c3db065254f44f504745d8214bb23eaa445ffe61bf089e2f
-    filename: io.elementary.portals-deb-packaging-b8f28825260b.tar.gz
+  - url: https://github.com/elementary/portals/archive/8b554d5af0ceac864eabe72534ad94ddcb33a3d9.tar.gz
+    sha256: 114ff0099f8107838c2ddeb0c66fd4846c0ba951b232cded6013f381b1f6dbbe
+    filename: io.elementary.portals-deb-packaging-8b554d5af0ce.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
@@ -27,13 +29,13 @@ outputs:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.portals-deb-packaging-b8f28825260b.tar.gz
+      debian_tree: io.elementary.portals-deb-packaging-8b554d5af0ce.tar.gz
 files:
   common:
     - usr/share/doc/io.elementary.portals/copyright
 verify:
   install_name: io.elementary.portals
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.portals)" = 8.2.0+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.portals)" = 9.0.0+tuna1
     && dpkg -L io.elementary.portals | grep -q -F '/usr/share/doc/io.elementary.portals'
 targets: [ubuntu]

@@ -3175,9 +3175,9 @@ packages:
       rpm:
         tideforge: packages/gala
     upstream:
-      version: 8.6.2
-      source: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
-      sha256: 3d2234b91ccba0c9676f8a9d8cb186956f9e934578c16dd0f5375a0423ef8bed
+      version: 9.0.0
+      source: https://github.com/elementary/gala/archive/refs/tags/9.0.0.tar.gz
+      sha256: 1493dc17b066fa6978cd63019f98a6515dbda9106177ae2ca9b310eaadcb5958
     targets:
       - opensuse-tumbleweed
       - ubuntu
@@ -5265,11 +5265,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.applications-menu
+      rpm:
+        tideforge: packages/io.elementary.applications-menu
     upstream:
       version: 8.0.4+git20261218.31fb53c
       source: https://github.com/elementary/applications-menu/archive/31fb53c8a1f3e81cec4fcb74bbbe3d8c4423c873.tar.gz
       sha256: b9ba7e80a93968e70349965a5be1eed3d6d586625b1353ad8822bb866769cff5
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5294,9 +5297,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.dock
     upstream:
-      version: 8.3.3
-      source: https://github.com/elementary/dock/archive/refs/tags/8.3.3.tar.gz
-      sha256: e397d49110a91ef352e17c78b423aa966b8b12ea67c60765eea540abcd8c5cd5
+      version: 9.0.0+git20261215.a035a72
+      source: https://github.com/elementary/dock/archive/a035a7296f044b396c41447f843d5ac6b4da1113.tar.gz
+      sha256: 5bb58896d1ab8d6c5e75b69368ab9be8477ec2ec13c4c2969b85c843c18683d6
     targets:
       - ubuntu
     membership: runtime
@@ -5307,11 +5310,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.greeter
+      rpm:
+        tideforge: packages/io.elementary.greeter
     upstream:
       version: 8.1.2+git20261122.824e755
       source: https://github.com/elementary/greeter/archive/824e7553d29a7437df18888f64446b86725e7728.tar.gz
       sha256: 6010ec52f0c696f933efb7a9974e42ee0cf1d0d9820378f872aa03466887ddbc
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5386,9 +5392,9 @@ packages:
       rpm:
         tideforge: packages/io.elementary.panel.keyboard
     upstream:
-      version: 2.4.2+git20260915.2d086e0
-      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/2d086e0177d7aa9a9e6aa4eb11fa7fb77c628c76.tar.gz
-      sha256: 222d3461eebf334bdc584f08a5a6acfdb9d501291fb763d204d86ef51b70a6f5
+      version: 2.4.2+git20261215.6e392db
+      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/6e392db6865b75adaaa1fe8ef663f34460035398.tar.gz
+      sha256: 14e91839b8ee57cdb4b23a488e5d4de9f997f8b19bcc2c0f6366d1dd042940f6
     targets:
       - opensuse-tumbleweed
       - ubuntu
@@ -5454,9 +5460,9 @@ packages:
       rpm:
         tideforge: packages/io.elementary.panel.power
     upstream:
-      version: 8.0.2+git20260913.e05723d
-      source: https://github.com/elementary/wingpanel-indicator-power/archive/e05723d8cba82b596a5efc259b4e0d15ad9a2bc4.tar.gz
-      sha256: 24734a83d09c8307caf4b8bffcac4a50dd3a992114d69e4e99bf01e3e62a880d
+      version: 8.0.2+git20261213.a05fcca
+      source: https://github.com/elementary/wingpanel-indicator-power/archive/a05fccab01492de8e3f938c92fe9c76e1ebea14c.tar.gz
+      sha256: d0117b6ef61f0e8fcf12d6099ca5e50e6506e3e6a3cd3836f5d5217fdb563272
     targets:
       - opensuse-tumbleweed
       - ubuntu
@@ -5486,9 +5492,9 @@ packages:
       deb:
         tideforge: packages/io.elementary.portals
     upstream:
-      version: 8.2.0
-      source: https://github.com/elementary/portals/archive/refs/tags/8.2.0.tar.gz
-      sha256: dd53105b93ae41e90ccdfe032366dc63ac245ac6dcda2479408033b732506223
+      version: 9.0.0
+      source: https://github.com/elementary/portals/archive/refs/tags/9.0.0.tar.gz
+      sha256: ae7331c927044b74712a4e7b207be410329ee602c9a3bda914744980f5b06c43
     targets:
       - ubuntu
     membership: runtime
@@ -5499,11 +5505,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.quick-settings
+      rpm:
+        tideforge: packages/io.elementary.quick-settings
     upstream:
       version: 1.4.0+git20260922.fb721d4
       source: https://github.com/elementary/quick-settings/archive/fb721d4b5640a2a25ae011370c8fe8aaff8d93f4.tar.gz
       sha256: d3101cbcd3c2f470d0a6fd90be0d952c14b9471094700e28689866a3a99fd520
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5513,11 +5522,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.session-settings
+      rpm:
+        tideforge: packages/io.elementary.session-settings
     upstream:
-      version: 9.0.0~git20261119.467f5c5
-      source: https://github.com/elementary/session-settings/archive/467f5c56e3c74d3974a038635cde2b7a6bb16872.tar.gz
-      sha256: 577a24bdbe84657824768aeedac0fce09ac78eaf6dffadd700d9394c9d20fbeb
+      version: 9.1.0
+      source: https://github.com/elementary/session-settings/archive/refs/tags/9.1.0.tar.gz
+      sha256: 7f11be6cd6e73b09863f9015a47bcdea1d182faf861551276a6c0bf3fa6eb1bc
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5600,9 +5612,9 @@ packages:
       rpm:
         tideforge: packages/io.elementary.wingpanel
     upstream:
-      version: 8.0.4+git20261208.f3db703
-      source: https://github.com/elementary/wingpanel/archive/f3db70302cc6995cfdfd6c55a65db5f9f45b9db1.tar.gz
-      sha256: 9dd3190561d536e0655051972210b31a0ed4aa48e64729b72b4b0af6aa25475f
+      version: 8.0.4+git20261216.b8c8d69
+      source: https://github.com/elementary/wingpanel/archive/b8c8d69fd93d5b0b07f5432e1e77f069386759d6.tar.gz
+      sha256: 50b58652769c674803d3adbcf0b71695d19a6f7b0b0d04a15ca04642eaa00040
     targets:
       - opensuse-tumbleweed
       - ubuntu
@@ -10665,11 +10677,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/pantheon-files
+      rpm:
+        tideforge: packages/pantheon-files
     upstream:
       version: 7.3.3
       source: https://github.com/elementary/files/archive/refs/tags/7.3.3.tar.gz
       sha256: 4a3f1c531fb595545a8b05691b22d132fb62c3067b835c37905529f1b7ea3471
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:

@@ -7,24 +7,17 @@
         "cosmic": {
           "leaks": [],
           "resolvable": false,
-          "roots_absent": [
-            "alsa-sof-firmware"
-          ],
+          "roots_absent": [],
           "unresolved": [
+            "cosmic-comp",
             "fprintd-pam",
-            "glycin-libs(aarch-64)",
-            "iw",
-            "libglycin-2.so.0()(64bit)",
+            "gstreamer1-plugins-bad-free-libs(aarch-64)",
+            "libgstplay-1.0.so.0()(64bit)",
             "libmalcontent-0.so.0()(64bit)",
-            "libpango-1.0.so.0()(64bit)",
-            "libpangocairo-1.0.so.0()(64bit)",
-            "libpangoft2-1.0.so.0()(64bit)",
-            "libpipewire-0.3.so.0()(64bit)",
             "libreport-filesystem",
             "libsoup-3.0.so.0()(64bit)",
             "libvorbis.so.0()(64bit)",
             "libvorbisenc.so.2()(64bit)",
-            "pango(aarch-64)",
             "setransd"
           ]
         },
@@ -32,40 +25,22 @@
           "leaks": [],
           "resolvable": false,
           "roots_absent": [
-            "alsa-sof-firmware",
             "fprintd-pam",
-            "gdm",
             "gnome-control-center",
             "gnome-initial-setup",
-            "gnome-session",
-            "gnome-session-wayland-session",
-            "gnome-settings-daemon",
-            "gnome-shell",
             "gnome-user-share",
-            "gtk4",
             "libadwaita",
-            "mutter",
-            "nautilus",
-            "pipewire",
-            "xdg-desktop-portal-gnome"
+            "nautilus"
           ],
           "unresolved": [
-            "glycin-libs(aarch-64)",
-            "gnome-shell",
-            "gtk4",
-            "gtk4(aarch-64)",
+            "gnome-control-center",
+            "gnome-control-center-filesystem",
+            "gstreamer1-plugins-bad-free-libs(aarch-64)",
             "libadwaita",
             "libadwaita(aarch-64)",
             "libadwaita-1.so.0()(64bit)",
             "libadwaita-1.so.0(LIBADWAITA_1_0)(64bit)",
-            "libcanberra-gtk3.so.0()(64bit)",
-            "libcanberra.so.0()(64bit)",
-            "libglycin-2.so.0()(64bit)",
-            "libgtk-4.so.1()(64bit)",
-            "libpango-1.0.so.0()(64bit)",
-            "libpangocairo-1.0.so.0()(64bit)",
-            "libpangoft2-1.0.so.0()(64bit)",
-            "libpipewire-0.3.so.0()(64bit)",
+            "libgstplay-1.0.so.0()(64bit)",
             "libreport-filesystem",
             "libsmbclient.so.0()(64bit)",
             "libsmbclient.so.0(SMBCLIENT_0.1.0)(64bit)",
@@ -77,18 +52,13 @@
             "libstoken.so.1(STOKEN_1.2)(64bit)",
             "libvorbis.so.0()(64bit)",
             "libvorbisenc.so.2()(64bit)",
+            "libvorbisfile.so.3()(64bit)",
             "nautilus",
-            "pango",
-            "pango(aarch-64)",
-            "pipewire(aarch-64)",
-            "pipewire-libs(aarch-64)",
             "ppp"
           ]
         },
         "kde": {
-          "leaks": [
-            "libm.so.6(GLIBC_2.44)(64bit)"
-          ],
+          "leaks": [],
           "resolvable": false,
           "roots_absent": [
             "plasma-desktop",
@@ -98,7 +68,6 @@
           ],
           "unresolved": [
             "glx-utils",
-            "glycin-libs(aarch-64)",
             "libKF6CoreAddons.so.6()(64bit)",
             "libKF6GuiAddons.so.6()(64bit)",
             "libKF6JobWidgets.so.6()(64bit)",
@@ -115,8 +84,6 @@
             "libQt6WebEngineQuick.so.6()(64bit)",
             "libQt6WebEngineQuick.so.6(Qt_6)(64bit)",
             "libQt6WebEngineQuick.so.6(Qt_6.11_PRIVATE_API)(64bit)",
-            "libcanberra.so.0()(64bit)",
-            "libdouble-conversion.so.3()(64bit)",
             "libfwupd.so.3()(64bit)",
             "libfwupd.so.3(LIBFWUPD_0.1.1)(64bit)",
             "libfwupd.so.3(LIBFWUPD_0.7.0)(64bit)",
@@ -135,168 +102,118 @@
             "libfwupd.so.3(LIBFWUPD_1.5.6)(64bit)",
             "libfwupd.so.3(LIBFWUPD_1.9.4)(64bit)",
             "libfwupd.so.3(LIBFWUPD_2.0.0)(64bit)",
-            "libglycin-2.so.0()(64bit)",
-            "libm.so.6(GLIBC_2.44)(64bit)",
-            "libpango-1.0.so.0()(64bit)",
-            "libpangocairo-1.0.so.0()(64bit)",
-            "libpangoft2-1.0.so.0()(64bit)",
             "libpgm-5.3.so.0()(64bit)",
-            "libpipewire-0.3.so.0()(64bit)",
-            "librist.so.4()(64bit)",
             "libsmbclient.so.0()(64bit)",
             "libsmbclient.so.0(SMBCLIENT_0.1.0)(64bit)",
             "libsoup-3.0.so.0()(64bit)",
             "libts.so.0()(64bit)",
             "libvorbis.so.0()(64bit)",
             "libvorbisenc.so.2()(64bit)",
-            "libvorbisfile.so.3()(64bit)",
-            "pango(aarch-64)",
-            "pipewire-libs(aarch-64)"
+            "libvorbisfile.so.3()(64bit)"
           ]
         },
         "niri": {
-          "leaks": [
-            "libjsoncpp.so.26()(64bit)",
-            "libm.so.6(GLIBC_2.44)(64bit)"
-          ],
+          "leaks": [],
           "resolvable": false,
           "roots_absent": [
-            "dms-greeter",
-            "granite",
-            "nautilus",
-            "papirus-icon-theme",
-            "pavucontrol",
-            "pipewire",
-            "xdg-desktop-portal-gnome"
+            "nautilus"
           ],
           "unresolved": [
             "glx-utils",
-            "glycin-libs(aarch-64)",
+            "gstreamer1-plugins-bad-free-libs(aarch-64)",
             "libKF6GuiAddons.so.6()(64bit)",
             "libKF6WidgetsAddons.so.6()(64bit)",
-            "libdouble-conversion.so.3()(64bit)",
-            "libffado.so.2()(64bit)",
-            "libglycin-2.so.0()(64bit)",
-            "libgps.so.32()(64bit)",
-            "libgranite.so.6()(64bit)",
-            "libjsoncpp.so.26()(64bit)",
-            "libm.so.6(GLIBC_2.44)(64bit)",
+            "libadwaita-1.so.0()(64bit)",
+            "libadwaita-1.so.0(LIBADWAITA_1_0)(64bit)",
+            "libgstplay-1.0.so.0()(64bit)",
             "libnewt.so.0.52()(64bit)",
             "libnewt.so.0.52(NEWT_0.52)(64bit)",
             "libnewt.so.0.52(NEWT_0.52.13)(64bit)",
             "libnewt.so.0.52(NEWT_0.52.6)(64bit)",
             "libnewt.so.0.52(NEWT_0.52.9)(64bit)",
-            "libpango-1.0.so.0()(64bit)",
-            "libpangocairo-1.0.so.0()(64bit)",
-            "libpangoft2-1.0.so.0()(64bit)",
-            "libpipewire-0.3.so.0()(64bit)",
             "libreport-filesystem",
             "libsoup-3.0.so.0()(64bit)",
             "libts.so.0()(64bit)",
             "libvorbis.so.0()(64bit)",
             "libvorbisenc.so.2()(64bit)",
-            "pango(aarch-64)",
-            "pipewire-libs(aarch-64)",
+            "libvorbisfile.so.3()(64bit)",
             "qt6-qtmultimedia",
             "vdirsyncer"
           ]
         },
         "retained": {
           "leaks": [],
-          "resolvable": false,
-          "roots_absent": [
-            "pandoc-cli"
-          ],
+          "resolvable": true,
+          "roots_absent": [],
           "unresolved": []
         },
         "tuna": {
           "leaks": [],
           "resolvable": false,
           "roots_absent": [
-            "evolution-data-server",
-            "gdm",
             "gnome-control-center",
-            "gnome-settings-daemon",
-            "gnome-shell",
-            "libcanberra",
-            "nautilus",
-            "orca",
-            "pipewire",
-            "pipewire-gstreamer",
-            "plymouth",
-            "rpm-ostree",
-            "xdg-desktop-portal-gnome"
+            "nautilus"
           ],
           "unresolved": [
-            "glycin-libs(aarch-64)",
-            "gtk4",
-            "iw",
+            "gnome-control-center",
+            "gnome-control-center-filesystem",
+            "gstreamer1-plugins-bad-free-libs(aarch-64)",
             "libadwaita",
+            "libadwaita(aarch-64)",
             "libadwaita-1.so.0()(64bit)",
             "libadwaita-1.so.0(LIBADWAITA_1_0)(64bit)",
-            "libglycin-2.so.0()(64bit)",
-            "libgtk-4.so.1()(64bit)",
+            "libgstplay-1.0.so.0()(64bit)",
             "libmalcontent-0.so.0()(64bit)",
-            "libpango-1.0.so.0()(64bit)",
-            "libpangocairo-1.0.so.0()(64bit)",
-            "libpangoft2-1.0.so.0()(64bit)",
-            "libpipewire-0.3.so.0()(64bit)",
             "libreport-filesystem",
             "libsoup-3.0.so.0()(64bit)",
+            "libsoup3(aarch-64)",
             "libvorbis.so.0()(64bit)",
             "libvorbisenc.so.2()(64bit)",
-            "pango",
-            "pango(aarch-64)",
-            "pipewire",
-            "pipewire-libs(aarch-64)"
+            "libvorbisfile.so.3()(64bit)",
+            "python3-brlapi"
           ]
         },
         "xfce": {
           "leaks": [],
           "resolvable": false,
           "roots_absent": [
-            "gdm",
-            "xfce4-appfinder",
-            "xfce4-notifyd",
             "xfce4-power-manager",
             "xfce4-settings",
-            "xfdesktop",
-            "xfwl4"
+            "xfdesktop"
           ],
           "unresolved": [
-            "glycin-libs(aarch-64)",
-            "libglycin-2.so.0()(64bit)",
-            "libpango-1.0.so.0()(64bit)",
-            "libpangocairo-1.0.so.0()(64bit)",
-            "libpangoft2-1.0.so.0()(64bit)",
-            "libpipewire-0.3.so.0()(64bit)",
+            "gnome-control-center",
+            "gnome-control-center-filesystem",
+            "gstreamer1-plugins-bad-free-libs(aarch-64)",
+            "libadwaita(aarch-64)",
+            "libadwaita-1.so.0()(64bit)",
+            "libadwaita-1.so.0(LIBADWAITA_1_0)(64bit)",
+            "libgstplay-1.0.so.0()(64bit)",
             "libreport-filesystem",
             "libsoup-3.0.so.0()(64bit)",
+            "libsoup3(aarch-64)",
             "libvorbis.so.0()(64bit)",
             "libvorbisenc.so.2()(64bit)",
-            "libxfce4util.so.7()(64bit)",
-            "pango",
-            "pango(aarch-64)",
-            "pipewire-libs(aarch-64)"
+            "libvorbisfile.so.3()(64bit)"
           ]
         }
       },
-      "measured_at": "2026-12-19T09:10:15.987009+00:00",
+      "measured_at": "2026-12-22T07:41:44.538024+00:00",
       "published_index": {
         "baseurl": "https://repo.tunaos.org/hummingbird/20251124-aarch64/",
-        "primary_bytes": 2111670,
-        "primary_href": "repodata/d6b521b8b88713c953acfbcf274d45445ebf62c4c9dc61200617485ae2415c71-primary.xml.gz",
-        "primary_sha256": "d6b521b8b88713c953acfbcf274d45445ebf62c4c9dc61200617485ae2415c71",
-        "primary_sha256_declared": "d6b521b8b88713c953acfbcf274d45445ebf62c4c9dc61200617485ae2415c71",
-        "revision": "1792160459"
+        "primary_bytes": 1703491,
+        "primary_href": "repodata/e423bf96bb02a9e5471da796751ea9aca589cef1c88c7985d0149b1243c8e6dc-primary.xml.zst",
+        "primary_sha256": "e423bf96bb02a9e5471da796751ea9aca589cef1c88c7985d0149b1243c8e6dc",
+        "primary_sha256_declared": "e423bf96bb02a9e5471da796751ea9aca589cef1c88c7985d0149b1243c8e6dc",
+        "revision": "1797820568"
       },
       "target_index": {
         "baseurl": "https://packages.redhat.com/api/pulp-content/public-hummingbird/aarch64/",
-        "primary_bytes": 9885942,
-        "primary_href": "repodata/a54b159950d66ef0fbbfbf122bd099c1c8bda52b9a531e767ac05497f843ccef-primary.xml.gz",
-        "primary_sha256": "a54b159950d66ef0fbbfbf122bd099c1c8bda52b9a531e767ac05497f843ccef",
-        "primary_sha256_declared": "a54b159950d66ef0fbbfbf122bd099c1c8bda52b9a531e767ac05497f843ccef",
-        "revision": "1797652471"
+        "primary_bytes": 9954510,
+        "primary_href": "repodata/ecddb1510fd4efc58971206cd8fde82c0a7cd519deca85a3602b06c5ec6f7b37-primary.xml.gz",
+        "primary_sha256": "ecddb1510fd4efc58971206cd8fde82c0a7cd519deca85a3602b06c5ec6f7b37",
+        "primary_sha256_declared": "ecddb1510fd4efc58971206cd8fde82c0a7cd519deca85a3602b06c5ec6f7b37",
+        "revision": "1797905329"
       }
     },
     "x86_64": {

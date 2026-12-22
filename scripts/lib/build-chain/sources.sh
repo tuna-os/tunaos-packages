@@ -7,8 +7,30 @@
 # Contract supplied by the orchestrator:
 #   globals: ALMA_CANDIDATE, ALMA_CANDIDATE_META, BUILD_IMAGE, DIST,
 #            LOCAL_REPO, REPO_ROOT, RPM_SOURCES_CACHE, SCRIPT_DIR,
-#            SERVED_NVRS_SET, SPECTOOL_ATTEMPTS, SPECTOOL_DELAY, WITH_CHECKS
+#            SERVED_NVRS_SET, SPECTOOL_ATTEMPTS, SPECTOOL_DELAY, SPECTOOL_TIMEOUT,
+#            WITH_CHECKS
 #   functions: err
+
+# Remove the files a failed spectool run left half-written.
+#
+# spectool writes straight to the final name and removes nothing when the
+# connection breaks or it is killed. The next attempt then prints "already
+# present" and exits 0, so without this a retry hands rpmbuild a truncated
+# archive. The log names each file: "Downloading: <url>", then "Downloaded:"
+# or "already present" when it is whole.
+_drop_partial_downloads() {
+    local dest="$1" spectool_log="$2" name
+    while IFS= read -r name; do
+        [[ -n "$name" && -f "${dest}/${name}" ]] || continue
+        echo "==> Removing partial download ${name}" >&2
+        rm -f -- "${dest:?}/${name}"
+    done < <(awk '
+        /^Downloading: / { if (u != "") print u; u = $0; sub(/^Downloading: /, "", u)
+                           if (u ~ /#/) sub(/^.*#\/*/, "", u); else sub(/\?.*$/, "", u)
+                           sub(/^.*\//, "", u) }
+        /^Downloaded: |already present\.$/ { u = "" }
+        END { if (u != "") print u }' "$spectool_log")
+}
 
 find_spec() {
     local pkg_dir="$1"
@@ -165,15 +187,22 @@ prepare_sources() {
     # unreachable blip or connection reset must not sink the chain leg, while
     # a 404 or unresolvable hostname indicates a spec URL that needs updating
     # and fails immediately without wasteful retries.
+    # spectool has no time limit of its own. www.corpit.ru sent 24 of 32 KB
+    # and went silent, and malcontent held a leg until the 360-minute job limit
+    # (runs 50961883760 and 50964551098). PYTHONUNBUFFERED keeps the file names
+    # in the log of a killed run, which _drop_partial_downloads reads.
     _run_spectool() {
         if command -v spectool &>/dev/null; then
-            spectool -g -C "${spectool_dest_host}" "$spec"
+            PYTHONUNBUFFERED=1 timeout --kill-after=30s "${SPECTOOL_TIMEOUT:-10m}" \
+                spectool -g -C "${spectool_dest_host}" "$spec"
         else
             podman run --rm \
                 --pull=always \
                 -v "${builddir}:/builddir:Z" \
                 ${sources_cache:+-v "${sources_cache}:/sources-cache:Z"} \
+                -e PYTHONUNBUFFERED=1 \
                 "${BUILD_IMAGE}" \
+                timeout --kill-after=30s "${SPECTOOL_TIMEOUT:-10m}" \
                 spectool -g -C "${spectool_dest_container}" "/builddir/SPECS/$(basename "$spec")"
         fi
     }
@@ -207,6 +236,10 @@ prepare_sources() {
         if [[ -s "$spectool_log" ]]; then
             cat "$spectool_log" >&2
         fi
+        if [[ $spectool_rc -eq 124 || $spectool_rc -eq 137 ]]; then
+            echo "ERROR: spectool for ${pkg_name} stopped after ${SPECTOOL_TIMEOUT:-10m}: a source host stalled" >&2
+        fi
+        _drop_partial_downloads "${spectool_dest_host}" "$spectool_log"
 
         # Check for permanent errors (404 or name resolution failure) vs retryable connection errors.
         if grep -Eqi "(404 (Client Error|Not Found)|HTTP.*404|404:\ Not Found|status.*404|error:? 404|[Nn]ot [Ff]ound for url)" "$spectool_log"; then

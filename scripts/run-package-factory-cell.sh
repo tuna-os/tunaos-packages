@@ -83,6 +83,28 @@ recipe=${RECIPE:?}
 python3 scripts/tideforge.py validate "$recipe"
 python3 scripts/verify-tideforge-source.py "$recipe" --cache-dir "$HOME/.cache/tideforge/sources"
 
+# ci.peers: siblings this recipe needs at a version the published index does
+# not serve yet (gala 9 and its users, #1450). Build each one with this same
+# script and resolve against it. The packages go below artifacts/, so the
+# action cache keeps them for verify, and no publisher ships them: publishers
+# take artifacts/*.deb and artifacts/*.rpm. The peer's own cell verifies it.
+peers=$(python3 scripts/tideforge.py peers "$recipe" --target "$target")
+peer_volume=()
+while IFS= read -r peer; do
+  [[ -n $peer ]] || continue
+  name=$(basename "$(dirname "$peer")")
+  peer_volume=(--volume "$out/artifacts/peers:/peers:ro")
+  # Complete once renamed: the bounded upstream re-run keeps it.
+  [[ ! -d $out/artifacts/peers/$name ]] || continue
+  echo "==> building peer $name"
+  OUT_DIR="$out/peers/$name" CELL_ID="$cell_id-peer-$name" PACKAGE="$name" RECIPE="$peer" \
+    bash "${BASH_SOURCE[0]}" < /dev/null
+  mkdir -p "$out/peers/$name.packages" "$out/artifacts/peers"
+  find "$out/peers/$name/artifacts" -maxdepth 1 -type f \( -name '*.deb' -o -name '*.rpm' \) \
+    -exec cp -t "$out/peers/$name.packages" {} +
+  mv "$out/peers/$name.packages" "$out/artifacts/peers/$name"
+done <<< "$peers"
+
 case ${FORMAT:?} in
   rpm)
     # Cross-cell BUILD dependency resolution — the build-side twin of #440's
@@ -108,7 +130,8 @@ case ${FORMAT:?} in
     if [[ $target == opensuse-tumbleweed ]]; then
       docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
-        --volume "$PWD/scripts:/scripts:ro" \
+        --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \
+        --volume "$PWD/scripts:/scripts:ro" ${peer_volume[@]+"${peer_volume[@]}"} \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
           # Retried, because download.opensuse.org is a redirector to mirrors
@@ -126,13 +149,18 @@ case ${FORMAT:?} in
           # terms: priority is INVERTED (higher number = worse), the system
           # repos sit at 99, so 200 keeps every shared name coming from
           # Tumbleweed while factory-only names resolve from here.
+          # Only the committed key is trusted for the published index:
+          # strict checking refuses unsigned or foreign metadata and packages.
+          rpm --import /keys/tunaos-public.gpg
+          export ZYPPER_GPG_AUTO_IMPORT=0
           index_n=0
           for published_url in ${PUBLISHED_INDEX:-}; do
-            zypper --non-interactive addrepo --no-gpgcheck --priority 200 \
+            zypper --non-interactive addrepo --gpgcheck-strict --priority 200 \
               "${published_url}" "tunaos-published-${index_n}"
             index_n=$((index_n + 1))
           done
           ((index_n == 0)) || bash /scripts/zypper-refresh-with-retry.sh
+          bash /scripts/add-cell-peer-repo.sh rpm
           zypper --non-interactive install rpm-build
           mapfile -t requirements < <(rpmspec -q --buildrequires /work/rpmbuild/SPECS/*.spec)
           ((${#requirements[@]} == 0)) || zypper --non-interactive install "${requirements[@]}"
@@ -151,6 +179,7 @@ case ${FORMAT:?} in
     else
       docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
+        --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
           # bootc-derived images (eln-bootc) make /root a symlink to
@@ -199,7 +228,8 @@ case ${FORMAT:?} in
               echo "name=TunaOS published index ${index_n} (cross-cell gap filler)"
               echo "baseurl=${published_url}"
               echo "enabled=1"
-              echo "gpgcheck=0"
+              echo "gpgcheck=1"
+              echo "gpgkey=file:///keys/tunaos-public.gpg"
               echo "priority=999"
               # priority cannot stop an OBSOLETER: the served repo retains
               # stale gnome-50 bootstrap builds glib2-2.87.3-1.el10 and
@@ -259,6 +289,8 @@ PY
     docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
+      ${peer_volume[@]+"${peer_volume[@]}"} \
+      --volume "$PWD/public.gpg:/keys/tunaos-public.asc:ro" \
       --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" bash -lc '
         set -euo pipefail
         export DEBIAN_FRONTEND=noninteractive
@@ -278,9 +310,9 @@ PY
         # because a served repo package outranked and replaced a base one
         # (the glib2 Obsoletes incident, publish run 32405815822). A
         # buildroot must take every package it can from its own archive.
-        # trusted=yes because the flat repo is signed with the publisher key,
-        # which a stock buildroot has no reason to carry; the same idiom the
-        # deb verify path already uses.
+        # signed-by names the committed publisher key, mounted from this
+        # checkout. It is armored, and apt reads an armored key only from a
+        # file named .asc.
         # ca-certificates FIRST, and this ordering is the whole point.
         #
         # The published indexes are served over HTTPS. Adding them before the
@@ -296,9 +328,10 @@ PY
         # resolved and hid this.
         apt-get update -qq
         apt-get install -y --no-install-recommends build-essential ca-certificates
+        bash /scripts/add-cell-peer-repo.sh deb
         published_n=0
         for published_url in ${PUBLISHED_INDEX:-}; do
-          printf "deb [trusted=yes] %s ./\n" "$published_url" \
+          printf "deb [signed-by=/keys/tunaos-public.asc] %s ./\n" "$published_url" \
             > "/etc/apt/sources.list.d/tunaos-published-${published_n}.list"
           published_host=$(printf "%s" "$published_url" | sed -E "s#^[a-z]+://([^/:]+).*#\\1#")
           printf "Package: *\nPin: origin \"%s\"\nPin-Priority: 100\n" "$published_host" \

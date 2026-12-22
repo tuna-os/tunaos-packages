@@ -2,6 +2,16 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## malcontent tinycdb source from Debian (2026-12-22)
+
+`src/deps/malcontent/malcontent.spec` and
+`src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec` fetch
+`tinycdb-0.81.tar.gz` from Debian instead of `www.corpit.ru`, which stalls
+partway through the file over HTTPS and held build legs until the 360-minute
+limit. The bytes are identical: `%prep` checks the SHA-256 that malcontent's own
+`subprojects/tinycdb.wrap` declares. Nothing in the built packages changes, so
+the Release numbers stay as they are.
+
 ## Asahi EL10 tiny-dfr source digests (2026-12-22)
 
 `src/asahi/tiny-dfr/tiny-dfr.spec` Release 3 checks the SHA-256 of the upstream
