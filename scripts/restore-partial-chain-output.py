@@ -40,6 +40,10 @@ built RPM changes. A partial whose recorded key differs from this cell's is
 discarded, not merged. Same key means the RPMs a previous attempt built are
 what this attempt would build.
 
+The key says which inputs the RPMs claim to come from, not who built them, so
+only artifacts from runs on this repository's own branches are considered. A
+pull request from a fork therefore builds from scratch on every attempt.
+
 And a resumed run is validated no differently from a fresh one: it still runs
 the lint, the install/smoke verify, and writes its ActionResult over whatever
 ends up in artifacts/. A partial can shorten a run; it cannot let one skip a
@@ -124,8 +128,25 @@ def download_artifact(url: str, token: str) -> bytes:
         return response.read()
 
 
+def produced_by_this_repository(artifact: dict) -> bool:
+    """Whether the run that uploaded this artifact had this repository as its head.
+
+    The action key cannot answer that: it is read from inside the zip, so it
+    is whatever the uploading run wrote, and anyone can derive it from the
+    committed inputs. Nothing downstream rebuilds a restored RPM and the
+    publisher signs it, so output from a fork's pull-request run must stop
+    here (#1007).
+
+    An artifact that does not say where it came from is refused. That
+    includes a deleted fork, whose head repository is null.
+    """
+    run = artifact.get("workflow_run") or {}
+    repository_id = run.get("repository_id")
+    return repository_id is not None and run.get("head_repository_id") == repository_id
+
+
 def unexpired_partials(repository: str, name: str, token: str) -> list[dict]:
-    """Every unexpired artifact with this exact name, newest first.
+    """Every unexpired artifact with this exact name from our own runs, newest first.
 
     The artifacts endpoint filters by name across the whole repository and
     returns newest first, so this is one request rather than a walk over runs.
@@ -135,13 +156,19 @@ def unexpired_partials(repository: str, name: str, token: str) -> list[dict]:
     `refs/pull/N/merge` writes entries only that PR can read, and a merge
     QUEUE run lives on `refs/heads/gh-readonly-queue/...`, which sees main's
     caches and never the PR's. The artifacts API has no such scoping, so an
-    artifact is reachable from any run in the repository.
+    artifact is reachable from any run in the repository. That includes runs
+    whose head is a fork, so those are dropped here, before any download.
 
     Newest FIRST, deliberately not newest-only: see the walk in main().
     """
     url = f"{API}/repos/{repository}/actions/artifacts?name={name}&per_page=30"
     listing = api_get(url, token)
-    return [a for a in (listing.get("artifacts") or []) if not a.get("expired")]
+    unexpired = [a for a in (listing.get("artifacts") or []) if not a.get("expired")]
+    trusted = [a for a in unexpired if produced_by_this_repository(a)]
+    if len(trusted) < len(unexpired):
+        log(f"ignoring {len(unexpired) - len(trusted)} `{name}` artifact(s) not "
+            "produced by a run on this repository's own branches")
+    return trusted
 
 
 def reusable_outputs(repository: str, names: list[str], token: str) -> list[dict]:
@@ -150,9 +177,9 @@ def reusable_outputs(repository: str, names: list[str], token: str) -> list[dict
     Two artifacts can: the `-partial` an interrupted attempt banks, and the
     plain `<cell-id>` a SUCCESSFUL one uploads. Both contain `artifacts/`
     and, once the success upload carries it, the key that says which inputs
-    produced them -- and the key is the whole basis on which either is
-    accepted, so where the RPMs came from does not matter. A complete
-    attempt is simply a better partial: more packages, same guarantee.
+    produced them. Either is accepted on the same basis: a run of this
+    repository produced it (`unexpired_partials`) and its key matches. A
+    complete attempt is simply a better partial: more packages, same guarantee.
 
     Reading the success artifact is what lets a merge-queue run reuse the
     evidence its own PR already produced. The PR's gate builds the cell and
