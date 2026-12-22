@@ -116,9 +116,11 @@ build_with_mock() {
         build_container
     fi
     
-    # Run mock in container
+    # Run mock in container. public.gpg is the key the [tunaos-*] repos in
+    # mock/*.cfg name; mock copies it into the bootstrap chroot, where dnf runs.
     $CONTAINER_RUNTIME run --rm \
         -v "$PROJECT_DIR:/workspace" \
+        -v "$PROJECT_DIR/public.gpg:/etc/pki/mock/RPM-GPG-KEY-tunaos:ro" \
         -w /workspace \
         -e HOME=/tmp \
         "$CONTAINER_IMAGE" \

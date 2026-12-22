@@ -130,6 +130,7 @@ case ${FORMAT:?} in
     if [[ $target == opensuse-tumbleweed ]]; then
       docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
+        --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \
         --volume "$PWD/scripts:/scripts:ro" ${peer_volume[@]+"${peer_volume[@]}"} \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
@@ -148,9 +149,13 @@ case ${FORMAT:?} in
           # terms: priority is INVERTED (higher number = worse), the system
           # repos sit at 99, so 200 keeps every shared name coming from
           # Tumbleweed while factory-only names resolve from here.
+          # Only the committed key is trusted for the published index:
+          # strict checking refuses unsigned or foreign metadata and packages.
+          rpm --import /keys/tunaos-public.gpg
+          export ZYPPER_GPG_AUTO_IMPORT=0
           index_n=0
           for published_url in ${PUBLISHED_INDEX:-}; do
-            zypper --non-interactive addrepo --no-gpgcheck --priority 200 \
+            zypper --non-interactive addrepo --gpgcheck-strict --priority 200 \
               "${published_url}" "tunaos-published-${index_n}"
             index_n=$((index_n + 1))
           done
@@ -174,6 +179,7 @@ case ${FORMAT:?} in
     else
       docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
+        --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
           # bootc-derived images (eln-bootc) make /root a symlink to
@@ -222,7 +228,8 @@ case ${FORMAT:?} in
               echo "name=TunaOS published index ${index_n} (cross-cell gap filler)"
               echo "baseurl=${published_url}"
               echo "enabled=1"
-              echo "gpgcheck=0"
+              echo "gpgcheck=1"
+              echo "gpgkey=file:///keys/tunaos-public.gpg"
               echo "priority=999"
               # priority cannot stop an OBSOLETER: the served repo retains
               # stale gnome-50 bootstrap builds glib2-2.87.3-1.el10 and
@@ -283,6 +290,7 @@ PY
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
       ${peer_volume[@]+"${peer_volume[@]}"} \
+      --volume "$PWD/public.gpg:/keys/tunaos-public.asc:ro" \
       --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" bash -lc '
         set -euo pipefail
         export DEBIAN_FRONTEND=noninteractive
@@ -302,9 +310,9 @@ PY
         # because a served repo package outranked and replaced a base one
         # (the glib2 Obsoletes incident, publish run 32405815822). A
         # buildroot must take every package it can from its own archive.
-        # trusted=yes because the flat repo is signed with the publisher key,
-        # which a stock buildroot has no reason to carry; the same idiom the
-        # deb verify path already uses.
+        # signed-by names the committed publisher key, mounted from this
+        # checkout. It is armored, and apt reads an armored key only from a
+        # file named .asc.
         # ca-certificates FIRST, and this ordering is the whole point.
         #
         # The published indexes are served over HTTPS. Adding them before the
@@ -323,7 +331,7 @@ PY
         bash /scripts/add-cell-peer-repo.sh deb
         published_n=0
         for published_url in ${PUBLISHED_INDEX:-}; do
-          printf "deb [trusted=yes] %s ./\n" "$published_url" \
+          printf "deb [signed-by=/keys/tunaos-public.asc] %s ./\n" "$published_url" \
             > "/etc/apt/sources.list.d/tunaos-published-${published_n}.list"
           published_host=$(printf "%s" "$published_url" | sed -E "s#^[a-z]+://([^/:]+).*#\\1#")
           printf "Package: *\nPin: origin \"%s\"\nPin-Priority: 100\n" "$published_host" \

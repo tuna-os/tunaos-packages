@@ -87,7 +87,7 @@ def test_the_deb_container_receives_the_published_index():
 def test_each_index_becomes_an_apt_source():
     block = deb_block()
     assert "sources.list.d/tunaos-published-" in block
-    assert "deb [trusted=yes]" in block
+    assert "deb [signed-by=/keys/tunaos-public.asc] %s" in block
 
 
 def test_the_published_repo_is_pinned_below_the_distro_default():

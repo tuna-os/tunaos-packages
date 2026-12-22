@@ -7,6 +7,23 @@
 #            SCRIPT_DIR, SRPM_BCOND_ARGS, WITH_CHECKS, MOCK_BCOND_ARGS
 #   functions: check_package_exists, find_spec, prepare_sources,
 #              record_buildroot_manifest
+
+# Install the key the [tunaos-*] repos name where host mock looks for it.
+# Mock copies /etc/pki/mock/RPM-GPG-KEY-* into the bootstrap chroot, where dnf
+# runs. The podman backend mounts the same file. Also used by `just build`.
+ensure_mock_key() {
+    local key="${1:-/etc/pki/mock/RPM-GPG-KEY-tunaos}"
+
+    cmp -s "${REPO_ROOT}/public.gpg" "$key" && return 0
+    if install -D -m 0644 "${REPO_ROOT}/public.gpg" "$key" 2>/dev/null; then
+        echo "==> Installed public.gpg as ${key}"
+        return 0
+    fi
+    echo "ERROR: mock needs the tunaOS signing key at ${key}, and this user cannot write it. Run:" >&2
+    echo "  sudo install -D -m 0644 ${REPO_ROOT}/public.gpg ${key}" >&2
+    return 1
+}
+
 # --- Mock backend ---
 build_package_mock() {
     local pkg_dir="$1"
