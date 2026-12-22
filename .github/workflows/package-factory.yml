@@ -64,6 +64,20 @@ on:
         description: Optional target=, family=, engine=, or architecture= filter
         required: false
         type: string
+      runner:
+        # `hosted` is the default, so a dispatch without it behaves as before.
+        # `runs-on` sends build-chain cells to the 16-vCPU AWS pool in
+        # .github/runs-on.yml. If a run sits `queued` because that pool is not
+        # answering, dispatch the same cell again with `hosted`: the
+        # concurrency group ignores this input, so the new run cancels the
+        # stuck one.
+        description: Where build-chain cells run (runs-on = AWS pool)
+        required: false
+        default: hosted
+        type: choice
+        options:
+          - hosted
+          - runs-on
       batch_index:
         description: Deterministic batch index from a complete factory selection
         required: false
@@ -162,6 +176,14 @@ jobs:
       actions: write
     outputs:
       count: ${{ steps.plan.outputs.count }}
+      # Where build-chain cells run. A dispatch says so itself. The schedule
+      # follows the repository variable PACKAGE_FACTORY_RUNNER, so deleting
+      # the variable (or setting it to `hosted`) puts the schedule back on
+      # GitHub's runners without a commit. Every other event is hosted.
+      runner: >-
+        ${{ github.event_name == 'workflow_dispatch' && inputs.runner
+        || github.event_name == 'schedule' && vars.PACKAGE_FACTORY_RUNNER
+        || 'hosted' }}
       matrix_0: ${{ steps.plan.outputs.matrix_0 }}
       matrix_1: ${{ steps.plan.outputs.matrix_1 }}
       matrix_2: ${{ steps.plan.outputs.matrix_2 }}
@@ -361,6 +383,7 @@ jobs:
     if: ${{ fromJSON(needs.plan.outputs.count) > 0 }}
     uses: $/.github/workflows/package-factory-cell.yml
     with:
+      runner: ${{ needs.plan.outputs.runner }}
       matrix: ${{ needs.plan.outputs.matrix_0 }}
 
   # Continuation shards are CHAINED, not parallel. They carry two kinds of
@@ -383,6 +406,7 @@ jobs:
     if: ${{ !cancelled() && fromJSON(needs.plan.outputs.count_1 || '0') > 0 }}
     uses: $/.github/workflows/package-factory-cell.yml
     with:
+      runner: ${{ needs.plan.outputs.runner }}
       matrix: ${{ needs.plan.outputs.matrix_1 }}
 
   build-2:
@@ -396,6 +420,7 @@ jobs:
     if: ${{ !cancelled() && fromJSON(needs.plan.outputs.count_2 || '0') > 0 }}
     uses: $/.github/workflows/package-factory-cell.yml
     with:
+      runner: ${{ needs.plan.outputs.runner }}
       matrix: ${{ needs.plan.outputs.matrix_2 }}
 
   build-3:
@@ -408,6 +433,7 @@ jobs:
     if: ${{ !cancelled() && fromJSON(needs.plan.outputs.count_3 || '0') > 0 }}
     uses: $/.github/workflows/package-factory-cell.yml
     with:
+      runner: ${{ needs.plan.outputs.runner }}
       matrix: ${{ needs.plan.outputs.matrix_3 }}
 
   build-4:
@@ -420,6 +446,7 @@ jobs:
     if: ${{ !cancelled() && fromJSON(needs.plan.outputs.count_4 || '0') > 0 }}
     uses: $/.github/workflows/package-factory-cell.yml
     with:
+      runner: ${{ needs.plan.outputs.runner }}
       matrix: ${{ needs.plan.outputs.matrix_4 }}
 
   build-5:
@@ -432,6 +459,7 @@ jobs:
     if: ${{ !cancelled() && fromJSON(needs.plan.outputs.count_5 || '0') > 0 }}
     uses: $/.github/workflows/package-factory-cell.yml
     with:
+      runner: ${{ needs.plan.outputs.runner }}
       matrix: ${{ needs.plan.outputs.matrix_5 }}
 
   gate:
