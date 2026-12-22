@@ -128,7 +128,7 @@ def test_the_documented_gnome_slice_resolves_against_the_real_order(tmp_path):
 
 def test_bootstrap_07_is_declared_and_mirrored_after_bootstrap_06():
     expected = [{"path": f"src/hummingbird/{n}", "distgit": n}
-                for n in ("openpgm", "stoken", "ppp")]
+                for n in ("openpgm", "stoken", "ppp", "mesa-demos", "newt", "tslib")]
     for tiers in (yaml.safe_load(CATALOG.read_text())["bootstrap"],
                   yaml.safe_load(ORDER.read_text())["tiers"]):
         names = [t["name"] for t in tiers]

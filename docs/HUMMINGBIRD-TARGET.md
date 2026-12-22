@@ -597,3 +597,28 @@ showed that without it the installability ratchet reports a new blocker,
 `libpgm-5.3.so.0`, for GNOME, Niri and Tuna; with it there is no new blocker.
 `gnome-initial-setup` and `gnome-user-share` are not in the build order and
 remain for a later slice.
+
+## Dependencies missing beneath the target's own packages (#1308)
+
+The gap measurement does not walk the dependencies of a package Hummingbird
+already ships, so it never lists what such a package itself lacks. Four sources
+that kde and niri need are missed this way and are declared in `bootstrap-07`:
+
+| Source | Provides | Needed by |
+|---|---|---|
+| `mesa-demos` | `glx-utils` | Hummingbird's `qt6-qtbase-gui` |
+| `tslib` | `libts.so.0` | Hummingbird's `qt6-qtbase-gui` |
+| `openpgm` | `libpgm-5.3.so.0` | Hummingbird's `zeromq` |
+| `newt` | `libnewt.so.0.52` | `NetworkManager-tui`, a niri root (missing on aarch64) |
+
+Publish them with `tiers=bootstrap-07`. That tier also holds `stoken` and `ppp`
+from the GNOME slice above. To build only these four, use
+`packages=mesa-demos,newt,openpgm,tslib` instead.
+
+**When Hummingbird moves `qt6-qtbase` to a new minor version**, rebuild
+`layer-07` (`qt6-qtdeclarative` and its siblings) before any `tiers`-limited leg
+that builds later Qt or KDE layers. Our published `qt6-qtdeclarative` requires
+the exact `qt6-qtbase` version it was built against, plus that minor version's
+private API. Until it is rebuilt, builddep cannot resolve for anything that needs
+both. This is the likely cause of the `kf6-kirigami-addons` failure in run
+51064772793: the target had moved to Qt 6.12.1 while we still served 6.11.2.

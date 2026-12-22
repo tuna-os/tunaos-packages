@@ -94,6 +94,12 @@ tiers:
         distgit: stoken
       - path: src/hummingbird/ppp
         distgit: ppp
+      - path: src/hummingbird/mesa-demos
+        distgit: mesa-demos
+      - path: src/hummingbird/newt
+        distgit: newt
+      - path: src/hummingbird/tslib
+        distgit: tslib
 
   - name: layer-00
     packages:
