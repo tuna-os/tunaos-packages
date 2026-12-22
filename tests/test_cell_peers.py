@@ -250,5 +250,44 @@ def test_a_peer_that_cannot_build_fails_the_cell(factory, env):
 def test_verify_installs_the_peers_from_the_local_repository():
     verify = (ROOT / "scripts/verify-package-factory-cell.sh").read_text(encoding="utf-8")
     tideforge_part = verify[verify.index("case ${FORMAT:?} in"):]
-    assert tideforge_part.count('find /artifacts/peers -type f -name "*.rpm" -exec cp -t /factory-repo {} +') == 1
+    assert tideforge_part.count("cp -t /factory-repo /artifacts/peers/*/*.rpm") == 1
     assert tideforge_part.count('find /artifacts/peers -type f -name "*.deb" -exec cp -t /repo {} +') == 1
+
+
+def _rpm_peer_copy(script: str) -> str:
+    """The commands that copy the rpm peers, as the container runs them."""
+    text = (ROOT / "scripts" / script).read_text(encoding="utf-8")
+    if script == "add-cell-peer-repo.sh":
+        return text
+    start = text.index("if [ -d /artifacts/peers ]; then", text.index("case ${FORMAT:?} in"))
+    return "set -euo pipefail\n" + text[start:text.index("\n        fi\n", start)] + "\nfi\n"
+
+
+@pytest.mark.parametrize("script", ["add-cell-peer-repo.sh", "verify-package-factory-cell.sh"])
+@pytest.mark.parametrize("built", [True, False])
+def test_the_rpm_peer_copy_does_not_call_find(tmp_path, script, built):
+    # The openSUSE Tumbleweed image does not have `find`.
+    peers, repo, stubs = tmp_path / "peers", tmp_path / "repo", tmp_path / "bin"
+    for directory in (peers / "gala", repo, stubs):
+        directory.mkdir(parents=True)
+    if built:
+        (peers / "gala/gala.rpm").touch()
+    for name, status in {"find": 127, "zypper": 0, "createrepo_c": 0}.items():
+        (stubs / name).write_text(f"#!/bin/sh\nexit {status}\n", encoding="utf-8")
+        (stubs / name).chmod(0o755)
+    body = _rpm_peer_copy(script)
+    for path, local in {
+        "/artifacts/peers": peers, "/factory-repo": repo, "peers=/peers": f"peers={peers}",
+        "repo=/peer-repo": f"repo={repo}",
+    }.items():
+        body = body.replace(path, str(local))
+    copy = tmp_path / "copy.sh"
+    copy.write_text(body, encoding="utf-8")
+    shutil.copy(ROOT / "scripts/zypper-refresh-with-retry.sh", tmp_path)
+    completed = subprocess.run(
+        ["bash", str(copy), "rpm"], capture_output=True, text=True, check=False,
+        env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"},
+    )
+    # A declared peer without an .rpm must fail the cell.
+    assert (completed.returncode == 0) is built, completed.stderr
+    assert [path.name for path in repo.iterdir()] == (["gala.rpm"] if built else [])

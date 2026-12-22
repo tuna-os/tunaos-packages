@@ -202,7 +202,7 @@ recipe uses the old names.
   ```
 
   For openSUSE Tumbleweed, dispatch `publish-tideforge-rpms.yml` with
-  `gala,io.elementary.wingpanel`.
+  `gala,io.elementary.wingpanel,io.elementary.panel.keyboard,io.elementary.panel.power`.
 - After that, remove `ci.peers` from the five recipes: their cells then use the
   published gala.
 

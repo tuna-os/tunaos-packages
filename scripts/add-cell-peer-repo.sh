@@ -33,7 +33,8 @@ case ${1:?usage: add-cell-peer-repo.sh deb|rpm} in
     ;;
   rpm)
     zypper --non-interactive install createrepo_c
-    find "$peers" -type f -name '*.rpm' -exec cp -t "$repo" {} +
+    # A glob, because the Tumbleweed image has no `find`. No match fails the cell.
+    cp -t "$repo" "$peers"/*/*.rpm
     createrepo_c "$repo"
     zypper --non-interactive addrepo --no-gpgcheck --priority 1 "file://$repo" tunaos-peers
     bash "$(dirname "${BASH_SOURCE[0]}")/zypper-refresh-with-retry.sh"

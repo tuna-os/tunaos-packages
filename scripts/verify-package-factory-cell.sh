@@ -260,7 +260,8 @@ case ${FORMAT:?} in
         cp /artifacts/*.rpm /factory-repo/
         # ci.peers: unpublished siblings this cell built and resolved against.
         if [ -d /artifacts/peers ]; then
-          find /artifacts/peers -type f -name "*.rpm" -exec cp -t /factory-repo {} +
+          # A glob, because the Tumbleweed image has no find.
+          cp -t /factory-repo /artifacts/peers/*/*.rpm
         fi
         if command -v zypper >/dev/null; then
           bash /scripts/zypper-refresh-with-retry.sh

@@ -7,10 +7,10 @@ description: >-
   The Pantheon dock.
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
 license: GPL-3.0-or-later
-# Snapshot of elementary's main (owner decision, tunaOS#5433): the 9.0.0 tag
-# still calls org.pantheon.gala, and gala 9 exports io.elementary.gala
-# (8ec6893, after the tag). Moves together with gala (tunaos-packages#1450).
-# Switch back to a tag when upstream releases 9.1.0.
+# Snapshot of elementary's main: the 9.0.0 tag still calls org.pantheon.gala,
+# and gala 9 exports io.elementary.gala (8ec6893, after the tag). Moves
+# together with gala (tunaos-packages#1450). Switch back to a tag when
+# upstream releases 9.1.0.
 source:
   url: https://github.com/elementary/dock/archive/a035a7296f044b396c41447f843d5ac6b4da1113.tar.gz
   sha256: 5bb58896d1ab8d6c5e75b69368ab9be8477ec2ec13c4c2969b85c843c18683d6
