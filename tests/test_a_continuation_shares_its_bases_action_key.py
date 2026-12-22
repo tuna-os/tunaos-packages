@@ -109,9 +109,9 @@ def test_a_canary_never_inherits_the_chains_identity():
     `-canary` to the id and swaps in canary_tiers, so a canary falls back to
     its own id and keeps banking to `<id>-canary-partial`. `base_id` is set in
     two places: the continuation path, and extended_canary(), whose value starts
-    with the `-canary` id and names the added tiers, so it equals neither the
-    chain's identity nor the plain canary's
-    (test_added_bootstrap_tiers_gate_on_canaries.py checks the value).
+    with the `-canary` id and adds the tiers that gained packages and a digest
+    of what the cell builds, so it equals neither the chain's identity nor the
+    plain canary's (test_added_bootstrap_tiers_gate_on_canaries.py checks it).
     """
     planner = (ROOT / "scripts/plan-package-factory.py").read_text(encoding="utf-8")
     start = planner.index("def canary_cells(")

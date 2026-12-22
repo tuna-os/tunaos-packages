@@ -635,10 +635,10 @@ is linked to that old soname, while Hummingbird ships `libxml2.so.16`. A build i
 our root should link to `.so.16`, but no build has confirmed it. Until one has,
 use the `packages=` list, so that `stoken` cannot hold these four back.
 
-A pull request that only adds packages to `bootstrap-*` tiers of a build order
-now builds those tiers plus the canary tier, not the full chain. Any other edit
-to the build order still selects the full chain, unless shared factory code
-changed too, in which case only the canary tier builds.
+A change that only adds packages to `bootstrap-*` tiers of a build order now
+builds those tiers plus the canary tier, not the full chain. This applies to the
+pull request, the merge queue and the push to `main`. See "Queue-only pull
+requests and native canaries" in `docs/PACKAGE_FACTORY.md` for the exact rule.
 
 **When Hummingbird moves `qt6-qtbase` to a new minor version**, rebuild
 `layer-07` (`qt6-qtdeclarative` and its siblings) before any `tiers`-limited leg

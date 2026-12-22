@@ -519,16 +519,17 @@ def extended_canary(
     owned = owned_native_sources(root, cell, changed)
     if not all(build_tool or tier in wanted for _, build_tool, tier in owned):
         return None
-    names = [str(tier.get("name")) for tier in load_yaml(root / cell["manifest"])["tiers"]]
+    tiers = [tier for tier in load_yaml(root / cell["manifest"])["tiers"] if tier["name"] in wanted]
     candidate = dict(cell)
     candidate["id"] += "-canary"
-    candidate["tiers"] = ",".join(name for name in names if name in wanted)
-    extra = [name for name in added if name not in canary]
-    if extra:
-        # The action key hashes base_id or id, never `tiers`. Under the plain
-        # canary id this cell could restore a result built from the canary
-        # tiers alone, and pass without building what was added.
-        candidate["base_id"] = "-".join([candidate["id"], *extra])
+    candidate["tiers"] = ",".join(tier["name"] for tier in tiers)
+    # The action key hashes base_id or id, but neither `tiers` nor the package
+    # list of the build order. Without a digest of what this cell builds, it
+    # could restore a result from before a package was added, to a canary tier
+    # as much as to any other, and pass without building it.
+    content = json.dumps(tiers, sort_keys=True, separators=(",", ":"), default=str).encode()
+    digest = hashlib.sha256(content).hexdigest()[:12]
+    candidate["base_id"] = "-".join([candidate["id"], *added, digest])
     return candidate
 
 

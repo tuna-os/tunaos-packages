@@ -120,11 +120,52 @@ def test_an_added_bootstrap_tier_builds_the_canary_plus_that_tier(repo):
     assert cells["chain-canary"]["tiers"] == "bootstrap-00,bootstrap-02"
 
 
-def test_the_extended_cell_has_its_own_identity(repo):
-    """The action key omits `tiers`: the plain canary's identity could restore a
-    result that never built the added tier, and the chain's could resume from it."""
-    repo.edit(add_tier)
-    assert repo.plan()["chain-canary"]["base_id"] == "chain-canary-bootstrap-02"
+def add_to(name: str, package: str):
+    return lambda order: tier(order, name)["packages"].append(pkg(package))
+
+
+def identity(repo, change, *extra: str) -> str:
+    repo.edit(change)
+    return repo.plan(*extra)["chain-canary"]["base_id"]
+
+
+@pytest.mark.parametrize("extra", [(), (SHARED,)], ids=["manifest only", "with shared code"])
+@pytest.mark.parametrize("name", ["bootstrap-00", "bootstrap-01"])
+def test_the_identity_follows_the_packages_not_only_the_tier_names(repo, name, extra):
+    """The action key omits `tiers` and the build order's package list, so the
+    identity must carry both: otherwise a second package added to the same tier
+    restores the first one's result and passes without being built. The canary
+    tier is no exception, because every shared-code run caches the plain canary."""
+    first = identity(repo, add_to(name, "new"), *extra)
+    second = identity(repo, add_to(name, "other"), *extra)
+
+    def both(order):
+        add_to(name, "new")(order)
+        add_to(name, "other")(order)
+    grown = identity(repo, both, *extra)
+    assert len({first, second, grown, "chain", "chain-canary"}) == 5
+    assert all(i.startswith(f"chain-canary-{name}-") for i in (first, second, grown))
+    assert identity(repo, add_to(name, "new"), *extra) == first, "the same packages reuse the same result"
+
+
+def test_the_identity_covers_the_canary_tier_built_beside_the_added_one(repo):
+    """The bounded cell builds both tiers, so a change in either is a new result."""
+    def both(order):
+        add_tier(order)
+        add_to("bootstrap-00", "other")(order)
+    assert identity(repo, add_tier) != identity(repo, both)
+
+
+def test_the_identity_ignores_tiers_the_cell_does_not_build(repo):
+    """A layer edit merged in between must not throw away a valid result."""
+    before = identity(repo, add_tier)
+    moved = copy.deepcopy(BASE)
+    add_to("layer-00", "later")(moved)
+    repo.write(moved)
+    repo.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qam", "layer")
+    add_tier(moved)
+    repo.write(moved)
+    assert repo.plan(base=repo.git("rev-parse", "HEAD"))["chain-canary"]["base_id"] == before
 
 
 @pytest.mark.parametrize("shared", [SHARED, "scripts/tideforge.py"])
@@ -134,7 +175,7 @@ def test_shared_code_in_the_same_diff_keeps_the_added_tier(repo, shared):
     cells = repo.plan(shared)
     assert set(cells) == {"another-canary", "chain-canary"}
     assert cells["chain-canary"]["tiers"] == "bootstrap-00,bootstrap-02"
-    assert cells["chain-canary"]["base_id"] == "chain-canary-bootstrap-02"
+    assert cells["chain-canary"]["base_id"].startswith("chain-canary-bootstrap-02-")
     assert cells["another-canary"]["tiers"] == "bootstrap-00"
 
 
@@ -158,7 +199,7 @@ def test_a_package_added_to_the_canary_tier_needs_only_the_canary(repo):
     repo.edit(lambda o: tier(o, "bootstrap-00")["packages"].append(pkg("new")))
     cell = repo.plan()["chain-canary"]
     assert cell["tiers"] == "bootstrap-00"
-    assert "base_id" not in cell
+    assert cell["base_id"] != "chain-canary", "it could restore a result that predates the package"
 
 
 @pytest.mark.parametrize("source", ["src/chain/new/new.spec", "src/chain/a/a.spec"])
