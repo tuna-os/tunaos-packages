@@ -184,3 +184,13 @@ if [ "$package" = tuna-desktop ]; then
     done
 fi
 done
+
+# cosmic-session depends on the whole desktop, so a wave that carries it can
+# start one. Last, because a running session may write to the installed root.
+if [[ " ${package_names[*]} " == *" cosmic-session "* ]]; then
+    # The X11 libraries are for cosmic-comp's nested backend, which loads them
+    # at run time; a real login uses KMS and does not need them.
+    apt-get install -y --no-install-recommends xvfb dbus libegl1 libgl1-mesa-dri \
+        libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0
+    bash /scripts/deb-cosmic-session-smoke.sh "$evidence/cosmic-session/smoke"
+fi
