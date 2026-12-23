@@ -31,6 +31,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 ORDER = ROOT / "build-order-hummingbird-desktops.yml"
 CATALOG = ROOT / "manifests" / "hummingbird-desktops.yaml"
 LANGTABLE = ROOT / "src" / "hummingbird" / "langtable"
+LIBFYAML = ROOT / "src" / "hummingbird" / "libfyaml"
 
 
 def tiers() -> list[dict]:
@@ -74,6 +75,23 @@ def test_langtable_is_built_from_the_vendored_spec_not_reimported():
     assert entry["path"] == "src/hummingbird/langtable"
     assert "distgit" not in entry, entry
     assert tier.startswith("layer-")
+
+
+def test_libfyaml_names_the_pkg_resources_its_man_pages_import():
+    """Issue #1288: linuxdoc imports pkg_resources, which setuptools 82+
+    dropped.  `python3-setuptools` would resolve to Hummingbird's newer one."""
+    spec = (LIBFYAML / "libfyaml.spec").read_text(encoding="utf-8")
+    assert re.search(r"^BuildRequires:\s+python3-pkg_resources\s*$", spec, re.M)
+    assert not re.search(r"^BuildRequires:\s+python3-setuptools\s*$", spec, re.M)
+
+
+def test_libfyaml_is_built_from_the_vendored_spec_not_reimported():
+    order = entries()
+    if "libfyaml" not in order:
+        pytest.skip("libfyaml is not in the current build order")
+    _, entry = order["libfyaml"]
+    assert entry["path"] == "src/hummingbird/libfyaml"
+    assert "distgit" not in entry, entry
 
 
 def test_pytest_asyncio_is_built_before_the_first_layer():
