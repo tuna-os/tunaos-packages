@@ -251,8 +251,19 @@ case ${FORMAT:?} in
     docker run --rm --entrypoint /bin/bash --volume "$artifacts:/artifacts:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
       /scripts/lint-generated-rpm.sh /artifacts
+    # ci.alma_candidate: Alma has no published index, so build the siblings
+    # this package needs at runtime into a repository signed for this run.
+    candidate_args=()
+    if [[ $TARGET == alma10 || $TARGET == alma10-kitten ]]; then
+      candidate_repo=$(bash scripts/build-alma-cell-candidate.sh "$recipe" "$out/alma-candidate")
+      if [[ -n $candidate_repo ]]; then
+        candidate_args=(--volume "$candidate_repo:/candidate-repo:ro"
+                        --env TUNAOS_CANDIDATE_REPO=/candidate-repo)
+      fi
+    fi
     docker run --rm --network host --entrypoint /bin/bash --env INSTALL_NAME="$install_name" \
       --env PUBLISHED_INDEX="$published_index" --env SYSTEM_REPOS="$system_repos" \
+      ${candidate_args[@]+"${candidate_args[@]}"} \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
       --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" -lc '
@@ -300,13 +311,39 @@ case ${FORMAT:?} in
                              --enablerepo="tunaos${published_n}")
             published_n=$((published_n + 1))
           done
-          # ${a[@]+"${a[@]}"} and not "${a[@]}": under `set -u` an empty
-          # array expansion is an unbound-variable error on bash < 4.4, and
-          # the probe images are not all bash 5.
-          dnf -y install --nogpgcheck --repofrompath tideforge,file:///factory-repo \
-            --setopt=tideforge.priority=1 --enablerepo=tideforge \
-            ${published_args[@]+"${published_args[@]}"} \
-            "$INSTALL_NAME"
+          if [ -n "${TUNAOS_CANDIDATE_REPO:-}" ]; then
+            # Repo files and not --nogpgcheck, which would switch the
+            # signature check off for the candidate too. Only the output this
+            # cell just built is unsigned.
+            test -s /candidate-repo/candidate-public.gpg
+            test -s /candidate-repo/repodata/repomd.xml.asc
+            rpm --import /candidate-repo/candidate-public.gpg
+            cat > /etc/yum.repos.d/tunaos-cell.repo <<REPO
+[tideforge]
+name=Output of this cell
+baseurl=file:///factory-repo
+enabled=1
+gpgcheck=0
+priority=1
+[tunaos-candidate]
+name=Siblings built and signed in this run
+baseurl=file:///candidate-repo
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///candidate-repo/candidate-public.gpg
+priority=50
+REPO
+            dnf -y install "$INSTALL_NAME"
+          else
+            # ${a[@]+"${a[@]}"} and not "${a[@]}": under `set -u` an empty
+            # array expansion is an unbound-variable error on bash < 4.4, and
+            # the probe images are not all bash 5.
+            dnf -y install --nogpgcheck --repofrompath tideforge,file:///factory-repo \
+              --setopt=tideforge.priority=1 --enablerepo=tideforge \
+              ${published_args[@]+"${published_args[@]}"} \
+              "$INSTALL_NAME"
+          fi
         fi
         rpm -q "$INSTALL_NAME"
         bash /smoke.sh

@@ -36,4 +36,7 @@ files:
   common: [usr/bin/iio-niri]
 verify:
   smoke: "iio-niri --help"
+ci:
+  # Alma has no published index to serve niri to the install check.
+  alma_candidate: true
 targets: [el10, eln, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]

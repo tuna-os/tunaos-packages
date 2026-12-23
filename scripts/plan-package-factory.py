@@ -33,6 +33,8 @@ COMMON_INPUTS = {
     "scripts/factory_contract.py",
     "scripts/target_platform.py",
     "scripts/run-alma-rpm.sh",
+    "scripts/build-alma-cell-candidate.sh",
+    "scripts/alma-cell-candidate.py",
     "scripts/alma-compiler-policy.sh",
     "scripts/factory-batches.py",
     "scripts/plan-package-factory.py",
