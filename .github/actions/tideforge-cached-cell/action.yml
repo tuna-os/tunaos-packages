@@ -129,7 +129,9 @@ runs:
         ARCHITECTURE: ${{ inputs.architecture }}
         IMAGE: ${{ inputs.image }}
         SOURCE_DATE_EPOCH: ${{ steps.identity.outputs.epoch }}
-      run: bash scripts/run-package-factory-cell.sh
+      # Through the gate's wrapper: an upstream fetch failure re-runs once, so
+      # one unreadable mirror does not skip publish for the wave (#1272).
+      run: bash scripts/run-cell-with-upstream-retry.sh
     - name: Record a new ActionResult
       if: steps.verdict.outputs.hit != 'true'
       shell: bash
@@ -163,7 +165,7 @@ runs:
         FORMAT: ${{ inputs.format }}
         ARCHITECTURE: ${{ inputs.architecture }}
         IMAGE: ${{ inputs.image }}
-      run: bash scripts/verify-package-factory-cell.sh
+      run: bash scripts/run-cell-with-upstream-retry.sh scripts/verify-package-factory-cell.sh
     - name: Save validated output
       # AFTER validate, never before: this ordering is what makes an entry's
       # existence a proof of passing verify rather than merely of compiling.

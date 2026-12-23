@@ -201,6 +201,17 @@ def test_building_is_conditional_on_a_miss():
     assert build["if"] == "steps.verdict.outputs.hit != 'true'"
 
 
+def test_build_and_validate_survive_one_upstream_fetch_failure():
+    """One unreadable openSUSE mirror failed one cell, and `publish` and
+    `verify` were skipped for the whole wave (#1272). The gate already re-ran
+    such a cell once; the publisher called the scripts directly."""
+    runs = {step.get("name"): step.get("run") for step in load(ACTION)["runs"]["steps"]}
+    wrapper = "bash scripts/run-cell-with-upstream-retry.sh"
+    assert runs["Build on a genuine miss"] == wrapper
+    assert runs["Validate package installation and smoke contract"] == (
+        f"{wrapper} scripts/verify-package-factory-cell.sh")
+
+
 def test_the_hit_rate_is_reported_not_inferred():
     """#481 exists because the hit rate had been asserted from reasoning rather
     than measured. A ::notice lands in the run annotations, so publish-side
