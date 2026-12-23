@@ -381,6 +381,11 @@ Three changes, each small, together a closed loop:
    On the live index, 5 names withhold 146 NVRs out of 14353 served.
    These are the ffmpeg, zvbi, openxr and waybar source builds.
    Everything else still skips, so legs stay incremental.
+
+   The checker misses a library that the base replaced but still indexes.
+   Hummingbird moved to perl 5.44 and still lists its perl 5.42 `perl-libs`.
+   Thus `--except-requires libperl.so.5.42` names that soname directly (#1514).
+   It withholds `liboping` until a rebuild against perl 5.44 is served.
 3. **A wave that regresses installability does not publish.**
    `publish-rpm-wave.sh` signs and indexes the tree.
    Before `rclone sync` makes it the served index, the publisher checks the exact bytes about to ship.

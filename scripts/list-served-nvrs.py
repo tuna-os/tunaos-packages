@@ -21,6 +21,12 @@ root untouched -- still served, still uninstallable, on 2026-10-24.
 file; it names binary packages, and the skip is keyed on the SOURCE name the
 chain builds, so both the binary name and its source are withheld.
 
+`--except-requires SONAME` withholds, the same way, every source build with a
+binary that requires SONAME. It is for a library the base has replaced but
+still indexes: Hummingbird moved to perl 5.44 and keeps its old perl-libs in
+the index, so the checker finds libperl.so.5.42 and does not name liboping
+(#1514). It stops matching once the rebuild is served.
+
 An unreachable or empty index prints nothing and exits 0: a first publish
 legitimately has nothing served, and the caller must build, not crash. An
 index that was fetched but cannot be decoded is an error: treating it as empty
@@ -50,7 +56,17 @@ def fetch(url: str) -> bytes:
     return run.stdout
 
 
-def nvrs(data: str, withheld: set[str]) -> list[str]:
+def requires_any(body: str, sonames: set[str]) -> bool:
+    """Whether a <package> body requires one of `sonames`, at any symbol
+    version. Its provides do not count."""
+    block = re.search(r"<rpm:requires>(.*?)</rpm:requires>", body, re.S)
+    return bool(block) and any(
+        name.split("(", 1)[0] in sonames
+        for name in re.findall(r'\bname="([^"]+)"', block.group(1)))
+
+
+def nvrs(data: str, withheld: set[str],
+         retired: set[str] = frozenset()) -> list[str]:
     """Served NVRs in document order, minus everything `withheld` reaches.
 
     A withheld BINARY name withholds every binary of the SAME SOURCE BUILD,
@@ -59,14 +75,19 @@ def nvrs(data: str, withheld: set[str]) -> list[str]:
     alone leaves `ffmpeg-free` in the list, ffmpeg is skipped as served, and
     libavutil-free is never rebuilt -- the leak survives exactly as it has
     since September.
+
+    A binary that requires a soname in `retired` is withheld as if named.
     """
     parsed = []
+    withheld = set(withheld)
     for block in re.finditer(r'<package type="rpm">(.*?)</package>', data, re.S):
         body = block.group(1)
         name = re.search(r"<name>([^<]+)</name>", body)
         evr = re.search(r'ver="([^"]+)" rel="([^"]+)"', body)
         if not name or not evr:
             continue
+        if retired and requires_any(body, retired):
+            withheld.add(name.group(1))
         source = re.search(r"<rpm:sourcerpm>([^<]*)</rpm:sourcerpm>", body)
         source_nvr = ""
         if source and source.group(1).endswith(".src.rpm"):
@@ -95,6 +116,10 @@ def main(argv: list[str] | None = None) -> None:
                          "list, so the chain rebuilds them (see the module "
                          "docstring: an ABI leak outlives every wave "
                          "otherwise)")
+    ap.add_argument("--except-requires", action="append", default=[],
+                    metavar="SONAME",
+                    help="also withhold every source build with a binary that "
+                         "requires this soname. Repeatable.")
     args = ap.parse_args(argv)
 
     withheld: set[str] = set()
@@ -113,7 +138,8 @@ def main(argv: list[str] | None = None) -> None:
     raw = fetch(f"{base}/{m.group(1)}")
     if not raw:
         return
-    for nvr in nvrs(read_primary(m.group(1), raw).decode(errors="replace"), withheld):
+    for nvr in nvrs(read_primary(m.group(1), raw).decode(errors="replace"), withheld,
+                    set(args.except_requires)):
         print(nvr)
 
 
