@@ -302,6 +302,10 @@ exit 0
 STUB_SPECTOOL = """\
 #!/usr/bin/env bash
 [[ $* == *helper.spec* ]] && exit 0
+if [[ $1 == -l ]]; then
+  [[ $MODE != sourced ]] || echo "Source0: https://x.test/demo-1.tar.gz"
+  exit 0
+fi
 fetches=$(cat "$STATE" 2>/dev/null || echo 0); echo $((fetches + 1)) > "$STATE"
 case $MODE in
   fetch) echo "404 Client Error: Not Found"; exit 1 ;;
@@ -395,11 +399,18 @@ def test_the_podman_backend_keeps_the_logs_of_a_failed_package(chain, mode, kept
 
 
 def test_the_reason_of_a_failed_lookaside_fetch_is_kept(chain):
-    logs, said, done = chain("mock", sources=f"SHA512 (demo-1.tar.gz) = {'0' * 128}\n")
+    logs, said, done = chain("sourced", sources=f"SHA512 (demo-1.tar.gz) = {'0' * 128}\n")
     assert set(logs) == {"demo.spectool.log"}
     assert "requested URL returned error: 403" in said
     assert "lookaside fetch failed for demo-1.tar.gz" in said
     assert "returned error: 403" in done.stdout + done.stderr
+
+
+def test_the_name_of_an_unrecorded_download_is_kept(chain):
+    logs, report, done = chain("sourced")
+    assert set(logs) == {"demo.spectool.log"}
+    for said in (logs["demo.spectool.log"], report, done.stdout + done.stderr):
+        assert "demo: demo-1.tar.gz is fetched from https://x.test/demo-1.tar.gz" in said
 
 
 def test_the_retry_pass_replaces_the_logs_of_the_first_attempt(chain):
