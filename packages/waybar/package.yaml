@@ -8,7 +8,10 @@ description: >-
   workspaces and windows, audio, network, power and the system tray. The
   systemd user unit is shipped but not enabled, because DankMaterialShell
   already supplies the bar of the TunaOS Niri session.
-license: MIT AND BSL-1.0 AND ISC
+# Waybar is MIT; the binary also compiles in clara.hpp (BSL-1.0), rfkill.cpp and
+# the river protocols (ISC), and the wlr-foreign-toplevel-management protocol
+# (HPND-sell-variant).
+license: MIT AND BSL-1.0 AND ISC AND HPND-sell-variant
 source:
   url: https://github.com/Alexays/Waybar/archive/refs/tags/0.16.0.tar.gz
   sha256: ce74962053002c35e80f569298baebd6887088c80454d0ce9a2c9ca5e21e97c7

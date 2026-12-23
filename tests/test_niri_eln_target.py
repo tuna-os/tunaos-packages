@@ -271,8 +271,8 @@ def test_tllist_eln_spec_is_resolvable_as_devel_and_has_no_debug_package() -> No
 
 def test_fcft_eln_spec_splits_development_files() -> None:
     """fuzzel links libfcft.so.4 at runtime and must not pull in the headers.
-    fcft.h includes pixman.h, and fcft.pc lists pixman-1 and tllist in
-    Requires.private, which pkgconf resolves even for --cflags."""
+    fcft.pc lists every library dependency in Requires.private, which pkgconf
+    resolves even for --cflags, so devel must require the provider of each."""
     spec = eln_spec("fcft")
     main = [line for line in spec_section(spec, "%files") if line.strip()]
     devel = [line for line in spec_section(spec, "%files devel") if line.strip()]
@@ -288,6 +288,10 @@ def test_fcft_eln_spec_splits_development_files() -> None:
     requires = {line.split(":", 1)[1].strip() for line in package if line.startswith("Requires:")}
     assert requires == {
         "%{name}%{?_isa} = %{version}-%{release}",
+        "fontconfig-devel",
+        "freetype-devel",
+        "harfbuzz-devel",
+        "utf8proc-devel",
         "pixman-devel",
         "tllist-devel",
     }
@@ -297,6 +301,22 @@ def test_fcft_eln_spec_splits_development_files() -> None:
     smoke = load_recipe("fcft")["verify"]["smoke"]
     assert "libfcft.so.4" in smoke
     assert "pkg-config" not in smoke
+
+
+@pytest.mark.parametrize(
+    ("name", "licenses"),
+    [
+        # nanosvg is Zlib and the generated Unicode tables are Unicode-3.0.
+        ("fcft", {"MIT", "Unicode-3.0", "Zlib"}),
+        # clara.hpp is BSL-1.0, rfkill.cpp and the river protocols are ISC, and
+        # the wlr-foreign-toplevel-management protocol is HPND-sell-variant.
+        ("waybar", {"MIT", "BSL-1.0", "ISC", "HPND-sell-variant"}),
+    ],
+)
+def test_eln_spec_license_names_the_bundled_sources(name: str, licenses: set[str]) -> None:
+    """Code compiled into the binary counts, not only the project's LICENSE."""
+    tag = next(line for line in eln_spec(name).splitlines() if line.startswith("License:"))
+    assert set(tag.split(":", 1)[1].strip().split(" AND ")) == licenses
 
 
 def test_waybar_eln_spec_enables_niri_and_disables_unavailable_features() -> None:

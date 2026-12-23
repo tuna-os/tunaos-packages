@@ -35,9 +35,10 @@ outputs:
       - name: devel
         summary: Development files for fcft
         description: Headers, pkg-config metadata and API manual pages for libfcft.
-        # fcft.h includes pixman.h, and fcft.pc names pixman-1 and tllist in
-        # Requires.private, which pkgconf resolves even for --cflags.
-        requires: ["%{name}%{?_isa} = %{version}-%{release}", pixman-devel, tllist-devel]
+        # fcft.pc names fontconfig, freetype2, harfbuzz, libutf8proc, pixman-1
+        # and tllist in Requires.private, which pkgconf resolves even for
+        # --cflags. fcft.h also includes pixman.h.
+        requires: ["%{name}%{?_isa} = %{version}-%{release}", fontconfig-devel, freetype-devel, harfbuzz-devel, utf8proc-devel, pixman-devel, tllist-devel]
         files:
           - usr/include/fcft
           - usr/lib64/libfcft.so
