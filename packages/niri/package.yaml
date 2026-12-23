@@ -43,18 +43,21 @@ dependencies:
       arch: [clang, git, pkgconf, libdrm, pipewire, wayland-protocols, seatd, glib2, cairo, pango, libxkbcommon, libinput, mesa, libdisplay-info]
   runtime:
     # niri opens libwayland-server and libEGL with dlopen, so dh_shlibdeps and
-    # the RPM ELF dependency generator cannot see them. Without
-    # libwayland-server niri panics at startup with NoWaylandLib (#1271).
+    # the RPM ELF dependency generator cannot see them, and every target must
+    # declare them (on Arch: wayland and libglvnd). Without libwayland-server
+    # niri panics at startup with NoWaylandLib (#1271).
     targets:
-      el10: [libseat, libwayland-server]
-      eln: [libseat, libwayland-server]
-      alma10: [libseat, libwayland-server]
-      alma10-kitten: [libseat, libwayland-server]
+      el10: [libseat, libwayland-server, mesa-libEGL]
+      eln: [libseat, libwayland-server, mesa-libEGL]
+      alma10: [libseat, libwayland-server, mesa-libEGL]
+      alma10-kitten: [libseat, libwayland-server, mesa-libEGL]
       ubuntu: [libseat1, libwayland-server0, libegl1]
       debian: [libseat1, libwayland-server0, libegl1]
       trixie: [libseat1, libwayland-server0, libegl1]
-      opensuse-tumbleweed: [libseat1, libwayland-server0]
-      arch: [brotli, bzip2, cairo, expat, fontconfig, freetype2, fribidi, glib2, glibc, graphite, harfbuzz, libdatrie, libdisplay-info, libdrm, libevdev, libffi, libgcc, libgudev, libinput, libpipewire, libpng, libthai, libwacom, libx11, libxau, libxcb, libxdmcp, libxext, libxkbcommon, libxrender, lua54, mesa, mtdev, pango, pcre2, pixman, seatd, systemd-libs, util-linux-libs, xdg-desktop-portal-impl, zlib]
+      # Tumbleweed has no libEGL1: libglvnd ships libEGL.so.1, and Mesa-libEGL1
+      # brings both libglvnd and the EGL driver behind it.
+      opensuse-tumbleweed: [libseat1, libwayland-server0, Mesa-libEGL1]
+      arch: [brotli, bzip2, cairo, expat, fontconfig, freetype2, fribidi, glib2, glibc, graphite, harfbuzz, libdatrie, libdisplay-info, libdrm, libevdev, libffi, libgcc, libglvnd, libgudev, libinput, libpipewire, libpng, libthai, libwacom, libx11, libxau, libxcb, libxdmcp, libxext, libxkbcommon, libxrender, lua54, mesa, mtdev, pango, pcre2, pixman, seatd, systemd-libs, util-linux-libs, wayland, xdg-desktop-portal-impl, zlib]
 install:
   # These are the upstream session integration assets.  Installing only the
   # compositor binary leaves display managers and xdg-desktop-portal unable to

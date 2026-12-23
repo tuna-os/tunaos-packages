@@ -53,8 +53,9 @@ def test_xwayland_satellite_is_a_sid_recipe_with_session_smoke() -> None:
     ("targets", "libraries"),
     [
         (("debian", "ubuntu", "trixie"), {"libseat1", "libwayland-server0", "libegl1"}),
-        (("el10", "eln", "alma10", "alma10-kitten"), {"libseat", "libwayland-server"}),
-        (("opensuse-tumbleweed",), {"libseat1", "libwayland-server0"}),
+        (("el10", "eln", "alma10", "alma10-kitten"), {"libseat", "libwayland-server", "mesa-libEGL"}),
+        (("opensuse-tumbleweed",), {"libseat1", "libwayland-server0", "Mesa-libEGL1"}),
+        (("arch",), {"seatd", "wayland", "libglvnd"}),
     ],
 )
 def test_niri_declares_the_libraries_it_opens_with_dlopen(targets, libraries) -> None:
@@ -62,3 +63,14 @@ def test_niri_declares_the_libraries_it_opens_with_dlopen(targets, libraries) ->
 
     for target in targets:
         assert libraries <= set(runtime["targets"][target]), target
+
+
+def test_every_niri_target_has_its_dlopen_libraries_pinned() -> None:
+    recipe = _load(ROOT / "packages" / "niri" / "package.yaml")
+    [cases] = [
+        mark.args[1]
+        for mark in test_niri_declares_the_libraries_it_opens_with_dlopen.pytestmark
+        if mark.name == "parametrize"
+    ]
+
+    assert {target for targets, _ in cases for target in targets} == set(recipe["targets"])
