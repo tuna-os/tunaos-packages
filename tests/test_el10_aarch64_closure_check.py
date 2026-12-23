@@ -24,7 +24,8 @@ LOCK = ROOT / ".github" / "workflows" / "actions.lock"
 # FAKE_SERVED is what the leg's own index carries. The real dnf aborts the whole
 # transaction when one requested name has no candidate, and so does this one.
 DNF = """#!/bin/sh
-echo "$*" >>"$FAKE_LOG"
+# Not echo: dash, which is sh on Ubuntu, would expand the \\n of a --qf.
+printf '%s\\n' "$*" >>"$FAKE_LOG"
 for name; do :; done
 case "$*" in
   *repoquery*--installed*) printf '%b' "$FAKE_ORIGIN" ;;
