@@ -1,0 +1,48 @@
+schema: 1
+name: fcft
+version: "3.3.3"
+release: 1
+summary: Font loading and glyph rasterization library
+description: >-
+  Small library for font loading and glyph rasterization using FontConfig,
+  FreeType and pixman. Dependency of fuzzel, which the TunaOS Niri session
+  needs on Fedora ELN.
+# fcft is MIT; the library also compiles in nanosvg (Zlib) and tables generated
+# from the bundled Unicode data (Unicode-3.0).
+license: MIT AND Unicode-3.0 AND Zlib
+source:
+  url: https://codeberg.org/dnkl/fcft/archive/3.3.3.tar.gz
+  sha256: b0c0f4a599f43723736c8565b8b84337c4195077f07f1bb8bb3252bb13a2306a
+  directory: fcft
+build_system: meson
+build:
+  # ELN has no nanosvg-devel, so the SVG backend uses the bundled copy.
+  meson_options: [-Ddocs=enabled, -Dgrapheme-shaping=enabled, -Drun-shaping=enabled, -Dsvg-backend=nanosvg, -Dsystem-nanosvg=disabled]
+dependencies:
+  build:
+    targets:
+      # tllist-devel resolves from the factory's published rpm/eln index.
+      # Everything else is in the ELN compose on both arches (scdoc from
+      # Extras; meson and utf8proc-devel from CRB).
+      eln: [gcc, meson, ninja-build, pkgconf-pkg-config, python3, scdoc, tllist-devel, fontconfig-devel, freetype-devel, harfbuzz-devel, utf8proc-devel, pixman-devel]
+files:
+  common:
+    - usr/lib64/libfcft.so.4*
+    - usr/share/doc/fcft
+outputs:
+  rpm:
+    subpackages:
+      - name: devel
+        summary: Development files for fcft
+        description: Headers, pkg-config metadata and API manual pages for libfcft.
+        # fcft.h includes pixman.h, and fcft.pc names pixman-1 and tllist in
+        # Requires.private, which pkgconf resolves even for --cflags.
+        requires: ["%{name}%{?_isa} = %{version}-%{release}", pixman-devel, tllist-devel]
+        files:
+          - usr/include/fcft
+          - usr/lib64/libfcft.so
+          - usr/lib64/pkgconfig/fcft.pc
+          - usr/share/man/man3/fcft*.3*
+verify:
+  smoke: "ldconfig -p | grep -F libfcft.so.4"
+targets: [eln]
