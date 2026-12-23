@@ -3,7 +3,7 @@ tree: niri-dms
 targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch]
 # The trixie queue currently covers only niri, xwayland-satellite, and
 # cpptrace-devel; the DMS-related roots below remain for other targets.
-roots: [niri, dms, dms-cli, dms-greeter, dgop, danksearch, dankcalendar, iio-niri]
+roots: [niri, dms, dms-cli, dms-greeter, dgop, danksearch, dankcalendar, iio-niri, swaylock, swayidle]
 nodes:
   niri: {source: niri-wm/niri, needs: [cargo-toolchain, wayland-stack, libseat, libdisplay-info-devel]}
   # Niri spawns this on demand for X11 clients; it is a session asset of the
@@ -23,6 +23,8 @@ nodes:
   danksearch: {source: AvengeMedia/danksearch, needs: []}
   dankcalendar: {source: AvengeMedia/dankcalendar, needs: [quickshell]}
   iio-niri: {source: Zhaith-Izaliel/iio-niri, needs: [niri]}
+  swaylock: {source: swaywm/swaylock, needs: [meson, c-compiler, pam-dev, wayland-stack]}
+  swayidle: {source: swaywm/swayidle, needs: [meson, c-compiler, systemd-devel, wayland-stack]}
   cargo-toolchain: {kind: distro-build-dependency}
   wayland-stack: {kind: distro-build-dependency}
   libdisplay-info-devel: {kind: distro-build-dependency}
