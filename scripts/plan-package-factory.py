@@ -350,11 +350,14 @@ def select_cells(
     canary_common: bool = False,
     root: pathlib.Path | None = None,
     added_tiers: dict[str, list[str]] | None = None,
+    added_targets: dict[str, set[str]] | None = None,
 ) -> list[dict[str, Any]]:
     """The cells a change set must build.
 
     ``added_tiers`` maps a build-order manifest to the bootstrap tiers that
-    gained packages in it (see added_bootstrap_tiers).
+    gained packages in it (see added_bootstrap_tiers). ``added_targets`` maps a
+    package whose recipe only gained targets to those targets (see
+    added_recipe_targets); any other changed recipe builds every target.
     """
     if changed_files is None:
         return cells
@@ -370,11 +373,18 @@ def select_cells(
                 extended[cell["id"]] = candidate
     formats = affected_formats(changed)
     changed_packages = {match.group(1) for path in changed if (match := RECIPE_CHANGE.match(path))}
+
+    def recipe_changed(cell: dict[str, Any]) -> bool:
+        package = cell["package"]
+        if cell["engine"] != "tideforge" or package not in changed_packages:
+            return False
+        return package not in (added_targets or {}) or cell["target"] in added_targets[package]
+
     if formats is None:
         if not canary_common:
             return cells
         # One canary per contract covers the shared code; a recipe changed in
-        # the same diff still builds every cell of its own.
+        # the same diff still builds its own cells.
         # canary_cells() may have collapsed an extended cell into another
         # family's representative; that representative stays, and it is added.
         canaries = [
@@ -386,19 +396,18 @@ def select_cells(
         return canaries + [
             cell
             for cell in cells
-            if cell["engine"] == "tideforge" and cell["package"] in changed_packages and cell["id"] not in picked
+            if recipe_changed(cell) and cell["id"] not in picked
         ]
     if "manifests/package-factory.yaml" in changed:
         if changed_targets is None:
             return cells
-        # A recipe changed in the same diff still builds every target it
-        # declares: a new target needs a contract row or catalog mapping and
-        # the recipe that uses it, and only the contract's targets would gate.
+        # A recipe changed in the same diff still builds its own cells: only
+        # the contract's targets would gate otherwise.
         return [
             cell
             for cell in cells
             if cell["target"] in changed_targets
-            or (cell["engine"] == "tideforge" and cell["package"] in changed_packages)
+            or recipe_changed(cell)
             or (
                 cell["engine"] == "tideforge"
                 and changed_capabilities is not None
@@ -425,7 +434,7 @@ def select_cells(
         # Preserve full builds for actual manifest/source edits in the same diff.
         owners = [
             cell for cell in cells
-            if (cell["engine"] == "tideforge" and cell["package"] in changed_packages)
+            if recipe_changed(cell)
             or (cell["engine"] == "build-chain" and any(
                 path == cell["manifest"]
                 or any(path.startswith(prefix) for prefix in cell["source_paths"])
@@ -453,7 +462,7 @@ def select_cells(
     # rather than rebuilding every family end to end.
     renderer_only = []
     for cell in cells:
-        if cell["engine"] == "tideforge" and cell["package"] in changed_packages:
+        if recipe_changed(cell):
             selected.append(cell)
             continue
         if formats and cell["format"] in formats:
@@ -736,6 +745,59 @@ def added_bootstrap_tiers(root: pathlib.Path, base: str, manifest: str) -> list[
     return gained if all(name.startswith("bootstrap-") for name in gained) else []
 
 
+def added_recipe_targets(
+    root: pathlib.Path, base: str, changed: list[str]
+) -> dict[str, set[str]]:
+    """Targets added since base, for each package whose recipe only gained targets.
+
+    A package is absent, and so builds every target, unless its package.yaml is
+    the only file that changed in its directory and differs from base only by
+    added ``targets`` entries and those targets' ``dependencies.<phase>.targets``
+    keys. A new recipe or an unreadable base is absent too.
+    """
+    files: dict[str, set[str]] = {}
+    for path in changed:
+        if match := RECIPE_CHANGE.match(path.strip()):
+            files.setdefault(match.group(1), set()).add(path.strip())
+
+    def without(recipe: dict[str, Any], added: set[str]) -> dict[str, Any]:
+        """The recipe minus its target list and the added targets' dependencies."""
+        rest = {key: value for key, value in recipe.items() if key != "targets"}
+        dependencies = rest.pop("dependencies", None)
+        if not isinstance(dependencies, dict):
+            return {**rest, "dependencies": dependencies or {}}
+        phases = {}
+        for phase, block in dependencies.items():
+            if isinstance(block, dict) and isinstance(block.get("targets"), dict):
+                kept = {key: value for key, value in block["targets"].items() if key not in added}
+                block = {key: value for key, value in block.items() if key != "targets"}
+                if kept:
+                    block["targets"] = kept
+            if block:
+                phases[phase] = block
+        return {**rest, "dependencies": phases}
+
+    result = {}
+    for package, paths in files.items():
+        recipe = f"packages/{package}/package.yaml"
+        if paths != {recipe}:
+            continue
+        try:
+            old, new = yaml_at_revision(root, base, recipe), load_yaml(root / recipe)
+        except (OSError, subprocess.CalledProcessError, ValueError, yaml.YAMLError):
+            continue
+        before, after = old.get("targets"), new.get("targets")
+        if not isinstance(before, list) or not isinstance(after, list):
+            continue
+        added = {target for target in after if target not in before}
+        if not added or [target for target in after if target not in added] != before:
+            continue
+        # repr, because == calls 1, 1.0 and true the same value.
+        if repr(without(old, added)) == repr(without(new, added)):
+            result[package] = added
+    return result
+
+
 # Which contract keys can change a cell's outcome is decided in ONE place,
 # scripts/factory_contract.py, because scripts/tideforge-action-cache.py has
 # to answer the same question for its action key (#473). This used to be a
@@ -977,10 +1039,14 @@ def main() -> int:
                 manifest: added_bootstrap_tiers(args.root, args.base, manifest)
                 for manifest in sorted(manifests & {path.strip() for path in changed or []})
             }
+        added_targets = {}
+        if args.base:
+            added_targets = added_recipe_targets(args.root, args.base, changed or [])
         selected = select_cells(
             cells,
             changed,
             added_tiers=added_tiers,
+            added_targets=added_targets,
             changed_targets=target_changes,
             changed_native_ids=native_changes,
             changed_capabilities=capability_changes,
