@@ -2967,6 +2967,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: fcft
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/fcft
+    upstream:
+      version: 3.3.3
+      source: https://codeberg.org/dnkl/fcft/archive/3.3.3.tar.gz
+      sha256: b0c0f4a599f43723736c8565b8b84337c4195077f07f1bb8bb3252bb13a2306a
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: fdk-aac-free
     family: hummingbird-desktops
     packaging:
@@ -15236,6 +15250,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: waybar
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/waybar
+    upstream:
+      version: 0.16.0
+      source: https://github.com/Alexays/Waybar/archive/refs/tags/0.16.0.tar.gz
+      sha256: ce74962053002c35e80f569298baebd6887088c80454d0ce9a2c9ca5e21e97c7
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: waybar
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/waybar
+    upstream:
+      version: 0.16.0
+      source: https://github.com/Alexays/Waybar/archive/refs/tags/0.16.0.tar.gz
+      sha256: ce74962053002c35e80f569298baebd6887088c80454d0ce9a2c9ca5e21e97c7
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: wayland
     family: hummingbird-desktops
     packaging:
