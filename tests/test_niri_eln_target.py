@@ -31,6 +31,9 @@ WAVE1_PREREQS = (
     "wayland-protocols",
     "cpptrace-devel",
 )
+# Header-only. ELN lacks it, and fcft (then fuzzel) can only resolve it once it
+# is published to rpm/eln, so it is a prerequisite and not a queue root.
+FUZZEL_PREREQS = ("tllist",)
 ELN_ROOTS = (
     "niri",
     "quickshell",
@@ -43,6 +46,9 @@ ELN_ROOTS = (
     "iio-niri",
     "swaylock",
     "swayidle",
+    "brightnessctl",
+    "playerctl",
+    "papirus-icon-theme",
 )
 ALMA_MIRRORED_NIRI_RECIPES = ("dms", "dms-cli", "dms-greeter", "iio-niri")
 
@@ -70,8 +76,12 @@ def test_niri_dependency_tree_and_target_queue_declare_eln() -> None:
         recipe = load_recipe(root)
         assert "eln" in recipe["targets"], root
 
+    for prerequisite in FUZZEL_PREREQS:
+        assert prerequisite in nodes
+        assert prerequisite not in eln_queue["roots"]
 
-@pytest.mark.parametrize("package", WAVE1_PREREQS + ELN_ROOTS)
+
+@pytest.mark.parametrize("package", WAVE1_PREREQS + FUZZEL_PREREQS + ELN_ROOTS)
 def test_niri_eln_recipes_declare_eln_and_preserve_el10_deps(package: str) -> None:
     recipe = load_recipe(package)
     assert "eln" in recipe["targets"], package
@@ -176,12 +186,15 @@ def eln_spec(package: str) -> str:
     return next(text for name, text in rendered.items() if name.endswith(".spec"))
 
 
+SPEC_SECTIONS = ("%build", "%install", "%check", "%files", "%files devel", "%changelog")
+
+
 def spec_section(spec: str, name: str) -> list[str]:
     """Lines of one spec section, up to the next section header."""
     lines = spec.splitlines()
     body = lines[lines.index(name) + 1:]
     end = next(
-        (i for i, line in enumerate(body) if line in ("%build", "%install", "%check", "%files", "%changelog")),
+        (i for i, line in enumerate(body) if line in SPEC_SECTIONS),
         len(body),
     )
     return body[:end]
@@ -211,3 +224,45 @@ def test_swayidle_eln_spec_requires_logind() -> None:
     assert "-Dlogind=enabled" in build
     assert "-Dlogind-provider=systemd" in build
     assert "BuildRequires: systemd-devel" in spec.splitlines()
+
+
+def test_brightnessctl_eln_spec_uses_logind_and_is_not_setuid() -> None:
+    """Without ENABLE_SYSTEMD the upstream Makefile installs either udev rules
+    or a setuid-root binary (mode 4711). With it, brightness writes go through
+    logind and the binary is mode 0755."""
+    spec = eln_spec("brightnessctl")
+    build = spec_section(spec, "%build")
+    make = next(line for line in build if line.startswith("make "))
+    assert "ENABLE_SYSTEMD=1" in make.split()
+    # The Makefile appends to CFLAGS, so the distro flags must be exported first.
+    assert build.index("%{set_build_flags}") < build.index(make)
+    assert "BuildRequires: systemd-devel" in spec.splitlines()
+
+    install = [line for line in spec_section(spec, "%install") if line.strip()]
+    assert len(install) == 1
+    assert {"ENABLE_SYSTEMD=1", "INSTALL_UDEV_RULES=0", "PREFIX=/usr"} <= set(install[0].split())
+    assert "4711" not in spec
+    assert "%attr" not in spec
+
+    files = [line for line in spec_section(spec, "%files") if line.strip()]
+    assert files == ["/usr/bin/brightnessctl", "/usr/share/man/man1/brightnessctl.1*"]
+    assert "test ! -u /usr/bin/brightnessctl" in load_recipe("brightnessctl")["verify"]["smoke"]
+
+
+def test_playerctl_eln_spec_splits_development_files() -> None:
+    spec = eln_spec("playerctl")
+    main = [line for line in spec_section(spec, "%files") if line.strip()]
+    devel = [line for line in spec_section(spec, "%files devel") if line.strip()]
+    assert "/usr/lib64/libplayerctl.so.2*" in main
+    assert "/usr/lib64/libplayerctl.so" in devel
+    for path in ("/usr/include/", "/usr/lib64/pkgconfig/", "/usr/share/gir-1.0/"):
+        assert not [entry for entry in main if entry.startswith(path)], path
+        assert [entry for entry in devel if entry.startswith(path)], path
+
+
+def test_tllist_eln_spec_is_resolvable_as_devel_and_has_no_debug_package() -> None:
+    """The package is header-only, so RPM's automatic debug package would be
+    empty and fail the build."""
+    spec = eln_spec("tllist").splitlines()
+    assert "%global debug_package %{nil}" in spec
+    assert [line for line in spec if line.split() == ["Provides:", "tllist-devel"]]
