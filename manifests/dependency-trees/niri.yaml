@@ -3,7 +3,7 @@ tree: niri-dms
 targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch]
 # The trixie queue currently covers only niri, xwayland-satellite, and
 # cpptrace-devel; the DMS-related roots below remain for other targets.
-roots: [niri, dms, dms-cli, dms-greeter, dgop, danksearch, dankcalendar, iio-niri, swaylock, swayidle]
+roots: [niri, dms, dms-cli, dms-greeter, dgop, danksearch, dankcalendar, iio-niri, swaylock, swayidle, brightnessctl, playerctl, papirus-icon-theme]
 nodes:
   niri: {source: niri-wm/niri, needs: [cargo-toolchain, wayland-stack, libseat, libdisplay-info-devel]}
   # Niri spawns this on demand for X11 clients; it is a session asset of the
@@ -25,6 +25,11 @@ nodes:
   iio-niri: {source: Zhaith-Izaliel/iio-niri, needs: [niri]}
   swaylock: {source: swaywm/swaylock, needs: [meson, c-compiler, pam-dev, wayland-stack]}
   swayidle: {source: swaywm/swayidle, needs: [meson, c-compiler, systemd-devel, wayland-stack]}
+  brightnessctl: {source: Hummer12007/brightnessctl, needs: [c-compiler, systemd-devel]}
+  playerctl: {source: altdesktop/playerctl, needs: [meson, c-compiler, glib2-devel, gobject-introspection-devel]}
+  papirus-icon-theme: {source: PapirusDevelopmentTeam/papirus-icon-theme, needs: []}
+  # Header-only prerequisite of fcft and then fuzzel, neither packaged yet.
+  tllist: {source: dnkl/tllist, needs: [meson, c-compiler]}
   cargo-toolchain: {kind: distro-build-dependency}
   wayland-stack: {kind: distro-build-dependency}
   libdisplay-info-devel: {kind: distro-build-dependency}

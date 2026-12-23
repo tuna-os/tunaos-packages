@@ -1,0 +1,49 @@
+schema: 1
+name: playerctl
+version: "2.4.1"
+release: 1
+summary: Command-line controller for MPRIS media players
+description: >-
+  Command-line utility, daemon and library that control media players
+  implementing the MPRIS D-Bus interface, used by the TunaOS Niri session for
+  its media keys.
+license: LGPL-3.0-or-later
+source:
+  url: https://github.com/altdesktop/playerctl/archive/refs/tags/v2.4.1.tar.gz
+  sha256: 75957ad5071956f563542c7557af16a57e40b4a7f66bc9b6373d022ec5eef548
+  directory: playerctl-2.4.1
+build_system: meson
+build:
+  meson_options: [-Dgtk-doc=false, -Dintrospection=true, -Dbash-completions=true, -Dzsh-completions=true]
+dependencies:
+  build:
+    targets:
+      # Everything here is in the ELN compose on both arches (meson and
+      # gobject-introspection-devel from CRB). bash-completion's pkg-config file
+      # is optional: without it upstream uses the same standard directory.
+      eln: [gcc, meson, ninja-build, pkgconf-pkg-config, glib2-devel, gobject-introspection-devel]
+files:
+  common:
+    - usr/bin/playerctl
+    - usr/bin/playerctld
+    - usr/lib64/libplayerctl.so.2*
+    - usr/lib64/girepository-1.0/Playerctl-2.0.typelib
+    - usr/share/dbus-1/services/org.mpris.MediaPlayer2.playerctld.service
+    - usr/share/man/man1/playerctl.1*
+    - usr/share/bash-completion/completions/playerctl.bash
+    - usr/share/zsh/site-functions/_playerctl
+outputs:
+  rpm:
+    subpackages:
+      - name: devel
+        summary: Development files for playerctl
+        description: Headers, pkg-config metadata and introspection data for libplayerctl.
+        requires: ["%{name}%{?_isa} = %{version}-%{release}"]
+        files:
+          - usr/include/playerctl
+          - usr/lib64/libplayerctl.so
+          - usr/lib64/pkgconfig/playerctl.pc
+          - usr/share/gir-1.0/Playerctl-2.0.gir
+verify:
+  smoke: playerctl --version
+targets: [eln]
