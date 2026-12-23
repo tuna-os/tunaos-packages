@@ -2,6 +2,14 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## GNOME 51 mutter EL10 libinput patch always in the SRPM (2026-12-23)
+
+`src/gnome-51/mutter/mutter.spec` declares `mutter-el10-libinput-1.30.patch`
+outside any conditional (#1522). The SRPM is built on Fedora, where `%{?rhel}` is
+unset, so the conditional declaration left the patch out and the EL10 rebuild
+failed. `%prep` still applies it only when `rhel` is set; Fedora-family builds
+stay unpatched.
+
 ## GNOME 51 xdg-desktop-portal-gnome notification replies for Tuna (2026-12-23)
 
 `src/gnome-51/xdg-desktop-portal-gnome/` carries
