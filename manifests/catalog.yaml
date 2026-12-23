@@ -13795,6 +13795,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: swayidle
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/swayidle
+    upstream:
+      version: 1.9.1
+      source: https://github.com/swaywm/swayidle/releases/download/v1.9.1/swayidle-1.9.1.tar.gz
+      sha256: 6e1655ecba30db14de3df1652ef9dd1db72784946fa65cb222404a87ac825d57
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: swayidle
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/swayidle
+    upstream:
+      version: 1.9.1
+      source: https://github.com/swaywm/swayidle/releases/download/v1.9.1/swayidle-1.9.1.tar.gz
+      sha256: 6e1655ecba30db14de3df1652ef9dd1db72784946fa65cb222404a87ac825d57
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: swaylock
     family: hummingbird-desktops
     packaging:
@@ -13808,6 +13836,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: swaylock
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/swaylock
+    upstream:
+      version: 1.8.6
+      source: https://github.com/swaywm/swaylock/releases/download/v1.8.6/swaylock-1.8.6.tar.gz
+      sha256: a15154348fef852fdb224112d137c393c826478b777f63479beb15e8d3812eaf
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: swaylock
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/swaylock
+    upstream:
+      version: 1.8.6
+      source: https://github.com/swaywm/swaylock/releases/download/v1.8.6/swaylock-1.8.6.tar.gz
+      sha256: a15154348fef852fdb224112d137c393c826478b777f63479beb15e8d3812eaf
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: switchboard
     family: pantheon
     packaging:
