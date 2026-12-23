@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,3 +47,18 @@ def test_xwayland_satellite_is_a_sid_recipe_with_session_smoke() -> None:
     assert recipe["dependencies"]["runtime"]["targets"]["debian"] == ["xwayland"]
     assert "xwayland-satellite" in recipe["verify"]["smoke"]
     assert "xwayland-satellite" in tree["nodes"]
+
+
+@pytest.mark.parametrize(
+    ("targets", "libraries"),
+    [
+        (("debian", "ubuntu", "trixie"), {"libseat1", "libwayland-server0", "libegl1"}),
+        (("el10", "eln", "alma10", "alma10-kitten"), {"libseat", "libwayland-server"}),
+        (("opensuse-tumbleweed",), {"libseat1", "libwayland-server0"}),
+    ],
+)
+def test_niri_declares_the_libraries_it_opens_with_dlopen(targets, libraries) -> None:
+    runtime = _load(ROOT / "packages" / "niri" / "package.yaml")["dependencies"]["runtime"]
+
+    for target in targets:
+        assert libraries <= set(runtime["targets"][target]), target

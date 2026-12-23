@@ -1,7 +1,7 @@
 schema: 1
 name: niri
 version: "26.04"
-release: 1
+release: 2
 summary: Scrollable-tiling Wayland compositor
 description: Niri is a scrollable-tiling Wayland compositor maintained by the Niri community.
 license: GPL-3.0-or-later
@@ -42,15 +42,18 @@ dependencies:
       # wrong (#118).
       arch: [clang, git, pkgconf, libdrm, pipewire, wayland-protocols, seatd, glib2, cairo, pango, libxkbcommon, libinput, mesa, libdisplay-info]
   runtime:
+    # niri opens libwayland-server and libEGL with dlopen, so dh_shlibdeps and
+    # the RPM ELF dependency generator cannot see them. Without
+    # libwayland-server niri panics at startup with NoWaylandLib (#1271).
     targets:
-      el10: [libseat]
-      eln: [libseat]
-      alma10: [libseat]
-      alma10-kitten: [libseat]
-      ubuntu: [libseat1]
-      debian: [libseat1]
-      trixie: [libseat1]
-      opensuse-tumbleweed: [libseat1]
+      el10: [libseat, libwayland-server]
+      eln: [libseat, libwayland-server]
+      alma10: [libseat, libwayland-server]
+      alma10-kitten: [libseat, libwayland-server]
+      ubuntu: [libseat1, libwayland-server0, libegl1]
+      debian: [libseat1, libwayland-server0, libegl1]
+      trixie: [libseat1, libwayland-server0, libegl1]
+      opensuse-tumbleweed: [libseat1, libwayland-server0]
       arch: [brotli, bzip2, cairo, expat, fontconfig, freetype2, fribidi, glib2, glibc, graphite, harfbuzz, libdatrie, libdisplay-info, libdrm, libevdev, libffi, libgcc, libgudev, libinput, libpipewire, libpng, libthai, libwacom, libx11, libxau, libxcb, libxdmcp, libxext, libxkbcommon, libxrender, lua54, mesa, mtdev, pango, pcre2, pixman, seatd, systemd-libs, util-linux-libs, xdg-desktop-portal-impl, zlib]
 install:
   # These are the upstream session integration assets.  Installing only the
