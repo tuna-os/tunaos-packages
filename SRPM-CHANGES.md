@@ -2,6 +2,17 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird libfyaml vendored for pkg_resources (2026-12-23)
+
+`src/hummingbird/libfyaml/` is Fedora Rawhide's packaging (dist-git
+`dedcfabb09fc`, 0.9.6), imported with `scripts/import-fedora-distgit.py`, with
+Release 1.1 and one added `BuildRequires: python3-pkg_resources` (#1288). The
+man-page step loads linuxdoc, whose `compat.py` imports `pkg_resources`;
+setuptools 82 and later no longer ship it. `python3-setuptools` would not fix
+this: the Hummingbird repo outranks Fedora's and its setuptools 83 lacks the
+module. The build order no longer re-imports the package from dist-git. The
+vendoring approach comes from PR #1290.
+
 ## malcontent tinycdb source from Debian (2026-12-22)
 
 `src/deps/malcontent/malcontent.spec` and
