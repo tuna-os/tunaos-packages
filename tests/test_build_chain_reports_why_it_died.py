@@ -16,6 +16,7 @@ tail always carries it.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import textwrap
 from pathlib import Path
@@ -294,3 +295,34 @@ def test_keeping_logs_is_opt_in_and_never_fatal(tmp_path: Path) -> None:
     assert proc.returncode == 0, (
         f"an unwritable FAILURE_LOGS changed the outcome: {proc.stderr!r}")
     assert "reached the end" in proc.stderr
+
+
+def _failure_summary(actions: str | None) -> subprocess.CompletedProcess:
+    """Run the real end-of-run failure block for three failed packages."""
+    text = SCRIPT.read_text()
+    start = text.index("    if [[ ${#failed[@]} -gt 0 ]]; then")
+    block = text[start:text.index("\n    fi\n", start) + len("\n    fi\n")]
+    env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
+    if actions is not None:
+        env["GITHUB_ACTIONS"] = actions
+    return subprocess.run(
+        ["bash", "-c", 'set -euo pipefail\nerr() { echo "ERROR: $*" >&2; }\n'
+         f"failed=(src/a src/b src/c)\nmain() {{\n{block}}}\nmain"],
+        capture_output=True, text=True, env=env)
+
+
+def test_failed_packages_become_one_job_annotation() -> None:
+    """The log tail of a long chain does not show the list; annotations do (#1308)."""
+    proc = _failure_summary("true")
+    assert proc.returncode == 1
+    assert proc.stdout.splitlines() == [
+        "::error title=build-chain::Failed packages (3): src/a, src/b, src/c"]
+    assert "ERROR:   - src/b" in proc.stderr
+
+
+def test_no_annotation_outside_github_actions() -> None:
+    for actions in (None, "false"):
+        proc = _failure_summary(actions)
+        assert proc.returncode == 1
+        assert proc.stdout == ""
+        assert "ERROR: Failed packages (3):" in proc.stderr

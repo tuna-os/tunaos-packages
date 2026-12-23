@@ -432,6 +432,27 @@ if ! $WITH_CHECKS; then
     done
 fi
 
+# Packages whose %check is skipped even with --with-checks, by spec name. Only
+# the Hummingbird mock configs honour the list; every other package and target
+# keeps running %check.
+#
+#   fwupd  fu-engine-gtypes-test aborts on "g_hmac_new: GLib HMAC is disabled
+#          for FIPS compliance". That is the target's GLib, not fwupd, and the
+#          spec hardcodes `%global enable_tests 1`, so no bcond reaches it
+#          (#1308).
+NOCHECK_PACKAGES=(fwupd)
+
+# Whether %check runs for the package named $1.
+checks_run_for() {
+    local exempt
+    $WITH_CHECKS || return 1
+    [[ "$MOCK_CONFIG" == hummingbird-* ]] || return 0
+    for exempt in "${NOCHECK_PACKAGES[@]}"; do
+        [[ "$1" == "$exempt" ]] && return 1
+    done
+    return 0
+}
+
 # --- Helpers ---
 log() { echo "==> $*"; }
 err() { echo "ERROR: $*" >&2; }
@@ -941,6 +962,13 @@ main() {
         for f in "${failed[@]}"; do
             err "  - ${f}"
         done
+        # The tail of a long chain's log does not show this list; a job
+        # annotation is readable without the log (#1308).
+        if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+            local names
+            names="$(printf '%s, ' "${failed[@]}")"
+            echo "::error title=build-chain::Failed packages (${#failed[@]}): ${names%, }"
+        fi
         exit 1
     fi
 

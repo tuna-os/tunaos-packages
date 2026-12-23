@@ -15,6 +15,7 @@ pinned without the network, and hold that the scheduled workflow runs it.
 from __future__ import annotations
 
 import importlib.util
+import json
 import pathlib
 
 import yaml
@@ -310,3 +311,54 @@ def test_only_the_new_option_loads_the_reference_index(monkeypatch, tmp_path, ca
     # xfwl4 is an xfce root that only the real build order's local path names.
     line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("packages="))
     assert "xfwl4" in line.removeprefix("packages=").split(",")
+
+
+def run_gate(monkeypatch, tmp_path, was_blocked: list[str]) -> int:
+    """Run the publish gate on empty indexes, so every tiny root is absent."""
+    monkeypatch.setattr(chk.gap, "primary_of",
+                        lambda url, cache, arch="x86_64": (b"", {"baseurl": url, "revision": "t"}))
+    monkeypatch.setattr(chk.gap, "parse_primary", lambda blob: index({}))
+    monkeypatch.setattr(chk.gap, "consumed_indexes", lambda m, a, c: [])
+    catalog = tmp_path / "catalog.yaml"
+    catalog.write_text(yaml.safe_dump(CATALOG), encoding="utf-8")
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"arches": {"aarch64": {"desktops": {"tiny": {
+        "roots_absent": was_blocked, "unresolved": [], "leaks": [],
+        "resolvable": not was_blocked}}}}}), encoding="utf-8")
+    return chk.main(["--arch", "aarch64", "--target-index", "https://target/",
+                     "--published-index", "https://published/",
+                     "--catalog", str(catalog), "--baseline", str(baseline),
+                     "--cache", str(tmp_path / "cache"), "--fail-on-regression"])
+
+
+def test_a_regression_names_its_blockers_in_one_annotation(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert run_gate(monkeypatch, tmp_path, ["file-manager"]) == 1
+    captured = capsys.readouterr()
+    # stdout is piped into the summary file, so the annotation must not be there.
+    assert "::error" not in captured.out
+    assert [x for x in captured.err.splitlines() if x.startswith("::error")] == [
+        "::error title=hummingbird-installability::New blockers on aarch64: tiny: desktop-shell"]
+    assert "regresses the recorded installability baseline" in captured.err
+
+
+def test_there_is_no_annotation_without_a_regression_or_outside_actions(
+        monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert run_gate(monkeypatch, tmp_path, ["desktop-shell", "file-manager"]) == 0
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    assert run_gate(monkeypatch, tmp_path, []) == 1
+    captured = capsys.readouterr()
+    assert "::error" not in captured.out + captured.err
+
+
+def test_the_annotation_covers_each_desktop_and_a_lost_one_without_a_new_name():
+    verdict = {
+        "xfce": {"new": False, "regressions": ["100%()", "b"], "fixed": [], "lost_resolvable": True},
+        "kde": {"new": False, "regressions": [], "fixed": [], "lost_resolvable": True},
+        "niri": {"new": False, "regressions": [], "fixed": ["c"], "lost_resolvable": False},
+        "gnome": {"new": True, "regressions": [], "fixed": [], "lost_resolvable": False},
+    }
+    assert chk.regression_annotation(verdict, "x86_64") == (
+        "::error title=hummingbird-installability::New blockers on x86_64: "
+        "kde: no longer resolvable; xfce: 100%25(), b")
