@@ -21,7 +21,10 @@ import hashlib
 import logging
 import os
 import subprocess
+import time
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 import yaml
 
@@ -30,6 +33,42 @@ ORAS_REPO = "ghcr.io/tuna-os/tideforge-sources"
 # Set by CI; anonymous pulls work for public packages so this is only
 # required for push (the seed workflow on main sets it).
 ORAS_PUSH_ENABLED = os.environ.get("TIDEFORGE_ORAS_PUSH", "") == "1"
+RETRYABLE_HTTP = {408, 429, 500, 502, 503, 504}
+DOWNLOAD_ATTEMPTS = 4
+DOWNLOAD_TIMEOUT_SECONDS = 60
+MAX_RETRY_DELAY_SECONDS = 60
+
+
+def retry_delay(attempt: int, retry_after: str | None) -> int:
+    """Exponential backoff, or longer if a rate limit's Retry-After asks."""
+    backoff = 2**attempt
+    if retry_after is None or not retry_after.isdigit():
+        return backoff
+    return max(backoff, min(int(retry_after), MAX_RETRY_DELAY_SECONDS))
+
+
+def download(request: Request, *, keep_payload: bool) -> tuple[str, bytes | None]:
+    """Stream and hash a source, retrying only transient transport failures."""
+    for attempt in range(DOWNLOAD_ATTEMPTS):
+        retry_after = None
+        try:
+            digest = hashlib.sha256()
+            chunks = [] if keep_payload else None
+            with urlopen(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:  # nosec B310 - schema validates pinned HTTPS sources
+                while chunk := response.read(1024 * 1024):
+                    digest.update(chunk)
+                    if chunks is not None:
+                        chunks.append(chunk)
+            return digest.hexdigest(), b"".join(chunks) if chunks is not None else None
+        except HTTPError as exc:
+            if exc.code not in RETRYABLE_HTTP or attempt == DOWNLOAD_ATTEMPTS - 1:
+                raise
+            retry_after = exc.headers.get("Retry-After")
+        except OSError:  # URLError, and a timeout or reset while reading the body
+            if attempt == DOWNLOAD_ATTEMPTS - 1:
+                raise
+        time.sleep(retry_delay(attempt, retry_after))
+    raise AssertionError("unreachable")
 
 
 def recipe_sources(recipe: dict) -> list[dict]:

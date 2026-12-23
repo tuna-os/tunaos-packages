@@ -27,7 +27,7 @@ fi
 out="$PWD/.factory/ci-cpu-${TARGET}"
 image=$(python3 scripts/factory_contract.py build-context "$TARGET" x86_64 --field image)
 phase_start image-pull
-docker pull "$image"
+bash scripts/pull-container-image.sh "$image"
 export CELL_ID="ci-cpu-${TARGET}" ENGINE=tideforge ARCHITECTURE=x86_64
 export IMAGE="$image" FORMAT=rpm RECIPE=packages/evtest/package.yaml OUT_DIR="$out"
 SOURCE_DATE_EPOCH=$(git log -1 --format=%at -- packages/evtest)

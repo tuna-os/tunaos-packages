@@ -5325,11 +5325,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.dock
+      rpm:
+        tideforge: packages/io.elementary.dock
     upstream:
       version: 9.0.0+git20261215.a035a72
       source: https://github.com/elementary/dock/archive/a035a7296f044b396c41447f843d5ac6b4da1113.tar.gz
       sha256: 5bb58896d1ab8d6c5e75b69368ab9be8477ec2ec13c4c2969b85c843c18683d6
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5520,11 +5523,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.portals
+      rpm:
+        tideforge: packages/io.elementary.portals
     upstream:
       version: 9.0.0
       source: https://github.com/elementary/portals/archive/refs/tags/9.0.0.tar.gz
       sha256: ae7331c927044b74712a4e7b207be410329ee602c9a3bda914744980f5b06c43
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5582,11 +5588,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.settings-daemon
+      rpm:
+        tideforge: packages/io.elementary.settings-daemon
     upstream:
       version: 9.1.0
       source: https://github.com/elementary/settings-daemon/archive/refs/tags/9.1.0.tar.gz
       sha256: 2287c4c22f2c4234d1cef702ed7188123bf9239572670eb3c7913d55c488ba6d
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:

@@ -142,8 +142,10 @@ def test_cells_that_need_gala_9_build_it_until_it_is_published():
         "io.elementary.panel.power",
         "io.elementary.dock",
         "io.elementary.session-settings",
+        # Their Tumbleweed RPMs require gala 9; the DEBs only call it over D-Bus.
+        "io.elementary.portals",
+        "io.elementary.settings-daemon",
     }
-    # portals only calls gala over D-Bus: no package dependency to resolve.
-    for package in GALA_9_SET:
+    for package in {*GALA_9_SET, *needs_gala_9}:
         peers = (_recipe(package).get("ci") or {}).get("peers", [])
         assert peers == (["gala"] if package in needs_gala_9 else []), package

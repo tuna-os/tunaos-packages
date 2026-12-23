@@ -55,6 +55,7 @@ FORMAT_INPUTS = {
 TIDEFORGE_COMMON_MODULE = re.compile(
     r"^scripts/tideforge_compiler/(?:[^/]+\.py|backends/__init__\.py)$"
 )
+TIDEFORGE_BACKENDS = "scripts/tideforge_compiler/backends/"
 NATIVE_INPUTS = build_chain_inputs.COMMON_INPUTS | build_chain_inputs.ALMA_INPUTS
 DISTGIT_INPUTS = build_chain_inputs.DISTGIT_INPUTS
 DEPENDENCY_TREE_CHANGE = re.compile(r"^manifests/dependency-trees/[^/]+\.ya?ml$")
@@ -417,6 +418,13 @@ def select_cells(
             shared = [cell for cell in shared if cell["engine"] != "build-chain"]
             shared += bound_to_canary_tiers(native)
         return owners + shared
+    canary_formats: set[str] = set()
+    if canary_common:
+        # A renderer backend is shared code like the rest of tideforge_compiler:
+        # canaries of its format cover it. Format scripts keep every cell.
+        backends = {path for path in changed if path.startswith(TIDEFORGE_BACKENDS)}
+        canary_formats = affected_formats(backends) or set()
+        formats = affected_formats(changed - backends) or set()
     selected = []
     # Cells pulled ONLY because shared renderer code moved, or because a
     # build-tool-only source moved. The former cannot alter package inputs;
@@ -470,6 +478,12 @@ def select_cells(
             renderer_only.append(cell)
     if canary_common:
         renderer_only = bound_to_canary_tiers(renderer_only)
+        picked = {cell["id"].removesuffix("-canary") for cell in selected + renderer_only}
+        renderer_only += [
+            cell
+            for cell in canary_cells([cell for cell in cells if cell["format"] in canary_formats])
+            if cell["id"].removesuffix("-canary") not in picked
+        ]
     return selected + renderer_only
 
 

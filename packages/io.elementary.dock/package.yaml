@@ -5,7 +5,8 @@ release: tuna1
 summary: Pantheon dock
 description: >-
   The Pantheon dock.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute, tunaOS#5433), which lacks it, and sailfin
+  (openSUSE Tumbleweed, tunaos-packages#1462), whose own build needs gala 8.
 license: GPL-3.0-or-later
 # Snapshot of elementary's main: the 9.0.0 tag still calls org.pantheon.gala,
 # and gala 9 exports io.elementary.gala (8ec6893, after the tag). Moves
@@ -17,6 +18,16 @@ source:
   filename: io.elementary.dock-9.0.0+git20261215.a035a72.tar.gz
   directory: dock-a035a7296f044b396c41447f843d5ac6b4da1113
 # The deb-packaging head: it names 9.0.0 and depends on gala (>= 9.0.0).
+#
+# openSUSE Tumbleweed: the RPM follows Factory's spec,
+# https://src.opensuse.org/pool/pantheon-dock (8.3.3, commit
+# c70a84729302bc34f53cfe02f3cd141de25e05379dc7d69ae6616a72cb539ebf). That
+# version calls org.pantheon.gala, which gala 9 does not export. Deltas:
+#   - it needs gnome-desktop-4 and gtk4-wayland, which 9.0.0 added;
+#   - the translations stay in the main package, as in gala and wingpanel;
+#   - Requires gala 9, which exports the D-Bus names and owns the
+#     io.elementary.desktop.wm.keybindings schema: GLib aborts the dock
+#     without it.
 sources:
   - url: https://github.com/elementary/dock/archive/828f9a927eb30b8f323c49a4b2096cfae9ab8bd1.tar.gz
     sha256: a630cd9ec4c16e40bdbe9cd6169f7a112392090e4be46367c76d25401f1cb479
@@ -24,6 +35,31 @@ sources:
     destination: .
     strip_components: 1
 build_system: meson
+dependencies:
+  build:
+    targets:
+      opensuse-tumbleweed:
+        - gcc
+        - meson
+        - ninja
+        - pkgconf-pkg-config
+        - vala
+        - gettext-tools
+        - pkgconfig(gio-2.0)
+        - pkgconfig(gio-unix-2.0)
+        - pkgconfig(glib-2.0)
+        - pkgconfig(gnome-desktop-4)
+        - pkgconfig(gobject-2.0)
+        - pkgconfig(granite-7)
+        - pkgconfig(gtk4)
+        - pkgconfig(gtk4-wayland)
+        - pkgconfig(libadwaita-1)
+        - pkgconfig(wayland-client)
+        - pkgconfig(wayland-scanner)
+  runtime:
+    targets:
+      opensuse-tumbleweed:
+        - gala >= 9.0.0
 outputs:
   deb:
     upstream_packaging:
@@ -31,6 +67,20 @@ outputs:
       format: "3.0 (native)"
       debian_tree: io.elementary.dock-deb-packaging-828f9a927eb3.tar.gz
       snapshot: {base: "9.0.0", commit: a035a7296f044b396c41447f843d5ac6b4da1113, date: "20261215"}
+  rpm:
+    # Replaces Tumbleweed's pantheon-dock, which owns the
+    # same files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts
+    # also covers a later Tumbleweed version, which Obsoletes does not match.
+    provides: ["pantheon-dock = %{version}-%{release}"]
+    obsoletes:
+      - "pantheon-dock < %{version}-%{release}"
+      - "pantheon-dock-lang < %{version}-%{release}"
+    conflicts: [pantheon-dock, pantheon-dock-lang]
+    files:
+      - usr/bin/io.elementary.dock
+      - usr/share/glib-2.0/schemas/io.elementary.dock.gschema.xml
+      - usr/share/locale/*/LC_MESSAGES/io.elementary.dock.mo
+      - usr/share/metainfo/io.elementary.dock.metainfo.xml
 files:
   common:
     - usr/bin/io.elementary.dock
@@ -39,8 +89,12 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.dock)" = 9.0.0+git20261215.a035a72+tuna1
     && dpkg -L io.elementary.dock | grep -q -F '/usr/bin/io.elementary.dock'
+  targets:
+    opensuse-tumbleweed:
+      install_name: io.elementary.dock
+      smoke: test -x /usr/bin/io.elementary.dock
 # Build gala in this cell: it needs gala 9, and the published index serves 8.6.2
 # until the gala 9 set is published as one wave. Remove it after that
 # (packaging/debian/README.md, "The gala 9 set").
 ci: {peers: [gala]}
-targets: [ubuntu]
+targets: [ubuntu, opensuse-tumbleweed]

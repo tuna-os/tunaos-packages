@@ -442,6 +442,11 @@ Use `outputs.arch` for pacman metadata. Set `conflicts`, `replaces`, and `backup
 to lists. Tideforge emits these as PKGBUILD arrays. These fields do not change
 RPM or Debian relations.
 
+Use `outputs.rpm.provides`, `obsoletes` and `conflicts` for RPM relations. Each is
+a list of strings that Tideforge writes to the main package of the spec, so they
+can use macros such as `%{version}-%{release}`. `io.elementary.dock` uses them to
+replace a distribution package that owns the same files.
+
 `tuna-desktop` conflicts with and replaces `roost`. Its `backup` list names
 `etc/pam.d/tuna-lock` and `etc/pam.d/roost-lock`. Use exact relative paths from
 `files.common`. Do not repeat paths. Absolute paths, traversal, whitespace and

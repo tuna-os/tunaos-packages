@@ -38,6 +38,7 @@ MAX_RPM = 128 * 1024 * 1024
 MAX_PRIMARY = 64 * 1024 * 1024
 MAX_XML = 512 * 1024 * 1024
 MAX_PACKAGES = 256
+FETCH_RETRY_DELAYS = (5, 10, 20)  # seconds
 IDENTITY_FIELDS = ('name', 'epoch', 'version', 'release', 'architecture')
 QUERY = '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\n'
 NATIVE_DBPATH = '/usr/lib/sysimage/rpm'
@@ -153,13 +154,19 @@ def validate_download_url(url):
 def fetch(url, destination, limit):
     validate_download_url(url)
     opener = urllib.request.build_opener(SameOriginRedirect())
-    try:
-        with opener.open(url, timeout=60) as response:
-            data = response.read(limit + 1)
-            modified = response.headers.get('Last-Modified')
-    except (OSError, urllib.error.URLError) as exc:
-        status = getattr(exc, 'code', None)
-        raise CollectionError('native-download-unavailable: ' + url + ' (HTTP ' + str(status) + ')') from exc
+    for delay in (*FETCH_RETRY_DELAYS, None):
+        try:
+            with opener.open(url, timeout=60) as response:
+                data = response.read(limit + 1)
+                modified = response.headers.get('Last-Modified')
+            break
+        except OSError as exc:  # includes URLError and HTTPError
+            status = getattr(exc, 'code', None)
+            # A 4xx is the server's answer; only an outage is worth another try.
+            transient = status is None or status == 429 or status >= 500
+            if delay is None or not transient:
+                raise CollectionError('native-download-unavailable: ' + url + ' (HTTP ' + str(status) + ')') from exc
+            time.sleep(delay)
     if len(data) > limit:
         raise CollectionError('native-download-exceeds-bound')
     destination.write_bytes(data)
