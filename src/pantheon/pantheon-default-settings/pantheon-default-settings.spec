@@ -30,6 +30,10 @@ BuildArch:      noarch
 
 BuildRequires:  glib2-devel
 BuildRequires:  meson
+# Meson reads the install directories of the AccountsService files from these.
+BuildRequires:  pkgconfig(accountsservice)
+BuildRequires:  pkgconfig(dbus-1)
+BuildRequires:  pkgconfig(polkit-gobject-1)
 
 Requires:       accountsservice
 Requires:       desktop-backgrounds-compat

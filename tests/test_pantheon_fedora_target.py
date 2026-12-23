@@ -62,6 +62,10 @@ def requires(name: str) -> set[str]:
     return set(re.findall(r"^Requires: +(\S+)", spec(name), re.M))
 
 
+def build_requires(name: str) -> set[str]:
+    return set(re.findall(r"^BuildRequires: +(\S+)", spec(name), re.M))
+
+
 def test_the_build_order_has_every_package_of_the_wave():
     paths = [path for tier in tiers() for path in tier]
     assert sorted(paths) == sorted(f"src/pantheon/{name}" for name in REQUESTED | NEEDED)
@@ -139,3 +143,18 @@ def test_plugins_require_the_owners_of_the_schemas_they_open():
         "pantheon-session": "gala-wayland",
     }.items():
         assert owner in requires(name), name
+
+
+def test_recipes_declare_what_their_meson_files_look_up():
+    """Mock installs only the declared BuildRequires. Upstream looks these up at configure time."""
+    for name, needed in {
+        # accountsservice/meson.build, for the directories of the interface files
+        "pantheon-default-settings": {
+            "pkgconfig(accountsservice)",
+            "pkgconfig(dbus-1)",
+            "pkgconfig(polkit-gobject-1)",
+        },
+        # data/meson.build: find_program('desktop-file-validate')
+        "pantheon-initial-setup": {"desktop-file-utils"},
+    }.items():
+        assert needed <= build_requires(name), name

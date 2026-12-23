@@ -16,6 +16,7 @@ Source0:        %{url}/archive/%{version}/%{name}-%{version}.tar.gz
 #     accountsservice, which creates the account.
 #   - The translations stay in the main package.
 
+BuildRequires:  desktop-file-utils
 BuildRequires:  gcc
 BuildRequires:  gettext
 BuildRequires:  meson

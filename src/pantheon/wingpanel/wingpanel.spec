@@ -25,7 +25,7 @@ Patch0:         0001-Update-vapi-for-Mutter50.patch
 #     fix is expected. This is the same commit, built against mutter 50.
 #   - The package names, the file list and the libwingpanel.so.8 soname are
 #     Fedora's, so the indicators that Fedora 44 has work with it.
-#   - No checks: the factory builds with --nocheck.
+#   - No %%check section: upstream has no tests.
 
 BuildRequires:  gcc
 BuildRequires:  gettext
