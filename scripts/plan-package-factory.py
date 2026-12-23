@@ -305,7 +305,9 @@ def bind_consumer_cells(cells: list[dict], selected: list[dict], report: dict) -
     """Rebuild dependents, keeping unrelated cells and consumers out of the selection."""
     by_id = {cell["id"]: cell for cell in cells}
     selected_by_id = {cell["id"]: copy.deepcopy(cell) for cell in selected}
-    affected = {cell.get("base_id", cell["id"].removesuffix("-canary")) for cell in selected}
+    # The registered id, not base_id: a canary extended with added tiers has a
+    # base_id of its own, and continuations do not exist yet at this point.
+    affected = {cell["id"].removesuffix("-canary") for cell in selected}
     changed = True
     while changed:
         changed = False
@@ -317,7 +319,7 @@ def bind_consumer_cells(cells: list[dict], selected: list[dict], report: dict) -
                 changed = True
     consumers = {row["targetKey"]: row for row in report["consumers"]}
     for cell in selected_by_id.values():
-        identity = cell.get("base_id", cell["id"].removesuffix("-canary"))
+        identity = cell["id"].removesuffix("-canary")
         bindings = []
         for key in report["cellBindings"].get(identity, []):
             row = consumers[key]
@@ -347,12 +349,25 @@ def select_cells(
     changed_graph_ids: set[str] | None = None,
     canary_common: bool = False,
     root: pathlib.Path | None = None,
+    added_tiers: dict[str, list[str]] | None = None,
 ) -> list[dict[str, Any]]:
+    """The cells a change set must build.
+
+    ``added_tiers`` maps a build-order manifest to the bootstrap tiers that
+    gained packages in it (see added_bootstrap_tiers).
+    """
     if changed_files is None:
         return cells
     changed = {path.strip() for path in changed_files if path.strip()}
     if not changed:
         return []
+    # Cells whose build order only gained bootstrap packages, by registered id.
+    extended: dict[str, dict[str, Any]] = {}
+    if canary_common and root is not None:
+        for cell in cells:
+            candidate = extended_canary(root, cell, changed, added_tiers or {})
+            if candidate is not None:
+                extended[cell["id"]] = candidate
     formats = affected_formats(changed)
     changed_packages = {match.group(1) for path in changed if (match := RECIPE_CHANGE.match(path))}
     if formats is None:
@@ -360,7 +375,13 @@ def select_cells(
             return cells
         # One canary per contract covers the shared code; a recipe changed in
         # the same diff still builds every cell of its own.
-        canaries = canary_cells(cells)
+        # canary_cells() may have collapsed an extended cell into another
+        # family's representative; that representative stays, and it is added.
+        canaries = [
+            cell
+            for cell in canary_cells(cells)
+            if cell["id"].removesuffix("-canary") not in extended
+        ] + list(extended.values())
         picked = {cell["id"] for cell in canaries}
         return canaries + [
             cell
@@ -452,12 +473,16 @@ def select_cells(
             else:
                 owned = owned_native_sources(root, cell, changed)
                 owns_change = cell["manifest"] in changed or bool(owned)
+            if cell["id"] in extended:
+                selected.append(extended[cell["id"]])
+                continue
             if owns_change:
                 # The PR gate may bound this cell to its canary tier(s) only when
                 # that still builds every changed package: each changed source is
                 # a build tool (exercised in its own first tier) or itself lives
                 # in a canary tier (the canary builds that whole tier). A change
-                # to the cell's own manifest, or to a package in any later tier,
+                # to the cell's own manifest (other than the added bootstrap
+                # packages handled above), or to a package in any later tier,
                 # still builds the real chain.
                 canary_tiers = {t for t in str(cell.get("canary_tiers") or "").split(",") if t}
                 if (
@@ -485,6 +510,41 @@ def select_cells(
             if cell["id"].removesuffix("-canary") not in picked
         ]
     return selected + renderer_only
+
+
+def extended_canary(
+    root: pathlib.Path,
+    cell: dict[str, Any],
+    changed: set[str],
+    added_tiers: dict[str, list[str]],
+) -> dict[str, Any] | None:
+    """The cell bounded to its canary tiers plus the tiers that gained packages.
+
+    None when that would not build every changed package: the manifest changed
+    in any other way, or a changed source lives in a tier outside the bound.
+    """
+    if cell["engine"] != "build-chain" or cell["manifest"] not in changed:
+        return None
+    added = added_tiers.get(cell["manifest"]) or []
+    canary = [tier for tier in str(cell.get("canary_tiers") or "").split(",") if tier]
+    if not added or not canary:
+        return None
+    wanted = {*canary, *added}
+    owned = owned_native_sources(root, cell, changed)
+    if not all(build_tool or tier in wanted for _, build_tool, tier in owned):
+        return None
+    tiers = [tier for tier in load_yaml(root / cell["manifest"])["tiers"] if tier["name"] in wanted]
+    candidate = dict(cell)
+    candidate["id"] += "-canary"
+    candidate["tiers"] = ",".join(tier["name"] for tier in tiers)
+    # The action key hashes base_id or id, but neither `tiers` nor the package
+    # list of the build order. Without a digest of what this cell builds, it
+    # could restore a result from before a package was added, to a canary tier
+    # as much as to any other, and pass without building it.
+    content = json.dumps(tiers, sort_keys=True, separators=(",", ":"), default=str).encode()
+    digest = hashlib.sha256(content).hexdigest()[:12]
+    candidate["base_id"] = "-".join([candidate["id"], *added, digest])
+    return candidate
 
 
 def bound_to_canary_tiers(cells: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -622,6 +682,58 @@ def yaml_at_revision(root: pathlib.Path, revision: str, path: str) -> dict[str, 
     )
     value = yaml.safe_load(completed.stdout)
     return value if isinstance(value, dict) else {}
+
+
+def added_bootstrap_tiers(root: pathlib.Path, base: str, manifest: str) -> list[str]:
+    """Bootstrap tiers that gained packages since base, in manifest order.
+
+    Empty unless added packages and added tiers are the ONLY difference and
+    every tier that gained a package is named ``bootstrap-*``. A removal, move,
+    reorder, edited entry, layer tier or unreadable base therefore keeps the
+    full chain.
+    """
+    try:
+        old = yaml_at_revision(root, base, manifest)
+        new = load_yaml(root / manifest)
+    except (OSError, subprocess.CalledProcessError, ValueError, yaml.YAMLError):
+        return []
+
+    def without(mapping: dict[str, Any], key: str) -> dict[str, Any]:
+        return {name: value for name, value in mapping.items() if name != key}
+
+    def tiers_by_name(data: dict[str, Any]) -> dict[str, dict[str, Any]] | None:
+        tiers = data.get("tiers")
+        if not isinstance(tiers, list) or not all(
+            isinstance(tier, dict)
+            and isinstance(tier.get("name"), str)
+            and isinstance(tier.get("packages") or [], list)
+            for tier in tiers
+        ):
+            return None
+        named = {tier["name"]: tier for tier in tiers}
+        return named if len(named) == len(tiers) else None
+
+    old_tiers, new_tiers = tiers_by_name(old), tiers_by_name(new)
+    if not old_tiers or not new_tiers or without(old, "tiers") != without(new, "tiers"):
+        return []
+    if [name for name in new_tiers if name in old_tiers] != list(old_tiers):
+        return []
+    gained = []
+    for name, tier in new_tiers.items():
+        packages = tier.get("packages") or []
+        previous = old_tiers.get(name)
+        kept: list[Any] = []
+        if previous is not None:
+            if without(previous, "packages") != without(tier, "packages"):
+                return []
+            kept = previous.get("packages") or []
+            # Every old entry must still be there, unchanged and in order.
+            remaining = iter(packages)
+            if not all(any(entry == package for package in remaining) for entry in kept):
+                return []
+        if len(packages) > len(kept):
+            gained.append(name)
+    return gained if all(name.startswith("bootstrap-") for name in gained) else []
 
 
 # Which contract keys can change a cell's outcome is decided in ONE place,
@@ -858,9 +970,17 @@ def main() -> int:
             except (OSError, subprocess.CalledProcessError, ValueError, yaml.YAMLError):
                 # Fail toward building all cells in a changed manifest class.
                 target_changes = native_changes = capability_changes = graph_changes = None
+        added_tiers = {}
+        if args.base and args.canary_common:
+            manifests = {cell["manifest"] for cell in cells if cell["engine"] == "build-chain"}
+            added_tiers = {
+                manifest: added_bootstrap_tiers(args.root, args.base, manifest)
+                for manifest in sorted(manifests & {path.strip() for path in changed or []})
+            }
         selected = select_cells(
             cells,
             changed,
+            added_tiers=added_tiers,
             changed_targets=target_changes,
             changed_native_ids=native_changes,
             changed_capabilities=capability_changes,

@@ -124,17 +124,32 @@ def test_the_documented_gnome_slice_resolves_against_the_real_order(tmp_path):
     assert len(out.read_text().splitlines()) == len(names)
 
 
+def test_the_documented_1308_wave_resolves_to_only_its_four_packages(tmp_path):
+    section = DOC.read_text(encoding="utf-8").split(
+        "## Dependencies missing beneath the target's own packages (#1308)", 1)[1].split("\n## ", 1)[0]
+    commands = re.findall(r"^packages=(\S+)$", section, re.M)
+    assert commands == ["mesa-demos,newt,openpgm,tslib"]
+    out = tmp_path / "paths"
+    done = resolve(ORDER, commands[0], out, "--target", "hummingbird")
+    assert done.returncode == 0, done.stderr
+    assert sorted(out.read_text().splitlines()) == [
+        f"src/hummingbird/{n}" for n in ("mesa-demos", "newt", "openpgm", "tslib")]
+
+
 # --- the declared tier -------------------------------------------------------
 
-def test_bootstrap_07_is_declared_and_mirrored_after_bootstrap_06():
-    expected = [{"path": f"src/hummingbird/{n}", "distgit": n}
-                for n in ("openpgm", "stoken", "ppp")]
-    for tiers in (yaml.safe_load(CATALOG.read_text())["bootstrap"],
-                  yaml.safe_load(ORDER.read_text())["tiers"]):
-        names = [t["name"] for t in tiers]
-        at = names.index("bootstrap-07")
-        assert names[at - 1] == "bootstrap-06"
-        assert tiers[at]["packages"] == expected
+def test_bootstrap_07_and_08_are_declared_and_mirrored_after_bootstrap_06():
+    expected = [
+        {"name": tier, "packages": [{"path": f"src/hummingbird/{n}", "distgit": n} for n in names]}
+        for tier, names in (("bootstrap-07", ("openpgm", "stoken", "ppp")),
+                            ("bootstrap-08", ("mesa-demos", "newt", "tslib")))
+    ]
+    order = yaml.safe_load(ORDER.read_text())["tiers"]
+    for tiers in (yaml.safe_load(CATALOG.read_text())["bootstrap"], order):
+        at = [t["name"] for t in tiers].index("bootstrap-07")
+        assert tiers[at - 1]["name"] == "bootstrap-06"
+        assert tiers[at:at + 2] == expected
+    assert order[at + 2]["name"] == "layer-00"
 
 
 # --- the cell script ---------------------------------------------------------

@@ -95,6 +95,15 @@ tiers:
       - path: src/hummingbird/ppp
         distgit: ppp
 
+  - name: bootstrap-08
+    packages:
+      - path: src/hummingbird/mesa-demos
+        distgit: mesa-demos
+      - path: src/hummingbird/newt
+        distgit: newt
+      - path: src/hummingbird/tslib
+        distgit: tslib
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip

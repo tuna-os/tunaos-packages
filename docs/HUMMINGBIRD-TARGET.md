@@ -597,3 +597,53 @@ showed that without it the installability ratchet reports a new blocker,
 `libpgm-5.3.so.0`, for GNOME, Niri and Tuna; with it there is no new blocker.
 `gnome-initial-setup` and `gnome-user-share` are not in the build order and
 remain for a later slice.
+
+## Dependencies missing beneath the target's own packages (#1308)
+
+The gap measurement does not walk the dependencies of a package Hummingbird
+already ships, so it never lists what such a package itself lacks. Four sources
+that kde and niri need are missed this way. `openpgm` is declared in
+`bootstrap-07` and the other three in `bootstrap-08`:
+
+| Source | Provides | Needed by |
+|---|---|---|
+| `mesa-demos` | `glx-utils` | Hummingbird's `qt6-qtbase-gui` |
+| `tslib` | `libts.so.0` | Hummingbird's `qt6-qtbase-gui` |
+| `openpgm` | `libpgm-5.3.so.0` | Hummingbird's `zeromq` |
+| `newt` | `libnewt.so.0.52` | `NetworkManager-tui`, a niri root (missing on aarch64) |
+
+Publish exactly these four with:
+
+```text
+packages=mesa-demos,newt,openpgm,tslib
+```
+
+`tslib` also needs `libSDL2-2.0.so.0`, because Fedora builds it with
+`--with-sdl2`. `sdl2-compat` provides that library and needs `SDL3`. Both are
+queued only in `layer-07`, but they do not have to join this wave: on 2026-12-22
+the served aarch64 index (revision `1797932275`) and the x86_64 ORAS image
+(revision `1797951869`) already carried both. Adding Rawhide's builds of the four
+to each index and running the installability check gave no new blocker on either
+architecture. If a later index drops `sdl2-compat` or `SDL3`, add the missing one
+to the list, or the aarch64 ratchet will refuse the wave.
+
+No single tier builds all four: `tiers=bootstrap-08` leaves out `openpgm`, and
+`tiers=bootstrap-07` builds only `openpgm` of the four, plus `stoken` and `ppp`
+from the GNOME slice above. The same simulation with both tiers on aarch64 reported
+`libxml2.so.2` as a new GNOME blocker, needed by `stoken-libs`. Rawhide's `stoken`
+is linked to that old soname, while Hummingbird ships `libxml2.so.16`. A build in
+our root should link to `.so.16`, but no build has confirmed it. Until one has,
+use the `packages=` list, so that `stoken` cannot hold these four back.
+
+A change that only adds packages to `bootstrap-*` tiers of a build order now
+builds those tiers plus the canary tier, not the full chain. This applies to the
+pull request, the merge queue and the push to `main`. See "Queue-only pull
+requests and native canaries" in `docs/PACKAGE_FACTORY.md` for the exact rule.
+
+**When Hummingbird moves `qt6-qtbase` to a new minor version**, rebuild
+`layer-07` (`qt6-qtdeclarative` and its siblings) before any `tiers`-limited leg
+that builds later Qt or KDE layers. Our published `qt6-qtdeclarative` requires
+the exact `qt6-qtbase` version it was built against, plus that minor version's
+private API. Until it is rebuilt, builddep cannot resolve for anything that needs
+both. This is the likely cause of the `kf6-kirigami-addons` failure in run
+51064772793: the target had moved to Qt 6.12.1 while we still served 6.11.2.

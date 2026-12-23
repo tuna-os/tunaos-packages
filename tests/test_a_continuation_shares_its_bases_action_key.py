@@ -106,9 +106,12 @@ def test_a_canary_never_inherits_the_chains_identity():
     base_id: a canary truncated to bootstrap-00 would compute the full
     chain's action key, and could restore -- or be mistaken for -- the
     converging chain's partial. It does not. `canary_cells()` only appends
-    `-canary` to the id and swaps in canary_tiers; `base_id` is set in one
-    place, the continuation path, so a canary falls back to its own id and
-    keeps banking to `<id>-canary-partial`.
+    `-canary` to the id and swaps in canary_tiers, so a canary falls back to
+    its own id and keeps banking to `<id>-canary-partial`. `base_id` is set in
+    two places: the continuation path, and extended_canary(), whose value starts
+    with the `-canary` id and adds the tiers that gained packages and a digest
+    of what the cell builds, so it equals neither the chain's identity nor the
+    plain canary's (test_added_bootstrap_tiers_gate_on_canaries.py checks it).
     """
     planner = (ROOT / "scripts/plan-package-factory.py").read_text(encoding="utf-8")
     start = planner.index("def canary_cells(")
@@ -118,7 +121,11 @@ def test_a_canary_never_inherits_the_chains_identity():
         "base_id || id a canary could compute the full chain's action key "
         "and collide with the converging chain's partial"
     )
-    assert planner.count('["base_id"] =') == 1, (
+    start = planner.index("def extended_canary(")
+    end = planner.index("\ndef ", start + 1)
+    assert planner[start:end].count('["base_id"] =') == 1
+    assert planner.count('["base_id"] =') == 2, (
         "base_id is assigned somewhere new; confirm it is still only the "
-        "continuation path before trusting the identity fallback"
+        "continuation path and extended_canary() before trusting the "
+        "identity fallback"
     )
