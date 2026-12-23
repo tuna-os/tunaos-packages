@@ -427,6 +427,8 @@ jobs:
           TIERS: ${{ inputs.tiers }}
           # The same for a dispatch that named packages.
           PACKAGES: ${{ inputs.packages }}
+          # One JSON line per package outcome, for the failure report below.
+          BUILD_RESULTS_FILE: /tmp/build-results-${{ matrix.id }}.jsonl
           UTAH_REPO_DIR: ${{ startsWith(matrix.mock_config, 'hummingbird') && '/tmp/utah-root' || '' }}
         if: steps.verdict.outputs.hit != 'true'
         # The step, not only the job, has a ceiling. CHAIN_BUDGET_SECONDS
@@ -438,6 +440,28 @@ jobs:
         # the minutes the job has left.
         timeout-minutes: ${{ inputs.runner != 'runs-on' && 315 || 615 }}
         run: bash scripts/run-package-factory-cell.sh
+      # Every leg, tiers-limited and named-package ones too: those upload only
+      # RPMs below, and run 51097566239 failed ten of fourteen packages without
+      # keeping a reason for any of them (#1252). No publish job downloads
+      # this artifact.
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          retention-days: 30
+          name: failure-logs-${{ matrix.id }}
+          path: .factory/${{ matrix.id }}/artifacts/failure-logs/
+          if-no-files-found: ignore
+      # Reads logs only; it must never change the job's result.
+      - name: Say why each failed package failed
+        if: always()
+        continue-on-error: true
+        env:
+          MATRIX_ID: ${{ matrix.id }}
+          BUILD_RESULTS_FILE: /tmp/build-results-${{ matrix.id }}.jsonl
+        run: |
+          python3 scripts/report-failed-packages.py \
+            --failure-logs ".factory/${MATRIX_ID}/artifacts/failure-logs" \
+            --results "$BUILD_RESULTS_FILE"
       # Fail fast on an empty wave. When every queued package was already
       # served -- run 38901123271 dispatched tiers=local-00, which queued
       # only tuna-desktop, and the published index already served that NVR,

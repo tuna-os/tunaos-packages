@@ -317,7 +317,6 @@ bootstrap:
       - path: src/hummingbird/openpgm
         distgit: openpgm
       - path: src/hummingbird/stoken
-        distgit: stoken
       - path: src/hummingbird/ppp
         distgit: ppp
   # What kde and niri need beneath packages Hummingbird already ships (#1308):
