@@ -189,10 +189,9 @@ recipe uses the old names.
 - Wingpanel installs a gala plugin, so its patch requires
   `libgala-dev (>= 9.0.0)`.
 - Wingpanel, the keyboard and power indicators, dock and session-settings depend
-  on `gala (>= 9.0.0)`, and the published index serves 8.6.2. So do the
-  Tumbleweed RPMs of portals and settings-daemon. They declare
-  `ci: {peers: [gala]}`, so each cell builds gala 9 first and resolves against it
-  (see "Peers: siblings that are not published yet").
+  on `gala (>= 9.0.0)`. So do the Tumbleweed RPMs of portals and
+  settings-daemon. The set is published for `ubuntu` and `opensuse-tumbleweed`,
+  so their cells resolve the published gala 9.
 - Publish the set in one dispatch of `publish-tideforge-debs.yml`, for both
   architectures. The publisher replaces the index once, so the served D-Bus names
   always match:
@@ -204,8 +203,9 @@ recipe uses the old names.
 
   For openSUSE Tumbleweed, dispatch `publish-tideforge-rpms.yml` with
   `gala,io.elementary.wingpanel,io.elementary.panel.keyboard,io.elementary.panel.power,io.elementary.dock,io.elementary.settings-daemon,io.elementary.portals,io.elementary.session-settings`.
-- After that, remove `ci.peers` from the seven recipes: their cells then use the
-  published gala.
+- If a future gala move breaks these names again, declare `ci.peers` in the
+  recipes that need the new gala until it is published (see "Peers: siblings that
+  are not published yet").
 
 The DEB buildroot keeps published packages at priority 100 by default; when an
 archive candidate misses a versioned `Build-Depends` and the published index
