@@ -45,6 +45,14 @@ the `xfce` prefix. The leg measures `xfwl4` in place of the `xfwm4`
 named in #1251: the EL10 XFCE stack is Wayland-only, `xfwl4` is its compositor,
 and EL10 does not build the X11 window manager.
 
+Dispatch `check-pantheon-fedora-install.yml` for the same measurement of
+Pantheon on Fedora 44 (#1262). It installs every package of
+`build-order-pantheon-fedora.yml` in one transaction from
+`pantheon/44-x86_64` and `pantheon/44-aarch64`, in a clean Fedora container with
+package and repodata signatures checked. It then reports which packages own the
+Pantheon Wayland session and LightDM greeter files. Both workflows run
+`scripts/check-el10-closure.sh` and publish nothing.
+
 ## One contract, one build engine per target
 
 The contract is shared; the engines are not.  A package counts only when it

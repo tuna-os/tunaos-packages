@@ -83,23 +83,35 @@
 #                   evicted -- a key-id derivation that fails that check
 #                   would otherwise evict the whole tree, which is #124 by
 #                   another road.
+#
+#   OTHER FAMILIES  Prefixes published before #1494 hold another family's RPMs
+#   (--evict-       under the publisher's own signature, which --evict-foreign
+#    sources-for)   keeps. evict-other-families.py drops the source packages
+#                   that manifests/evicted-sources.yaml lists for this prefix
+#                   (#1498). A prefix with no entry there is unchanged.
 set -euo pipefail
 
-STAGED="" REPO="" SUBDIR="" EVICT_FOREIGN=0 EXCLUDE_FILE=""
+STAGED="" REPO="" SUBDIR="" EVICT_FOREIGN=0 EXCLUDE_FILE="" EVICT_PREFIX="" BUILD_ORDER=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--staged) STAGED="$2"; shift 2 ;;
 	--repo) REPO="$2"; shift 2 ;;
 	--subdir) SUBDIR="$2"; shift 2 ;;
 	--evict-foreign) EVICT_FOREIGN=1; shift ;;
+	--evict-sources-for) EVICT_PREFIX="$2"; shift 2 ;;
+	--build-order) BUILD_ORDER="$2"; shift 2 ;;
 	--exclude-file) EXCLUDE_FILE="$2"; shift 2 ;;
 	*) echo "unknown argument: $1" >&2; exit 2 ;;
 	esac
 done
 [ -n "$STAGED" ] && [ -n "$REPO" ] && [ -n "$SUBDIR" ] || {
-	echo "usage: $0 --staged DIR --repo DIR --subdir NAME [--evict-foreign] [--exclude-file PATH]" >&2
+	echo "usage: $0 --staged DIR --repo DIR --subdir NAME [--evict-foreign] [--evict-sources-for PREFIX --build-order PATH] [--exclude-file PATH]" >&2
 	exit 2
 }
+if [ -n "$EVICT_PREFIX" ] && [ -z "$BUILD_ORDER" ]; then
+	echo "ERROR: --evict-sources-for needs --build-order" >&2
+	exit 2
+fi
 
 count_rpms() { find "$1" -name '*.rpm' ! -name '*.src.rpm' 2>/dev/null | wc -l; }
 
@@ -189,6 +201,12 @@ if [ "$EVICT_FOREIGN" -eq 1 ]; then
 		fi
 	done < <(find "$REPO" -name '*.rpm')
 	[ "$evicted" -eq 0 ] || echo "==> evicted ${evicted} foreign RPM(s); the sync-up deletes them from the bucket"
+fi
+
+if [ -n "$EVICT_PREFIX" ]; then
+	python3 "$(dirname "${BASH_SOURCE[0]}")/evict-other-families.py" \
+		--prefix "$EVICT_PREFIX" --build-order "$BUILD_ORDER" \
+		--repo "$REPO" --staged "$STAGED"
 fi
 
 baseline=$(count_rpms "$REPO")

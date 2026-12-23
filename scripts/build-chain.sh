@@ -32,6 +32,52 @@
 # print for a `command not found` inside ensure_local_repo.
 set -eEuo pipefail
 
+# KEEP a failed package's logs, do not only print them. A 40-line tail in a job
+# log is not a diagnosis: on a long chain the run prints one of these per failed
+# package, hours apart, and the API only serves the tail of a multi-hundred-
+# kilobyte log -- so the 25 failures of the GNOME 51.beta bump were unreadable
+# after the fact, exactly the archaeology BUILDROOT_MANIFESTS was added to end
+# (#480). Copied beside the buildroot manifests, inside artifacts/, so the
+# cell's artifact carries every failure's full build.log and root.log. Never
+# fatal: a log that cannot be copied must not change how the build failed.
+#
+# A mock-based backend must call this itself before a `return 1` in its
+# build_package_* function: that return trips the ERR trap only in the caller,
+# after the RETURN trap has deleted builddir. Every podman mock failure was
+# lost that way (#1252). The native backend keeps no logs; no factory cell
+# uses it.
+#
+# $1, when given, is a reason that no log of the failed step contains. It goes
+# straight to FAILURE_LOGS, not through builddir: a killed mock container can
+# leave builddir unreadable to this user.
+_keep_failure_logs() {
+    [[ -n "${FAILURE_LOGS:-}" && -n "${builddir:-}" ]] || return 0
+    local reason="${1:-}" log name="${pkg_name:-chain}" logs=()
+    if [[ -r "${builddir}/results/build.log" || -r "${builddir}/results/root.log" ]]; then
+        logs=("${builddir}/results/build.log" "${builddir}/results/root.log")
+    elif [[ -d "${builddir}/results" ]]; then
+        # The SRPM was built. Its log, or the download's, would name the wrong step.
+        reason="${reason:-the SRPM was built, but mock wrote no log; the reason is in the output of the build step}"
+    elif [[ -r "${builddir}/srpm.log" ]]; then
+        logs=("${builddir}/srpm.log")
+    else
+        logs=("${builddir}/spectool.log")
+    fi
+    # The retry pass can fail in another step than the first attempt did.
+    rm -f "${FAILURE_LOGS}/${name}".{build,root,spectool,srpm,chain}.log 2>/dev/null || true
+    for log in "${logs[@]}"; do
+        [[ -r "$log" ]] || continue
+        { mkdir -p "$FAILURE_LOGS" \
+            && cp "$log" "${FAILURE_LOGS}/${name}.$(basename "$log")"; } 2>/dev/null \
+            || echo "--- ${log} not kept (non-fatal) ---" >&2
+    done
+    if [[ -n "$reason" ]]; then
+        { mkdir -p "$FAILURE_LOGS" \
+            && echo "build-chain: ${reason}" > "${FAILURE_LOGS}/${name}.chain.log"; } 2>/dev/null \
+            || echo "--- reason not kept (non-fatal): ${reason} ---" >&2
+    fi
+}
+
 # Say why we died, as the LAST thing in the log.
 #
 # set -e means any unhandled non-zero command kills this script on the spot,
@@ -113,24 +159,9 @@ _on_error() {
             fi
             echo "--- tail of ${log} ---" >&2
             tail -n 40 "$log" >&2 || true
-            # KEEP the log, do not only print it. A 40-line tail in a job log
-            # is not a diagnosis: on a long chain the run prints one of these
-            # per failed package, hours apart, and the API only serves the
-            # tail of a multi-hundred-kilobyte log -- so the 25 failures of
-            # the GNOME 51.beta bump were unreadable after the fact, exactly
-            # the archaeology BUILDROOT_MANIFESTS was added to end (#480).
-            # Copied beside the buildroot manifests, inside artifacts/, so
-            # the cell's artifact carries every failure's full build.log and
-            # root.log. Never fatal: a log that cannot be copied must not
-            # change how the build failed.
-            if [[ -n "${FAILURE_LOGS:-}" ]]; then
-                mkdir -p "$FAILURE_LOGS" 2>/dev/null \
-                    && cp "$log" \
-                       "${FAILURE_LOGS}/${pkg_name:-chain}.$(basename "$log")" \
-                    || echo "--- ${log} not kept (non-fatal) ---" >&2
-            fi
         fi
     done
+    _keep_failure_logs
     echo "=============================================================" >&2
     exit "$rc"
 }
@@ -431,6 +462,27 @@ if ! $WITH_CHECKS; then
         MOCK_BCOND_ARGS+="--without=${_bcond} "
     done
 fi
+
+# Packages whose %check is skipped even with --with-checks, by spec name. Only
+# the Hummingbird mock configs honour the list; every other package and target
+# keeps running %check.
+#
+#   fwupd  fu-engine-gtypes-test aborts on "g_hmac_new: GLib HMAC is disabled
+#          for FIPS compliance". That is the target's GLib, not fwupd, and the
+#          spec hardcodes `%global enable_tests 1`, so no bcond reaches it
+#          (#1308).
+NOCHECK_PACKAGES=(fwupd)
+
+# Whether %check runs for the package named $1.
+checks_run_for() {
+    local exempt
+    $WITH_CHECKS || return 1
+    [[ "$MOCK_CONFIG" == hummingbird-* ]] || return 0
+    for exempt in "${NOCHECK_PACKAGES[@]}"; do
+        [[ "$1" == "$exempt" ]] && return 1
+    done
+    return 0
+}
 
 # --- Helpers ---
 log() { echo "==> $*"; }
@@ -941,6 +993,13 @@ main() {
         for f in "${failed[@]}"; do
             err "  - ${f}"
         done
+        # The tail of a long chain's log does not show this list; a job
+        # annotation is readable without the log (#1308).
+        if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+            local names
+            names="$(printf '%s, ' "${failed[@]}")"
+            echo "::error title=build-chain::Failed packages (${#failed[@]}): ${names%, }"
+        fi
         exit 1
     fi
 

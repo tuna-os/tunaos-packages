@@ -139,10 +139,14 @@ def test_the_documented_1308_wave_resolves_to_only_its_four_packages(tmp_path):
 # --- the declared tier -------------------------------------------------------
 
 def test_bootstrap_07_and_08_are_declared_and_mirrored_after_bootstrap_06():
+    # stoken is a local spec: it carries the nettle 4.0 port.
     expected = [
-        {"name": tier, "packages": [{"path": f"src/hummingbird/{n}", "distgit": n} for n in names]}
-        for tier, names in (("bootstrap-07", ("openpgm", "stoken", "ppp")),
-                            ("bootstrap-08", ("mesa-demos", "newt", "tslib")))
+        {"name": "bootstrap-07", "packages": [
+            {"path": "src/hummingbird/openpgm", "distgit": "openpgm"},
+            {"path": "src/hummingbird/stoken"},
+            {"path": "src/hummingbird/ppp", "distgit": "ppp"}]},
+        {"name": "bootstrap-08", "packages": [
+            {"path": f"src/hummingbird/{n}", "distgit": n} for n in ("mesa-demos", "newt", "tslib")]},
     ]
     order = yaml.safe_load(ORDER.read_text())["tiers"]
     for tiers in (yaml.safe_load(CATALOG.read_text())["bootstrap"], order):
