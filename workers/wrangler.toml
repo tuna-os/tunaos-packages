@@ -23,6 +23,8 @@ GHCR_ROUTES = '''
   "install.sh": "tuna-os/tunaos-repo/root:current",
   "pacman/arch/aarch64/": "tuna-os/tunaos-repo/pacman-arch-aarch64:current",
   "pacman/arch/x86_64/": "tuna-os/tunaos-repo/pacman-arch-x86_64:current",
+  "pantheon/44-aarch64/": "tuna-os/tunaos-repo/pantheon-44-aarch64:current",
+  "pantheon/44-x86_64/": "tuna-os/tunaos-repo/pantheon-44-x86_64:current",
   "public.gpg": "tuna-os/tunaos-repo/root:current",
   "repo/10-stream-x86_64/": "tuna-os/tunaos-repo/repo-10-stream-x86_64:current",
   "repo/10-x86_64/": "tuna-os/tunaos-repo/repo-10-x86_64:current",
