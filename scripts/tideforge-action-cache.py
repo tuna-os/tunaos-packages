@@ -35,7 +35,7 @@ FORMAT_RENDERERS = {
     "deb": ("scripts/assemble-deb-source-tree.py",),
     "rpm": (),
     "pkg.tar.zst": ("scripts/arch-native-policy.sh",),
-    "gpkg": ("scripts/gentoo-build-cell.sh",),
+    "gpkg": ("scripts/gentoo-build-cell.sh", "scripts/normalize-gpkg.py"),
 }
 FORMAT_COMPILER_BACKENDS = {
     "deb": "scripts/tideforge_compiler/backends/deb.py",

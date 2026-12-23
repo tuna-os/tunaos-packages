@@ -46,6 +46,7 @@ FORMAT_INPUTS = {
     "scripts/arch-clean-install.sh": {"pkg.tar.zst"},
     "scripts/arch-native-policy.sh": {"pkg.tar.zst"},
     "scripts/gentoo-build-cell.sh": {"gpkg"},
+    "scripts/normalize-gpkg.py": {"gpkg"},
     "scripts/gentoo-clean-install.sh": {"gpkg"},
     "scripts/tideforge_compiler/backends/rpm.py": {"rpm"},
     "scripts/tideforge_compiler/backends/deb.py": {"deb"},

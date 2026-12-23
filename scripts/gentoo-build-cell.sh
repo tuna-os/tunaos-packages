@@ -88,3 +88,6 @@ if ! DISTDIR=/work/distfiles PKGDIR=/work/binpkgs emerge --quiet-build=n --onesh
 fi
 
 find /work/binpkgs -name '*.gpkg.tar' -exec cp -t /work/artifacts {} +
+# Portage ignores SOURCE_DATE_EPOCH and stamps the clock into every gpkg, so
+# without this no two builds of one ebuild ship the same bytes (#1186).
+python3 /scripts/normalize-gpkg.py /work/artifacts/*.gpkg.tar
