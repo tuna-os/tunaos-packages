@@ -31,13 +31,12 @@ WAVE1_PREREQS = (
     "wayland-protocols",
     "cpptrace-devel",
 )
-# dms-cli waits until dms is published to rpm/eln: it requires dms at runtime,
-# and the cell's install check cannot resolve an unpublished dependency.
 ELN_ROOTS = (
     "niri",
     "quickshell",
     "greetd",
     "dms",
+    "dms-cli",
     "dms-greeter",
     "dgop",
     "danksearch",
