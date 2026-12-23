@@ -295,6 +295,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c debhelper fakeroot dpkg-dev make
 
+      # evtest's source comes from the ghcr.io store first: GitLab does not
+      # always serve the pinned bytes (bzip2 at the .tar.gz URL, 2026-12-23).
+      - name: Install ORAS
+        uses: $/.github/actions/install-oras
+
       - name: Restore raw Alma CPU inputs
         id: alma-inputs
         uses: actions/cache/restore@v6.1.0
