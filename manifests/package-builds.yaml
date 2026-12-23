@@ -272,6 +272,31 @@ native_builds:
     # 50m unfinished. hummingbird carried this from the start; the other
     # families were simply never given one.
     canary_tiers: xfce-core-libs
+  # Pantheon for bonito (#1262). Fedora 44 only: EL10 comes later, and Rawhide,
+  # wahoo and hummingbird are out of scope.
+  - id: pantheon-fedora-x86_64
+    family: pantheon
+    target: fedora
+    architecture: x86_64
+    image: ghcr.io/tuna-os/mock-runner:centos-stream-10
+    verify_image: registry.fedoraproject.org/fedora:44
+    manifest: build-order-pantheon-fedora.yml
+    mock_config: fedora-44-ci-pantheon
+    source_paths: [src/pantheon/]
+    r2_path: pantheon/44-x86_64
+    canary_tiers: pantheon-libs
+  - id: pantheon-fedora-aarch64
+    family: pantheon
+    target: fedora
+    architecture: aarch64
+    runner: ubuntu-24.04-arm
+    image: ghcr.io/tuna-os/mock-runner:centos-stream-10-aarch64
+    verify_image: registry.fedoraproject.org/fedora:44
+    manifest: build-order-pantheon-fedora.yml
+    mock_config: fedora-44-ci-pantheon-aarch64
+    source_paths: [src/pantheon/]
+    r2_path: pantheon/44-aarch64
+    canary_tiers: pantheon-libs
   - id: xfce-eln-x86_64
     family: xfce
     target: eln

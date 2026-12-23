@@ -1,0 +1,66 @@
+# Build Order Manifest for Pantheon on Fedora 44 (bonito), tunaos-packages#1262
+#
+# Fedora 44 already has gala, granite, pantheon-wayland, lightdm,
+# elementary-settings-daemon, elementary-notifications and the accessibility,
+# Bluetooth, date and keyboard indicators. This manifest builds the rest of the
+# desktop against them. The recipes stay on the elementary 8 releases, because
+# Fedora 44 has gala 8 and the wingpanel 8 plugin API; gala 9 renamed its D-Bus
+# names and systemd units, so the 9.x releases do not work with it.
+#
+# Three packages are not in the list of #1262, and each spec says why:
+#   wingpanel                  Fedora 44's own build cannot be installed
+#   pantheon-stylesheet        the theme that pantheon-default-settings selects
+#   pantheon-bluetooth-daemon  owns a schema that two Switchboard plugs open
+#
+# Each spec records its reference packaging (openSUSE, Arch or Fedora) with the
+# commit, and its Fedora changes. Consumed by scripts/build-chain.sh, which
+# derives %{dist} (.fc44) from the target below.
+
+target: fedora-44-x86_64
+r2_path: pantheon/44-x86_64
+
+tiers:
+  # libwingpanel and libswitchboard-3: the plugins below link them.
+  - name: pantheon-libs
+    packages:
+      - path: src/pantheon/wingpanel
+      - path: src/pantheon/switchboard
+
+  - name: pantheon-shell
+    packages:
+      - path: src/pantheon/lightdm-pantheon-greeter
+      - path: src/pantheon/pantheon-agent-polkit
+      - path: src/pantheon/pantheon-bluetooth-daemon
+      - path: src/pantheon/pantheon-default-settings
+      - path: src/pantheon/pantheon-initial-setup
+      - path: src/pantheon/pantheon-quick-settings
+      - path: src/pantheon/pantheon-session
+      - path: src/pantheon/pantheon-stylesheet
+      - path: src/pantheon/wingpanel-indicator-network
+      - path: src/pantheon/wingpanel-indicator-nightlight
+      - path: src/pantheon/wingpanel-indicator-notifications
+      - path: src/pantheon/wingpanel-indicator-power
+      - path: src/pantheon/wingpanel-indicator-sound
+
+  - name: pantheon-switchboard-plugs
+    packages:
+      - path: src/pantheon/switchboard-plug-about
+      - path: src/pantheon/switchboard-plug-applications
+      - path: src/pantheon/switchboard-plug-bluetooth
+      - path: src/pantheon/switchboard-plug-datetime
+      - path: src/pantheon/switchboard-plug-display
+      - path: src/pantheon/switchboard-plug-keyboard
+      - path: src/pantheon/switchboard-plug-locale
+      - path: src/pantheon/switchboard-plug-mouse-touchpad
+      - path: src/pantheon/switchboard-plug-network
+      - path: src/pantheon/switchboard-plug-notifications
+      - path: src/pantheon/switchboard-plug-onlineaccounts
+      - path: src/pantheon/switchboard-plug-pantheon-shell
+      - path: src/pantheon/switchboard-plug-parental-controls
+      - path: src/pantheon/switchboard-plug-power
+      - path: src/pantheon/switchboard-plug-printers
+      - path: src/pantheon/switchboard-plug-security-privacy
+      - path: src/pantheon/switchboard-plug-sharing
+      - path: src/pantheon/switchboard-plug-sound
+      - path: src/pantheon/switchboard-plug-user-accounts
+      - path: src/pantheon/switchboard-plug-wacom
