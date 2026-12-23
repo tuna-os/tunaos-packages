@@ -38,7 +38,9 @@ distgit_prefix: src/hummingbird
 # libcanberra's shared src/deps spec is also an EL10 override (release 106,
 # forced Obsoletes). Hummingbird needs the native Fedora packaging, including
 # its real sound backends, rather than inheriting that cross-target override.
-prefer_distgit: [libnotify, libcanberra]
+# libfprint's src/deps spec is pinned to 1.94.8 for EL10, but fprintd 1.94.5
+# needs libfprint-2 >= 1.94.9 (#1252).
+prefer_distgit: [libnotify, libcanberra, libfprint]
 # What the generated build order contains. `runtime` builds only what images
 # ship; BuildRequires-only tools (bison, transfig, gtk-doc, the Java stack the
 # documentation toolchains drag in) come from the Fedora 44 + Hummingbird
@@ -311,14 +313,14 @@ bootstrap:
   # What the aarch64 GNOME closure lacks and the x86_64-measured order does not
   # list (#1252): the served zeromq needs libpgm-5.3.so.0 (openpgm),
   # openconnect needs libstoken.so.1 (stoken), and the closure needs ppp.  No
-  # aarch64 repository we enable carries any of them.
+  # aarch64 repository we enable carries any of them.  ppp is a local spec held
+  # at the version Hummingbird's NetworkManager-ppp requires.
   - name: bootstrap-07
     packages:
       - path: src/hummingbird/openpgm
         distgit: openpgm
       - path: src/hummingbird/stoken
       - path: src/hummingbird/ppp
-        distgit: ppp
   # What kde and niri need beneath packages Hummingbird already ships (#1308):
   # qt6-qtbase-gui needs glx-utils (mesa-demos) and libts.so.0 (tslib), and
   # NetworkManager-tui needs libnewt.so.0.52 (newt).  The gap measurement does

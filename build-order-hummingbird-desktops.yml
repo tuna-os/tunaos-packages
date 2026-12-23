@@ -92,7 +92,6 @@ tiers:
         distgit: openpgm
       - path: src/hummingbird/stoken
       - path: src/hummingbird/ppp
-        distgit: ppp
 
   - name: bootstrap-08
     packages:
@@ -706,7 +705,6 @@ tiers:
       - path: src/hummingbird/libthai
         distgit: libthai
       - path: src/hummingbird/libvorbis
-        distgit: libvorbis
       - path: src/xfce-wayland/libxfce4util
       - path: src/hummingbird/libxklavier
         distgit: libxklavier
@@ -883,7 +881,8 @@ tiers:
         distgit: glib-networking
       - path: src/hummingbird/libXmu
         distgit: libXmu
-      - path: src/deps/libfprint
+      - path: src/hummingbird/libfprint
+        distgit: libfprint
       - path: src/hummingbird/libimobiledevice
         distgit: libimobiledevice
       - path: src/hummingbird/libinput

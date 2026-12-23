@@ -801,6 +801,44 @@ packages=openpgm,mesa-demos,newt,tslib,libvorbis,samba,libsoup3,fwupd,libadwaita
 A failed wave now names its failed packages, and the ratchet its new blockers, in
 the job's annotations.
 
+#### After run 51370057976: the next aarch64 GNOME list
+
+The publish job succeeded. The served aarch64 index gained `openpgm`, `stoken`,
+`ppp` 2.5.5, `libadwaita`, `fwupd`, `mesa-demos`, `newt` and `tslib`. The build job
+is red because five packages failed. Three of them, and `ppp`, are fixed in the
+repository. No RPM has been built from these fixes yet; the next publish leg is
+the proof.
+
+- **`libvorbis`**: Rawhide's spec has `%autochangelog` but no `%changelog` line, so
+  the changelog text lands in the last `%files` section. It is now a local spec
+  with a real changelog.
+- **`fprintd`**: 1.94.5 needs `libfprint-2` 1.94.9 or newer, and this order built
+  the EL10 pin, 1.94.8. `libfprint` is now in `prefer_distgit` and comes from
+  Rawhide. The EL10 spec in `src/deps` is unchanged.
+- **`libsoup3`**: `ntlm-test` calls `g_hmac_new()`, which logs a warning in the
+  target's GLib, and warnings are fatal in that test. This is the `fwupd` cause
+  again, so `NOCHECK_PACKAGES` now exempts `libsoup3` too. At run time libsoup
+  does not offer NTLM.
+- **`ppp`**: it built, but Hummingbird's `NetworkManager-ppp` requires exactly
+  2.5.1. It is now a local spec held at that version, and 2.5.5-1.1.bfin1 is
+  withdrawn, because dnf would otherwise prefer it.
+- **`oo7` and `satyr` are dropped.** Measured again against the served index
+  (revision `1798044153`), GNOME no longer lists either as missing. `oo7` needs
+  newer Rust crates than Fedora 44 has, and `libreport` can take `satyr-devel` from
+  Fedora 44.
+
+```text
+packages=ppp,libvorbis,samba,libfprint,fprintd,libsoup3,libreport
+```
+
+Left out:
+
+- `gnome-control-center`, on purpose: if `samba` failed, the ratchet would refuse
+  the whole wave. It and `nautilus` follow once `samba` is served.
+- `gstreamer1-plugins-bad-free`: still blocked, because Fedora's `opencv` needs the
+  older `openexr`.
+- `gnome-initial-setup` and `gnome-user-share`: not in the build order yet.
+
 ### Large builds, as their own later slice
 
 `qt6-qtwebengine` and `webkitgtk` are very large builds. Do not put them in a

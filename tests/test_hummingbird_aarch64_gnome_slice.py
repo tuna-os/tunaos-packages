@@ -1,0 +1,105 @@
+"""The packaging faults that kept the aarch64 GNOME slice from completing (#1252).
+
+Publish run 51370057976 failed on libvorbis, fprintd and libsoup3, and published
+a ppp that Hummingbird's NetworkManager-ppp cannot use. The libsoup3 exemption is
+pinned in test_hummingbird_check_exemption.py; the rest is pinned here.
+"""
+from __future__ import annotations
+
+import importlib.util
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+
+ROOT = Path(__file__).resolve().parents[1]
+ORDER = ROOT / "build-order-hummingbird-desktops.yml"
+CATALOG = ROOT / "manifests" / "hummingbird-desktops.yaml"
+DOC = ROOT / "docs" / "HUMMINGBIRD-TARGET.md"
+VENDORED = ROOT / "src" / "hummingbird"
+
+
+def order_entries(name: str) -> list[dict]:
+    tiers = yaml.safe_load(ORDER.read_text(encoding="utf-8"))["tiers"]
+    return [p for t in tiers for p in t["packages"] if p["path"].rsplit("/", 1)[-1] == name]
+
+
+def tag(spec: str, name: str) -> str:
+    found = re.search(rf"^{name}:\s*(.+?)\s*$", spec, re.M)
+    assert found, f"no {name} tag"
+    return found[1]
+
+
+def assert_inputs_are_present(package: str, spec: str) -> None:
+    """Every patch and source is beside the spec or pinned in `sources`."""
+    directory = VENDORED / package
+    pinned = re.findall(r"^SHA512 \((.+)\) = [0-9a-f]{128}$",
+                        (directory / "sources").read_text(encoding="utf-8"), re.M)
+    values = re.findall(r"^(?:Source|Patch)\d*:\s*(\S+)", spec, re.M)
+    assert values
+    for value in values:
+        name = value.replace("%{name}", package).replace(
+            "%{version}", tag(spec, "Version")).rsplit("/", 1)[-1]
+        assert (directory / name).is_file() or name in pinned, name
+
+
+def test_libvorbis_has_a_changelog_header():
+    """Rawhide's spec has %autochangelog but no %changelog line, so the text
+    lands in the last %files section: 'File must begin with "/"'."""
+    spec = (VENDORED / "libvorbis" / "libvorbis.spec").read_text(encoding="utf-8")
+    assert len(re.findall(r"^%changelog$", spec, re.M)) == 1
+    assert "%autochangelog" not in spec and "%autorelease" not in spec
+    assert tag(spec, "Epoch") == "1"
+    assert tag(spec, "Release") == "20%{?dist}"
+    assert_inputs_are_present("libvorbis", spec)
+
+
+@pytest.mark.parametrize("package", ["libvorbis", "ppp"])
+def test_the_vendored_spec_is_not_reimported(package):
+    """A `distgit:` key would import Rawhide's spec over the vendored one."""
+    assert order_entries(package) == [{"path": f"src/hummingbird/{package}"}]
+
+
+def test_libfprint_comes_from_distgit_not_the_el10_pin():
+    """fprintd 1.94.5 needs libfprint-2 >= 1.94.9; src/deps pins 1.94.8 for EL10."""
+    assert order_entries("libfprint") == [
+        {"path": "src/hummingbird/libfprint", "distgit": "libfprint"}]
+    assert "libfprint" in yaml.safe_load(CATALOG.read_text(encoding="utf-8"))["prefer_distgit"]
+    assert order_entries("fprintd") == [{"path": "src/deps/fprintd"}]
+
+
+def test_ppp_is_held_at_the_version_networkmanager_requires():
+    """Hummingbird's NetworkManager-ppp requires exactly ppp = 2.5.1."""
+    spec = (VENDORED / "ppp" / "ppp.spec").read_text(encoding="utf-8")
+    assert tag(spec, "Version") == "2.5.1"
+    assert_inputs_are_present("ppp", spec)
+
+
+@pytest.mark.parametrize("name", ["ppp", "ppp-devel", "ppp-debuginfo", "ppp-debugsource"])
+def test_the_newer_ppp_is_withdrawn(name):
+    """Without this, dnf prefers the published 2.5.5 over 2.5.1."""
+    module = importlib.util.spec_from_file_location(
+        "withdrawn_packages", ROOT / "scripts" / "withdrawn_packages.py")
+    wp = importlib.util.module_from_spec(module)
+    module.loader.exec_module(wp)
+    assert wp.is_withdrawn(wp.load(), "hummingbird", name, "2.5.5-1.1.bfin1")
+
+
+def test_the_documented_next_slice_resolves_against_the_real_order(tmp_path):
+    section = DOC.read_text(encoding="utf-8").split(
+        "#### After run 51370057976", 1)[1].split("\n### ", 1)[0]
+    lists = re.findall(r"^packages=(\S+)$", section, re.M)
+    assert lists == ["ppp,libvorbis,samba,libfprint,fprintd,libsoup3,libreport"]
+    paths = tmp_path / "paths"
+    done = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "resolve-named-packages.py"),
+         "--build-order", str(ORDER), "--packages", lists[0],
+         "--paths-file", str(paths), "--target", "hummingbird"],
+        capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    # Everything else in the list is a vendored or shared local spec.
+    assert sorted(done.stdout.split()) == ["libfprint", "libreport", "libsoup3", "samba"]
