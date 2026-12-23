@@ -78,6 +78,7 @@ from .targets import (  # noqa: E402
     target_runtime_dependencies,
 )
 from .validation import (  # noqa: E402
+    cell_alma_candidate,
     cell_peer_recipes,
     cell_peers,
     validate,
@@ -151,6 +152,7 @@ __all__ = [
     "target_recipe",
     "target_runtime_dependencies",
     "cell_peer_recipes",
+    "cell_alma_candidate",
     "cell_peers",
     "validate",
     "validate_common",

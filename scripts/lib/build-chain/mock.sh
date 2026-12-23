@@ -4,8 +4,8 @@
 #
 # Contract supplied by the orchestrator:
 #   globals: BUILD_IMAGE, DIST, FORCE, LOCAL_REPO, MOCK_CONFIG, REPO_ROOT,
-#            SCRIPT_DIR, SRPM_BCOND_ARGS, WITH_CHECKS, MOCK_BCOND_ARGS
-#   functions: _keep_failure_logs, check_package_exists, find_spec, prepare_sources,
+#            SCRIPT_DIR, SRPM_BCOND_ARGS, MOCK_BCOND_ARGS
+#   functions: _keep_failure_logs, check_package_exists, checks_run_for, find_spec, prepare_sources,
 #              record_buildroot_manifest
 
 # Install the key the [tunaos-*] repos name where host mock looks for it.
@@ -83,7 +83,7 @@ build_package_mock() {
     flock "${LOCAL_REPO}/repo.lock" -c "createrepo_c --update \"${LOCAL_REPO}\""
 
     local mock_check_flag="--nocheck"
-    $WITH_CHECKS && mock_check_flag=""
+    checks_run_for "$pkg_name" && mock_check_flag=""
 
     flock "${LOCAL_REPO}/repo.lock" -c "
         mock -r \"${MOCK_CONFIG}\" \\

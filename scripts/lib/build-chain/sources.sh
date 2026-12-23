@@ -7,9 +7,8 @@
 # Contract supplied by the orchestrator:
 #   globals: ALMA_CANDIDATE, ALMA_CANDIDATE_META, BUILD_IMAGE, DIST,
 #            LOCAL_REPO, REPO_ROOT, RPM_SOURCES_CACHE, SCRIPT_DIR,
-#            SERVED_NVRS_SET, SPECTOOL_ATTEMPTS, SPECTOOL_DELAY, SPECTOOL_TIMEOUT,
-#            WITH_CHECKS
-#   functions: err
+#            SERVED_NVRS_SET, SPECTOOL_ATTEMPTS, SPECTOOL_DELAY, SPECTOOL_TIMEOUT
+#   functions: checks_run_for, err
 
 # Remove the files a failed spectool run left half-written.
 #
@@ -100,7 +99,7 @@ hoist_find_lang_out_of_check() {
     local staged_spec="$1"
     local pkg_name="$2"
 
-    $WITH_CHECKS && return 0
+    checks_run_for "$pkg_name" && return 0
     grep -q '^[[:space:]]*%find_lang' "$staged_spec" || return 0
 
     local rewritten="${staged_spec}.hoisted"

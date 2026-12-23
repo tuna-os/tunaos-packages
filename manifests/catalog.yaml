@@ -550,6 +550,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: brightnessctl
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/brightnessctl
+    upstream:
+      version: 0.5.1
+      source: https://github.com/Hummer12007/brightnessctl/archive/0.5.1/brightnessctl-0.5.1.tar.gz
+      sha256: a68869e23f56ac4f2e28f1783002810ddbf10f95e1af9b48b2912fb169f46994
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: brightnessctl
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/brightnessctl
+    upstream:
+      version: 0.5.1
+      source: https://github.com/Hummer12007/brightnessctl/archive/0.5.1/brightnessctl-0.5.1.tar.gz
+      sha256: a68869e23f56ac4f2e28f1783002810ddbf10f95e1af9b48b2912fb169f46994
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: brltty
     family: hummingbird-desktops
     packaging:
@@ -11066,6 +11094,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: papirus-icon-theme
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/papirus-icon-theme
+    upstream:
+      version: '20250501'
+      source: https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/archive/20250501/papirus-icon-theme-20250501.tar.gz
+      sha256: 3831a487f813479ad3224fdbfb0c7023f23056899bc78c93737f341aa655558e
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: papirus-icon-theme
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/papirus-icon-theme
+    upstream:
+      version: '20250501'
+      source: https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/archive/20250501/papirus-icon-theme-20250501.tar.gz
+      sha256: 3831a487f813479ad3224fdbfb0c7023f23056899bc78c93737f341aa655558e
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: parted
     family: hummingbird-desktops
     packaging:
@@ -11383,6 +11439,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: playerctl
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/playerctl
+    upstream:
+      version: 2.4.1
+      source: https://github.com/altdesktop/playerctl/archive/refs/tags/v2.4.1.tar.gz
+      sha256: 75957ad5071956f563542c7557af16a57e40b4a7f66bc9b6373d022ec5eef548
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: playerctl
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/playerctl
+    upstream:
+      version: 2.4.1
+      source: https://github.com/altdesktop/playerctl/archive/refs/tags/v2.4.1.tar.gz
+      sha256: 75957ad5071956f563542c7557af16a57e40b4a7f66bc9b6373d022ec5eef548
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: plymouth
     family: hummingbird-desktops
     packaging:
@@ -14670,6 +14754,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: tllist
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/tllist
+    upstream:
+      version: 1.1.0
+      source: https://codeberg.org/dnkl/tllist/archive/1.1.0.tar.gz
+      sha256: 0e7b7094a02550dd80b7243bcffc3671550b0f1d8ba625e4dff52517827d5d23
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: totem-pl-parser
     family: hummingbird-desktops
     packaging:

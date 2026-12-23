@@ -6,8 +6,8 @@
 #   globals: ALMA_CANDIDATE, ALMA_CANDIDATE_META, ALMA_CANDIDATE_STATE,
 #            ALMA_KEY_MOUNT_ARGS, BUILD_IMAGE, DIST, FORCE, LOCAL_REPO,
 #            MOCK_CACHE_DIR, MOCK_CONFIG, REPO_ROOT, SCRIPT_DIR, SRPM_BCOND_ARGS,
-#            UTAH_MOUNT_ARGS, WITH_CHECKS
-#   functions: _keep_failure_logs, check_package_exists, err, find_spec, log, prepare_sources,
+#            UTAH_MOUNT_ARGS
+#   functions: _keep_failure_logs, check_package_exists, checks_run_for, err, find_spec, log, prepare_sources,
 #              record_buildroot_manifest, update_local_repo
 # --- Podman backend (mock-in-podman) ---
 #
@@ -158,7 +158,7 @@ build_package_podman() {
     fi
 
     local mock_check_flag="--nocheck"
-    $WITH_CHECKS && mock_check_flag=""
+    checks_run_for "$pkg_name" && mock_check_flag=""
 
     # Set by _run_mock_container when the container was killed.
     local mock_stopped=""

@@ -693,7 +693,7 @@ The lists below were measured on 2026-12-23 against:
 Each list was also simulated: Rawhide's builds of its sources were added to the
 published index and the check was run again, as in the section above. "Added"
 and "held back" name every difference from what the option printed. No list has
-been built yet.
+been built and published yet; the first aarch64 attempt is described below.
 
 ### x86_64 (image `sha256:bed45770…`, 2026-12-23)
 
@@ -763,6 +763,43 @@ packages=openpgm,mesa-demos,newt,tslib,libvorbis,samba,libsoup3,vdirsyncer,fwupd
   the simulation the served `quickshell`, `kf6-bluez-qt` and others then lost the
   6.11 private API, so they have to be rebuilt in the same wave.
 - **Rebuild**: none.
+
+#### After run 51305744206: the next aarch64 list
+
+The installability ratchet refused this wave, correctly: `gnome-control-center`
+was in it without `samba`, so nothing provided the `libsmbclient` it needs. Two
+causes are fixed in the repository:
+
+- **`samba`: simulated, not built.** Hummingbird ships `gpgme` 2.3.1, but its
+  `python3-gpg` 2.0.1 requires exactly `gpgme` 2.0.1, and its `poppler` needs the
+  old set's `libgpgmepp.so.7` (`samba` reaches it through `doxygen` and
+  `graphviz`). Both `mock/hummingbird-ci*.cfg` files now exclude `gpgme*` and
+  `python3-gpg` from `[hummingbird]`, so Fedora 44's matching 2.0.1 set is used.
+  In a dnf5 simulation `samba`'s BuildRequires then resolve on both
+  architectures. Remove the exclusion when Hummingbird ships a `python3-gpg` and
+  a `poppler` that match its `gpgme`.
+- **`fwupd`: `%check` is skipped on Hummingbird.** `fu-engine-gtypes-test` aborts
+  because the target's GLib disables HMAC for FIPS compliance, and no bcond
+  reaches the spec's hardcoded `enable_tests`. `NOCHECK_PACKAGES` in
+  `scripts/build-chain.sh` exempts `fwupd` only, and only under the Hummingbird
+  mock configs.
+
+Three packages from the lists above still do not resolve in the simulation. Hold
+them back from the next wave:
+
+- `vdirsyncer`: `python3-pkg-resources` needs setuptools 80, the target has 83.
+- `gstreamer1-plugins-bad-free`: Fedora's `opencv` needs the older `openexr`.
+- `nautilus`: needs our `samba` published first, because Fedora's
+  `samba-core-libs` wants ICU 77.
+
+Next aarch64 list:
+
+```text
+packages=openpgm,mesa-demos,newt,tslib,libvorbis,samba,libsoup3,fwupd,libadwaita,libreport,gnome-control-center,xfce4-settings,xfdesktop,xfce4-power-manager
+```
+
+A failed wave now names its failed packages, and the ratchet its new blockers, in
+the job's annotations.
 
 ### Large builds, as their own later slice
 

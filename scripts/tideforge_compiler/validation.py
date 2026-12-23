@@ -165,6 +165,23 @@ def cell_peers(recipe: Mapping[str, Any] | NormalizedRecipe) -> list[str]:
     return peers
 
 
+def cell_alma_candidate(recipe: Mapping[str, Any] | NormalizedRecipe) -> bool:
+    """`ci.alma_candidate`: build this recipe's runtime siblings for Alma's install check.
+
+    Alma has no published index, so its cells cannot resolve another factory
+    package. The cell builds those siblings into a repository signed for that
+    run only (scripts/build-alma-cell-candidate.sh). It is opt-in, because the
+    siblings of a desktop session take hours to build.
+    """
+    raw = recipe.raw if isinstance(recipe, NormalizedRecipe) else recipe
+    wanted = (raw.get("ci") or {}).get("alma_candidate", False)
+    if not isinstance(wanted, bool):
+        fail("ci.alma_candidate must be true or false")
+    if wanted and not {"alma10", "alma10-kitten"} & set(raw["targets"]):
+        fail("ci.alma_candidate needs an Alma target")
+    return wanted
+
+
 def cell_peer_recipes(recipe_path: Path, target: str) -> list[Path]:
     """Each peer's `packages/<name>/package.yaml`, in the declared build order."""
     paths = []
@@ -242,6 +259,7 @@ def validate_common(
     requested = recipe["targets"]
     if not isinstance(requested, list) or not requested:
         fail("targets must be a non-empty list")
+    cell_alma_candidate(recipe)
     for item in requested:
         if item not in targets:
             fail(f"unknown target: {item}")
