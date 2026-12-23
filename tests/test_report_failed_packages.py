@@ -39,6 +39,14 @@ error: Bad exit status from /var/tmp/rpm-tmp.abc (%build)
 """
 
 
+def child_env(**extra: str) -> dict[str, str]:
+    """Only what a child needs. build-chain.sh and the report read settings from
+    the environment, and in CI the report would append to the test job's own
+    GITHUB_STEP_SUMMARY."""
+    kept = ("PATH", "HOME", "PYTHONPATH")
+    return {**{name: os.environ[name] for name in kept if name in os.environ}, **extra}
+
+
 @pytest.fixture
 def report(tmp_path):
     logs = tmp_path / "failure-logs"
@@ -56,7 +64,7 @@ def report(tmp_path):
                 json.dumps({"package": p, "outcome": o}) + "\n" for p, o in results))
             args += ["--results", str(path)]
         done = subprocess.run(args, capture_output=True, text=True,
-                              env={**os.environ, "GITHUB_STEP_SUMMARY": str(summary)})
+                              env=child_env(GITHUB_STEP_SUMMARY=str(summary)))
         assert done.returncode == 0, done.stderr
         done.summary = summary.read_text() if summary.exists() else ""
         done.commands = [line for line in done.stdout.splitlines()
@@ -170,6 +178,13 @@ def test_results_decide_what_failed(report):
     assert "no log was kept" in done.stdout
 
 
+def test_the_children_do_not_see_the_settings_of_the_test_job(monkeypatch):
+    for name in ("GITHUB_STEP_SUMMARY", "BUILD_RESULTS_FILE", "CHAIN_BUDGET_SECONDS",
+                 "MOCK_TIMEOUT_MINUTES", "UTAH_REPO_DIR"):
+        monkeypatch.setenv(name, "1")
+        assert name not in child_env()
+
+
 def test_a_broken_results_file_falls_back_to_the_logs(report, tmp_path):
     logs = tmp_path / "failure-logs"
     logs.mkdir()
@@ -177,7 +192,7 @@ def test_a_broken_results_file_falls_back_to_the_logs(report, tmp_path):
     bad = tmp_path / "bad.jsonl"
     bad.write_text('[]\n{"package": 3}\nnot json\n')
     done = subprocess.run([sys.executable, str(SCRIPT), "--failure-logs", str(logs),
-                           "--results", str(bad)], capture_output=True, text=True)
+                           "--results", str(bad)], capture_output=True, text=True, env=child_env())
     assert done.returncode == 0 and "real" in done.stdout
 
 
@@ -308,7 +323,8 @@ SPEC = "Name: {0}\nVersion: 1\nRelease: 1\nSummary: x\nLicense: MIT\n%descriptio
 @pytest.fixture
 def chain(tmp_path):
     """The real build-chain.sh with stub tools; returns the kept logs and the report."""
-    def run(mode: str, packages=("demo",), sources: str = "", backend: str = "podman"):
+    def run(mode: str, packages=("demo",), sources: str = "", backend: str = "podman",
+            extra_stubs: dict[str, str] | None = None):
         shutil.copytree(ROOT / "scripts", tmp_path / "scripts")
         shutil.copytree(ROOT / "mock", tmp_path / "mock")
         shutil.copy(ROOT / "public.gpg", tmp_path)
@@ -323,25 +339,28 @@ def chain(tmp_path):
         (tmp_path / "order.yml").write_text(order)
         stubs = tmp_path / "bin"
         stubs.mkdir()
+        # Every stub goes in this one directory, ahead of the interpreter's (the
+        # one with PyYAML), which is /usr/bin for a system Python.
+        path = f"{stubs}:{Path(sys.executable).parent}:{os.environ['PATH']}"
         for name, text in {"podman": STUB_PODMAN, "createrepo_c": "#!/bin/sh\n",
-                           "spectool": STUB_SPECTOOL, "curl": STUB_CURL}.items():
+                           "spectool": STUB_SPECTOOL, "curl": STUB_CURL,
+                           **(extra_stubs or {})}.items():
             (stubs / name).write_text(text)
             (stubs / name).chmod(0o755)
+            assert shutil.which(name, path=path) == str(stubs / name)
         logs = tmp_path / "kept"
         done = subprocess.run(
             ["bash", "scripts/build-chain.sh", "--manifest", "order.yml", "--backend", backend,
              "--image", "i", "--mock-config", "fedora-44-ci",
              "--local-repo", str(tmp_path / "repo")],
             cwd=tmp_path, capture_output=True, text=True, timeout=120,
-            env={**os.environ, "MODE": mode, "FAILURE_LOGS": str(logs),
-                 "STATE": str(tmp_path / "fetches"), "RPM_SOURCES_CACHE": "",
-                 "SPECTOOL_TIMEOUT": "1s" if mode == "stall" else "1m",
-                 "SPECTOOL_ATTEMPTS": "2", "SPECTOOL_DELAY": "0",
-                 "PATH": f"{stubs}:{Path(sys.executable).parent}:{os.environ['PATH']}"})
+            env=child_env(MODE=mode, FAILURE_LOGS=str(logs), STATE=str(tmp_path / "fetches"),
+                          SPECTOOL_TIMEOUT="1s" if mode == "stall" else "1m",
+                          SPECTOOL_ATTEMPTS="2", SPECTOOL_DELAY="0", PATH=path))
         assert done.returncode != 0, done.stdout + done.stderr
         kept = {p.name: p.read_text() for p in logs.iterdir()} if logs.is_dir() else {}
         said = subprocess.run([sys.executable, str(SCRIPT), "--failure-logs", str(logs)],
-                              capture_output=True, text=True, check=True).stdout
+                              capture_output=True, text=True, check=True, env=child_env()).stdout
         return kept, said, done
 
     return run
@@ -394,13 +413,8 @@ def test_the_retry_pass_replaces_the_logs_of_the_first_attempt(chain):
 
 @pytest.mark.parametrize("mode,kept,reason", [
     ("srpm", "srpm", "error: Bad file:"), ("no-srpm", "chain", "No SRPM produced")])
-def test_the_mock_backend_keeps_an_srpm_failure(chain, tmp_path, monkeypatch, mode, kept, reason):
-    host = tmp_path / "host"
-    host.mkdir()
+def test_the_mock_backend_keeps_an_srpm_failure(chain, mode, kept, reason):
     # mock, and the install of its signing key, which needs root.
-    for name in ("mock", "install"):
-        (host / name).write_text("#!/bin/sh\n")
-        (host / name).chmod(0o755)
-    monkeypatch.setenv("PATH", f"{host}:{os.environ['PATH']}")
-    logs, said, _ = chain(mode, backend="mock")
+    logs, said, _ = chain(mode, backend="mock",
+                          extra_stubs={"mock": "#!/bin/sh\n", "install": "#!/bin/sh\n"})
     assert f"demo.{kept}.log" in logs and reason in said
