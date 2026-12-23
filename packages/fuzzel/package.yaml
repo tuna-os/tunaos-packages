@@ -1,0 +1,42 @@
+schema: 1
+name: fuzzel
+version: "1.15.1"
+release: 1
+summary: Application launcher for Wayland compositors
+description: >-
+  Wayland-native application launcher and fuzzy finder, similar to rofi's drun
+  mode, for compositors that implement the layer-shell protocol. Used by the
+  TunaOS Niri session.
+# fuzzel is MIT; the binary also compiles in the bundled nanosvg (Zlib) and the
+# wlr-layer-shell and text-input-v3 protocols (HPND-sell-variant). The other
+# wayland-protocols files it uses are MIT.
+license: MIT AND Zlib AND HPND-sell-variant
+source:
+  url: https://codeberg.org/dnkl/fuzzel/archive/1.15.1.tar.gz
+  sha256: c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
+  directory: fuzzel
+build_system: meson
+build:
+  # Fedora's %meson turns every `auto` feature on, so each option is set here.
+  # ELN has no nanosvg-devel, so the SVG backend uses the bundled copy; cairo is
+  # only needed by the librsvg backend.
+  meson_options: [-Denable-cairo=disabled, -Dpng-backend=libpng, -Dsvg-backend=nanosvg, -Dsystem-nanosvg=disabled]
+dependencies:
+  build:
+    targets:
+      # fcft-devel and tllist-devel resolve from the factory's published rpm/eln
+      # index. Everything else is in the ELN compose on both arches. Upstream
+      # needs fcft >= 3.3.1, pixman >= 0.46.0 and wayland-protocols >= 1.41.
+      eln: [gcc, meson, ninja-build, pkgconf-pkg-config, python3, scdoc, fcft-devel, tllist-devel, fontconfig-devel, pixman-devel, libpng-devel, wayland-devel, wayland-protocols-devel, libxkbcommon-devel]
+files:
+  common:
+    - usr/bin/fuzzel
+    - etc/xdg/fuzzel
+    - usr/share/doc/fuzzel
+    - usr/share/man/man1/fuzzel.1*
+    - usr/share/man/man5/fuzzel.ini.5*
+    - usr/share/zsh/site-functions/_fuzzel
+    - usr/share/fish/vendor_completions.d/fuzzel.fish
+verify:
+  smoke: "fuzzel --version && test -f /etc/xdg/fuzzel/fuzzel.ini"
+targets: [eln]

@@ -3205,6 +3205,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: fuzzel
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/fuzzel
+    upstream:
+      version: 1.15.1
+      source: https://codeberg.org/dnkl/fuzzel/archive/1.15.1.tar.gz
+      sha256: c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: fuzzel
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/fuzzel
+    upstream:
+      version: 1.15.1
+      source: https://codeberg.org/dnkl/fuzzel/archive/1.15.1.tar.gz
+      sha256: c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: fwupd
     family: hummingbird-desktops
     packaging:
