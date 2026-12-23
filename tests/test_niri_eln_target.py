@@ -50,6 +50,7 @@ ELN_ROOTS = (
     "playerctl",
     "papirus-icon-theme",
     "waybar",
+    "fuzzel",
 )
 ALMA_MIRRORED_NIRI_RECIPES = ("dms", "dms-cli", "dms-greeter", "iio-niri")
 
@@ -311,6 +312,9 @@ def test_fcft_eln_spec_splits_development_files() -> None:
         # clara.hpp is BSL-1.0, rfkill.cpp and the river protocols are ISC, and
         # the wlr-foreign-toplevel-management protocol is HPND-sell-variant.
         ("waybar", {"MIT", "BSL-1.0", "ISC", "HPND-sell-variant"}),
+        # nanosvg is Zlib; the wlr-layer-shell and text-input-v3 protocols are
+        # HPND-sell-variant.
+        ("fuzzel", {"MIT", "Zlib", "HPND-sell-variant"}),
     ],
 )
 def test_eln_spec_license_names_the_bundled_sources(name: str, licenses: set[str]) -> None:
@@ -344,3 +348,28 @@ def test_waybar_eln_spec_enables_niri_and_disables_unavailable_features() -> Non
     assert "systemctl" not in spec
     assert "%systemd_user_post" not in spec
     assert not [path for path in files if ".wants/" in path or path.endswith(".preset")]
+
+
+def test_fuzzel_eln_spec_sets_backends_and_ships_its_config() -> None:
+    """Fedora's %meson passes --auto-features=enabled, which would turn cairo
+    on. ELN has no nanosvg-devel, so the SVG backend must use the bundled copy."""
+    spec = eln_spec("fuzzel")
+    options = next(
+        line for line in spec_section(spec, "%build") if line.startswith("%meson ")
+    ).split()
+    assert {
+        "-Denable-cairo=disabled",
+        "-Dpng-backend=libpng",
+        "-Dsvg-backend=nanosvg",
+        "-Dsystem-nanosvg=disabled",
+    } <= set(options)
+
+    lines = spec.splitlines()
+    assert "BuildRequires: fcft-devel" in lines
+    assert "BuildRequires: tllist-devel" in lines
+
+    files = [line.split()[-1] for line in spec_section(spec, "%files") if line.strip()]
+    assert "/usr/bin/fuzzel" in files
+    # The directory holds fuzzel.ini.
+    assert "/etc/xdg/fuzzel" in files
+    assert "test -f /etc/xdg/fuzzel/fuzzel.ini" in load_recipe("fuzzel")["verify"]["smoke"]
