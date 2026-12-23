@@ -9,9 +9,9 @@ description: >-
   with a source-built, TunaOS-owned package.
 license: BSD-2-Clause
 source:
-  url: https://invent.kde.org/plasma/plasma-setup/-/archive/v6.7.3/plasma-setup-v6.7.3.tar.gz
-  sha256: ae1b165ee4c3e6403f5c74b7b89da86cfe43308521534cbfe802a06a4da7a819
-  directory: plasma-setup-v6.7.3
+  url: https://download.kde.org/stable/plasma/6.7.3/plasma-setup-6.7.3.tar.xz
+  sha256: b80bdeb20264fc7110f171670d7e684048cb58c061314dba1e551b02e3afbc26
+  directory: plasma-setup-6.7.3
 build_system: cmake
 build:
   # Arch installs KDE helper binaries under /usr/lib, not the ECM default of
