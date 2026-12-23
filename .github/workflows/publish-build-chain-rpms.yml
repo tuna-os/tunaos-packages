@@ -707,6 +707,9 @@ jobs:
       # that no gpgcheck=1 consumer of public.gpg could install; the first
       # factory publish replaces it. publish-rpm-wave.sh carries the rule and
       # its guard; publish-tideforge-rpms.yml deliberately does not pass this.
+      # --evict-sources-for: drops another family's RPMs that this publisher
+      # signed, only for the prefixes and source packages that
+      # manifests/evicted-sources.yaml lists (#1498). A dry run logs them.
       # Excludes manifests/withdrawn-packages.yaml's entries for this
       # target from the regenerated repodata (#525): a served build older
       # than upstream's otherwise shadows upstream's fix at this factory's
@@ -726,7 +729,11 @@ jobs:
           set -euo pipefail
           bash scripts/publish-rpm-wave.sh \
             --staged staged --repo repo --subdir build-chain --evict-foreign \
+            --evict-sources-for "${MATRIX_R2_PATH}" --build-order "${MATRIX_MANIFEST}" \
             --exclude-file /tmp/withdrawn-excludes.txt
+        env:
+          MATRIX_R2_PATH: ${{ matrix.r2_path }}
+          MATRIX_MANIFEST: ${{ matrix.manifest }}
       # THE CONSUMER'S QUESTION, BEFORE THE BUCKET HEARS IT (#629).
       #
       # `publish-rpm-wave.sh` has just run createrepo_c over `repo/`, so the
