@@ -17,9 +17,9 @@ pulls everything currently staged before its normal createrepo+sync, so
 publishing itself is exactly as serialized as before; only the building
 that feeds it is free to fan out.
 
-push <dir>: push every *.rpm in <dir> to the shared ORAS repo, tagged by a
-sanitized NVR. RPM release fields can carry `~` (prerelease, e.g. 51~beta)
-and `^` (snapshot/post-release), neither of which is a valid OCI tag
+push <dir> --cell C: push every *.rpm in <dir> to the cell's own ORAS repo,
+tagged by a sanitized NVR. RPM release fields can carry `~` (prerelease, e.g.
+51~beta) and `^` (snapshot/post-release), neither of which is a valid OCI tag
 character -- collapsed to `_` here. Nothing is actually lost by that: the
 pushed file keeps its real name via ORAS's own title annotation regardless
 of what the tag looks like, and the tag only needs to be unique and valid,
@@ -30,15 +30,16 @@ that is not a pattern real RPM naming produces, and see the module
 docstring's incident note for why the collision that actually matters,
 concurrent *publish*, is guarded elsewhere.)
 
-pull-all <dir> --dist D --arch A: pull every staged tag that belongs to one
-cell -- its %{dist} (.bfin1, .el10, ...) and its architecture or noarch --
-into <dir>, restoring original filenames. The ORAS repository is shared by
-every build-chain family, and the publisher signs and places everything it
-pulls, so an unscoped pull put one family's RPMs into another's prefix
-(345 staged .el10 RPMs were one hummingbird publish away from
-hummingbird/20251124-x86_64, tuna-os/tunaos-packages#832). Best-effort per tag: one vanished or
-corrupt entry must not stop the publish job from picking up everything
-else that's staged.
+pull-all <dir> --cell C --dist D --arch A: pull every staged tag of one cell
+that has its %{dist} (.bfin1, .el10, ...) and its architecture or noarch into
+<dir>, restoring original filenames. The publisher signs and places everything
+it pulls, so each cell stages in its own repository. With one repository for
+all families, .el10 RPMs nearly reached hummingbird/20251124-x86_64
+(tuna-os/tunaos-packages#832), and the dist and arch filter added for that
+cannot separate families that share both: gnome50/10-stream-aarch64 and
+xfce/10-stream-aarch64 were published with the same 470 RPMs (#1117).
+Best-effort per tag: one vanished or corrupt entry must not stop the publish
+job from picking up everything else that's staged.
 """
 from __future__ import annotations
 
@@ -66,8 +67,13 @@ def sanitize_tag(rpm_name: str) -> str:
     return tag
 
 
-def push(artifacts_dir: Path) -> int:
-    """Push every *.rpm in artifacts_dir to the shared ORAS repo.
+def cell_repo(cell: str) -> str:
+    """The ORAS repository that holds one cell's staged RPMs."""
+    return f"{ORAS_REPO}/{cell}"
+
+
+def push(artifacts_dir: Path, cell: str) -> int:
+    """Push every *.rpm in artifacts_dir to the cell's ORAS repo.
 
     Best-effort like tideforge_cache.oras_push: a staging push must never
     fail the build that produced real, already-verified RPMs. Returns the
@@ -77,7 +83,7 @@ def push(artifacts_dir: Path) -> int:
         return 0
     pushed = 0
     for rpm in sorted(artifacts_dir.glob("*.rpm")):
-        tag = f"{ORAS_REPO}:{sanitize_tag(rpm.name)}"
+        tag = f"{cell_repo(cell)}:{sanitize_tag(rpm.name)}"
         try:
             subprocess.run(
                 ["oras", "push", "--plain-http=false", tag, str(rpm)],
@@ -90,13 +96,13 @@ def push(artifacts_dir: Path) -> int:
     return pushed
 
 
-def list_tags() -> list[str]:
-    """List every tag currently staged. Empty on any failure -- an
+def list_tags(cell: str) -> list[str]:
+    """List every tag the cell has staged. Empty on any failure -- an
     unreachable registry or an empty repo both mean "nothing to pull",
     not an error the caller should propagate."""
     try:
         result = subprocess.run(
-            ["oras", "repo", "tags", "--plain-http=false", ORAS_REPO],
+            ["oras", "repo", "tags", "--plain-http=false", cell_repo(cell)],
             check=True, capture_output=True, text=True, timeout=60,
         )
     except (subprocess.CalledProcessError, FileNotFoundError,
@@ -116,19 +122,19 @@ def belongs_to(tag: str, dist: str, arch: str) -> bool:
     return release.endswith(dist) or f"{dist}." in release
 
 
-def pull_all(output_dir: Path, dist: str, arch: str) -> int:
+def pull_all(output_dir: Path, cell: str, dist: str, arch: str) -> int:
     """Pull every staged artifact of one cell (see belongs_to) into output_dir.
 
     Returns the count of tags successfully pulled.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     pulled = 0
-    for tag in list_tags():
+    for tag in list_tags(cell):
         if not belongs_to(tag, dist, arch):
             continue
         try:
             subprocess.run(
-                ["oras", "pull", "--plain-http=false", f"{ORAS_REPO}:{tag}",
+                ["oras", "pull", "--plain-http=false", f"{cell_repo(cell)}:{tag}",
                  "--output", str(output_dir)],
                 check=True, capture_output=True, text=True, timeout=120,
             )
@@ -145,9 +151,11 @@ def main() -> int:
 
     push_parser = subparsers.add_parser("push", help="stage every *.rpm in a directory")
     push_parser.add_argument("artifacts_dir", type=Path)
+    push_parser.add_argument("--cell", required=True, help="the cell that built the RPMs")
 
     pull_parser = subparsers.add_parser("pull-all", help="pull every currently-staged artifact")
     pull_parser.add_argument("output_dir", type=Path)
+    pull_parser.add_argument("--cell", required=True, help="the cell to publish")
     pull_parser.add_argument("--dist", required=True,
                              help="the cell's %%{dist}, e.g. .bfin1")
     pull_parser.add_argument("--arch", required=True,
@@ -155,11 +163,11 @@ def main() -> int:
 
     args = parser.parse_args()
     if args.command == "push":
-        count = push(args.artifacts_dir)
-        print(f"staged {count} RPM(s) to {ORAS_REPO}")
+        count = push(args.artifacts_dir, args.cell)
+        print(f"staged {count} RPM(s) to {cell_repo(args.cell)}")
     elif args.command == "pull-all":
-        count = pull_all(args.output_dir, args.dist, args.arch)
-        print(f"pulled {count} staged artifact(s) from {ORAS_REPO}")
+        count = pull_all(args.output_dir, args.cell, args.dist, args.arch)
+        print(f"pulled {count} staged artifact(s) from {cell_repo(args.cell)}")
     return 0
 
 

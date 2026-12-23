@@ -2,6 +2,10 @@ import importlib.util
 import subprocess
 from pathlib import Path
 
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def load_script(name):
     path = Path(__file__).parent.parent / "scripts" / name
@@ -12,6 +16,7 @@ def load_script(name):
 
 
 oras_stage = load_script("oras-stage-artifacts.py")
+CELL = "hummingbird-x86_64"
 
 
 def test_sanitize_tag_strips_rpm_suffix():
@@ -44,7 +49,7 @@ def test_sanitize_tag_is_valid_oci_tag_charset():
 def test_push_noop_when_disabled(tmp_path, monkeypatch):
     monkeypatch.setattr(oras_stage, "ORAS_PUSH_ENABLED", False)
     (tmp_path / "foo-1-1.bfin1.x86_64.rpm").write_bytes(b"rpm bytes")
-    assert oras_stage.push(tmp_path) == 0
+    assert oras_stage.push(tmp_path, CELL) == 0
 
 
 def test_push_calls_oras_once_per_rpm(tmp_path, monkeypatch):
@@ -60,11 +65,11 @@ def test_push_calls_oras_once_per_rpm(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    assert oras_stage.push(tmp_path) == 2
+    assert oras_stage.push(tmp_path, CELL) == 2
     assert len(calls) == 2
     for cmd in calls:
         assert cmd[:3] == ["oras", "push", "--plain-http=false"]
-        assert cmd[3].startswith(f"{oras_stage.ORAS_REPO}:")
+        assert cmd[3].startswith(f"{oras_stage.ORAS_REPO}/{CELL}:")
 
 
 def test_push_continues_after_one_failure(tmp_path, monkeypatch):
@@ -78,7 +83,7 @@ def test_push_continues_after_one_failure(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    assert oras_stage.push(tmp_path) == 1
+    assert oras_stage.push(tmp_path, CELL) == 1
 
 
 def test_list_tags_parses_output(monkeypatch):
@@ -86,7 +91,7 @@ def test_list_tags_parses_output(monkeypatch):
         return subprocess.CompletedProcess(cmd, 0, stdout="tag-one\ntag-two\n\n")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    assert oras_stage.list_tags() == ["tag-one", "tag-two"]
+    assert oras_stage.list_tags(CELL) == ["tag-one", "tag-two"]
 
 
 def test_list_tags_empty_on_failure(monkeypatch):
@@ -94,11 +99,11 @@ def test_list_tags_empty_on_failure(monkeypatch):
         raise subprocess.CalledProcessError(1, cmd)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    assert oras_stage.list_tags() == []
+    assert oras_stage.list_tags(CELL) == []
 
 
 def test_pull_all_pulls_every_tag(tmp_path, monkeypatch):
-    monkeypatch.setattr(oras_stage, "list_tags", lambda: ["a-1-1.bfin1.x86_64", "b-1-1.bfin1.noarch"])
+    monkeypatch.setattr(oras_stage, "list_tags", lambda cell: ["a-1-1.bfin1.x86_64", "b-1-1.bfin1.noarch"])
     calls = []
 
     def fake_run(cmd, **kwargs):
@@ -106,15 +111,15 @@ def test_pull_all_pulls_every_tag(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    assert oras_stage.pull_all(tmp_path, ".bfin1", "x86_64") == 2
+    assert oras_stage.pull_all(tmp_path, CELL, ".bfin1", "x86_64") == 2
     assert len(calls) == 2
     assert calls[0][:3] == ["oras", "pull", "--plain-http=false"]
-    assert calls[0][3] == f"{oras_stage.ORAS_REPO}:a-1-1.bfin1.x86_64"
+    assert calls[0][3] == f"{oras_stage.ORAS_REPO}/{CELL}:a-1-1.bfin1.x86_64"
     assert str(tmp_path) in calls[0]
 
 
 def test_pull_all_continues_after_one_failure(tmp_path, monkeypatch):
-    monkeypatch.setattr(oras_stage, "list_tags", lambda: ["good-1-1.bfin1.x86_64", "bad-1-1.bfin1.x86_64"])
+    monkeypatch.setattr(oras_stage, "list_tags", lambda cell: ["good-1-1.bfin1.x86_64", "bad-1-1.bfin1.x86_64"])
 
     def fake_run(cmd, **kwargs):
         if "bad-" in cmd[3]:
@@ -122,20 +127,20 @@ def test_pull_all_continues_after_one_failure(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    assert oras_stage.pull_all(tmp_path, ".bfin1", "x86_64") == 1
+    assert oras_stage.pull_all(tmp_path, CELL, ".bfin1", "x86_64") == 1
 
 
 def test_pull_all_creates_output_dir(tmp_path, monkeypatch):
-    monkeypatch.setattr(oras_stage, "list_tags", lambda: [])
+    monkeypatch.setattr(oras_stage, "list_tags", lambda cell: [])
     target = tmp_path / "nested" / "output"
-    assert oras_stage.pull_all(target, ".bfin1", "x86_64") == 0
+    assert oras_stage.pull_all(target, CELL, ".bfin1", "x86_64") == 0
     assert target.is_dir()
 
 
 def test_pull_all_takes_only_the_cells_dist_and_arch(tmp_path, monkeypatch):
-    """The ORAS repo is shared by every family; a hummingbird publish must not
-    sign .el10 RPMs into its prefix, nor x86_64 ones into aarch64 (#832)."""
-    monkeypatch.setattr(oras_stage, "list_tags", lambda: [
+    """A publish must not sign another dist's or architecture's RPMs into its
+    prefix (#832)."""
+    monkeypatch.setattr(oras_stage, "list_tags", lambda cell: [
         "tuna-desktop-1.0.0_beta.1-1.bfin1.x86_64",
         "tuna-desktop-1.0.0_beta.1-1.bfin1.aarch64",
         "adwaita-fonts-50.0-1.bfin1.noarch",
@@ -150,9 +155,53 @@ def test_pull_all_takes_only_the_cells_dist_and_arch(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    assert oras_stage.pull_all(tmp_path, ".bfin1", "x86_64") == 3
+    assert oras_stage.pull_all(tmp_path, CELL, ".bfin1", "x86_64") == 3
     assert calls == [
         "tuna-desktop-1.0.0_beta.1-1.bfin1.x86_64",
         "adwaita-fonts-50.0-1.bfin1.noarch",
         "libfoo-1.0-2.bfin1.1.x86_64",
     ]
+
+
+def test_a_publish_never_pulls_another_familys_rpms(tmp_path, monkeypatch):
+    """gnome50, xfce and asahi share .el10 and aarch64, so dist and arch cannot
+    tell them apart: xfce/10-stream-aarch64 and gnome50/10-stream-aarch64 both
+    ended up with the same 470 RPMs (#1117)."""
+    registry: dict[str, list[str]] = {}
+    pulled = []
+
+    def fake_run(cmd, **kwargs):
+        out = ""
+        if cmd[1] == "push":
+            repo, _, tag = cmd[3].rpartition(":")
+            registry.setdefault(repo, []).append(tag)
+        elif cmd[1] == "pull":
+            pulled.append(cmd[3].rpartition(":")[2])
+        else:
+            out = "\n".join(registry.get(cmd[-1], []))
+        return subprocess.CompletedProcess(cmd, 0, stdout=out)
+
+    monkeypatch.setattr(oras_stage, "ORAS_PUSH_ENABLED", True)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    for cell, rpm in (("gnome50-el10-aarch64", "mutter-50.0-4.el10.aarch64.rpm"),
+                      ("asahi-el10-aarch64", "tiny-dfr-0.3.7-1.el10.aarch64.rpm")):
+        banked = tmp_path / cell
+        banked.mkdir()
+        (banked / rpm).write_text("x")
+        monkeypatch.setattr("sys.argv", ["stage", "push", str(banked), "--cell", cell])
+        assert oras_stage.main() == 0
+
+    monkeypatch.setattr("sys.argv", ["stage", "pull-all", str(tmp_path / "staged"), "--cell",
+                                     "asahi-el10-aarch64", "--dist", ".el10", "--arch", "aarch64"])
+    assert oras_stage.main() == 0
+    assert pulled == ["tiny-dfr-0.3.7-1.el10.aarch64"]
+
+
+def test_the_publisher_stages_and_pulls_under_its_own_cell():
+    jobs = yaml.safe_load(
+        (ROOT / ".github/workflows/publish-build-chain-rpms.yml").read_text())["jobs"]
+    for job, command in (("build", "push"), ("publish", "pull-all")):
+        step = next(s for s in jobs[job]["steps"]
+                    if f"oras-stage-artifacts.py {command}" in s.get("run", ""))
+        assert '--cell "${MATRIX_ID}"' in step["run"]
+        assert step["env"]["MATRIX_ID"] == "${{ matrix.id }}"
