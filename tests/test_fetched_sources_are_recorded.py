@@ -3,7 +3,7 @@
 `spectool -g` downloads whatever the spec's URLs serve that day. The staging
 code used to verify only the files a package's `sources` named, so a package
 with no `sources`, or with one left behind by a version bump, was built and
-signed from an archive nobody had ever checked: 80 package directories when
+signed from an archive nobody had ever checked: 116 package directories when
 the check was added.
 
 The dynamic tests drive the real shell functions with a fake `spectool`; the
@@ -31,7 +31,11 @@ SERVED = b"what the URL serves\n"
 # served bytes unless the file is already there, -l prints the expanded list.
 SPECTOOL = """#!/usr/bin/env bash
 set -eu
-if [[ "$1" == -l ]]; then cat "$FAKE_LIST"; exit "${FAKE_LIST_RC:-0}"; fi
+if [[ "$1" == -l ]]; then
+    cat "$FAKE_LIST"
+    [[ -z "${FAKE_LIST_RC:-}" ]] || { echo "parse error" >&2; exit "$FAKE_LIST_RC"; }
+    exit 0
+fi
 [[ "$1 $2" == "-g -C" ]]
 while IFS= read -r line; do
     value="${line#*: }"
@@ -85,6 +89,8 @@ class Chain:
             set -euo pipefail
             log() {{ echo "$*"; }}
             err() {{ echo "ERROR: $*" >&2; }}
+            checks_run_for() {{ return 0; }}
+            _keep_failure_logs() {{ cp "$builddir/spectool.log" "{self.tmp}/kept.log"; }}
             WITH_CHECKS=true FORCE=true ALMA_CANDIDATE=false DIST=.el10
             BUILD_IMAGE=image SRPM_BCOND_ARGS=() SPECTOOL_ATTEMPTS=1
             REPO_ROOT="{self.tmp}/repo" LOCAL_REPO="{self.tmp}/local"
@@ -107,8 +113,10 @@ def chain(tmp_path):
 def test_an_unrecorded_download_fails_and_is_named(chain):
     result = chain.prepare()
     assert result.returncode != 0
-    assert ARCHIVE in result.stderr
-    assert "record-source-hashes.sh" in result.stderr
+    # The log is what a failed leg keeps; stderr is what a person watching sees.
+    for said in (result.stderr, (chain.build / "spectool.log").read_text()):
+        assert f"demo: {ARCHIVE} is fetched from" in said
+        assert "record-source-hashes.sh" in said
 
 
 def test_a_stale_sources_file_does_not_cover_the_new_archive(chain):
@@ -163,7 +171,11 @@ def test_a_line_for_the_other_architecture_is_not_fetched(chain):
 def test_a_source_list_that_cannot_be_read_fails(chain):
     chain.record()
     chain.env["FAKE_LIST_RC"] = "1"
-    assert chain.prepare().returncode != 0
+    result = chain.prepare()
+    assert result.returncode != 0
+    for said in (result.stderr, (chain.build / "spectool.log").read_text()):
+        assert "cannot list the sources of demo" in said
+        assert "parse error" in said
 
 
 @pytest.mark.parametrize("backend, builder", [
@@ -178,6 +190,8 @@ def test_every_backend_stops_before_building(chain, backend, builder, call):
     assert result.returncode != 0
     assert ARCHIVE in result.stderr
     assert f"{builder} " not in chain.calls.read_text()
+    if backend != "native" and call != "{}":
+        assert ARCHIVE in (chain.tmp / "kept.log").read_text()
 
 
 @pytest.mark.parametrize("value, name", [
@@ -241,7 +255,7 @@ def test_every_built_spec_that_fetches_a_url_has_a_sources_file():
     # with the `sources` file dist-git has.
     present = [directory for directory in sorted(built) if directory.is_dir()]
     assert len(present) > 100
-    url_source = re.compile(r"^Source\d*:\s*\S+://", re.MULTILINE | re.IGNORECASE)
+    url_source = re.compile(r"^Source\d*:\s*(\S+://|%\{url\})", re.MULTILINE | re.IGNORECASE)
     missing = [
         str(directory.relative_to(ROOT))
         for directory in present

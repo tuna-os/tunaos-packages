@@ -294,9 +294,12 @@ verify_staged_sources() {
 
     # Ask the spec, not the SOURCES directory: with $RPM_SOURCES_CACHE set,
     # SOURCES also holds other packages' archives.
+    # Each refusal goes to spectool.log too, the log a failed leg keeps.
     local listing value
-    listing="$(list_spec_sources "$builddir" "$spec_basename")" || {
-        err "cannot list the sources of ${pkg_name}"
+    local spectool_log="${builddir}/spectool.log" list_errors="${builddir}/spectool-list.err"
+    listing="$(list_spec_sources "$builddir" "$spec_basename" 2> "$list_errors")" || {
+        tee -a "$spectool_log" < "$list_errors" >&2
+        err "cannot list the sources of ${pkg_name}" 2>&1 | tee -a "$spectool_log" >&2
         return 1
     }
     local -A declared=() fetched=() recorded=()
@@ -421,7 +424,8 @@ verify_staged_sources() {
         # Compare bytes, not names: only this proves the committed file is the
         # one that was staged.
         ! cmp -s "${abs_pkg_dir}/${name}" "${builddir}/SOURCES/${name}" || continue
-        err "${pkg_name}: ${name} is fetched from ${fetched[$name]} but ${sources_file} has no 'SHA512 (${name}) = ...' line for it; run scripts/record-source-hashes.sh ${abs_pkg_dir}"
+        err "${pkg_name}: ${name} is fetched from ${fetched[$name]} but ${sources_file} has no 'SHA512 (${name}) = ...' line for it; run scripts/record-source-hashes.sh ${abs_pkg_dir}" 2>&1 \
+            | tee -a "$spectool_log" >&2
         unrecorded=1
     done
     return "$unrecorded"

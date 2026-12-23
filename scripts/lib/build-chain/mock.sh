@@ -27,11 +27,14 @@ build_package_mock() {
     # shellcheck disable=SC2064
     trap "rm -rf '${builddir}'" RETURN
 
-    # Bare, so that a failure still reaches the ERR trap; then checked, because
-    # the retry pass calls this from an `if`, where `set -e` does nothing.
     prepare_sources "$builddir" "$spec" "$abs_pkg_dir"
-    local staged=$?
-    ((staged == 0)) || return 1
+    # Reached after a failure only in the retry pass, where build_package runs
+    # as an if-condition and set -e is off.
+    local prepared=$?
+    if [[ $prepared -ne 0 ]]; then
+        _keep_failure_logs
+        return 1
+    fi
 
     # Build SRPM inside the container (to ensure macros like %autorelease are available)
     local spec_basename
