@@ -14,6 +14,7 @@ run.
 | Pages | Daily 10:17 |
 | Reproducibility Verifier | Monday 11:00 |
 | Hummingbird installability | Daily 12:15 |
+| Copy nvidia-driver-selinux for EL10 | Daily 13:40 |
 | Upstream Drift | Every six hours at :25 |
 
 ## No reusable schedule gate

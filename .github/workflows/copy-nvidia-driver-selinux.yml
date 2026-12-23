@@ -1,0 +1,163 @@
+name: Copy nvidia-driver-selinux for EL10
+
+# Keeps an unmodified, signed copy of one negativo17 package at
+# ghcr.io/tuna-os/tunaos-packages:nvidia-driver-selinux-el10. tunaOS uses it
+# only when negativo17.org does not answer (tuna-os/tunaOS#6060). The owner
+# approved this package only (2026-12-22); another package needs a new decision.
+#
+# The upstream RPM keeps its own signature. This workflow adds a keyless cosign
+# signature on the image digest, as the other publishers do. No new key or secret.
+#
+# The tag moves only after every check passed, so an outage or a bad upstream
+# file leaves the last good copy in place. A failed run on main is red, and the
+# report job opens one issue that the next good run closes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/copy-nvidia-driver-selinux.yml
+      - scripts/copy-nvidia-driver-selinux.py
+      - packaging/keys/RPM-GPG-KEY-negativo17
+  pull_request:
+    paths:
+      - .github/workflows/copy-nvidia-driver-selinux.yml
+      - scripts/copy-nvidia-driver-selinux.py
+      - packaging/keys/RPM-GPG-KEY-negativo17
+  schedule:
+    - cron: "40 13 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: copy-nvidia-driver-selinux-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  TAG: nvidia-driver-selinux-el10
+  IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/copy-nvidia-driver-selinux.yml@refs/heads/main
+
+jobs:
+  copy:
+    name: Fetch and verify the upstream package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.stage.outputs.digest }}
+      changed: ${{ steps.stage.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/install-oras
+      - uses: sigstore/cosign-installer@v4.1.4
+      - name: Stage the package and compare it with the live copy
+        id: stage
+        run: |
+          set -euo pipefail
+          command -v rpm >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq rpm; }
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tunaos-packages"
+          scope=(--format rpm --target "$TAG" --architecture x86_64)
+          published=()
+          live=""
+          # Only "not found" means a first publication. Any other registry
+          # error stops here: the downgrade check needs the live copy.
+          if descriptor=$(oras manifest fetch --descriptor "${image}:${TAG}" 2>registry.log); then
+            live=$(jq -er .digest <<<"$descriptor")
+            python3 scripts/oras_distribution.py pull --reference "${image}@${live}" \
+              --destination "$RUNNER_TEMP/live" "${scope[@]}" --identity "$IDENTITY"
+            published=(--published "$RUNNER_TEMP/live/provenance.json")
+          elif ! grep -qi 'not found' registry.log; then
+            cat registry.log >&2
+            exit 1
+          fi
+          python3 scripts/copy-nvidia-driver-selinux.py --output repo "${published[@]}"
+          digest=$(python3 scripts/oras_distribution.py prepare --repository repo \
+            --layout "$RUNNER_TEMP/layout" "${scope[@]}")
+          changed=true
+          [[ "$digest" != "$live" ]] || changed=false
+          printf 'digest=%s\nchanged=%s\n' "$digest" "$changed" >> "$GITHUB_OUTPUT"
+          printf 'Staged %s; live copy: %s\n' "$digest" "${live:-none}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nvidia-driver-selinux-el10
+          path: repo
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: Publish the copy
+    needs: copy
+    if: needs.copy.outputs.changed == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/install-oras
+      - uses: sigstore/cosign-installer@v4.1.4
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: nvidia-driver-selinux-el10
+          path: repo
+      - name: Push, sign, read back, then move the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ needs.copy.outputs.digest }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tunaos-packages"
+          scope=(--format rpm --target "$TAG" --architecture x86_64)
+          digest=$(python3 scripts/oras_distribution.py prepare --repository repo \
+            --layout "$RUNNER_TEMP/layout" "${scope[@]}")
+          [[ "$digest" = "$EXPECTED" ]]
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ref="${image}@${digest}"
+          # A tag of this run, not the live one: nothing is verified yet.
+          oras cp --from-oci-layout "$RUNNER_TEMP/layout:repository" \
+            "${image}:${TAG}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cosign sign --yes "$ref"
+          python3 scripts/oras_distribution.py pull --reference "$ref" \
+            --destination "$RUNNER_TEMP/roundtrip" "${scope[@]}" --identity "$IDENTITY"
+          diff -r repo "$RUNNER_TEMP/roundtrip"
+          oras tag "$ref" "$TAG"
+          printf 'Published %s as %s\n' "$ref" "$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    name: Report a failed refresh
+    needs: [copy, publish]
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, or close, the one status issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="The copy of nvidia-driver-selinux for EL10 was not refreshed"
+          issue=$(gh issue list --state open --limit 200 --search "\"$title\" in:title" \
+            --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [[ "$FAILED" != true ]]; then
+            [[ -z "$issue" ]] || gh issue close "$issue" --comment "The refresh works again: $RUN_URL"
+            exit 0
+          fi
+          body="The last good copy stays published. Failed run: $RUN_URL
+
+          If negativo17.org is down, wait: the next daily run closes this issue. For every other error, read the log of the run."
+          if [[ -n "$issue" ]]; then
+            gh issue edit "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
