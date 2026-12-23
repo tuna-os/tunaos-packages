@@ -9,8 +9,10 @@ is part of the Sid stack with a real smoke check.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,3 +48,51 @@ def test_xwayland_satellite_is_a_sid_recipe_with_session_smoke() -> None:
     assert recipe["dependencies"]["runtime"]["targets"]["debian"] == ["xwayland"]
     assert "xwayland-satellite" in recipe["verify"]["smoke"]
     assert "xwayland-satellite" in tree["nodes"]
+
+
+@pytest.mark.parametrize(
+    ("targets", "libraries"),
+    [
+        (("debian", "ubuntu", "trixie"), {"libseat1", "libwayland-server0", "libegl1"}),
+        (("el10", "eln", "alma10", "alma10-kitten"), {"libseat", "libwayland-server", "mesa-libEGL"}),
+        (("opensuse-tumbleweed",), {"libseat1", "libwayland-server0", "Mesa-libEGL1"}),
+        (("arch",), {"seatd", "wayland", "libglvnd"}),
+    ],
+)
+def test_niri_declares_the_libraries_it_opens_with_dlopen(targets, libraries) -> None:
+    runtime = _load(ROOT / "packages" / "niri" / "package.yaml")["dependencies"]["runtime"]
+
+    for target in targets:
+        assert libraries <= set(runtime["targets"][target]), target
+
+
+def test_every_niri_target_has_its_dlopen_libraries_pinned() -> None:
+    recipe = _load(ROOT / "packages" / "niri" / "package.yaml")
+    [cases] = [
+        mark.args[1]
+        for mark in test_niri_declares_the_libraries_it_opens_with_dlopen.pytestmark
+        if mark.name == "parametrize"
+    ]
+
+    assert {target for targets, _ in cases for target in targets} == set(recipe["targets"])
+
+
+def test_niri_applies_the_libdisplay_info_0_4_backport() -> None:
+    """niri 26.04's locked crate refuses libdisplay-info >= 0.4, which Arch ships."""
+    recipe = _load(ROOT / "packages" / "niri" / "package.yaml")
+    [patch] = [
+        source
+        for source in recipe.get("sources", [])
+        if source["filename"] == "niri-libdisplay-info-0.4.patch"
+    ]
+
+    assert re.fullmatch(r"[0-9a-f]{64}", patch["sha256"])
+    # Every target needs it, and the archive extractor must leave it alone.
+    assert patch["extract"] is False
+    assert "targets" not in patch
+    assert f"patch -p1 < {patch['destination']}" in recipe["build"]["prepare"]
+    # The patch updates Cargo.lock too, so the build must stay --locked.
+    assert recipe["build"].get("cargo_locked", True) is not False
+    # Arch gets patch(1) from base-devel; the other targets must declare it.
+    for target, packages in recipe["dependencies"]["build"]["targets"].items():
+        assert target == "arch" or "patch" in packages, target
