@@ -104,6 +104,10 @@ jobs:
               > /tmp/rebuild-names.txt
             echo "served but uninstallable, to rebuild: $(wc -l < /tmp/rebuild-names.txt)"
             except=(--except-names /tmp/rebuild-names.txt)
+            # Hummingbird moved to perl 5.44 but still indexes perl-libs 5.42,
+            # so the checker does not name liboping (#1514). Remove when no
+            # served package requires this soname.
+            except+=(--except-requires libperl.so.5.42)
           fi
           python3 scripts/list-served-nvrs.py "${INPUTS_SERVED_INDEX_URL}" \
             "${except[@]}" > /tmp/served-nvrs.txt
