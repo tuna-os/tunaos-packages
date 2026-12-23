@@ -7,7 +7,7 @@
 #            ALMA_KEY_MOUNT_ARGS, BUILD_IMAGE, DIST, FORCE, LOCAL_REPO,
 #            MOCK_CACHE_DIR, MOCK_CONFIG, REPO_ROOT, SCRIPT_DIR, SRPM_BCOND_ARGS,
 #            UTAH_MOUNT_ARGS, WITH_CHECKS
-#   functions: check_package_exists, err, find_spec, log, prepare_sources,
+#   functions: _keep_failure_logs, check_package_exists, err, find_spec, log, prepare_sources,
 #              record_buildroot_manifest, update_local_repo
 # --- Podman backend (mock-in-podman) ---
 #
@@ -36,6 +36,13 @@ build_package_podman() {
     trap "rm -rf '${builddir}'" RETURN
 
     prepare_sources "$builddir" "$spec" "$abs_pkg_dir"
+    # Reached after a failure only in the retry pass, where build_package runs
+    # as an if-condition and set -e is off.
+    local prepared=$?
+    if [[ $prepared -ne 0 ]]; then
+        _keep_failure_logs
+        return 1
+    fi
     if $ALMA_CANDIDATE && ! $FORCE && check_package_exists "$pkg_name" "$spec" "$builddir"; then
         return 0
     fi
@@ -51,12 +58,13 @@ build_package_podman() {
         rpmbuild -bs "/builddir/SPECS/${spec_basename}" \
             --define "_topdir /builddir" \
             --define "dist ${DIST}" \
-            "${SRPM_BCOND_ARGS[@]}"
+            "${SRPM_BCOND_ARGS[@]}" 2>&1 | tee "${builddir}/srpm.log"
 
     local srpm
     srpm="$(find "${builddir}/SRPMS" -name "*.src.rpm" | head -1)"
     if [[ -z "$srpm" ]]; then
         echo "ERROR: No SRPM produced for ${pkg_name}" >&2
+        _keep_failure_logs "No SRPM produced for ${pkg_name}"
         return 1
     fi
 
@@ -152,6 +160,9 @@ build_package_podman() {
     local mock_check_flag="--nocheck"
     $WITH_CHECKS && mock_check_flag=""
 
+    # Set by _run_mock_container when the container was killed.
+    local mock_stopped=""
+
     # Wrapped in a function so the retry below re-runs the IDENTICAL
     # invocation with one extra mock argument, rather than a second copy
     # of it drifting out of sync with this one.
@@ -174,6 +185,7 @@ build_package_podman() {
     # ignores SIGTERM.
     _run_mock_container() {
         local mock_extra_args="${1:-}"
+        mock_stopped=""
         # A failed dynamic-BuildRequires pass can leave the reused uniqueext
         # chroot wedged (mock's --no-clean is otherwise intentional so the
         # package's buildroot survives for diagnostics). The retry caller can
@@ -366,6 +378,14 @@ build_package_podman() {
                         > /builddir/results/candidate-buildroot-observed.txt
                 fi
             "
+        # Both callers test this function's status, so set -e is off here.
+        local rc=$?
+        # No log says this: mock's own logs just stop.
+        if [[ $rc -eq 124 || $rc -eq 137 ]]; then
+            mock_stopped="mock for ${pkg_name} was killed (exit ${rc}; the time limit is ${MOCK_TIMEOUT_MINUTES:-180}m)"
+            echo "ERROR: ${mock_stopped}" >&2
+        fi
+        return "$rc"
     }
 
     # mock 6.7 + dnf5 5.4.2.1: mock's dynamic-BuildRequires loop
@@ -403,9 +423,12 @@ build_package_podman() {
         # prints it across two lines.
         if tr '\n' ' ' < "${builddir}/results/root.log" 2>/dev/null | grep -q "Failed to resolve the transaction:.*is already installed"; then
             echo "==> [${pkg_name}] mock hit the dnf5 already-installed dynamic-BuildRequires bug; cleaning chroot and retrying with dynamic_buildrequires=False"
-            _run_mock_container "--config-opts=dynamic_buildrequires=False" "clean"
+            _run_mock_container "--config-opts=dynamic_buildrequires=False" "clean" || {
+                _keep_failure_logs "${mock_stopped:-}"
+                return 1
+            }
         else
-            _keep_failure_logs
+            _keep_failure_logs "${mock_stopped:-}"
             return 1
         fi
     fi
@@ -429,7 +452,7 @@ build_package_podman() {
 
     if [[ $rpm_count -eq 0 ]]; then
         echo "ERROR: No RPMs produced for ${pkg_name}" >&2
-        _keep_failure_logs
+        _keep_failure_logs "No RPMs produced for ${pkg_name}"
         return 1
     fi
 

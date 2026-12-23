@@ -105,6 +105,31 @@ def test_decisive_lines(report, line):
     assert "noise" not in done.stdout
 
 
+@pytest.mark.parametrize("line", [
+    f"/{'d' * 250}/a.c:10:5: error: boom",
+    f"/{'d' * 220}/a.c:10:5: error: boom {'t' * 300}",
+    f"/usr/bin/ld: {'o' * 300}.o: undefined reference to `boom'",
+    f" 7/20 {'n' * 300} FAIL boom",
+    f"{'x' * 5000} nothing provides boom needed by {'y' * 5000}",
+])
+def test_an_error_after_a_long_path_is_found_and_shown(report, line):
+    done = report({"p.build.log": f"make: start\n{line}\nmake: done\nend\n"})
+    quotes = [q for q in done.stdout.splitlines() if q.startswith("  | ")]
+    assert len(quotes) == 1 and "boom" in quotes[0] and len(quotes[0]) <= 244
+    assert "boom" in done.summary and "boom" in done.commands[0]
+
+
+def test_a_long_line_with_an_early_error_keeps_its_start(report):
+    done = report({"p.build.log": f"a.c:1:1: error: boom {'t' * 300}\n"})
+    assert "  | a.c:1:1: error: boom" in done.stdout and "t..." in done.stdout
+
+
+def test_the_chain_reason_comes_before_the_log(report):
+    done = report({"p.build.log": "".join(f"a.c:{n}:1: error: x\n" for n in range(9)),
+                   "p.chain.log": "build-chain: mock for p was killed\n"})
+    assert done.stdout.splitlines()[1] == "  | build-chain: mock for p was killed"
+
+
 @pytest.mark.parametrize("line", ["# FAIL:  0", "Fail:               0", "XFAIL: known"])
 def test_a_passing_test_summary_is_not_a_failure(report, line):
     done = report({"p.build.log": f"{line}\nfoo.c:1:2: error: boom\n"})
@@ -231,51 +256,151 @@ def test_no_download_picks_up_the_failure_logs(jobs):
 STUB_PODMAN = """\
 #!/usr/bin/env bash
 for a in "$@"; do [[ $a == *:/builddir:Z ]] && bd=${a%:/builddir:Z}; done
+[[ -n ${bd:-} ]] && pkg=$(basename "$bd"/SPECS/*.spec .spec)
+[[ ${pkg:-} == helper ]] && MODE=ok
 case "$*" in
-  *"spectool -g"*) [[ $MODE == fetch ]] && { echo "404 Client Error: Not Found"; exit 1; } ;;
-  *"rpmbuild -bs"*) mkdir -p "$bd/SRPMS"; touch "$bd/SRPMS/demo-1-1.src.rpm" ;;
+  *"rpmbuild -bs"*)
+    [[ $MODE == no-srpm ]] && { echo "nothing written"; exit 0; }
+    [[ $MODE == srpm ]] && {
+      echo "error: Bad file: /builddir/SOURCES/x.patch: No such file or directory" >&2; exit 1; }
+    mkdir -p "$bd/SRPMS"; touch "$bd/SRPMS/$pkg-1-1.src.rpm" ;;
   *--rebuild*)
+    [[ $MODE == ok ]] && { touch "$bd/results/$pkg-1-1.noarch.rpm"; exit 0; }
+    [[ $MODE == no-mock-log ]] && exit 1
+    [[ $MODE == killed-unreadable ]] && { rm -rf "$bd"/*; exit 137; }
+    [[ $MODE == killed ]] && { echo "compiling" > "$bd/results/build.log"; exit 124; }
+    if [[ $MODE == dnf5* ]]; then
+      if [[ $* == *dynamic_buildrequires=False* ]]; then
+        echo "compiling again" > "$bd/results/build.log"; exit 124
+      fi
+      printf 'Failed to resolve the transaction:\\nPackage "x" is already installed.\\n' \
+        > "$bd/results/root.log"
+      exit 1
+    fi
     echo "a.c:1:1: error: boom" > "$bd/results/build.log"
     echo "root" > "$bd/results/root.log"
-    [[ $MODE == mock ]] && exit 1 ;;
+    [[ $MODE == no-rpms ]] || exit 1 ;;
 esac
 exit 0
 """
+# A host spectool is used instead of podman's.
+STUB_SPECTOOL = """\
+#!/usr/bin/env bash
+[[ $* == *helper.spec* ]] && exit 0
+fetches=$(cat "$STATE" 2>/dev/null || echo 0); echo $((fetches + 1)) > "$STATE"
+case $MODE in
+  fetch) echo "404 Client Error: Not Found"; exit 1 ;;
+  dns) echo "could not resolve host: x.test"; exit 1 ;;
+  refused) echo "ConnectionError: Connection refused"; exit 1 ;;
+  stall) exec sleep 30 ;;
+  retry-fetch) (( fetches == 0 )) || { echo "404 Client Error: Not Found"; exit 1; } ;;
+esac
+echo "Downloaded: https://x.test/demo-1.tar.gz"
+"""
+STUB_CURL = """\
+#!/bin/sh
+echo "curl: (22) The requested URL returned error: 403" >&2
+exit 22
+"""
+SPEC = "Name: {0}\nVersion: 1\nRelease: 1\nSummary: x\nLicense: MIT\n%description\nx\n"
 
 
-@pytest.mark.parametrize("mode,kept", [
-    ("mock", {"demo.build.log": "error: boom", "demo.root.log": "root"}),
-    ("no-rpms", {"demo.build.log": "error: boom", "demo.root.log": "root"}),
-    ("fetch", {"demo.spectool.log": "404 Client Error"}),
+@pytest.fixture
+def chain(tmp_path):
+    """The real build-chain.sh with stub tools; returns the kept logs and the report."""
+    def run(mode: str, packages=("demo",), sources: str = "", backend: str = "podman"):
+        shutil.copytree(ROOT / "scripts", tmp_path / "scripts")
+        shutil.copytree(ROOT / "mock", tmp_path / "mock")
+        shutil.copy(ROOT / "public.gpg", tmp_path)
+        (tmp_path / "scripts" / "ghcr-repo-shim.sh").write_text("exit 0\n")
+        order = "target: fedora-44-x86_64\ntiers:\n  - name: one\n    packages:\n"
+        for name in packages:
+            (tmp_path / "src" / name).mkdir(parents=True)
+            (tmp_path / "src" / name / f"{name}.spec").write_text(SPEC.format(name))
+            order += f"      - path: src/{name}\n"
+        if sources:
+            (tmp_path / "src" / "demo" / "sources").write_text(sources)
+        (tmp_path / "order.yml").write_text(order)
+        stubs = tmp_path / "bin"
+        stubs.mkdir()
+        for name, text in {"podman": STUB_PODMAN, "createrepo_c": "#!/bin/sh\n",
+                           "spectool": STUB_SPECTOOL, "curl": STUB_CURL}.items():
+            (stubs / name).write_text(text)
+            (stubs / name).chmod(0o755)
+        logs = tmp_path / "kept"
+        done = subprocess.run(
+            ["bash", "scripts/build-chain.sh", "--manifest", "order.yml", "--backend", backend,
+             "--image", "i", "--mock-config", "fedora-44-ci",
+             "--local-repo", str(tmp_path / "repo")],
+            cwd=tmp_path, capture_output=True, text=True, timeout=120,
+            env={**os.environ, "MODE": mode, "FAILURE_LOGS": str(logs),
+                 "STATE": str(tmp_path / "fetches"), "RPM_SOURCES_CACHE": "",
+                 "SPECTOOL_TIMEOUT": "1s" if mode == "stall" else "1m",
+                 "SPECTOOL_ATTEMPTS": "2", "SPECTOOL_DELAY": "0",
+                 "PATH": f"{stubs}:{Path(sys.executable).parent}:{os.environ['PATH']}"})
+        assert done.returncode != 0, done.stdout + done.stderr
+        kept = {p.name: p.read_text() for p in logs.iterdir()} if logs.is_dir() else {}
+        said = subprocess.run([sys.executable, str(SCRIPT), "--failure-logs", str(logs)],
+                              capture_output=True, text=True, check=True).stdout
+        return kept, said, done
+
+    return run
+
+
+@pytest.mark.parametrize("mode,kept,reason", [
+    ("mock", {"build", "root"}, "error: boom"),
+    ("no-rpms", {"build", "root", "chain"}, "build-chain: No RPMs produced for demo"),
+    ("no-mock-log", {"chain"}, "mock wrote no log"),
+    ("killed", {"build", "chain"}, "mock for demo was killed (exit 124; the time limit is 180m)"),
+    ("killed-unreadable", {"chain"}, "mock for demo was killed (exit 137"),
+    ("dnf5-then-killed", {"build", "root", "chain"}, "mock for demo was killed (exit 124"),
+    ("srpm", {"srpm"}, "error: Bad file: /builddir/SOURCES/x.patch"),
+    ("no-srpm", {"srpm", "chain"}, "build-chain: No SRPM produced for demo"),
+    ("fetch", {"spectool"}, "404 Client Error"),
+    ("fetch", {"spectool"}, "spec URL needs updating"),
+    ("dns", {"spectool"}, "host name does not resolve"),
+    ("refused", {"spectool"}, "ConnectionError: Connection refused"),
+    ("refused", {"spectool"}, "after 2 attempts (connection error)"),
+    ("stall", {"spectool"}, "stopped after 1s: a source host stalled"),
 ])
-def test_the_podman_backend_keeps_the_logs_of_a_failed_package(tmp_path, mode, kept):
-    """The real script, with a stub podman.  `return 1` in build_package_podman
-    trips the ERR trap only in its caller, after the build directory is gone."""
-    shutil.copytree(ROOT / "scripts", tmp_path / "scripts")
-    shutil.copytree(ROOT / "mock", tmp_path / "mock")
-    (tmp_path / "scripts" / "ghcr-repo-shim.sh").write_text("exit 0\n")
-    (tmp_path / "src" / "demo").mkdir(parents=True)
-    (tmp_path / "src" / "demo" / "demo.spec").write_text(
-        "Name: demo\nVersion: 1\nRelease: 1\nSummary: x\nLicense: MIT\n%description\nx\n")
-    (tmp_path / "order.yml").write_text(
-        "target: fedora-44-x86_64\ntiers:\n  - name: one\n    packages:\n      - path: src/demo\n")
-    stubs = tmp_path / "bin"
-    stubs.mkdir()
-    for name, text in {"podman": STUB_PODMAN, "createrepo_c": "#!/bin/sh\n",
-                       # A host spectool would be used instead of podman's.
-                       "spectool": "#!/bin/sh\n[ \"$MODE\" = fetch ] || exit 0\n"
-                                   "echo '404 Client Error: Not Found'; exit 1\n"}.items():
-        (stubs / name).write_text(text)
-        (stubs / name).chmod(0o755)
-    logs = tmp_path / "kept"
-    done = subprocess.run(
-        ["bash", "scripts/build-chain.sh", "--manifest", "order.yml", "--backend", "podman",
-         "--image", "i", "--mock-config", "fedora-44-ci", "--local-repo", str(tmp_path / "repo")],
-        cwd=tmp_path, capture_output=True, text=True, timeout=120,
-        env={**os.environ, "MODE": mode, "FAILURE_LOGS": str(logs),
-             "PATH": f"{stubs}:{Path(sys.executable).parent}:{os.environ['PATH']}"})
-    assert done.returncode != 0
-    assert logs.is_dir(), done.stdout + done.stderr
-    assert {p.name for p in logs.iterdir()} == set(kept)
-    for name, text in kept.items():
-        assert text in (logs / name).read_text()
+def test_the_podman_backend_keeps_the_logs_of_a_failed_package(chain, mode, kept, reason):
+    """`return 1` in build_package_podman trips the ERR trap only in its caller,
+    after the build directory is gone, and the log kept must be the failed step's."""
+    logs, said, done = chain(mode)
+    assert set(logs) == {f"demo.{kind}.log" for kind in kept}, done.stdout + done.stderr
+    assert reason in said
+    assert "no known error line" not in said and "Downloaded:" not in said
+    if kept & {"spectool", "srpm"}:
+        # Kept as well as printed, not instead of it.
+        assert reason.removeprefix("build-chain: ") in done.stdout + done.stderr
+
+
+def test_the_reason_of_a_failed_lookaside_fetch_is_kept(chain):
+    logs, said, done = chain("mock", sources=f"SHA512 (demo-1.tar.gz) = {'0' * 128}\n")
+    assert set(logs) == {"demo.spectool.log"}
+    assert "requested URL returned error: 403" in said
+    assert "lookaside fetch failed for demo-1.tar.gz" in said
+    assert "returned error: 403" in done.stdout + done.stderr
+
+
+def test_the_retry_pass_replaces_the_logs_of_the_first_attempt(chain):
+    """helper builds, so the tier retries demo, with set -e off. demo failed in
+    mock first and now fails in the download."""
+    logs, said, done = chain("retry-fetch", packages=("helper", "demo"))
+    assert "retrying them once" in done.stdout + done.stderr
+    assert set(logs) == {"demo.spectool.log"}
+    assert "404 Client Error" in said and "boom" not in said
+
+
+@pytest.mark.parametrize("mode,kept,reason", [
+    ("srpm", "srpm", "error: Bad file:"), ("no-srpm", "chain", "No SRPM produced")])
+def test_the_mock_backend_keeps_an_srpm_failure(chain, tmp_path, monkeypatch, mode, kept, reason):
+    host = tmp_path / "host"
+    host.mkdir()
+    # mock, and the install of its signing key, which needs root.
+    for name in ("mock", "install"):
+        (host / name).write_text("#!/bin/sh\n")
+        (host / name).chmod(0o755)
+    monkeypatch.setenv("PATH", f"{host}:{os.environ['PATH']}")
+    logs, said, _ = chain(mode, backend="mock")
+    assert f"demo.{kept}.log" in logs and reason in said

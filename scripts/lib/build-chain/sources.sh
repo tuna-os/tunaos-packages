@@ -211,9 +211,10 @@ prepare_sources() {
     local spectool_delay="${SPECTOOL_DELAY:-5}"
     local spectool_log="${builddir}/spectool.log"
     local spectool_rc=0
-    local attempt
+    local attempt stalled
 
     for ((attempt = 1; attempt <= spectool_attempts; attempt++)); do
+        stalled=""
         # Capture the status in an if-condition, not under `set +e`: the
         # script's ERR trap (set -E) still fires and exits under `set +e`,
         # which would abort on the first failure and never retry.
@@ -237,16 +238,19 @@ prepare_sources() {
             cat "$spectool_log" >&2
         fi
         if [[ $spectool_rc -eq 124 || $spectool_rc -eq 137 ]]; then
-            echo "ERROR: spectool for ${pkg_name} stopped after ${SPECTOOL_TIMEOUT:-10m}: a source host stalled" >&2
+            stalled="ERROR: spectool for ${pkg_name} stopped after ${SPECTOOL_TIMEOUT:-10m}: a source host stalled"
+            echo "$stalled" >&2
         fi
         _drop_partial_downloads "${spectool_dest_host}" "$spectool_log"
 
+        # The log is what a failed leg keeps (_keep_failure_logs), so each final
+        # message goes there too, but only after the checks that read the log.
         # Check for permanent errors (404 or name resolution failure) vs retryable connection errors.
         if grep -Eqi "(404 (Client Error|Not Found)|HTTP.*404|404:\ Not Found|status.*404|error:? 404|[Nn]ot [Ff]ound for url)" "$spectool_log"; then
-            echo "ERROR: spectool failed for ${pkg_name}: source not found (HTTP 404); spec URL needs updating" >&2
+            echo "ERROR: spectool failed for ${pkg_name}: source not found (HTTP 404); spec URL needs updating" | tee -a "$spectool_log" >&2
             return 1
         elif grep -Eqi "(name or service not known|could not resolve host|nodename nor servname|nameresolutionerror|getaddrinfo failed|cannot resolve host|unknown host|failed to resolve)" "$spectool_log"; then
-            echo "ERROR: spectool failed for ${pkg_name}: host name does not resolve; spec URL needs updating" >&2
+            echo "ERROR: spectool failed for ${pkg_name}: host name does not resolve; spec URL needs updating" | tee -a "$spectool_log" >&2
             return 1
         fi
 
@@ -255,7 +259,8 @@ prepare_sources() {
             sleep "$spectool_delay"
             spectool_delay=$((spectool_delay * 2))
         else
-            echo "ERROR: spectool failed for ${pkg_name} after ${spectool_attempts} attempts (connection error)" >&2
+            [[ -z "$stalled" ]] || echo "$stalled" >> "$spectool_log"
+            echo "ERROR: spectool failed for ${pkg_name} after ${spectool_attempts} attempts (connection error)" | tee -a "$spectool_log" >&2
             return 1
         fi
     done
@@ -364,7 +369,8 @@ prepare_sources() {
             # live under .../md5/<hash>/... and not under sha512.
             curl -fsSL --retry 3 \
                 -o "${builddir}/SOURCES/${entry_name}" \
-                "https://src.fedoraproject.org/lookaside/pkgs/rpms/${lookaside_name}/${entry_name}/${entry_algo}/${entry_hash}/${entry_name}" || {
+                "https://src.fedoraproject.org/lookaside/pkgs/rpms/${lookaside_name}/${entry_name}/${entry_algo}/${entry_hash}/${entry_name}" \
+                2>&1 | tee -a "${builddir}/spectool.log" >&2 || {
                 err "lookaside fetch failed for ${entry_name} (${pkg_name})" 2>&1 | tee -a "${builddir}/spectool.log" >&2
                 return 1
             }

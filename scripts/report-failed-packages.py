@@ -27,7 +27,7 @@ MAX_LINE = 240         # characters of one log line
 MAX_ENTRY = 300        # escaped characters per package in the annotation
 MAX_ANNOTATION = 3500  # escaped characters in the annotation
 
-LOG_NAME = re.compile(r"(?P<package>.+)\.(?:build|root|spectool)\.log")
+LOG_NAME = re.compile(r"(?P<package>.+)\.(?:build|root|spectool|srpm|chain)\.log")
 # mock's root.log prefix: "DEBUG util.py:459:  Problem: ..."
 MOCK_PREFIX = re.compile(r"^(?:DEBUG|INFO|WARNING|ERROR) \w+\.py:\d+:\s*")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -45,9 +45,12 @@ DECISIVE = re.compile("|".join((
     r"^(?:FAIL|ERROR|FAILED):? +\S", r"^\s*\d+/\d+ .*\b(?:FAIL|ERROR|TIMEOUT)\b",
     r"\*\*\*(?:Failed|Exception|Timeout)", r"^\s*\d+ - .*\((?:Failed|Timeout|SEGFAULT)\)",
     r"^not ok\b(?!.*# (?:TODO|SKIP))",
+    # build-chain.sh, in <package>.chain.log
+    r"^build-chain: ",
     # sources
     r"requested URL returned error", r"\b404 Client Error", r"checksum mismatch",
-    r"Bad (?:source|file):", r"Could not resolve host",
+    r"Bad (?:source|file):", r"Could not resolve host", r"Max retries exceeded",
+    r"\bConnectionError\b", r"Network is unreachable", r"\bdocker://\S+: ",
 )))
 # dnf prints these for a mirror it then retries with success.
 WEAK = re.compile(r"Curl error \(\d+\)|Cannot download|Failed to download")
@@ -57,8 +60,20 @@ def clean(line: str) -> str:
     line = MOCK_PREFIX.sub("", ANSI.sub("", line))
     line = "".join(c if c.isprintable() else " " for c in line).strip()
     # The runner accepts the old `##[command]` form anywhere in a line.
-    line = line.replace("##[", "## [")
-    return line if len(line) <= MAX_LINE else line[:MAX_LINE - 3] + "..."
+    return line.replace("##[", "## [")
+
+
+def shorten(line: str, match_end: int = 0) -> str:
+    """At most MAX_LINE characters, with the text that ends at match_end and
+    what follows it: that is the error, after a path of any length."""
+    if len(line) <= MAX_LINE:
+        return line
+    if match_end <= MAX_LINE // 2:
+        return line[:MAX_LINE - 3] + "..."
+    room = MAX_LINE - 6
+    start = max(0, min(match_end - MAX_LINE // 3, len(line) - room))
+    tail = "..." if start + room < len(line) else ""
+    return "..." + line[start:start + room] + tail
 
 
 def decisive(text: str) -> list[str]:
@@ -71,15 +86,16 @@ def decisive(text: str) -> list[str]:
         if NOISE.search(line):
             continue
         for pattern, found in ((BAD_EXIT, bad_exit), (DECISIVE, strong), (WEAK, weak)):
-            if pattern.search(line):
-                if line not in found:
-                    found.append(line)
+            if match := pattern.search(line):
+                quote = shorten(line, match.end())
+                if quote not in found:
+                    found.append(quote)
                 break
     found = strong or weak
     if found or bad_exit:
         # It names the failed section, so keep it after the causes.
         return found[:MAX_LINES - 1] + bad_exit[:1]
-    return ["no known error line; the log ends:", *lines[-2:]]
+    return ["no known error line; the log ends:", *map(shorten, lines[-2:])]
 
 
 def outcomes(path: pathlib.Path | None) -> dict[str, bool]:
@@ -98,7 +114,9 @@ def outcomes(path: pathlib.Path | None) -> dict[str, bool]:
 
 def collect(logs_dir: pathlib.Path, results: pathlib.Path | None) -> dict[str, list[str]]:
     texts: dict[str, str] = {}
-    for path in sorted(logs_dir.glob("*.log")):
+    # build-chain.sh's own reason first: no other log of that package has it.
+    for path in sorted(logs_dir.glob("*.log"),
+                       key=lambda p: (not p.name.endswith(".chain.log"), p.name)):
         match = LOG_NAME.fullmatch(path.name)
         name = match["package"] if match else path.stem
         texts[name] = texts.get(name, "") + path.read_text(errors="replace") + "\n"
@@ -107,7 +125,7 @@ def collect(logs_dir: pathlib.Path, results: pathlib.Path | None) -> dict[str, l
     # log with no outcome is named after a spec that differs from its directory.
     names = {n for n, bad in failed.items() if bad} | {n for n in texts if failed.get(n, True)}
     return {
-        clean(name): decisive(texts[name]) if name in texts
+        shorten(clean(name)): decisive(texts[name]) if name in texts
         else ["no log was kept; search the build step's output for this package"]
         for name in sorted(names)
     }

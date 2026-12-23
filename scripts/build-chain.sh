@@ -41,20 +41,41 @@ set -eEuo pipefail
 # cell's artifact carries every failure's full build.log and root.log. Never
 # fatal: a log that cannot be copied must not change how the build failed.
 #
-# A backend must call this itself before a `return 1` in its build_package_*
-# function: that return trips the ERR trap only in the caller, after the RETURN
-# trap has deleted builddir. Every podman mock failure was lost that way (#1252).
+# A mock-based backend must call this itself before a `return 1` in its
+# build_package_* function: that return trips the ERR trap only in the caller,
+# after the RETURN trap has deleted builddir. Every podman mock failure was
+# lost that way (#1252). The native backend keeps no logs; no factory cell
+# uses it.
+#
+# $1, when given, is a reason that no log of the failed step contains. It goes
+# straight to FAILURE_LOGS, not through builddir: a killed mock container can
+# leave builddir unreadable to this user.
 _keep_failure_logs() {
     [[ -n "${FAILURE_LOGS:-}" && -n "${builddir:-}" ]] || return 0
-    local log logs=("${builddir}/results/build.log" "${builddir}/results/root.log")
-    # Mock never ran: the source download is what failed.
-    [[ -r "${logs[0]}" || -r "${logs[1]}" ]] || logs=("${builddir}/spectool.log")
+    local reason="${1:-}" log name="${pkg_name:-chain}" logs=()
+    if [[ -r "${builddir}/results/build.log" || -r "${builddir}/results/root.log" ]]; then
+        logs=("${builddir}/results/build.log" "${builddir}/results/root.log")
+    elif [[ -d "${builddir}/results" ]]; then
+        # The SRPM was built. Its log, or the download's, would name the wrong step.
+        reason="${reason:-the SRPM was built, but mock wrote no log; the reason is in the output of the build step}"
+    elif [[ -r "${builddir}/srpm.log" ]]; then
+        logs=("${builddir}/srpm.log")
+    else
+        logs=("${builddir}/spectool.log")
+    fi
+    # The retry pass can fail in another step than the first attempt did.
+    rm -f "${FAILURE_LOGS}/${name}".{build,root,spectool,srpm,chain}.log 2>/dev/null || true
     for log in "${logs[@]}"; do
         [[ -r "$log" ]] || continue
         { mkdir -p "$FAILURE_LOGS" \
-            && cp "$log" "${FAILURE_LOGS}/${pkg_name:-chain}.$(basename "$log")"; } 2>/dev/null \
+            && cp "$log" "${FAILURE_LOGS}/${name}.$(basename "$log")"; } 2>/dev/null \
             || echo "--- ${log} not kept (non-fatal) ---" >&2
     done
+    if [[ -n "$reason" ]]; then
+        { mkdir -p "$FAILURE_LOGS" \
+            && echo "build-chain: ${reason}" > "${FAILURE_LOGS}/${name}.chain.log"; } 2>/dev/null \
+            || echo "--- reason not kept (non-fatal): ${reason} ---" >&2
+    fi
 }
 
 # Say why we died, as the LAST thing in the log.

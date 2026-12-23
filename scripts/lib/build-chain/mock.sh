@@ -5,7 +5,7 @@
 # Contract supplied by the orchestrator:
 #   globals: BUILD_IMAGE, DIST, FORCE, LOCAL_REPO, MOCK_CONFIG, REPO_ROOT,
 #            SCRIPT_DIR, SRPM_BCOND_ARGS, WITH_CHECKS, MOCK_BCOND_ARGS
-#   functions: check_package_exists, find_spec, prepare_sources,
+#   functions: _keep_failure_logs, check_package_exists, find_spec, prepare_sources,
 #              record_buildroot_manifest
 
 # Install the key the [tunaos-*] repos name where host mock looks for it.
@@ -45,6 +45,13 @@ build_package_mock() {
     trap "rm -rf '${builddir}'" RETURN
 
     prepare_sources "$builddir" "$spec" "$abs_pkg_dir"
+    # Reached after a failure only in the retry pass, where build_package runs
+    # as an if-condition and set -e is off.
+    local prepared=$?
+    if [[ $prepared -ne 0 ]]; then
+        _keep_failure_logs
+        return 1
+    fi
 
     # Build SRPM inside the container (to ensure macros like %autorelease are available)
     local spec_basename
@@ -57,12 +64,13 @@ build_package_mock() {
         rpmbuild -bs "/builddir/SPECS/${spec_basename}" \
             --define "_topdir /builddir" \
             --define "dist ${DIST}" \
-            "${SRPM_BCOND_ARGS[@]}"
+            "${SRPM_BCOND_ARGS[@]}" 2>&1 | tee "${builddir}/srpm.log"
 
     local srpm
     srpm="$(find "${builddir}/SRPMS" -name "*.src.rpm" | head -1)"
     if [[ -z "$srpm" ]]; then
         echo "ERROR: No SRPM produced for ${pkg_name}" >&2
+        _keep_failure_logs "No SRPM produced for ${pkg_name}"
         return 1
     fi
 
@@ -105,6 +113,7 @@ build_package_mock() {
 
     if [[ $rpm_count -eq 0 ]]; then
         echo "ERROR: No RPMs produced for ${pkg_name}" >&2
+        _keep_failure_logs "No RPMs produced for ${pkg_name}"
         return 1
     fi
 
