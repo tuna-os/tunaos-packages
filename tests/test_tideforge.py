@@ -1530,7 +1530,6 @@ def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, ma
 def test_gala_9_rpm_replaces_the_tumbleweed_package(name, distribution_name):
     """Tumbleweed's builds call gala 8's D-Bus names and own the same files (#1462)."""
     recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
-    assert recipe["ci"]["peers"] == ["gala"]
     spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
     relations = re.findall(
         r"^(Provides|Obsoletes|Conflicts): +(.+)$", spec.split("%description\n", 1)[0], re.MULTILINE

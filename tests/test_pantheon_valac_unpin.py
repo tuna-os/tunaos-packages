@@ -134,18 +134,8 @@ def test_packages_that_need_gala_9_say_so():
         assert "gala >= 9.0.0" in runtime.get("targets", {}).get(target, []), package
 
 
-def test_cells_that_need_gala_9_build_it_until_it_is_published():
-    """The published index has gala 8 until this set is published as one wave."""
-    needs_gala_9 = {
-        "io.elementary.wingpanel",
-        "io.elementary.panel.keyboard",
-        "io.elementary.panel.power",
-        "io.elementary.dock",
-        "io.elementary.session-settings",
-        # Their Tumbleweed RPMs require gala 9; the DEBs only call it over D-Bus.
-        "io.elementary.portals",
-        "io.elementary.settings-daemon",
-    }
-    for package in {*GALA_9_SET, *needs_gala_9}:
-        peers = (_recipe(package).get("ci") or {}).get("peers", [])
-        assert peers == (["gala"] if package in needs_gala_9 else []), package
+def test_cells_resolve_the_published_gala_9():
+    """The published index serves gala 9, so no cell builds its own."""
+    # settings-daemon is not in the set, but its Tumbleweed RPM requires gala 9.
+    for package in (*GALA_9_SET, "io.elementary.settings-daemon"):
+        assert "peers" not in (_recipe(package).get("ci") or {}), package

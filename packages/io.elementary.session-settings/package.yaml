@@ -96,8 +96,4 @@ verify:
         test -f /usr/share/wayland-sessions/pantheon-wayland.desktop
         && test -f /usr/share/gnome-session/sessions/pantheon-wayland.session
         && test -f /usr/lib/systemd/user/gnome-session@pantheon-wayland.target.d/session.conf
-# Build gala in this cell: it needs gala 9, and the published index serves 8.6.2
-# until the gala 9 set is published as one wave. Remove it after that
-# (packaging/debian/README.md, "The gala 9 set").
-ci: {peers: [gala]}
 targets: [ubuntu, opensuse-tumbleweed]
