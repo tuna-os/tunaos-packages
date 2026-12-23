@@ -986,6 +986,14 @@ jobs:
         with:
           name: publish-rpm-${{ matrix.id }}
           path: staged
+      - name: Plan withdrawn-package excludes
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python3 scripts/plan-withdrawn-excludes.py \
+            --target "${MATRIX_TARGET}" --out "$RUNNER_TEMP/withdrawn-excludes.txt"
+          echo "EXCLUDE_FILE=$RUNNER_TEMP/withdrawn-excludes.txt" >> "$GITHUB_ENV"
       - name: Import native signing key
         id: key
         uses: crazy-max/ghaction-import-gpg@v7.0.0

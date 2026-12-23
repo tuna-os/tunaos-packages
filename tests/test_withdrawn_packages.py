@@ -68,6 +68,15 @@ def test_the_real_manifest_entries_are_glob_safe() -> None:
                 )
 
 
+def test_the_perl_542_xml_parser_is_withdrawn_from_hummingbird() -> None:
+    """Served perl-XML-Parser-2.59-4.1.fc43 needs libperl.so.5.42, but the
+    Hummingbird base moved to perl 5.44 and ships its own 2.61 (#1288). -tests
+    requires that exact parser build, so the pair goes together."""
+    targets = wp.load()
+    for name in ("perl-XML-Parser", "perl-XML-Parser-tests"):
+        assert wp.is_withdrawn(targets, "hummingbird", name, "2.59-4.1.fc43"), name
+
+
 def test_load_a_missing_file_is_nothing_withdrawn(tmp_path) -> None:
     assert wp.load(tmp_path / "does-not-exist.yaml") == {}
 
