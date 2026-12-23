@@ -13489,9 +13489,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: stoken
+        native: src/hummingbird/stoken
     upstream:
-      distgit: stoken
+      version: '0.93'
+      source: '%{url}/archive/v%{version}.tar.gz#/%{name}-%{version}.tar.gz'
+      spec: src/hummingbird/stoken/stoken.spec
     targets:
       - hummingbird
     membership: runtime

@@ -2,6 +2,16 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird stoken port to nettle 4.0 (2026-12-23)
+
+`src/hummingbird/stoken/stoken.spec` is the Rawhide dist-git spec (0.93) with an
+explicit Release 4 (Rawhide is at 3) instead of `%autorelease` and one patch,
+`stoken-0.93-nettle4.patch`. Hummingbird's nettle 4.0 deleted `nettle/sha.h`,
+removed the length argument of the `*_digest` functions and made the
+`dst_length` of `base64_decode_update` an in/out argument that must hold the
+buffer size on input. The patch ports stoken's `stc-nettle.c` and still builds with
+nettle 3. The build order no longer imports stoken from dist-git (#1252).
+
 ## malcontent tinycdb source from Debian (2026-12-22)
 
 `src/deps/malcontent/malcontent.spec` and

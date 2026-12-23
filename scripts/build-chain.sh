@@ -32,6 +32,31 @@
 # print for a `command not found` inside ensure_local_repo.
 set -eEuo pipefail
 
+# KEEP a failed package's logs, do not only print them. A 40-line tail in a job
+# log is not a diagnosis: on a long chain the run prints one of these per failed
+# package, hours apart, and the API only serves the tail of a multi-hundred-
+# kilobyte log -- so the 25 failures of the GNOME 51.beta bump were unreadable
+# after the fact, exactly the archaeology BUILDROOT_MANIFESTS was added to end
+# (#480). Copied beside the buildroot manifests, inside artifacts/, so the
+# cell's artifact carries every failure's full build.log and root.log. Never
+# fatal: a log that cannot be copied must not change how the build failed.
+#
+# A backend must call this itself before a `return 1` in its build_package_*
+# function: that return trips the ERR trap only in the caller, after the RETURN
+# trap has deleted builddir. Every podman mock failure was lost that way (#1252).
+_keep_failure_logs() {
+    [[ -n "${FAILURE_LOGS:-}" && -n "${builddir:-}" ]] || return 0
+    local log logs=("${builddir}/results/build.log" "${builddir}/results/root.log")
+    # Mock never ran: the source download is what failed.
+    [[ -r "${logs[0]}" || -r "${logs[1]}" ]] || logs=("${builddir}/spectool.log")
+    for log in "${logs[@]}"; do
+        [[ -r "$log" ]] || continue
+        { mkdir -p "$FAILURE_LOGS" \
+            && cp "$log" "${FAILURE_LOGS}/${pkg_name:-chain}.$(basename "$log")"; } 2>/dev/null \
+            || echo "--- ${log} not kept (non-fatal) ---" >&2
+    done
+}
+
 # Say why we died, as the LAST thing in the log.
 #
 # set -e means any unhandled non-zero command kills this script on the spot,
@@ -113,24 +138,9 @@ _on_error() {
             fi
             echo "--- tail of ${log} ---" >&2
             tail -n 40 "$log" >&2 || true
-            # KEEP the log, do not only print it. A 40-line tail in a job log
-            # is not a diagnosis: on a long chain the run prints one of these
-            # per failed package, hours apart, and the API only serves the
-            # tail of a multi-hundred-kilobyte log -- so the 25 failures of
-            # the GNOME 51.beta bump were unreadable after the fact, exactly
-            # the archaeology BUILDROOT_MANIFESTS was added to end (#480).
-            # Copied beside the buildroot manifests, inside artifacts/, so
-            # the cell's artifact carries every failure's full build.log and
-            # root.log. Never fatal: a log that cannot be copied must not
-            # change how the build failed.
-            if [[ -n "${FAILURE_LOGS:-}" ]]; then
-                mkdir -p "$FAILURE_LOGS" 2>/dev/null \
-                    && cp "$log" \
-                       "${FAILURE_LOGS}/${pkg_name:-chain}.$(basename "$log")" \
-                    || echo "--- ${log} not kept (non-fatal) ---" >&2
-            fi
         fi
     done
+    _keep_failure_logs
     echo "=============================================================" >&2
     exit "$rc"
 }

@@ -405,6 +405,7 @@ build_package_podman() {
             echo "==> [${pkg_name}] mock hit the dnf5 already-installed dynamic-BuildRequires bug; cleaning chroot and retrying with dynamic_buildrequires=False"
             _run_mock_container "--config-opts=dynamic_buildrequires=False" "clean"
         else
+            _keep_failure_logs
             return 1
         fi
     fi
@@ -428,6 +429,7 @@ build_package_podman() {
 
     if [[ $rpm_count -eq 0 ]]; then
         echo "ERROR: No RPMs produced for ${pkg_name}" >&2
+        _keep_failure_logs
         return 1
     fi
 

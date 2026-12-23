@@ -597,3 +597,12 @@ showed that without it the installability ratchet reports a new blocker,
 `libpgm-5.3.so.0`, for GNOME, Niri and Tuna; with it there is no new blocker.
 `gnome-initial-setup` and `gnome-user-share` are not in the build order and
 remain for a later slice.
+
+Result of the first attempt, run 51097566239: 4 of the 14 packages built
+(`openpgm`, `ppp`, `libadwaita`, `gnome-control-center`). The installability gate
+refused the partial wave, because `gnome-control-center` without `samba` adds a
+`libsmbclient` blocker, so nothing was published. That run kept no failure logs.
+`stoken` failed on nettle 4.0 and is now a local spec with a port; the causes of
+the other nine are not known yet. Every leg now uploads the full logs as the
+artifact `failure-logs-<cell>`, and quotes the decisive lines for each failed
+package in the job summary and in one error annotation.

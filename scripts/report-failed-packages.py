@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Say why each failed package of a build-chain leg failed (#1252).
+
+Reads the logs build-chain.sh keeps in $FAILURE_LOGS and, when given, the
+outcomes it writes to $BUILD_RESULTS_FILE. For each failed package it prints
+the first few decisive log lines to the job log and $GITHUB_STEP_SUMMARY, and
+emits ONE ::error annotation for all of them, because GitHub caps annotations
+per step.
+
+classify-chain-failures.py answers another question (one class and one evidence
+line per root cause, for the blocker queue); this one quotes the logs.
+
+It only reports, so it always exits 0. Log text is untrusted: control
+characters are dropped, no printed line can start a workflow command, and the
+annotation is escaped.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import re
+
+MAX_LINES = 6          # per package, in the summary and the job log
+MAX_LINE = 240         # characters of one log line
+MAX_ENTRY = 300        # escaped characters per package in the annotation
+MAX_ANNOTATION = 3500  # escaped characters in the annotation
+
+LOG_NAME = re.compile(r"(?P<package>.+)\.(?:build|root|spectool)\.log")
+# mock's root.log prefix: "DEBUG util.py:459:  Problem: ..."
+MOCK_PREFIX = re.compile(r"^(?:DEBUG|INFO|WARNING|ERROR) \w+\.py:\d+:\s*")
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+NOISE = re.compile(r"can't create keyring lock|trying next mirror|\bX-?FAIL", re.IGNORECASE)
+BAD_EXIT = re.compile(r"Bad exit status from")
+DECISIVE = re.compile("|".join((
+    # dnf
+    r"\bProblem\b[^:]*:", r"nothing provides", r"No match for argument",
+    r"Unable to find a match", r"none of the providers can be installed",
+    # compilers, linkers and build systems
+    r"(?:^|: )(?:fatal )?error(?:\[E\d+\])?: ", r"undefined reference to", r"cannot find -l",
+    r"\bERROR: ", r"CMake Error", r"hunks? FAILED",
+    # %check: automake, meson, pytest, ctest, TAP
+    r"^(?:FAIL|ERROR|FAILED):? +\S", r"^\s*\d+/\d+ .*\b(?:FAIL|ERROR|TIMEOUT)\b",
+    r"\*\*\*(?:Failed|Exception|Timeout)", r"^\s*\d+ - .*\((?:Failed|Timeout|SEGFAULT)\)",
+    r"^not ok\b(?!.*# (?:TODO|SKIP))",
+    # sources
+    r"requested URL returned error", r"\b404 Client Error", r"checksum mismatch",
+    r"Bad (?:source|file):", r"Could not resolve host",
+)))
+# dnf prints these for a mirror it then retries with success.
+WEAK = re.compile(r"Curl error \(\d+\)|Cannot download|Failed to download")
+
+
+def clean(line: str) -> str:
+    line = MOCK_PREFIX.sub("", ANSI.sub("", line))
+    line = "".join(c if c.isprintable() else " " for c in line).strip()
+    # The runner accepts the old `##[command]` form anywhere in a line.
+    line = line.replace("##[", "## [")
+    return line if len(line) <= MAX_LINE else line[:MAX_LINE - 3] + "..."
+
+
+def decisive(text: str) -> list[str]:
+    """The first few lines that say why, or how the log ends."""
+    strong: list[str] = []
+    weak: list[str] = []
+    bad_exit: list[str] = []
+    lines = [line for line in map(clean, text.splitlines()) if line]
+    for line in lines:
+        if NOISE.search(line):
+            continue
+        for pattern, found in ((BAD_EXIT, bad_exit), (DECISIVE, strong), (WEAK, weak)):
+            if pattern.search(line):
+                if line not in found:
+                    found.append(line)
+                break
+    found = strong or weak
+    if found or bad_exit:
+        # It names the failed section, so keep it after the causes.
+        return found[:MAX_LINES - 1] + bad_exit[:1]
+    return ["no known error line; the log ends:", *lines[-2:]]
+
+
+def outcomes(path: pathlib.Path | None) -> dict[str, bool]:
+    """Package name -> did its last attempt fail."""
+    failed: dict[str, bool] = {}
+    if path is None or not path.is_file():
+        return failed
+    for line in path.read_text(errors="replace").splitlines():
+        try:
+            record = json.loads(line)
+            failed[record["package"].rsplit("/", 1)[-1]] = record["outcome"] != "success"
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+    return failed
+
+
+def collect(logs_dir: pathlib.Path, results: pathlib.Path | None) -> dict[str, list[str]]:
+    texts: dict[str, str] = {}
+    for path in sorted(logs_dir.glob("*.log")):
+        match = LOG_NAME.fullmatch(path.name)
+        name = match["package"] if match else path.stem
+        texts[name] = texts.get(name, "") + path.read_text(errors="replace") + "\n"
+    failed = outcomes(results)
+    # A retry that built the package leaves the first attempt's log behind. A
+    # log with no outcome is named after a spec that differs from its directory.
+    names = {n for n, bad in failed.items() if bad} | {n for n in texts if failed.get(n, True)}
+    return {
+        clean(name): decisive(texts[name]) if name in texts
+        else ["no log was kept; search the build step's output for this package"]
+        for name in sorted(names)
+    }
+
+
+def escape(text: str) -> str:
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def annotation(report: dict[str, list[str]]) -> str:
+    body = escape(f"{len(report)} package(s) failed; the job summary has more lines:")
+    for index, (name, lines) in enumerate(report.items()):
+        entry = f"{name}: {' | '.join(lines)}"
+        # Cut before escaping, so no escape is cut in half.
+        while len(escape(entry)) > MAX_ENTRY:
+            entry = entry[:-1]
+        more = escape(f"\n... and {len(report) - index} more")
+        addition = escape("\n" + entry)
+        if len(body) + len(addition) + len(more) > MAX_ANNOTATION:
+            body += more
+            break
+        body += addition
+    return f"::error::{body}"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--failure-logs", type=pathlib.Path, required=True)
+    parser.add_argument("--results", type=pathlib.Path)
+    args = parser.parse_args()
+
+    report = collect(args.failure_logs, args.results)
+    if not report:
+        print("No failed package and no failure log to report.")
+        return
+
+    summary = [f"### Failed packages ({len(report)})", ""]
+    for name, lines in report.items():
+        # Indented and marked: no log line can start with `::`.
+        print(f"{name}:")
+        for line in lines:
+            print(f"  | {line}")
+        summary += [f"**{name}**", "", "```text", *(line.replace("```", "'''") for line in lines),
+                    "```", ""]
+    print(annotation(report))
+    if target := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(target, "a", encoding="utf-8") as output:
+            output.write("\n".join(summary) + "\n")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:  # noqa: BLE001 - a report must not fail the job
+        print(f"The failure report could not be written: {type(error).__name__}")

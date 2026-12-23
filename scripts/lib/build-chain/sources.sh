@@ -365,12 +365,12 @@ prepare_sources() {
             curl -fsSL --retry 3 \
                 -o "${builddir}/SOURCES/${entry_name}" \
                 "https://src.fedoraproject.org/lookaside/pkgs/rpms/${lookaside_name}/${entry_name}/${entry_algo}/${entry_hash}/${entry_name}" || {
-                err "lookaside fetch failed for ${entry_name} (${pkg_name})"
+                err "lookaside fetch failed for ${entry_name} (${pkg_name})" 2>&1 | tee -a "${builddir}/spectool.log" >&2
                 return 1
             }
             echo "${entry_hash}  ${builddir}/SOURCES/${entry_name}" \
                 | "${entry_algo}sum" --check --quiet - || {
-                err "lookaside checksum mismatch for ${entry_name} (${pkg_name})"
+                err "lookaside checksum mismatch for ${entry_name} (${pkg_name})" 2>&1 | tee -a "${builddir}/spectool.log" >&2
                 return 1
             }
             # Persist it, so the next run and the next package needing the same
