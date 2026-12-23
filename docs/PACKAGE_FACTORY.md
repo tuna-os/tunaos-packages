@@ -684,6 +684,28 @@ packages and ends in a digest of all the tiers it builds. A cached result from
 before a package was added cannot satisfy it. The tests in
 `tests/test_added_bootstrap_tiers_gate_on_canaries.py` cover these rules.
 
+### Hummingbird pull requests build only the changed packages
+
+On a pull request, the workflow also passes `--changed-packages-only`. A
+Hummingbird cell then builds its canary tier plus the packages whose sources or
+build-order entries changed. All other dependencies come from the published
+repositories. The cell builds the packages tier by tier, so a changed package can
+use another one from an earlier tier.
+
+- The cell passes the list to the cell runner as `PACKAGES`. The planner log and
+  the `changed_packages` field of the cell name the changed packages.
+- `base_id` ends in a digest of the exact list, so a bounded result cannot
+  replace the result of a full chain.
+- A changed directory under `src/hummingbird/` that is not in the build order
+  stops the planner with an error.
+- A change to the build order that is not limited to package entries builds the
+  full chain. Added `bootstrap-*` tiers follow the rule above.
+- The cell has no continuation. If it runs out of time, it fails.
+
+The push to `main`, scheduled runs and manual runs do not use this flag. The
+tests in `tests/test_a_hummingbird_pr_builds_only_its_changed_packages.py` cover
+these rules.
+
 ### One isolated manual attempt
 
 The `single_attempt` boolean is optional and defaults to false. Use it only

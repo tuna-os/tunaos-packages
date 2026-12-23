@@ -341,6 +341,7 @@ jobs:
           MANIFEST: ${{ matrix.manifest }}
           MOCK_CONFIG: ${{ matrix.mock_config }}
           TIERS: ${{ matrix.tiers }}
+          PACKAGES: ${{ matrix.packages }}
           # Set by the materialise step above for hummingbird build-chain
           # cells only; empty everywhere else, which build-chain.sh treats
           # as unset.
