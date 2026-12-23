@@ -1,0 +1,245 @@
+Subject: [PATCH] notification: Support im.reply-with-text on Tuna Desktop
+
+xdg-desktop-portal drops the purpose of a notification button unless the
+backend reports version 2 of org.freedesktop.impl.portal.Notification. Report
+it, with the supported options, when XDG_CURRENT_DESKTOP contains "Tuna".
+
+A version 2 backend gets icons and sounds as file descriptors, which
+org.gtk.Notifications can't take. Convert icons back to bytes and drop the
+other handles. Sessions without "Tuna" keep the old version and behaviour.
+
+Downstream only: GNOME Shell doesn't support replies.
+https://github.com/tuna-os/tunaos-packages/issues/1511
+
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -125,6 +125,7 @@
+   'session.c',
+   'settings.c',
+   'shellintrospect.c',
++  'tunanotification.c',
+   'usbdialog.c',
+   'usb.c',
+   'utils.c',
+--- a/src/notification.c
++++ b/src/notification.c
+@@ -20,9 +20,11 @@
+ 
+ #include "notification.h"
+ #include "request.h"
++#include "tunanotification.h"
+ #include "utils.h"
+ 
+ static OrgGtkNotifications *gtk_notifications;
++static gboolean is_tuna_session;
+ 
+ static void
+ notification_added (GObject      *source,
+@@ -62,10 +64,17 @@
+                          const gchar *arg_id,
+                          GVariant *arg_notification)
+ {
++  g_autoptr(GVariant) notification = NULL;
++
++  if (is_tuna_session)
++    notification = g_variant_ref_sink (tuna_notification_inline_fds (arg_notification, fds));
++  else
++    notification = g_variant_ref (arg_notification);
++
+   org_gtk_notifications_call_add_notification (gtk_notifications,
+                                                arg_app_id,
+                                                arg_id,
+-                                               arg_notification,
++                                               notification,
+                                                NULL,
+                                                notification_added,
+                                                NULL);
+@@ -167,6 +176,15 @@
+   g_signal_connect (helper, "handle-add-notification", G_CALLBACK (handle_add_notification), NULL);
+   g_signal_connect (helper, "handle-remove-notification", G_CALLBACK (handle_remove_notification), NULL);
+ 
++  /* GNOME Shell doesn't support replies, so only Tuna gets version 2 */
++  is_tuna_session = tuna_notification_is_tuna_session (g_getenv ("XDG_CURRENT_DESKTOP"));
++  if (is_tuna_session)
++    {
++      xdp_impl_notification_set_version (XDP_IMPL_NOTIFICATION (helper), 2);
++      xdp_impl_notification_set_supported_options (XDP_IMPL_NOTIFICATION (helper),
++                                                   tuna_notification_get_supported_options ());
++    }
++
+   if (!g_dbus_interface_skeleton_export (helper,
+                                          bus,
+                                          DESKTOP_PORTAL_OBJECT_PATH,
+--- a/src/tunanotification.c
++++ b/src/tunanotification.c
+@@ -0,0 +1,156 @@
++/*
++ * SPDX-License-Identifier: LGPL-2.1-or-later
++ *
++ * Version 2 of org.freedesktop.impl.portal.Notification for Tuna Desktop.
++ *
++ * With a version 2 backend xdg-desktop-portal keeps the purpose of a button,
++ * but it also sends icons and sounds as file descriptors. org.gtk.Notifications
++ * has no file descriptor support, so they must not be passed on as they are.
++ */
++
++#include "config.h"
++
++#include <string.h>
++#include <unistd.h>
++
++#include "tunanotification.h"
++
++/* current_desktop is the colon-separated value of XDG_CURRENT_DESKTOP */
++gboolean
++tuna_notification_is_tuna_session (const char *current_desktop)
++{
++  g_auto(GStrv) desktops = NULL;
++
++  if (!current_desktop)
++    return FALSE;
++
++  desktops = g_strsplit (current_desktop, ":", -1);
++
++  return g_strv_contains ((const char * const *) desktops, "Tuna");
++}
++
++/* Returns: (transfer floating) */
++GVariant *
++tuna_notification_get_supported_options (void)
++{
++  const char *categories[] = { "im.received", NULL };
++  const char *button_purposes[] = { "im.reply-with-text", NULL };
++  GVariantBuilder builder;
++
++  g_variant_builder_init (&builder, G_VARIANT_TYPE_VARDICT);
++  g_variant_builder_add (&builder, "{sv}", "category",
++                         g_variant_new_strv (categories, -1));
++  g_variant_builder_add (&builder, "{sv}", "button-purpose",
++                         g_variant_new_strv (button_purposes, -1));
++
++  return g_variant_builder_end (&builder);
++}
++
++static gboolean
++contains_handle (GVariant *value)
++{
++  gsize i;
++
++  if (g_variant_is_of_type (value, G_VARIANT_TYPE_HANDLE))
++    return TRUE;
++
++  /* Only a handle or a variant in the type can lead to a handle */
++  if (!g_variant_is_container (value) ||
++      !strpbrk (g_variant_get_type_string (value), "hv"))
++    return FALSE;
++
++  for (i = 0; i < g_variant_n_children (value); i++)
++    {
++      g_autoptr(GVariant) child = g_variant_get_child_value (value, i);
++
++      if (contains_handle (child))
++        return TRUE;
++    }
++
++  return FALSE;
++}
++
++/* Returns: (transfer floating) (nullable): the icon in the "bytes" format */
++static GVariant *
++icon_to_bytes (GVariant    *icon,
++               GUnixFDList *fds)
++{
++  g_autoptr(GVariant) value = NULL;
++  g_autoptr(GMappedFile) mapped = NULL;
++  g_autoptr(GBytes) bytes = NULL;
++  g_autoptr(GError) error = NULL;
++  const char *key;
++  int handle;
++  int fd;
++
++  if (!g_variant_is_of_type (icon, G_VARIANT_TYPE ("(sv)")))
++    return NULL;
++
++  g_variant_get (icon, "(&sv)", &key, &value);
++
++  if (!g_str_equal (key, "file-descriptor") ||
++      !g_variant_is_of_type (value, G_VARIANT_TYPE_HANDLE))
++    return NULL;
++
++  handle = g_variant_get_handle (value);
++  if (!fds || handle < 0 || handle >= g_unix_fd_list_get_length (fds))
++    {
++      g_warning ("Notification icon has an invalid file descriptor handle");
++      return NULL;
++    }
++
++  fd = g_unix_fd_list_get (fds, handle, &error);
++  if (fd < 0)
++    {
++      g_warning ("Failed to get the notification icon: %s", error->message);
++      return NULL;
++    }
++
++  /* The portal sealed the file, so it can't shrink while it is mapped. Mapping
++   * it also ignores the file offset, which is shared with the application. */
++  mapped = g_mapped_file_new_from_fd (fd, FALSE, &error);
++  close (fd);
++  if (!mapped)
++    {
++      g_warning ("Failed to read the notification icon: %s", error->message);
++      return NULL;
++    }
++
++  bytes = g_mapped_file_get_bytes (mapped);
++
++  return g_variant_new ("(sv)", "bytes",
++                        g_variant_new_from_bytes (G_VARIANT_TYPE_BYTESTRING, bytes, TRUE));
++}
++
++/*
++ * Converts a file descriptor icon to the "bytes" format, and drops every other
++ * property that holds a handle (a custom sound, in practice).
++ *
++ * Returns: (transfer floating): a notification without any handle
++ */
++GVariant *
++tuna_notification_inline_fds (GVariant    *notification,
++                              GUnixFDList *fds)
++{
++  GVariantBuilder builder;
++  GVariantIter iter;
++  const char *key;
++  GVariant *value;
++
++  g_variant_builder_init (&builder, G_VARIANT_TYPE_VARDICT);
++
++  g_variant_iter_init (&iter, notification);
++  while (g_variant_iter_loop (&iter, "{&sv}", &key, &value))
++    {
++      GVariant *icon;
++
++      if (!contains_handle (value))
++        g_variant_builder_add (&builder, "{sv}", key, value);
++      else if (g_str_equal (key, "icon") && (icon = icon_to_bytes (value, fds)))
++        g_variant_builder_add (&builder, "{sv}", key, icon);
++      else
++        g_debug ("Dropping notification property %s: it holds a file descriptor", key);
++    }
++
++  return g_variant_builder_end (&builder);
++}
+--- a/src/tunanotification.h
++++ b/src/tunanotification.h
+@@ -0,0 +1,11 @@
++#pragma once
++
++#include <gio/gio.h>
++#include <gio/gunixfdlist.h>
++
++gboolean tuna_notification_is_tuna_session (const char *current_desktop);
++
++GVariant *tuna_notification_get_supported_options (void);
++
++GVariant *tuna_notification_inline_fds (GVariant    *notification,
++                                        GUnixFDList *fds);

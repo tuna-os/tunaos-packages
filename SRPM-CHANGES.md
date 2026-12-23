@@ -2,6 +2,16 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## GNOME 51 xdg-desktop-portal-gnome notification replies for Tuna (2026-12-23)
+
+`src/gnome-51/xdg-desktop-portal-gnome/` carries
+`tuna-notification-reply-with-text.patch` (#1511). When `XDG_CURRENT_DESKTOP`
+contains `Tuna`, the Notification backend reports version 2 and supports the
+`im.received` category and the `im.reply-with-text` button purpose. The portal
+then sends icons and sounds as file descriptors, which `org.gtk.Notifications`
+cannot take: the patch converts icons back to `bytes` and drops custom sounds
+and any other property that holds a descriptor. Other sessions are unchanged.
+
 ## Hummingbird libfyaml vendored for pkg_resources (2026-12-23)
 
 `src/hummingbird/libfyaml/` is Fedora Rawhide's packaging (dist-git
