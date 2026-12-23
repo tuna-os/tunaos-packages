@@ -2,6 +2,22 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## XFCE build dependencies that also resolve on Fedora 44 (2026-12-23)
+
+`xfce4-settings` (Release 2) and `xfce4-power-manager` (Release 3) now
+BuildRequire `pkgconfig(wlr-protocols)`, and `xfdesktop` (Release 2)
+`pkgconfig(thunarx-3)`. The old names, `wlr-protocols` and `thunar-devel`, exist
+only in our EL10 stack; Fedora calls them `wlr-protocols-devel` and
+`Thunar-devel`, so the Hummingbird buildroot could not resolve them (#1308). The
+EL10 packages ship the same `.pc` files.
+
+## Hummingbird samba without Ceph (2026-12-23)
+
+No spec changed. `PACKAGE_WITHOUT` in `scripts/build-chain.sh` builds the dist-git
+`samba` with `--without vfs_cephfs --without vfs_ceph_rgw --without ceph_mutex`
+under the Hummingbird mock configs only, because Fedora 44's Ceph libraries need
+ICU 77 and the target ships ICU 78 (#1308).
+
 ## Hummingbird libfyaml vendored for pkg_resources (2026-12-23)
 
 `src/hummingbird/libfyaml/` is Fedora Rawhide's packaging (dist-git

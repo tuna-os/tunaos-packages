@@ -10,6 +10,9 @@ per step.
 classify-chain-failures.py answers another question (one class and one evidence
 line per root cause, for the blocker queue); this one quotes the logs.
 
+With --last-reasons LOG it prints one escaped line for that log instead:
+build-chain.sh puts it in the failed package's own annotation (#1308).
+
 It only reports, so it always exits 0. Log text is untrusted: control
 characters are dropped, no printed line can start a workflow command, and the
 annotation is escaped.
@@ -26,6 +29,9 @@ MAX_LINES = 6          # per package, in the summary and the job log
 MAX_LINE = 240         # characters of one log line
 MAX_ENTRY = 300        # escaped characters per package in the annotation
 MAX_ANNOTATION = 3500  # escaped characters in the annotation
+LAST_REASONS = 4       # lines in a package's own annotation
+MAX_REASON = 600       # escaped characters in it
+MAX_READ = 16 << 20    # bytes read from the end of a worker's log
 
 LOG_NAME = re.compile(r"(?P<package>.+)\.(?:build|root|spectool|srpm|chain)\.log")
 # mock's root.log prefix: "DEBUG util.py:459:  Problem: ..."
@@ -54,6 +60,10 @@ DECISIVE = re.compile("|".join((
 )))
 # dnf prints these for a mirror it then retries with success.
 WEAK = re.compile(r"Curl error \(\d+\)|Cannot download|Failed to download")
+# What build-chain.sh itself prints around a failure in a worker's log.
+OWN_LINES = re.compile(
+    r"ERROR: (?:mock failed\. )?Printing (?:build|root)\.log|^={10,}|^--- (?:why|tail of) "
+    r"|^(?:exit status|at line|command|tier filter|package) *: ")
 
 
 def clean(line: str) -> str:
@@ -63,15 +73,15 @@ def clean(line: str) -> str:
     return line.replace("##[", "## [")
 
 
-def shorten(line: str, match_end: int = 0) -> str:
-    """At most MAX_LINE characters, with the text that ends at match_end and
+def shorten(line: str, match_end: int = 0, limit: int = MAX_LINE) -> str:
+    """At most `limit` characters, with the text that ends at match_end and
     what follows it: that is the error, after a path of any length."""
-    if len(line) <= MAX_LINE:
+    if len(line) <= limit:
         return line
-    if match_end <= MAX_LINE // 2:
-        return line[:MAX_LINE - 3] + "..."
-    room = MAX_LINE - 6
-    start = max(0, min(match_end - MAX_LINE // 3, len(line) - room))
+    if match_end <= limit // 2:
+        return line[:limit - 3] + "..."
+    room = limit - 6
+    start = max(0, min(match_end - limit // 3, len(line) - room))
     tail = "..." if start + room < len(line) else ""
     return "..." + line[start:start + room] + tail
 
@@ -151,11 +161,47 @@ def annotation(report: dict[str, list[str]]) -> str:
     return f"::error::{body}"
 
 
+def last_reasons(path: pathlib.Path) -> str:
+    """The last few error lines of a worker's log, as annotation text."""
+    with open(path, "rb") as log:
+        log.seek(max(0, log.seek(0, os.SEEK_END) - MAX_READ))
+        text = log.read().decode(errors="replace")
+    lines = [line for line in map(clean, text.splitlines())
+             if line and not OWN_LINES.search(line) and not NOISE.search(line)]
+    strong: dict[str, int] = {}
+    weak: dict[str, int] = {}
+    for line in reversed(lines):
+        for pattern, found in ((WEAK, weak), (BAD_EXIT, strong), (DECISIVE, strong)):
+            if match := pattern.search(line):
+                found.setdefault(line, match.end())
+                break
+        if len(strong) == LAST_REASONS:
+            break
+    prefix = ""
+    picked = list((strong or weak).items())[:LAST_REASONS]
+    if not picked:
+        prefix = "no known error line; the log ends: "
+        picked = [(line, 0) for line in reversed(lines[-2:])]
+    # An equal share each, so a long line cannot push another one out.
+    share = (MAX_REASON - len(prefix)) // max(1, len(picked)) - len(" | ")
+    reason = " | ".join(shorten(line, end, share) for line, end in reversed(picked))
+    # Escaping can still lengthen it. Cut before escaping, from the oldest line.
+    while len(escape(prefix + reason)) > MAX_REASON:
+        reason = reason[1:]
+    return escape(prefix + reason)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--failure-logs", type=pathlib.Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--failure-logs", type=pathlib.Path)
+    source.add_argument("--last-reasons", type=pathlib.Path, metavar="LOG")
     parser.add_argument("--results", type=pathlib.Path)
     args = parser.parse_args()
+
+    if args.last_reasons:
+        print(last_reasons(args.last_reasons))
+        return
 
     report = collect(args.failure_logs, args.results)
     if not report:

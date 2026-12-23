@@ -36,6 +36,7 @@ COMMON_INPUTS = frozenset({
     "scripts/ghcr-repo-shim.py",  # started by ghcr-repo-shim.sh
     "scripts/rpm_vercmp.py",
     "scripts/resolve-named-packages.py",  # run by the cell for PACKAGES
+    "scripts/report-failed-packages.py",  # run by build-chain.sh for a failed package
 })
 
 ALMA_INPUTS = frozenset({

@@ -105,3 +105,14 @@ def test_the_name_glob_alone_would_be_insufficient():
     missed = [n for n in UNFETCHABLE if not fnmatch.fnmatch(n, "*+*")]
     assert missed, "no name in the list lacks '+', so the second pattern is untested"
     assert all(m.startswith("libcdio-paranoia") for m in missed), missed
+
+
+@pytest.mark.parametrize("config", CONFIGS)
+@pytest.mark.parametrize("name", ["xmlrpc-c", "xmlrpc-c-devel", "xmlrpc-c-client",
+                                  "xmlrpc-c-client++"])
+def test_the_xmlrpc_c_family_leaves_together(config, name):
+    """'*+*' drops only xmlrpc-c-client++, which our xmlrpc-c-devel requires, so
+    libreport could not resolve in publish run 51335185694 (#1308)."""
+    assert any(fnmatch.fnmatch(name, p) for p in excludes(config)), (
+        f"{config}: {name!r} comes from [tunaos-hummingbird] while part of its "
+        "family is excluded there")

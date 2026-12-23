@@ -801,6 +801,25 @@ packages=openpgm,mesa-demos,newt,tslib,libvorbis,samba,libsoup3,fwupd,libadwaita
 A failed wave now names its failed packages, and the ratchet its new blockers, in
 the job's annotations.
 
+#### After run 51335185694: why seven packages failed
+
+This aarch64 wave was refused for the same missing `libsmbclient.so.0`: `samba`
+did not build, and `gnome-control-center` needs it. The fixes below are
+**simulated only**: BuildRequires resolve in dnf5 against the live indexes of
+2026-12-23, and nothing has been built with them.
+
+| Failed package | Cause | Change |
+|---|---|---|
+| `samba` | The spec enables its Ceph modules on Fedora. Fedora 44's `librgw2` and `libcephfs2` need ICU 77; the target has ICU 78. The 404 downloads in its log are not the cause. | `PACKAGE_WITHOUT` in `scripts/build-chain.sh` turns the three Ceph bconds off, for `samba` under the Hummingbird mock configs only. Resolves on both architectures. |
+| `libreport` | Our `xmlrpc-c-devel` needs `xmlrpc-c-client++`, which the `*+*` exclude hides. | `xmlrpc-c*` is excluded from `[tunaos-hummingbird]`, so Fedora 44's set is used. Resolves on aarch64. |
+| `xfce4-settings`, `xfce4-power-manager` | Fedora has no package named `wlr-protocols`. | They ask for `pkgconfig(wlr-protocols)`. Resolves on aarch64. |
+| `xfdesktop` | Fedora has no package named `thunar-devel`. | It asks for `pkgconfig(thunarx-3)`. Resolves on aarch64. |
+| `libvorbis`, `libsoup3` | **Undiagnosed.** Their main BuildRequires resolve in the simulation, so it is something else. | None. |
+
+Each of the first eight failed packages now gets its own annotation with the last
+error lines of its log, so the next run should say why `libvorbis` and `libsoup3`
+fail. The next aarch64 list stays as it is above.
+
 ### Large builds, as their own later slice
 
 `qt6-qtwebengine` and `webkitgtk` are very large builds. Do not put them in a

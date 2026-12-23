@@ -1,6 +1,6 @@
 Name:           xfce4-settings
 Version:        4.21.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Settings manager for the Xfce desktop environment
 
 License:        GPL-2.0-or-later
@@ -20,7 +20,7 @@ BuildRequires:  meson
 BuildRequires:  ninja-build
 BuildRequires:  garcon-devel
 BuildRequires:  gtk-layer-shell-devel
-BuildRequires:  wlr-protocols
+BuildRequires:  pkgconfig(wlr-protocols)
 
 Requires:       xfconf
 
@@ -71,6 +71,9 @@ xfsettingsd applies preferences at session startup.
 %{_sysconfdir}/xdg/autostart/*.desktop
 
 %changelog
+* Wed Dec 23 2026 TunaOS Bot <bot@tunaos.org> - 4.21.3-2
+- BuildRequire pkgconfig(wlr-protocols): Fedora's package is wlr-protocols-devel (#1308)
+
 * Fri Nov 20 2026 James Reilly <jreilly1821@gmail.com> - 4.21.3-1
 - Update to the 4.21.3 release tarball (XFCE 4.21 tag set shared with tuna-os/brussels)
 

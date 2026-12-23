@@ -1,6 +1,6 @@
 Name:           xfdesktop
 Version:        4.21.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Desktop manager for the Xfce desktop environment (Wayland)
 
 License:        GPL-2.0-or-later
@@ -16,7 +16,7 @@ BuildRequires:  xfce4-session-devel >= 4.21.2
 BuildRequires:  libxfce4windowing-devel
 BuildRequires:  garcon-devel
 BuildRequires:  xfconf-devel
-BuildRequires:  thunar-devel
+BuildRequires:  pkgconfig(thunarx-3)
 BuildRequires:  intltool
 BuildRequires:  gettext
 BuildRequires:  meson
@@ -62,6 +62,9 @@ Wayland compositors for use in TunaOS EL10.
 %{_datadir}/man/man1/xfdesktop.1*
 
 %changelog
+* Wed Dec 23 2026 TunaOS Bot <bot@tunaos.org> - 4.21.1-2
+- BuildRequire pkgconfig(thunarx-3): Fedora's package is Thunar-devel (#1308)
+
 * Fri Nov 20 2026 James Reilly <jreilly1821@gmail.com> - 4.21.1-1
 - Update to the 4.21.1 release tarball (XFCE 4.21 tag set shared with tuna-os/brussels)
 
