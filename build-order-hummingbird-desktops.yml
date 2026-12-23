@@ -198,7 +198,6 @@ tiers:
       - path: src/hummingbird/ghc-pandoc
         distgit: ghc-pandoc
       - path: src/hummingbird/giflib
-        distgit: giflib
       - path: src/hummingbird/glibc
         distgit: glibc
       - path: src/hummingbird/gnome-shell-extensions

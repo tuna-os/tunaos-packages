@@ -3518,9 +3518,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: giflib
+        native: src/hummingbird/giflib
     upstream:
-      distgit: giflib
+      version: 6.1.3
+      source: http://downloads.sourceforge.net/%{name}/%{name}-%{version}.tar.gz
+      spec: src/hummingbird/giflib/giflib.spec
     targets:
       - hummingbird
     membership: runtime
