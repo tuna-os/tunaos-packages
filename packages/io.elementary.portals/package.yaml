@@ -5,7 +5,8 @@ release: tuna1
 summary: Pantheon desktop portals
 description: >-
   The xdg-desktop-portal backend for Pantheon. io.elementary.mail depends on it.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute, tunaOS#5433), which lacks it, and sailfin
+  (openSUSE Tumbleweed, tunaos-packages#1462), whose own build needs gala 8.
 license: GPL-3.0-or-later
 # elementary's release tag 9.0.0. The SHA-256 binds the archive bytes admitted.
 # It uses the io.elementary.gala D-Bus names of gala 9, so it moves together with
@@ -17,6 +18,15 @@ source:
   directory: portals-9.0.0
 # Upstream's packaging for 9.0.0: the newest deb-packaging commit whose
 # changelog names this release. It holds only debian/.
+#
+# openSUSE Tumbleweed: the RPM follows Factory's spec,
+# https://src.opensuse.org/pool/xdg-desktop-portal-pantheon (8.2.0, commit
+# bdb30c4b58e65e3b905ed680e1ab2b9110013178c67569580d37fd80016c6154). That
+# version calls org.pantheon.gala, which gala 9 does not export. Deltas:
+#   - the translations stay in the main package, as in gala and wingpanel;
+#   - Requires gala 9, which lists the windows for screen casts,
+#     accountsservice for the account portal, and gsettings-desktop-schemas
+#     for the wallpaper portal.
 sources:
   - url: https://github.com/elementary/portals/archive/8b554d5af0ceac864eabe72534ad94ddcb33a3d9.tar.gz
     sha256: 114ff0099f8107838c2ddeb0c66fd4846c0ba951b232cded6013f381b1f6dbbe
@@ -24,12 +34,58 @@ sources:
     destination: .
     strip_components: 1
 build_system: meson
+dependencies:
+  build:
+    targets:
+      opensuse-tumbleweed:
+        - gcc
+        - meson
+        - ninja
+        - pkgconf-pkg-config
+        - vala
+        - gettext-tools
+        - accountsservice-vala
+        - pkgconfig(accountsservice)
+        - pkgconfig(gio-2.0)
+        - pkgconfig(glib-2.0)
+        - pkgconfig(gobject-2.0)
+        - pkgconfig(granite-7)
+        - pkgconfig(gtk4)
+        - pkgconfig(gtk4-wayland)
+        - pkgconfig(gtk4-x11)
+        - pkgconfig(libadwaita-1)
+        - pkgconfig(pantheon-wayland-1)
+        - pkgconfig(systemd)
+        - pkgconfig(x11)
+  runtime:
+    targets:
+      opensuse-tumbleweed:
+        - accountsservice
+        - gala >= 9.0.0
+        - gsettings-desktop-schemas
 outputs:
   deb:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.portals-deb-packaging-8b554d5af0ce.tar.gz
+  rpm:
+    # Replaces Tumbleweed's xdg-desktop-portal-pantheon, which owns the
+    # same files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts
+    # also covers a later Tumbleweed version, which Obsoletes does not match.
+    provides: ["xdg-desktop-portal-pantheon = %{version}-%{release}"]
+    obsoletes:
+      - "xdg-desktop-portal-pantheon < %{version}-%{release}"
+      - "xdg-desktop-portal-pantheon-lang < %{version}-%{release}"
+    conflicts: [xdg-desktop-portal-pantheon, xdg-desktop-portal-pantheon-lang]
+    files:
+      - usr/lib/systemd/user/xdg-desktop-portal-pantheon.service
+      - usr/libexec/xdg-desktop-portal-pantheon
+      - usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.pantheon.service
+      - usr/share/glib-2.0/schemas/xdg-desktop-portal-pantheon.gschema.xml
+      - usr/share/locale/*/LC_MESSAGES/xdg-desktop-portal-pantheon.mo
+      - usr/share/metainfo/io.elementary.portals.metainfo.xml
+      - usr/share/xdg-desktop-portal/portals/pantheon.portal
 files:
   common:
     - usr/share/doc/io.elementary.portals/copyright
@@ -38,4 +94,8 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.portals)" = 9.0.0+tuna1
     && dpkg -L io.elementary.portals | grep -q -F '/usr/share/doc/io.elementary.portals'
-targets: [ubuntu]
+  targets:
+    opensuse-tumbleweed:
+      install_name: io.elementary.portals
+      smoke: test -x /usr/libexec/xdg-desktop-portal-pantheon
+targets: [ubuntu, opensuse-tumbleweed]

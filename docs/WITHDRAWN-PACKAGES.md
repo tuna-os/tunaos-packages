@@ -88,7 +88,8 @@ GitHub environments only.
    `publish-build-chain-rpms.yml`'s matrix publisher (the
    `hummingbird-x86_64` / `hummingbird-aarch64` cells in
    `manifests/package-builds.yaml` reach the same prefix the fanout
-   workflow does) -- both plan their excludes from this manifest via
+   workflow does), including that workflow's ORAS job, which serves
+   `hummingbird-x86_64` -- all plan their excludes from this manifest via
    `scripts/plan-withdrawn-excludes.py`, so withdrawal holds regardless of
    which path a maintainer dispatches next.
 

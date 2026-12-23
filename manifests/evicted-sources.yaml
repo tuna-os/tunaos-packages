@@ -1,0 +1,114 @@
+# Source packages that the build-chain publisher drops from a family prefix.
+#
+# Before #1494 every build-chain cell staged its RPMs in one shared GHCR
+# repository, so these prefixes were published with each other's packages.
+# Those RPMs carry the publisher's own signature, so --evict-foreign keeps them.
+#
+# scripts/evict-other-families.py reads this file. A prefix that is not here
+# loses nothing. A source that is not listed is kept, and reported if the
+# cell's build order does not build it. Listing a source that the build order
+# builds stops the publish.
+#
+# Adding an entry deletes RPMs from a served repository on its next publish.
+schema: 1
+prefixes:
+  gnome50/10-stream-aarch64:
+    reason: "#1498: published with the packages of build-order-xfce.yml"
+    sources:
+      - exo
+      - garcon
+      - gtk-layer-shell
+      - gtkgreet
+      - libxfce4ui
+      - libxfce4util
+      - libxfce4windowing
+      - mousepad
+      - ristretto
+      - thunar
+      - tumbler
+      - wlr-protocols
+      - xfce4-appfinder
+      - xfce4-clipman-plugin
+      - xfce4-cpugraph-plugin
+      - xfce4-datetime-plugin
+      - xfce4-dev-tools
+      - xfce4-genmon-plugin
+      - xfce4-netload-plugin
+      - xfce4-notifyd
+      - xfce4-panel
+      - xfce4-power-manager
+      - xfce4-pulseaudio-plugin
+      - xfce4-screenshooter
+      - xfce4-sensors-plugin
+      - xfce4-session
+      - xfce4-settings
+      - xfce4-taskmanager
+      - xfce4-terminal
+      - xfce4-wayland
+      - xfce4-weather-plugin
+      - xfce4-whiskermenu-plugin
+      - xfconf
+      - xfdesktop
+      - xfwl4
+  xfce/10-stream-aarch64:
+    reason: "#1498: published with the packages of build-order.yml"
+    sources:
+      - autoconf
+      - avahi
+      - cairo
+      - colord-gtk
+      - fontconfig
+      - gdk-pixbuf2
+      - gdm
+      - gi-docgen
+      - gjs
+      - glib2
+      - glycin
+      - gnome-control-center
+      - gnome-desktop3
+      - gnome-initial-setup
+      - gnome-session
+      - gnome-settings-daemon
+      - gnome-shell
+      - gnome50-el10-compat
+      - gobject-introspection
+      - gsettings-desktop-schemas
+      - gsound
+      - gtk4
+      - harfbuzz
+      - input-remapper
+      - libadwaita
+      - libei
+      - libgda
+      - libgexiv2
+      - libglib-testing
+      - libldac
+      - libnotify
+      - libsoup
+      - libxcvt
+      - libzip
+      - localsearch
+      - malcontent
+      - meson
+      - mozjs140
+      - mutter
+      - nautilus
+      - pango
+      - pipewire
+      - ptyxis
+      - python-dbusmock
+      - python-smartypants
+      - python-typogrify
+      - python3-evdev
+      - selinux-policy
+      - shaderc
+      - simdutf
+      - sqlcipher
+      - tecla
+      - tinysparql
+      - umockdev
+      - vte291
+      - wayland-protocols
+      - xdg-desktop-portal
+      - xdg-desktop-portal-gnome
+      - yq

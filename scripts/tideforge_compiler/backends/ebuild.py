@@ -34,6 +34,10 @@ from ..targets import (
 )
 
 GENTOO_REPO_NAME = "tunaos"
+# Categories our recipes use that ::gentoo does not have. Portage refuses an
+# ebuild whose category no repository lists. Every overlay carries the whole
+# list because several recipes render into one overlay and overwrite this file.
+GENTOO_OVERLAY_CATEGORIES = ("cosmic-base",)
 GENTOO_DOCOMPRESS_DIRS = ("usr/share/doc/", "usr/share/man/", "usr/share/info/")
 GENTOO_PRERELEASE = re.compile(
     r"(?P<base>[0-9][0-9.]*)~(?P<kind>alpha|beta|pre|rc)\.?(?P<number>[0-9]*)"
@@ -340,6 +344,7 @@ src_install() {{
 """
     return {
         "profiles/repo_name": f"{GENTOO_REPO_NAME}\n",
+        "profiles/categories": "".join(f"{item}\n" for item in GENTOO_OVERLAY_CATEGORIES),
         "metadata/layout.conf": "masters = gentoo\nthin-manifests = true\nsign-manifests = false\n",
         f"{category}/{gentoo_name(raw)}/{pf}.ebuild": ebuild,
     }

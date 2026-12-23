@@ -18,7 +18,27 @@ export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:?}
 export TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8
 
 if [[ $engine == build-chain ]]; then
-    if grep -q '^[[:space:]]*distgit:' "${MANIFEST:?}"; then
+    # PACKAGES: a short list of source package names from the build order
+    # (#1252). Resolve all of it first, so a bad name fails before any import.
+    named_file=""
+    if [[ -n ${PACKAGES:-} ]]; then
+      if [[ -n ${TIERS:-} || -n ${CHAIN_PACKAGES_FILE:-} ]]; then
+        echo "PACKAGES cannot be combined with TIERS or CHAIN_PACKAGES_FILE" >&2
+        exit 2
+      fi
+      named_file="$out/named-packages.txt"
+      named_distgit=$(python3 scripts/resolve-named-packages.py \
+        --build-order "${MANIFEST:?}" --packages "$PACKAGES" --target "$target" \
+        --paths-file "$named_file")
+      # No dist-git name means nothing to import.
+      if [[ -n $named_distgit ]]; then
+        import_args=()
+        while IFS= read -r name; do import_args+=(--package "$name"); done <<< "$named_distgit"
+        python3 scripts/import-fedora-distgit.py "${import_args[@]}" \
+          --branch rawhide --state "$out/import-state.json" \
+          --release-bump
+      fi
+    elif grep -q '^[[:space:]]*distgit:' "${MANIFEST:?}"; then
       tier_args=()
       if [[ -n ${TIERS:-} ]]; then
         IFS=',' read -ra selected_tiers <<< "$TIERS"
@@ -46,6 +66,11 @@ if [[ $engine == build-chain ]]; then
           --target "$target" --with-checks)
     if [[ -n ${TIERS:-} ]]; then
       args+=(--stream --tiers "$TIERS")
+    fi
+    # No --stream here: a named list can span layers (nautilus needs the
+    # libadwaita built in the same leg), and only the tier loop waits.
+    if [[ -n $named_file ]]; then
+      args+=(--packages-file "$named_file")
     fi
     # Fan-out shards (build-chain-fanout.yml): each shard builds a disjoint
     # slice of the band's packages, and the served-NVR list keeps every
@@ -130,6 +155,7 @@ case ${FORMAT:?} in
     if [[ $target == opensuse-tumbleweed ]]; then
       docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
+        --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \
         --volume "$PWD/scripts:/scripts:ro" ${peer_volume[@]+"${peer_volume[@]}"} \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
@@ -148,9 +174,13 @@ case ${FORMAT:?} in
           # terms: priority is INVERTED (higher number = worse), the system
           # repos sit at 99, so 200 keeps every shared name coming from
           # Tumbleweed while factory-only names resolve from here.
+          # Only the committed key is trusted for the published index:
+          # strict checking refuses unsigned or foreign metadata and packages.
+          rpm --import /keys/tunaos-public.gpg
+          export ZYPPER_GPG_AUTO_IMPORT=0
           index_n=0
           for published_url in ${PUBLISHED_INDEX:-}; do
-            zypper --non-interactive addrepo --no-gpgcheck --priority 200 \
+            zypper --non-interactive addrepo --gpgcheck-strict --priority 200 \
               "${published_url}" "tunaos-published-${index_n}"
             index_n=$((index_n + 1))
           done
@@ -174,6 +204,7 @@ case ${FORMAT:?} in
     else
       docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
         --env TARGET="$target" --env PUBLISHED_INDEX="$published_index" \
+        --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \
         --volume "$root:/work" "$image" bash -lc '
           set -euo pipefail
           # bootc-derived images (eln-bootc) make /root a symlink to
@@ -222,7 +253,8 @@ case ${FORMAT:?} in
               echo "name=TunaOS published index ${index_n} (cross-cell gap filler)"
               echo "baseurl=${published_url}"
               echo "enabled=1"
-              echo "gpgcheck=0"
+              echo "gpgcheck=1"
+              echo "gpgkey=file:///keys/tunaos-public.gpg"
               echo "priority=999"
               # priority cannot stop an OBSOLETER: the served repo retains
               # stale gnome-50 bootstrap builds glib2-2.87.3-1.el10 and
@@ -283,6 +315,7 @@ PY
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
       ${peer_volume[@]+"${peer_volume[@]}"} \
+      --volume "$PWD/public.gpg:/keys/tunaos-public.asc:ro" \
       --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" bash -lc '
         set -euo pipefail
         export DEBIAN_FRONTEND=noninteractive
@@ -302,9 +335,9 @@ PY
         # because a served repo package outranked and replaced a base one
         # (the glib2 Obsoletes incident, publish run 32405815822). A
         # buildroot must take every package it can from its own archive.
-        # trusted=yes because the flat repo is signed with the publisher key,
-        # which a stock buildroot has no reason to carry; the same idiom the
-        # deb verify path already uses.
+        # signed-by names the committed publisher key, mounted from this
+        # checkout. It is armored, and apt reads an armored key only from a
+        # file named .asc.
         # ca-certificates FIRST, and this ordering is the whole point.
         #
         # The published indexes are served over HTTPS. Adding them before the
@@ -323,7 +356,7 @@ PY
         bash /scripts/add-cell-peer-repo.sh deb
         published_n=0
         for published_url in ${PUBLISHED_INDEX:-}; do
-          printf "deb [trusted=yes] %s ./\n" "$published_url" \
+          printf "deb [signed-by=/keys/tunaos-public.asc] %s ./\n" "$published_url" \
             > "/etc/apt/sources.list.d/tunaos-published-${published_n}.list"
           published_host=$(printf "%s" "$published_url" | sed -E "s#^[a-z]+://([^/:]+).*#\\1#")
           printf "Package: *\nPin: origin \"%s\"\nPin-Priority: 100\n" "$published_host" \

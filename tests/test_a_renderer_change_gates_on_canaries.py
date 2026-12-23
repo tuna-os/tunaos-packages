@@ -26,7 +26,8 @@ What must stay true, and is asserted below:
     still build everything;
   * an ordinary cell's OWN manifest or sources are never bounded -- a spec
     change must build the real thing; build-tool-only sources are bounded to
-    their own first tier;
+    their own first tier, and a manifest that only gained bootstrap packages to
+    those tiers (test_added_bootstrap_tiers_gate_on_canaries.py);
   * every family survives the bounding (see the canary_cells collapse hazard
     in test_every_family_survives_the_bounding);
   * every declared canary tier NAMES A REAL TIER -- a typo would build zero

@@ -2,6 +2,45 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird libfyaml vendored for pkg_resources (2026-12-23)
+
+`src/hummingbird/libfyaml/` is Fedora Rawhide's packaging (dist-git
+`dedcfabb09fc`, 0.9.6), imported with `scripts/import-fedora-distgit.py`, with
+Release 1.1 and one added `BuildRequires: python3-pkg_resources` (#1288). The
+man-page step loads linuxdoc, whose `compat.py` imports `pkg_resources`;
+setuptools 82 and later no longer ship it. `python3-setuptools` would not fix
+this: the Hummingbird repo outranks Fedora's and its setuptools 83 lacks the
+module. The build order no longer re-imports the package from dist-git. The
+vendoring approach comes from PR #1290.
+
+## Hummingbird stoken port to nettle 4.0 (2026-12-23)
+
+`src/hummingbird/stoken/stoken.spec` is the Rawhide dist-git spec (0.93) with an
+explicit Release 4 (Rawhide is at 3) instead of `%autorelease` and one patch,
+`stoken-0.93-nettle4.patch`. Hummingbird's nettle 4.0 deleted `nettle/sha.h`,
+removed the length argument of the `*_digest` functions and made the
+`dst_length` of `base64_decode_update` an in/out argument that must hold the
+buffer size on input. The patch ports stoken's `stc-nettle.c` and still builds with
+nettle 3. The build order no longer imports stoken from dist-git (#1252).
+
+## malcontent tinycdb source from Debian (2026-12-22)
+
+`src/deps/malcontent/malcontent.spec` and
+`src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec` fetch
+`tinycdb-0.81.tar.gz` from Debian instead of `www.corpit.ru`, which stalls
+partway through the file over HTTPS and held build legs until the 360-minute
+limit. The bytes are identical: `%prep` checks the SHA-256 that malcontent's own
+`subprojects/tinycdb.wrap` declares. Nothing in the built packages changes, so
+the Release numbers stay as they are.
+
+## Asahi EL10 apple-isp kernel module (2026-12-22)
+
+`src/asahi/apple-isp-kmod/apple-isp-kmod.spec` is a new spec (#1117). It builds
+`apple-isp.ko` and `videobuf2-dma-sg.ko` out of tree against the published
+Hyperscale `kernel-16k-devel` 6.16.4-0.hs100.hs+asahi.el10, whose config drops
+both. The driver comes unmodified from that kernel's own `patch-6.16-redhat.patch`
+and `videobuf2-dma-sg.c` from Linux 6.16.4; `%prep` checks both SHA-256 digests.
+
 ## Asahi EL10 tiny-dfr source digests (2026-12-22)
 
 `src/asahi/tiny-dfr/tiny-dfr.spec` Release 3 checks the SHA-256 of the upstream
@@ -178,3 +217,12 @@ The GNOME 50 and GNOME 51 Alma package-factory chains now:
 *   **`libzip`**: Backported from Rawhide (dependency for Localsearch).
 *   **`glycin`**: Built from local SRPM to resolve `gdk-pixbuf2` obsolescence conflicts in Rawhide spec.
 *   **`mozjs140`**: Bumped to `140.17.0` (retaining bundled ICU) and added `rust-configure.patch` (Mozilla D330023 from Fedora `f44`) so `detect_rustc_target` maps `*-redhat-linux-gnu` to `unknown` when `rustc` >= 1.100 reports multiple target candidates (#1251).
+
+### Pantheon for Fedora 44 (`src/pantheon/`, #1262)
+*   **Origin**: New specs, written from the openSUSE Factory, Arch Linux or Fedora packaging. Each spec records the reference URL, its commit, and every Fedora change.
+*   **Releases**: The elementary 8 line, because Fedora 44 has gala 8.4 and the wingpanel 8 plugin API. Do not move one package to a 9.x release alone: gala 9 renamed its D-Bus names and systemd units.
+*   **Modifications**:
+    *   `wingpanel`: Fedora 44's own build requires `libmutter-17` and Fedora 44 has mutter 50, so it cannot be installed. This is Fedora's commit with upstream's mutter 50 patch (`8bc5eeb`), at release `1%{?dist}.1` so that it replaces Fedora's build.
+    *   `lightdm-pantheon-greeter`: a snapshot of upstream after 8.1.2, the last commit that has mutter 50 support and its own compositor. Later commits need gala 9.
+    *   `pantheon-session`: 9.0.0, without the X11 session.
+    *   `pantheon-default-settings`: ships no files in `/etc`, and uses the Fedora wallpaper and font packages.

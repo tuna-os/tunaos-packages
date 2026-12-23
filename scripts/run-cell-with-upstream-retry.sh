@@ -12,8 +12,14 @@
 #
 # Build failures are never retried: classification goes through
 # classify-chain-failures.py, where a real compile or resolution error wins.
+#
+# Usage: run-cell-with-upstream-retry.sh [SCRIPT]
+# SCRIPT defaults to the cell build. The publishers also pass
+# scripts/verify-package-factory-cell.sh, which only reads the built artifacts
+# and so can run twice against one OUT_DIR.
 set -uo pipefail
 
+script=${1:-scripts/run-package-factory-cell.sh}
 delay=${UPSTREAM_RETRY_DELAY:-300}
 out=${OUT_DIR:-"$PWD/.factory/${CELL_ID:?}"}
 [[ $out == /* ]] || out="$PWD/$out"
@@ -21,7 +27,7 @@ log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
 attempt() {
-    bash scripts/run-package-factory-cell.sh 2>&1 | tee "$log"
+    bash "$script" 2>&1 | tee "$log"
     return "${PIPESTATUS[0]}"
 }
 

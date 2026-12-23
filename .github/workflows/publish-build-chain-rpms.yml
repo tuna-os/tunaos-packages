@@ -59,6 +59,14 @@ on:
         required: false
         default: ""
         type: string
+      packages:
+        # For a slice whose packages are spread over many tiers (#1252).
+        # A name is an entry's `distgit:` value or, without one, the last
+        # component of its `path`. Not together with `tiers`.
+        description: "Only these source packages of the build order (comma-separated); empty builds all"
+        required: false
+        default: ""
+        type: string
       runner:
         # `hosted` is the default so an input-less dispatch (and every
         # existing caller) behaves exactly as before. `runs-on` routes the
@@ -69,10 +77,10 @@ on:
         # can cover what took four.
         #
         # If the RunsOn app turns out not to serve this repo, the run sits
-        # `queued` with zero jobs. The recovery is to dispatch again with
-        # `hosted`: this workflow's shared concurrency group keeps at most
-        # one PENDING run, so the newer dispatch cancels the stuck one,
-        # while cancel-in-progress: false still protects a RUNNING leg.
+        # `queued` with zero jobs. Cancel that run by hand, then
+        # dispatch again with `hosted`: publishers queue in order
+        # (`queue: max` below), so a newer dispatch waits behind the stuck
+        # run instead of replacing it.
         description: "Runner pool: hosted (GitHub) or runs-on (AWS, 16 vCPU)"
         required: false
         default: hosted
@@ -93,11 +101,14 @@ concurrency:
   # the pull-down/push-up dance safe.
   #
   # A dry run publishes nothing (every publish step is gated on
-  # !inputs.dry_run), so it gets a group of its own. Left in the shared
-  # group, any queued publisher replaced it as the single PENDING entry
-  # and it was cancelled before it started (#1308).
+  # !inputs.dry_run), so it gets a group of its own. In the shared
+  # group it would wait behind every queued publisher, and hold up the
+  # ones after it, for nothing (#1308).
   group: ${{ inputs.dry_run && format('publish-rpms-dry-run-{0}', github.run_id) || 'publish-rpms' }}
   cancel-in-progress: false
+  # queue: max keeps every waiting publisher, in order; the default keeps one
+  # and cancels it when a newer one queues (#1117).
+  queue: max
 
 jobs:
   plan:
@@ -109,6 +120,16 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
+      - name: Refuse tiers together with packages
+        env:
+          TIERS: ${{ inputs.tiers }}
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$TIERS" && -n "$PACKAGES" ]]; then
+            echo "::error::'tiers' and 'packages' are both set; dispatch again with only one of them"
+            exit 1
+          fi
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
@@ -256,7 +277,11 @@ jobs:
           echo "epoch=$epoch" >> "$GITHUB_OUTPUT"
           mkdir -p ".factory/${MATRIX_ID}"
           jq -r .action_key <<<"$payload" > ".factory/${MATRIX_ID}/action-key.txt"
+      # Skipped for a named-package leg, like the partial resume below: either
+      # could add RPMs the dispatch did not name (#1252). The verdict step
+      # then reads an empty cache-hit and reports hit=false.
       - id: restore
+        if: ${{ inputs.packages == '' }}
         uses: $/.github/actions/tideforge-action-cache
         with:
           operation: restore
@@ -281,7 +306,7 @@ jobs:
           echo "hit=$hit" >> "$GITHUB_OUTPUT"
           echo "::notice title=action-cache::$([ "$hit" = true ] && echo hit || echo miss) ${MATRIX_ID}"
       - name: Resume from a previous attempt's partial output
-        if: steps.verdict.outputs.hit != 'true'
+        if: steps.verdict.outputs.hit != 'true' && inputs.packages == ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
           MATRIX_ID: ${{ matrix.id }}
@@ -400,6 +425,10 @@ jobs:
           # Empty unless the dispatch named tiers; run-package-factory-cell.sh
           # then imports and builds only those.
           TIERS: ${{ inputs.tiers }}
+          # The same for a dispatch that named packages.
+          PACKAGES: ${{ inputs.packages }}
+          # One JSON line per package outcome, for the failure report below.
+          BUILD_RESULTS_FILE: /tmp/build-results-${{ matrix.id }}.jsonl
           UTAH_REPO_DIR: ${{ startsWith(matrix.mock_config, 'hummingbird') && '/tmp/utah-root' || '' }}
         if: steps.verdict.outputs.hit != 'true'
         # The step, not only the job, has a ceiling. CHAIN_BUDGET_SECONDS
@@ -411,6 +440,28 @@ jobs:
         # the minutes the job has left.
         timeout-minutes: ${{ inputs.runner != 'runs-on' && 315 || 615 }}
         run: bash scripts/run-package-factory-cell.sh
+      # Every leg, tiers-limited and named-package ones too: those upload only
+      # RPMs below, and run 51097566239 failed ten of fourteen packages without
+      # keeping a reason for any of them (#1252). No publish job downloads
+      # this artifact.
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          retention-days: 30
+          name: failure-logs-${{ matrix.id }}
+          path: .factory/${{ matrix.id }}/artifacts/failure-logs/
+          if-no-files-found: ignore
+      # Reads logs only; it must never change the job's result.
+      - name: Say why each failed package failed
+        if: always()
+        continue-on-error: true
+        env:
+          MATRIX_ID: ${{ matrix.id }}
+          BUILD_RESULTS_FILE: /tmp/build-results-${{ matrix.id }}.jsonl
+        run: |
+          python3 scripts/report-failed-packages.py \
+            --failure-logs ".factory/${MATRIX_ID}/artifacts/failure-logs" \
+            --results "$BUILD_RESULTS_FILE"
       # Fail fast on an empty wave. When every queued package was already
       # served -- run 38901123271 dispatched tiers=local-00, which queued
       # only tuna-desktop, and the published index already served that NVR,
@@ -426,6 +477,7 @@ jobs:
         env:
           MATRIX_ID: ${{ matrix.id }}
           INPUTS_TIERS: ${{ inputs.tiers }}
+          INPUTS_PACKAGES: ${{ inputs.packages }}
         run: |
           set -euo pipefail
           dir=".factory/${MATRIX_ID}/artifacts"
@@ -434,7 +486,7 @@ jobs:
             count=$(find "$dir" -maxdepth 1 -type f -name '*.rpm' | wc -l)
           fi
           if [ "$count" -eq 0 ]; then
-            echo "::error::cell '${MATRIX_ID}' banked 0 RPMs in $dir/ after a successful build, so there is nothing for the publish job to download (its download-artifact step would fail with 'Artifact not found'). This usually means every queued package was already served by the published index -- tiers input was '${INPUTS_TIERS}' (empty builds the full order). Re-dispatch with tiers that still have unserved packages, or without 'tiers'."
+            echo "::error::cell '${MATRIX_ID}' banked 0 RPMs in $dir/ after a successful build, so there is nothing for the publish job to download (its download-artifact step would fail with 'Artifact not found'). This usually means every queued package was already served by the published index -- tiers input was '${INPUTS_TIERS}' and packages input was '${INPUTS_PACKAGES}' (both empty builds the full order). Re-dispatch with tiers or packages that are not served yet, or without either."
             exit 1
           fi
           echo "cell '${MATRIX_ID}' banked $count RPM(s)"
@@ -484,11 +536,11 @@ jobs:
       # publish planner emits no base_id and its cell id IS the base, so both
       # sides land on one shared name per family cell.
       #
-      # Not for a tiers-limited leg: its output is a slice of the chain, and
+      # Not for a tiers-limited or named-package leg: its output is a slice of the chain, and
       # overwriting the shared partial with it would hide the nightly's.
       # The ORAS staging pull is skipped for it too, for the same reason.
       - uses: actions/upload-artifact@v7.0.2
-        if: always() && inputs.tiers == '' && (steps.build.outcome == 'failure' || steps.build.outcome == 'cancelled' || steps.build.outputs.chain_deferred == 'true')
+        if: always() && inputs.tiers == '' && inputs.packages == '' && (steps.build.outcome == 'failure' || steps.build.outcome == 'cancelled' || steps.build.outputs.chain_deferred == 'true')
         with:
           retention-days: 30
           name: ${{ matrix.id }}-partial
@@ -537,7 +589,7 @@ jobs:
         env:
           BUILD_CHAIN_ORAS_PUSH: "1"
           MATRIX_ID: ${{ matrix.id }}
-        run: python3 scripts/oras-stage-artifacts.py push ".factory/${MATRIX_ID}/artifacts"
+        run: python3 scripts/oras-stage-artifacts.py push ".factory/${MATRIX_ID}/artifacts" --cell "${MATRIX_ID}"
   publish:
     needs: [plan, build]
     permissions:
@@ -553,7 +605,9 @@ jobs:
     # aborts -- a torn-down run must not race a fresh one for the prefix.
     if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Run 51010366112 (hummingbird-aarch64, about 23 GB) had used about 50
+    # minutes when its OCI image upload failed.
+    timeout-minutes: 120
     strategy:
       # Serial: one writer at a time per served prefix family.
       max-parallel: 1
@@ -615,8 +669,8 @@ jobs:
         with:
           name: publish-rpm-${{ matrix.id }}
           path: staged
-      # Pull in whatever ANY leg staged to ORAS -- not just this run's own
-      # `build` job above, but any independent one-off dispatch that pushed
+      # Pull in whatever ANY leg of this cell staged to ORAS -- not just this
+      # run's own `build` job above, but any independent one-off dispatch that pushed
       # results in the meantime (scripts/oras-stage-artifacts.py's module
       # docstring explains why those can run concurrently while only this
       # publish job stays serialized). publish-rpm-wave.sh globs `staged/`
@@ -653,21 +707,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
       #
-      # Only this cell's %{dist} and architecture (or noarch). The ORAS repo
-      # is shared by every family, and everything pulled here is signed and
-      # placed in THIS prefix: unscoped, 345 staged .el10 RPMs were one
-      # hummingbird publish away from hummingbird/20251124-x86_64 (#832).
-      # Skipped for a tiers-limited leg: it is a slice, and pulling the shared
+      # Only what this cell staged, in its own ORAS repository: everything
+      # pulled here is signed and placed in THIS prefix. When all families
+      # shared one repository, gnome50 and xfce 10-stream-aarch64 were
+      # published with each other's RPMs (#832, #1117).
+      # Skipped for a tiers-limited or named-package leg: it is a slice, and pulling the
       # staging area into it publishes packages the dispatch did not name
       # (#1252, run 50663660639).
       - name: Pull this cell's RPMs staged in ORAS
-        if: ${{ inputs.tiers == '' }}
+        if: ${{ inputs.tiers == '' && inputs.packages == '' }}
         run: |
           set -euo pipefail
           dist=$(bash scripts/build-chain.sh --manifest "${MATRIX_MANIFEST}" --print-dist)
           python3 scripts/oras-stage-artifacts.py pull-all staged/oras \
-            --dist "$dist" --arch "${MATRIX_ARCHITECTURE}"
+            --cell "${MATRIX_ID}" --dist "$dist" --arch "${MATRIX_ARCHITECTURE}"
         env:
+          MATRIX_ID: ${{ matrix.id }}
           MATRIX_MANIFEST: ${{ matrix.manifest }}
           MATRIX_ARCHITECTURE: ${{ matrix.architecture }}
       # --evict-foreign: a family prefix carries only what this factory
@@ -676,6 +731,9 @@ jobs:
       # that no gpgcheck=1 consumer of public.gpg could install; the first
       # factory publish replaces it. publish-rpm-wave.sh carries the rule and
       # its guard; publish-tideforge-rpms.yml deliberately does not pass this.
+      # --evict-sources-for: drops another family's RPMs that this publisher
+      # signed, only for the prefixes and source packages that
+      # manifests/evicted-sources.yaml lists (#1498). A dry run logs them.
       # Excludes manifests/withdrawn-packages.yaml's entries for this
       # target from the regenerated repodata (#525): a served build older
       # than upstream's otherwise shadows upstream's fix at this factory's
@@ -695,7 +753,11 @@ jobs:
           set -euo pipefail
           bash scripts/publish-rpm-wave.sh \
             --staged staged --repo repo --subdir build-chain --evict-foreign \
+            --evict-sources-for "${MATRIX_R2_PATH}" --build-order "${MATRIX_MANIFEST}" \
             --exclude-file /tmp/withdrawn-excludes.txt
+        env:
+          MATRIX_R2_PATH: ${{ matrix.r2_path }}
+          MATRIX_MANIFEST: ${{ matrix.manifest }}
       # THE CONSUMER'S QUESTION, BEFORE THE BUCKET HEARS IT (#629).
       #
       # `publish-rpm-wave.sh` has just run createrepo_c over `repo/`, so the
@@ -788,8 +850,9 @@ jobs:
           mkdir -p "${DOCKER_CONFIG}"
           echo "${GITHUB_TOKEN}" | podman login ghcr.io -u "${GITHUB_ACTOR}" \
             --password-stdin --authfile "${DOCKER_CONFIG}/config.json"
-          # FROM scratch, repo/ at /repository in two layers: repodata alone
-          # first, then the whole tree (utah-packages' layer contract). Not
+          # FROM scratch, repo/ at /repository: repodata alone in the first
+          # layer (utah-packages' layer contract), then the whole tree in
+          # payload layers small enough for GHCR's per-layer limits. Not
           # `podman build` with COPY: that keeps three copies of the tree on
           # one disk (repo/, the container layer, the commit blob in
           # /var/tmp), and the 32 GB hummingbird prefix filled the 145 GB
@@ -954,6 +1017,14 @@ jobs:
         with:
           name: publish-rpm-${{ matrix.id }}
           path: staged
+      - name: Plan withdrawn-package excludes
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python3 scripts/plan-withdrawn-excludes.py \
+            --target "${MATRIX_TARGET}" --out "$RUNNER_TEMP/withdrawn-excludes.txt"
+          echo "EXCLUDE_FILE=$RUNNER_TEMP/withdrawn-excludes.txt" >> "$GITHUB_ENV"
       - name: Import native signing key
         id: key
         uses: crazy-max/ghaction-import-gpg@v7.0.0

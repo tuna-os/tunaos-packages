@@ -90,6 +90,30 @@ for package in "${package_names[@]}"; do
 done
 apt-get install -y --no-install-recommends "${package_names[@]}"
 
+# niri opens these with dlopen, so dh_shlibdeps cannot add them to its Depends.
+# Check before any test tool is installed: the session smokes below bring
+# libEGL themselves and would hide a missing dependency (#1271).
+case " ${package_names[*]} " in
+    *" niri "*)
+        python3 - <<'PY'
+import ctypes
+import sys
+
+missing = False
+for library in ("libwayland-server.so.0", "libEGL.so.1"):
+    try:
+        ctypes.CDLL(library)
+    except OSError as error:
+        print(
+            f"niri cannot load {library}: the niri deb must depend on the package that ships it ({error})",
+            file=sys.stderr,
+        )
+        missing = True
+sys.exit(1 if missing else 0)
+PY
+        ;;
+esac
+
 curl --fail --location --silent --show-error --retry 3 \
     "${url%/}/InRelease" -o "$evidence/InRelease"
 # --no-options stops gpg from creating its home directory, and a clean
@@ -184,3 +208,23 @@ if [ "$package" = tuna-desktop ]; then
     done
 fi
 done
+
+# cosmic-session depends on the whole desktop, so a wave that carries it can
+# start one. Last, because a running session may write to the installed root.
+if [[ " ${package_names[*]} " == *" cosmic-session "* ]]; then
+    # The X11 libraries are for cosmic-comp's nested backend, which loads them
+    # at run time; a real login uses KMS and does not need them.
+    apt-get install -y --no-install-recommends xvfb dbus libegl1 libgl1-mesa-dri \
+        libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0
+    bash /scripts/deb-cosmic-session-smoke.sh "$evidence/cosmic-session/smoke"
+fi
+
+# The same for a wave that carries niri. The X11 check inside runs only when
+# the wave also installed xwayland-satellite.
+if [[ " ${package_names[*]} " == *" niri "* ]]; then
+    # The X11 libraries are for niri's nested backend, as above; x11-utils has
+    # the xdpyinfo client.
+    apt-get install -y --no-install-recommends xvfb dbus libegl1 libgl1-mesa-dri x11-utils \
+        libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0
+    bash /scripts/deb-niri-session-smoke.sh "$evidence/niri-session/smoke"
+fi

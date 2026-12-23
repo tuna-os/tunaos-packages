@@ -88,3 +88,71 @@ def test_tiny_dfr_disables_the_empty_debugsource_package() -> None:
         encoding="utf-8"
     )
     assert re.search(r"^%undefine _debugsource_packages$", spec_text, re.M)
+
+
+KMOD_SPEC = ROOT / "src" / "asahi" / "apple-isp-kmod" / "apple-isp-kmod.spec"
+KERNEL_NEVR = "6.16.4-0.hs100.hs+asahi.el10"
+
+
+def _kmod_spec() -> tuple[str, dict[str, str]]:
+    """The spec text with its own %global values expanded, and those values."""
+    text = KMOD_SPEC.read_text(encoding="utf-8")
+    pins = dict(re.findall(r"^%global (\w+) (\S+)$", text, re.M))
+    for _ in range(3):
+        text = re.sub(r"%\{(\w+)\}", lambda m: pins.get(m[1], m[0]), text)
+    return text, pins
+
+
+def test_asahi_runtime_tier_builds_the_apple_isp_module() -> None:
+    """asahi-runtime is the canary tier, so the PR gate builds the module."""
+    order = yaml.safe_load(
+        (ROOT / "build-order-asahi-aarch64.yml").read_text(encoding="utf-8")
+    )
+    tier = next(tier for tier in order["tiers"] if tier["name"] == "asahi-runtime")
+    assert "src/asahi/apple-isp-kmod" in {p["path"] for p in tier["packages"]}
+
+
+def test_apple_isp_module_sources_are_pinned_and_checked_before_use() -> None:
+    spec, pins = _kmod_spec()
+    sources = dict(re.findall(r"^(Source\d+):\s+(\S+)$", spec, re.M))
+    assert f"/-/raw/{pins['distgit_commit']}/patch-6.16-redhat.patch" in sources["Source0"]
+    assert f"/linux/{pins['stable_commit']}/" in sources["Source1"]
+    for commit in ("distgit_commit", "stable_commit"):
+        assert re.fullmatch(r"[0-9a-f]{40}", pins[commit])
+
+    prep = spec.split("\n%prep\n")[1].split("\n%build\n")[0]
+    for digest, source, use in (
+        ("patch_sha256", "SOURCE0", "git apply"),
+        ("dma_sg_sha256", "SOURCE1", "cp -p"),
+    ):
+        assert re.fullmatch(r"[0-9a-f]{64}", pins[digest])
+        check = f'echo "{pins[digest]}  %{{{source}}}" | sha256sum -c -'
+        assert prep.index(check) < prep.index(use)
+
+
+def test_apple_isp_module_is_tied_to_one_kernel_build() -> None:
+    spec, pins = _kmod_spec()
+    assert f"BuildRequires:  kernel-16k-devel = {KERNEL_NEVR}\n" in spec
+    assert (
+        f"Requires:       (kernel-16k-modules-core = {KERNEL_NEVR} if kernel-16k-core)\n"
+        in spec
+    )
+    check = spec.split("\n%check\n")[1].split("\n%posttrans\n")[0]
+    assert "for name in videobuf2-dma-sg apple-isp; do" in check
+    assert "modinfo -F vermagic" in check
+    assert f'= "{KERNEL_NEVR}.aarch64+16k"' in check
+    # rpm turns %% into %, which silently changes a ${var%% *} expansion.
+    assert "%%" not in check
+
+
+def test_mock_config_offers_only_the_kernel_devel_package_from_hyperscale() -> None:
+    """packages-asahi also carries its own m1n1, u-boot and kernel builds."""
+    text = (ROOT / "mock" / "centos-stream-10-ci-asahi-aarch64.cfg").read_text(
+        encoding="utf-8"
+    )
+    stanza = text.split("\n[hyperscale-asahi]\n")[1].split("\n[")[0]
+    options = dict(re.findall(r"^(\w+)=(.*)$", stanza, re.M))
+    assert options["baseurl"].endswith("/hyperscale/aarch64/packages-asahi/")
+    assert options["includepkgs"] == "kernel-16k-devel"
+    assert options["gpgcheck"] == "1"
+    assert options["gpgkey"].endswith("/RPM-GPG-KEY-CentOS-SIG-HyperScale")

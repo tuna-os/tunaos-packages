@@ -54,6 +54,12 @@ build_package_native() {
         spectool_dest="$sources_cache"
     fi
 
+    # Time limit: see _run_spectool in sources.sh.
+    _run_spectool() {
+        PYTHONUNBUFFERED=1 timeout --kill-after=30s "${SPECTOOL_TIMEOUT:-10m}" \
+            spectool -g -C "$spectool_dest" "${builddir}/SPECS/${spec_basename}"
+    }
+
     local spectool_attempts="${SPECTOOL_ATTEMPTS:-4}"
     local spectool_delay="${SPECTOOL_DELAY:-5}"
     local spectool_log="${builddir}/spectool.log"
@@ -63,7 +69,7 @@ build_package_native() {
     for ((attempt = 1; attempt <= spectool_attempts; attempt++)); do
         # if-condition, not `set +e`: the ERR trap inherited from
         # build-chain.sh still fires under `set +e` and would exit.
-        if spectool -g -C "$spectool_dest" "${builddir}/SPECS/${spec_basename}" > "$spectool_log" 2>&1; then
+        if _run_spectool > "$spectool_log" 2>&1; then
             spectool_rc=0
         else
             spectool_rc=$?
@@ -82,6 +88,10 @@ build_package_native() {
         if [[ -s "$spectool_log" ]]; then
             cat "$spectool_log" >&2
         fi
+        if [[ $spectool_rc -eq 124 || $spectool_rc -eq 137 ]]; then
+            err "spectool for ${pkg_name} stopped after ${SPECTOOL_TIMEOUT:-10m}: a source host stalled"
+        fi
+        _drop_partial_downloads "${spectool_dest}" "$spectool_log"
 
         if grep -Eqi "(404 (Client Error|Not Found)|HTTP.*404|404:\ Not Found|status.*404|error:? 404|[Nn]ot [Ff]ound for url)" "$spectool_log"; then
             err "spectool failed for ${pkg_name}: source not found (HTTP 404); spec URL needs updating"

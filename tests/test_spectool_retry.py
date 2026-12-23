@@ -30,6 +30,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_CHAIN = ROOT / "scripts" / "lib" / "build-chain" / "sources.sh"
 NATIVE = ROOT / "scripts" / "lib" / "build-chain" / "native.sh"
@@ -88,7 +90,10 @@ def run_spectool_case(
     script = f"""
 set -eEuo pipefail
 trap 'exit 97' ERR
+source "{BUILD_CHAIN}"
 builddir="{tmp_path}"
+spectool_dest_host="{tmp_path}/SOURCES"
+mkdir -p "$spectool_dest_host"
 pkg_name="malcontent"
 CALLS="{calls}"
 : > "$CALLS"
@@ -211,6 +216,7 @@ def test_native_spectool_retry_distinguishes_errors(tmp_path):
     script = f"""
 set -eEuo pipefail
 trap 'exit 97' ERR
+source "{BUILD_CHAIN}"
 builddir="{tmp_path}"
 pkg_name="demo"
 spec_basename="demo.spec"
@@ -219,7 +225,7 @@ mkdir -p "$spectool_dest"
 CALLS="{calls}"
 : > "$CALLS"
 
-spectool() {{
+_run_spectool() {{
     printf 'call\\n' >> "$CALLS"
     cat "{output_file}"
     return 1
@@ -258,6 +264,7 @@ def test_native_spectool_retry_transient_success(tmp_path):
     script = f"""
 set -eEuo pipefail
 trap 'exit 97' ERR
+source "{BUILD_CHAIN}"
 builddir="{tmp_path}"
 pkg_name="demo"
 spec_basename="demo.spec"
@@ -266,7 +273,7 @@ mkdir -p "$spectool_dest"
 CALLS="{calls}"
 : > "$CALLS"
 
-spectool() {{
+_run_spectool() {{
     printf 'call\\n' >> "$CALLS"
     local count
     count=$(wc -l < "$CALLS")
@@ -301,3 +308,62 @@ run_guard
     assert len(recorded) == 2
     assert "spectool download succeeded on attempt 2" in proc.stdout
 
+
+def extract_run_spectool(path: Path) -> str:
+    match = re.search(r"^    _run_spectool\(\) \{.*?^    \}", path.read_text(), re.S | re.M)
+    assert match, f"_run_spectool not found in {path.name}"
+    return match.group(0)
+
+
+# Behaves like rpmdev-spectool: writes to the final name, trusts any file that
+# exists, and cleans up nothing when killed.
+FAKE_SPECTOOL = """#!/bin/bash
+echo call >> "$CALLS"
+for name in whole.tar.gz tinycdb-0.81.tar.gz; do
+    echo "Downloading: https://example.invalid/pool/x.orig.tar.gz#/$name"
+    if [[ -e "$3/$name" ]]; then echo "File '$3/$name' already present."; continue; fi
+    printf partial > "$3/$name"
+    if [[ $name == tiny* && $(wc -l < "$CALLS") -eq 1 ]]; then exec sleep 60; fi
+    printf complete > "$3/$name"
+    echo "Downloaded: $name"
+done
+"""
+
+
+@pytest.mark.parametrize("backend", [BUILD_CHAIN, NATIVE], ids=["sources", "native"])
+def test_stalled_download_is_stopped_and_its_partial_file_not_reused(tmp_path, backend):
+    """Runs 50961883760 and 50964551098: a silent host held the leg for hours."""
+    fake = tmp_path / "bin" / "spectool"
+    fake.parent.mkdir()
+    fake.write_text(FAKE_SPECTOOL)
+    fake.chmod(0o755)
+    dest = tmp_path / "SOURCES"
+    dest.mkdir()
+    block = (
+        extract_build_chain_spectool_block()
+        if backend == BUILD_CHAIN
+        else extract_native_spectool_block()
+    )
+    script = f"""
+set -eEuo pipefail
+trap 'exit 97' ERR
+source "{BUILD_CHAIN}"
+err() {{ echo "ERROR: $*" >&2; }}
+log() {{ echo "LOG: $*"; }}
+export PATH="{fake.parent}:$PATH" CALLS="{tmp_path}/calls"
+export SPECTOOL_TIMEOUT=1s SPECTOOL_DELAY=0
+builddir="{tmp_path}" pkg_name=malcontent spec=x.spec spec_basename=x.spec
+spectool_dest="{dest}" spectool_dest_host="{dest}"
+run_guard() {{
+{extract_run_spectool(backend)}
+{block}
+}}
+run_guard
+"""
+    proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    assert "a source host stalled" in proc.stderr
+    assert "Removing partial download tinycdb-0.81.tar.gz" in proc.stderr
+    assert "whole.tar.gz" not in proc.stderr.split("Removing", 1)[1].splitlines()[0]
+    assert (dest / "tinycdb-0.81.tar.gz").read_text() == "complete"
+    assert (dest / "whole.tar.gz").read_text() == "complete"

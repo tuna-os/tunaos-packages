@@ -117,6 +117,19 @@ def test_wave_one_recipes_validate_render_and_avoid_bare_cargo_on_trixie() -> No
         assert not cross_cell, f"{name} must not depend on unpublished COSMIC cells: {sorted(cross_cell)}"
 
 
+def test_trixie_session_pulls_in_the_dlopened_wayland_egl() -> None:
+    """The COSMIC clients dlopen libwayland-egl.so.1, so dh_shlibdeps misses it.
+
+    Without it cosmic-panel, cosmic-app-library and cosmic-files-applet panic in
+    wgpu ("incompatible window kind") and the session restarts them forever.
+    """
+    rendered = tideforge.render_deb(_load_recipe("cosmic-session"), "trixie")
+    depends = next(
+        line for line in rendered["debian/control"].splitlines() if line.startswith("Depends:")
+    )
+    assert "libwayland-egl1" in depends.replace(",", " ").split()
+
+
 def test_deb_publish_planner_plans_trixie_cosmic_wave_one_for_both_arches() -> None:
     """plan-deb-publish.py plans all 21 Wave-1 recipes on debian-trixie for amd64 and arm64."""
     result = subprocess.run(
@@ -240,3 +253,17 @@ def test_trixie_launcher_install_avoids_unsupported_just_modules():
         "icon-dst := icon-size-dir / (appid + '.svg')",
     ):
         assert path in justfile
+
+
+def test_deb_recipes_with_xkbcommon_headers_also_get_pkg_config():
+    """Run 50907223407: cosmic-launcher had the headers but no pkg-config binary.
+
+    smithay-client-toolkit's build.rs probes xkbcommon through pkg-config, and
+    neither libxkbcommon-dev nor the minimal deb buildroot pulls it in.
+    """
+    for name in sorted(ALL_COSMIC_ROOTS):
+        recipe = _load_recipe(name)
+        for target in sorted({"debian", "trixie", "ubuntu"} & set(recipe["targets"])):
+            build = tideforge.target_dependencies(recipe, target)
+            if "libxkbcommon-dev" in build:
+                assert "pkg-config" in build, f"{name} on {target}"

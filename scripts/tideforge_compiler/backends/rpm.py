@@ -129,6 +129,23 @@ def rpm_subpackage_block(subpackage: Mapping[str, Any]) -> str:
     return "\n".join(header)
 
 
+def rpm_relations(recipe: Mapping[str, Any] | NormalizedRecipe) -> list[str]:
+    """Validated `outputs.rpm` package relations, as spec preamble lines."""
+    raw = recipe.raw if isinstance(recipe, NormalizedRecipe) else recipe
+    rpm_output = raw.get("outputs", {}).get("rpm", {})
+    lines: list[str] = []
+    for key in ("provides", "obsoletes", "conflicts"):
+        values = rpm_output.get(key, [])
+        if not isinstance(values, list) or not all(
+            isinstance(value, str) and value.strip() and value.isprintable() for value in values
+        ):
+            fail(f"outputs.rpm.{key} must be a list of non-empty single-line strings")
+        if len(values) != len(set(values)):
+            fail(f"outputs.rpm.{key} must not repeat entries")
+        lines += [f"{key.capitalize() + ':':<15} {value}" for value in values]
+    return lines
+
+
 def alma_compiler_recipe_guard(recipe: Mapping[str, Any] | NormalizedRecipe) -> None:
     """Reject authored compiler resets; upstream build behavior still needs proof."""
     raw = recipe.raw if isinstance(recipe, NormalizedRecipe) else recipe
@@ -220,7 +237,9 @@ def render_rpm(
         f"Requires:       {dep}"
         for dep in target_runtime_dependencies(model, target_name, targets_path=targets_path)
     )
-    provides = "\n".join(f"Provides:       {dep}" for dep in provides_entries(model))
+    relations = "\n".join(
+        [f"Provides:       {dep}" for dep in provides_entries(model)] + rpm_relations(model)
+    )
     rpm_output = raw.get("outputs", {}).get("rpm", {})
     files = "\n".join(
         f"/{path.lstrip('/')}" for path in rpm_output.get("files", raw["files"]["common"])
@@ -282,7 +301,7 @@ License:        {raw['license']}
 Source0:        {rpm_source_field(raw['source'], 0)}
 {auxiliary_sources_str}{requires}
 {runtime_requires}
-{provides}
+{relations}
 
 %description
 {raw['description']}
@@ -326,7 +345,7 @@ class RpmBackend:
         targets: Mapping[str, TargetSpec],
         root: Path,
     ) -> None:
-        return None
+        rpm_relations(recipe)
 
     def render(
         self,

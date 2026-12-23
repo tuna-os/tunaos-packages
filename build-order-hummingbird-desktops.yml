@@ -86,6 +86,23 @@ tiers:
     packages:
       - path: src/hummingbird/malcontent-bootstrap
 
+  - name: bootstrap-07
+    packages:
+      - path: src/hummingbird/openpgm
+        distgit: openpgm
+      - path: src/hummingbird/stoken
+      - path: src/hummingbird/ppp
+        distgit: ppp
+
+  - name: bootstrap-08
+    packages:
+      - path: src/hummingbird/mesa-demos
+        distgit: mesa-demos
+      - path: src/hummingbird/newt
+        distgit: newt
+      - path: src/hummingbird/tslib
+        distgit: tslib
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip
@@ -292,7 +309,6 @@ tiers:
       - path: src/hummingbird/libexif
         distgit: libexif
       - path: src/hummingbird/libfyaml
-        distgit: libfyaml
       - path: src/hummingbird/libisofs
         distgit: libisofs
       - path: src/hummingbird/liblc3

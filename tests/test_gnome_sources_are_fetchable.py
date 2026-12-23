@@ -120,12 +120,20 @@ def test_the_rule_catches_the_malcontent_shape(tmp_path):
     assert unfetchable(spec) == []
 
 
-def test_malcontent_fetches_tinycdb_from_its_own_wrap_url():
-    """malcontent's subprojects/tinycdb.wrap declares this source_url and a
-    source_hash that the served tarball matches, so this is upstream's own
-    answer rather than one invented here."""
-    text = (ROOT / "src" / "deps" / "malcontent" / "malcontent.spec").read_text(encoding="utf-8")
-    assert "https://www.corpit.ru/mjt/tinycdb/tinycdb-0.81.tar.gz" in text
+def test_malcontent_fetches_and_verifies_tinycdb():
+    """www.corpit.ru, the URL in malcontent's subprojects/tinycdb.wrap, stalls
+    partway through the file and hung whole legs. Debian serves the same bytes;
+    the wrap's own source_hash, checked in %prep, is what makes that safe."""
+    for path in (
+        "src/deps/malcontent/malcontent.spec",
+        "src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec",
+    ):
+        text = (ROOT / path).read_text(encoding="utf-8")
+        source = re.search(r"^Source2:\s*(\S+)$", text, re.MULTILINE).group(1)
+        assert "corpit.ru" not in source
+        assert source.endswith("#/tinycdb-0.81.tar.gz")
+        check = "469de2d445bf54880f652f4b6dc95c7cdf6f5502c35524a45b2122d70d47ebc2  %{SOURCE2}' | sha256sum --check"
+        assert text.index(check) < text.index("tar -xf %{SOURCE2}")
 
 
 def test_malcontent_no_longer_carries_a_redundant_gvdb_source():

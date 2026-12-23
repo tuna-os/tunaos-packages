@@ -186,8 +186,22 @@ def read_logs(logs_dir: pathlib.Path | None, package: str) -> str:
     return "\n".join(parts)
 
 
+# zypper prints `[Error: "The requested URL returned error: 403", trying next
+# mirror.]` for a download it then retries elsewhere. `error:` reads that as a
+# compile error, so classify() sets these lines aside first (#1272).
+_MIRROR_RETRY = re.compile(r"trying next mirror", re.IGNORECASE)
+
+
 def classify(text: str) -> tuple[str, str, str]:
-    """(class, why, evidence line) for one package's failure text."""
+    """(class, why, evidence line) for one package's failure text.
+
+    Mirror-retry lines are weak evidence: they decide the class only when
+    nothing else in the log does.
+    """
+    lines = text.splitlines()
+    retries = [line.strip() for line in lines if _MIRROR_RETRY.search(line)]
+    if retries:
+        text = "\n".join(line for line in lines if not _MIRROR_RETRY.search(line))
     for name, pattern, why in CLASSES:
         match = re.search(pattern, text, re.IGNORECASE)
         if match:
@@ -200,6 +214,9 @@ def classify(text: str) -> tuple[str, str, str]:
                 match.group(0).strip(),
             )
             return name, why, line[:400]
+    if retries:
+        why = next(why for name, _, why in CLASSES if name == "upstream-fetch")
+        return "upstream-fetch", why, retries[0][:400]
     return (
         "unclassified",
         "no known failure class matched -- read the log rather than guess",

@@ -244,6 +244,18 @@ def test_the_verify_job_speaks_each_targets_package_manager():
     assert "epel-release" not in rest and "crb" not in rest
 
 
+def test_the_tumbleweed_verify_refresh_retries_without_importing_keys():
+    """One refresh against a rotating mirror must not fail the verify, and the
+    retry script imports offered keys unless told not to (#1008, #1272)."""
+    verify = next(step["run"] for step in workflow()["jobs"]["verify"]["steps"]
+                  if step.get("name") == "Install the published wave from the served repo")
+    zypper = verify.partition("else")[0]
+    assert '--volume "$PWD/scripts:/scripts:ro"' in zypper
+    refresh = "ZYPPER_GPG_AUTO_IMPORT=0 bash /scripts/zypper-refresh-with-retry.sh"
+    assert zypper.index("addrepo") < zypper.index(refresh) < zypper.index("zypper --non-interactive install")
+    assert "zypper --non-interactive refresh" not in zypper
+
+
 def test_the_target_is_a_dispatch_input_defaulting_to_el10():
     spec = workflow()
     triggers = spec[True] if True in spec else spec["on"]

@@ -126,22 +126,16 @@ def test_packages_that_need_gala_9_say_so():
         ]
         assert any(line.startswith(floor) for line in lines), f"{package} accepts gala 8"
     # The RPM declares its own dependencies, without upstream's debian/ tree.
-    dependencies = _recipe("io.elementary.wingpanel")["dependencies"]
     target = "opensuse-tumbleweed"
-    assert "pkgconfig(gala) >= 9.0.0" in dependencies["build"]["targets"][target]
-    assert "gala >= 9.0.0" in dependencies.get("runtime", {}).get("targets", {}).get(target, [])
+    wingpanel = _recipe("io.elementary.wingpanel")["dependencies"]
+    assert "pkgconfig(gala) >= 9.0.0" in wingpanel["build"]["targets"][target]
+    for package in ("io.elementary.wingpanel", "io.elementary.session-settings"):
+        runtime = _recipe(package).get("dependencies", {}).get("runtime", {})
+        assert "gala >= 9.0.0" in runtime.get("targets", {}).get(target, []), package
 
 
-def test_cells_that_need_gala_9_build_it_until_it_is_published():
-    """The published index has gala 8 until this set is published as one wave."""
-    needs_gala_9 = {
-        "io.elementary.wingpanel",
-        "io.elementary.panel.keyboard",
-        "io.elementary.panel.power",
-        "io.elementary.dock",
-        "io.elementary.session-settings",
-    }
-    # portals only calls gala over D-Bus: no package dependency to resolve.
-    for package in GALA_9_SET:
-        peers = (_recipe(package).get("ci") or {}).get("peers", [])
-        assert peers == (["gala"] if package in needs_gala_9 else []), package
+def test_cells_resolve_the_published_gala_9():
+    """The published index serves gala 9, so no cell builds its own."""
+    # settings-daemon is not in the set, but its Tumbleweed RPM requires gala 9.
+    for package in (*GALA_9_SET, "io.elementary.settings-daemon"):
+        assert "peers" not in (_recipe(package).get("ci") or {}), package

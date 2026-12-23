@@ -3,40 +3,11 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
-import time
 from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 import tideforge_cache
 import yaml
-
-RETRYABLE_HTTP = {408, 429, 500, 502, 503, 504}
-DOWNLOAD_ATTEMPTS = 4
-DOWNLOAD_TIMEOUT_SECONDS = 60
-
-
-def download(request: Request, *, keep_payload: bool) -> tuple[str, bytes | None]:
-    """Stream and hash a source, retrying only transient transport failures."""
-    for attempt in range(DOWNLOAD_ATTEMPTS):
-        try:
-            digest = hashlib.sha256()
-            chunks = [] if keep_payload else None
-            with urlopen(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:  # nosec B310
-                while chunk := response.read(1024 * 1024):
-                    digest.update(chunk)
-                    if chunks is not None:
-                        chunks.append(chunk)
-            return digest.hexdigest(), b"".join(chunks) if chunks is not None else None
-        except HTTPError as exc:
-            if exc.code not in RETRYABLE_HTTP or attempt == DOWNLOAD_ATTEMPTS - 1:
-                raise
-        except URLError:
-            if attempt == DOWNLOAD_ATTEMPTS - 1:
-                raise
-        time.sleep(2**attempt)
-    raise AssertionError("unreachable")
 
 
 def main() -> None:
@@ -56,7 +27,7 @@ def main() -> None:
                 continue
             print(f"source {index} cache miss, downloading ({source['sha256'][:12]})")
         request = Request(source["url"], headers={"User-Agent": "tunaos-package-factory"})
-        digest, payload = download(request, keep_payload=args.cache_dir is not None)
+        digest, payload = tideforge_cache.download(request, keep_payload=args.cache_dir is not None)
         if digest != source["sha256"]:
             raise SystemExit(f"source {index} checksum mismatch: expected {source['sha256']}, got {digest}")
         if args.cache_dir is not None:

@@ -18,19 +18,25 @@ build:
   cargo_lock_reason: Upstream v2.3.1 Cargo.lock has a stale root-package version.
 dependencies:
   build:
-    common: [cargo, rust]
+    # The capability renders the right toolchain name per target: Debian and
+    # Ubuntu call the compiler rustc, so a literal `rust` is unsatisfiable.
+    capabilities: [rust]
     targets:
       el10: [gcc, pkgconfig, dbus-devel]
+      eln: [gcc, pkgconfig, dbus-devel]
       alma10: [gcc, pkgconfig, dbus-devel]
       alma10-kitten: [gcc, pkgconfig, dbus-devel]
       ubuntu: [debhelper-compat, pkg-config, libdbus-1-dev]
       debian: [debhelper-compat, pkg-config, libdbus-1-dev]
       opensuse-tumbleweed: [gcc, pkg-config, dbus-1-devel]
-      arch: [clang, rust]
+      arch: [clang]
   runtime:
     common: [niri, iio-sensor-proxy]
 files:
   common: [usr/bin/iio-niri]
 verify:
   smoke: "iio-niri --help"
-targets: [el10, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+ci:
+  # Alma has no published index to serve niri to the install check.
+  alma_candidate: true
+targets: [el10, eln, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]

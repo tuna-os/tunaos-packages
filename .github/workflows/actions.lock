@@ -55,11 +55,18 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/check-el10-aarch64-closures.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/check-pantheon-fedora-install.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/converge.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/setup-python@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
+    '.github/workflows/copy-nvidia-driver-selinux.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/download-artifact@v8.0.2'
+        - 'actions/upload-artifact@v7.0.2'
+        - 'sigstore/cosign-installer@v4.1.4'
     '.github/workflows/deploy-worker.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
@@ -167,7 +174,6 @@ workflows:
         - 'actions/setup-python@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/seed-tideforge-source-cache.yml':
-        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
     '.github/workflows/tideforge-portable-experiment.yml':

@@ -8,7 +8,7 @@ queues:
   eln:
     format: rpm
     implementation: tideforge-rpm
-    roots: [niri, greetd, dgop, danksearch]
+    roots: [niri, quickshell, greetd, dms, dms-cli, dms-greeter, dgop, danksearch, iio-niri, swaylock, swayidle, brightnessctl, playerctl, papirus-icon-theme, waybar]
     gates: [container-build, rpm-md-stage-install, greetd-login, niri-session-smoke]
   ubuntu:
     format: deb
@@ -22,6 +22,10 @@ queues:
     # The `debian` target's suite is sid (package-factory.yaml); trixie is its
     # own target and stays with #1260 / PR #1261.
     suite: sid
+    # quickshell and greetd are not in the published tideforge/debian-sid index:
+    # Debian Sid's own archive has both, and the served dms, dms-cli and
+    # dms-greeter debs resolve them from there. Publish waves for Sid leave
+    # those two out.
     roots: [niri, xwayland-satellite, quickshell, greetd, dms, dms-cli, dms-greeter, dgop, danksearch]
     gates: [container-build, apt-stage-install, greetd-login, niri-session-smoke]
   trixie:

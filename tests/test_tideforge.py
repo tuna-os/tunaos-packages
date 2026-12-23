@@ -1468,6 +1468,36 @@ def rpm_requires(preamble: str) -> set[str]:
             {"gsettings-desktop-schemas", "gvfs", "pkexec", "tumbler", "zeitgeist"},
             "/usr/bin/io.elementary.files",
         ),
+        (
+            "io.elementary.dock",
+            ["pkgconfig(gnome-desktop-4)", "pkgconfig(gtk4-wayland)"],
+            {"gala >= 9.0.0"},
+            "/usr/bin/io.elementary.dock",
+        ),
+        (
+            "io.elementary.settings-daemon",
+            ["pkgconfig(gexiv2)", "pkgconfig(packagekit-glib2)"],
+            {
+                "accountsservice", "gala >= 9.0.0", "gnome-settings-daemon",
+                "gsettings-desktop-schemas",
+            },
+            "/usr/bin/io.elementary.settings-daemon",
+        ),
+        (
+            "io.elementary.portals",
+            ["accountsservice-vala", "pkgconfig(pantheon-wayland-1)"],
+            {"accountsservice", "gala >= 9.0.0", "gsettings-desktop-schemas"},
+            "/usr/libexec/xdg-desktop-portal-pantheon",
+        ),
+        (
+            "io.elementary.session-settings",
+            ["pkgconfig(gnome-settings-daemon)", "pkgconfig(systemd)"],
+            {
+                "gala >= 9.0.0", "gnome-session", "gnome-settings-daemon",
+                "io.elementary.wingpanel",
+            },
+            "/usr/share/wayland-sessions/pantheon-wayland.desktop",
+        ),
     ],
 )
 def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, main_file):
@@ -1487,6 +1517,63 @@ def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, ma
     # The verify container has only the package and what it requires.
     commands = {command.split()[0] for command in smoke.split("&&")}
     assert commands == {"test"}, "the smoke test runs a tool nothing installs"
+
+
+@pytest.mark.parametrize(
+    ("name", "distribution_name"),
+    [
+        ("io.elementary.dock", "pantheon-dock"),
+        ("io.elementary.settings-daemon", "pantheon-settings-daemon"),
+        ("io.elementary.portals", "xdg-desktop-portal-pantheon"),
+    ],
+)
+def test_gala_9_rpm_replaces_the_tumbleweed_package(name, distribution_name):
+    """Tumbleweed's builds call gala 8's D-Bus names and own the same files (#1462)."""
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    relations = re.findall(
+        r"^(Provides|Obsoletes|Conflicts): +(.+)$", spec.split("%description\n", 1)[0], re.MULTILINE
+    )
+    evr = "%{version}-%{release}"
+    assert relations == [
+        # Other packages require the distribution name.
+        ("Provides", f"{distribution_name} = {evr}"),
+        ("Obsoletes", f"{distribution_name} < {evr}"),
+        # The translations are in our main package, so -lang overlaps too.
+        ("Obsoletes", f"{distribution_name}-lang < {evr}"),
+        # A later distribution build is not obsoleted, but still overlaps.
+        ("Conflicts", distribution_name),
+        ("Conflicts", f"{distribution_name}-lang"),
+    ]
+
+
+def test_rpm_relations_are_validated_and_leave_other_specs_alone(recipe, capsys):
+    spec = tideforge.render(recipe, "el10")["hello-tuna.spec"]
+    assert "Obsoletes:" not in spec and "Conflicts:" not in spec
+    for bad in ("roost", [""], ["roost\nRequires: other"], [1], ["roost", "roost"]):
+        recipe["outputs"] = {"rpm": {"obsoletes": bad}}
+        with pytest.raises(SystemExit):
+            tideforge.validate(recipe)
+        assert "outputs.rpm.obsoletes" in capsys.readouterr().err
+
+
+def test_pantheon_session_rpm_ships_the_whole_session():
+    """Without the .session file or the drop-in, the login entry starts nothing."""
+    name = "io.elementary.session-settings"
+    recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
+    spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
+    # `meson install` of 9.1.0 against gnome-settings-daemon 49 or later.
+    session = {
+        "/usr/lib/systemd/user/gnome-session@pantheon-wayland.target.d/session.conf",
+        "/usr/share/gnome-session/sessions/pantheon-wayland.session",
+        "/usr/share/wayland-sessions/pantheon-wayland.desktop",
+    }
+    listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert set(listed) == session | {"/usr/share/applications/pantheon-mimeapps.list"}
+    # Upstream's default falls back to a session only Ubuntu has.
+    assert "-Dfallback-session=gnome" in spec
+    smoke = recipe["verify"]["targets"]["opensuse-tumbleweed"]["smoke"]
+    assert {command.split()[-1] for command in smoke.split("&&")} == session
 
 
 def test_pantheon_files_rpm_splits_every_installed_file():

@@ -4,11 +4,8 @@
 #
 #   update-m1n1-hook  kernel-install plugin that runs update-m1n1
 #   tiny-dfr          Touch Bar function-row daemon and its systemd unit
-#
-# Not here: kernel-16k with apple-isp.ko. Measured 2026-12-04 against
-# packages-asahi (kernel-16k 6.16.4-0.hs100.hs+asahi.el10): the module is NOT
-# in kernel-16k-modules*, so item 3 needs a kernel rebuild with the Asahi ISP
-# driver and is tracked on the issue, not built by this manifest.
+#   apple-isp-kmod    camera driver module for the Hyperscale kernel-16k, which
+#                     does not ship it (docs/ASAHI-EL10-AARCH64.md)
 
 target: centos-stream-10-aarch64
 r2_path: asahi/10-stream-aarch64
@@ -18,3 +15,4 @@ tiers:
     packages:
       - path: src/asahi/update-m1n1-hook
       - path: src/asahi/tiny-dfr
+      - path: src/asahi/apple-isp-kmod

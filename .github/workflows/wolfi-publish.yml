@@ -44,8 +44,9 @@ jobs:
       # before), so this publishes those bytes, signed again with this run's key. The run must be
       # the newest green push run on main. Its commit, not HEAD, is what is published, and the
       # completeness check reads that commit's recipes: main moves several times an hour while
-      # the desktop recipes land, so a run for HEAD exactly is rarely finished. A recipe with no
-      # package stops the publish.
+      # the desktop recipes land, so a run for HEAD exactly is rarely finished. The packages must
+      # match those recipes exactly: a missing package (main or subpackage) stops the publish, and
+      # so does a package with no recipe.
       - name: Take the packages main's run built for this commit
         env:
           REPO: ${{ github.repository }}
@@ -63,17 +64,19 @@ jobs:
           mkdir -p wolfi/packages
           cp -a "$RUNNER_TEMP/main/packages/x86_64" wolfi/packages/
           python3 - <<'PY'
-          import pathlib, sys, yaml
+          import pathlib, subprocess, sys
           have = {p.name for p in pathlib.Path('wolfi/packages/x86_64').glob('*.apk')}
-          missing = []
-          for r in sorted(pathlib.Path('wolfi/recipes').glob('*.yaml')):
-              pkg = yaml.safe_load(r.read_text())['package']
-              apk = f"{pkg['name']}-{pkg['version']}-r{pkg.get('epoch', 0)}.apk"
-              if apk not in have:
-                  missing.append(apk)
-          if missing:
-              sys.exit('recipes with no package in the run: ' + ' '.join(missing))
-          print(f'{len(have)} packages, every recipe present')
+          expected = set(subprocess.run(
+              [sys.executable, 'wolfi/scripts/order.py', '--expected'],
+              check=True, stdout=subprocess.PIPE, text=True).stdout.split())
+          errors = []
+          if missing := sorted(expected - have):
+              errors.append('packages the recipes make, not in the run: ' + ' '.join(missing))
+          if extra := sorted(have - expected):
+              errors.append('packages in the run with no recipe: ' + ' '.join(extra))
+          if errors:
+              sys.exit('\n'.join(errors))
+          print(f'{len(have)} packages, an exact match with the recipes')
           PY
           echo "Publishing the packages of run $run_id, built from $built" >> "$GITHUB_STEP_SUMMARY"
       - name: Sign with this run's key

@@ -45,6 +45,14 @@ the `xfce` prefix. The leg measures `xfwl4` in place of the `xfwm4`
 named in #1251: the EL10 XFCE stack is Wayland-only, `xfwl4` is its compositor,
 and EL10 does not build the X11 window manager.
 
+Dispatch `check-pantheon-fedora-install.yml` for the same measurement of
+Pantheon on Fedora 44 (#1262). It installs every package of
+`build-order-pantheon-fedora.yml` in one transaction from
+`pantheon/44-x86_64` and `pantheon/44-aarch64`, in a clean Fedora container with
+package and repodata signatures checked. It then reports which packages own the
+Pantheon Wayland session and LightDM greeter files. Both workflows run
+`scripts/check-el10-closure.sh` and publish nothing.
+
 ## One contract, one build engine per target
 
 The contract is shared; the engines are not.  A package counts only when it
@@ -57,7 +65,7 @@ and the Rawhide-root `GLIBC_2.44` leak in `docs/HUMMINGBIRD-TARGET.md` §2).
 
 | Target | Engine | Root | Runtime gate |
 |---|---|---|---|
-| EL10 | mock + native specs (`src/gnome-5x`, `src/deps`, `src/xfce-wayland`) | `centos-stream-10-ci` (+CRB, EPEL as build inputs) | clean-install cell (the Lima/GDM boot workflow `build-gnome50-verify.yml` was retired in #430) |
+| EL10 | mock + native specs (`src/gnome-5*`, `src/deps`, `src/xfce-wayland`) | `centos-stream-10-ci` (+CRB, EPEL as build inputs) | clean-install cell (the Lima/GDM boot workflow `build-gnome50-verify.yml` was retired in #430) |
 | Fedora | mock + native specs | `fedora-44-ci` | clean-install cell |
 | Fedora ELN | mock + native specs / Tideforge | `fedora-eln-ci` | clean-install cell |
 | Hummingbird | mock + Rawhide dist-git imports | Fedora 44 + public-hummingbird by priority (`hummingbird-ci*.cfg`) | static installability walk + `dnf --assumeno` inside the pinned bootc-os image |
@@ -146,7 +154,8 @@ No complete run has been measured yet:
   cancelled at the 5-hour job timeout.
 - **That wave was not published.** The publish job of run 50782561715 was
   cancelled while waiting, because a newer request replaced it in the shared
-  `publish-rpms` concurrency group.
+  `publish-rpms` concurrency group. Publishers now queue in order in that
+  group with `queue: max`, so a newer request no longer replaces a waiting one.
 
 A shard can still go red by design on a cold index: a dependency not yet in
 the served index fails on one shard, and heals on the next wave after the
@@ -441,6 +450,11 @@ Use `outputs.arch` for pacman metadata. Set `conflicts`, `replaces`, and `backup
 to lists. Tideforge emits these as PKGBUILD arrays. These fields do not change
 RPM or Debian relations.
 
+Use `outputs.rpm.provides`, `obsoletes` and `conflicts` for RPM relations. Each is
+a list of strings that Tideforge writes to the main package of the spec, so they
+can use macros such as `%{version}-%{release}`. `io.elementary.dock` uses them to
+replace a distribution package that owns the same files.
+
 `tuna-desktop` conflicts with and replaces `roost`. Its `backup` list names
 `etc/pam.d/tuna-lock` and `etc/pam.d/roost-lock`. Use exact relative paths from
 `files.common`. Do not repeat paths. Absolute paths, traversal, whitespace and
@@ -639,12 +653,36 @@ selected native cell. Keep all family and architecture combinations. Do not
 collapse them to one representative. Run 39466490732 selected twelve chains for GNOME with no depth limit. The queue
 branch returned before this bound took effect.
 
-A change to a cell's own manifest or source still builds the full chain.
-For example, a GNOME queue change plus a GNOME 51 manifest change selects six
-full GNOME 51 cells and six GNOME 50 canaries. Dependency-graph edits and runs
+A change to a cell's own manifest or source still builds the full chain, with
+the exceptions below. For example, a GNOME queue change plus a GNOME 51 manifest
+change selects six full GNOME 51 cells and six GNOME 50 canaries. Dependency-graph edits and runs
 without `--canary-common` retain full builds. This does not establish a policy
 that every pull request must avoid full builds. The tests in
 `tests/test_target_queue_canary_bounds.py` cover these distinctions.
+
+With `--canary-common`, these changes to a cell's own inputs do not build the
+full chain:
+
+- The manifest only gained packages in `bootstrap-*` tiers, compared with
+  `--base`. The cell builds its canary tiers plus the tiers that gained
+  packages. A removed, moved or edited entry, a package added to any other tier,
+  a changed source outside those tiers that is not a build tool, or a target
+  queue change in the same diff still builds the full chain.
+- Every changed source is a build tool or is in a canary tier, and the manifest
+  did not change. The cell builds its canary tiers.
+- Shared factory code changed in the same diff. Each cell selected as a canary
+  builds its canary tiers, plus the added bootstrap tiers when the first rule
+  applies.
+
+The workflow passes `--canary-common` for `pull_request`, `merge_group` and
+`push`, so the merge to `main` is bounded in the same way. Scheduled, manual and
+publish runs are not.
+
+The action key does not include the package list of the manifest. A cell bounded
+by the first rule therefore has a `base_id` that names the tiers that gained
+packages and ends in a digest of all the tiers it builds. A cached result from
+before a package was added cannot satisfy it. The tests in
+`tests/test_added_bootstrap_tiers_gate_on_canaries.py` cover these rules.
 
 ### One isolated manual attempt
 
