@@ -103,6 +103,12 @@ targets:
     - name: libxkbcommon-x11-utils
       evr: "1.13.1-3.fc43"
       reason: "public-hummingbird ships 1.13.1-4.1.hum1 (#525)"
+    - name: perl-XML-Parser
+      evr: "2.59-4.1.fc43"
+      reason: "public-hummingbird ships 2.61-1.hum1, built for perl 5.44; ours needs perl 5.42 (#1288)"
+    - name: perl-XML-Parser-tests
+      evr: "2.59-4.1.fc43"
+      reason: "public-hummingbird ships 2.61-1.hum1, built for perl 5.44; ours needs perl 5.42 (#1288)"
     - name: python3-dbus
       evr: "1.4.0-1.fc43"
       reason: "public-hummingbird ships 1.5.0-1.hum1 (#525)"

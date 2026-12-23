@@ -606,3 +606,180 @@ refused the partial wave, because `gnome-control-center` without `samba` adds a
 the other nine are not known yet. Every leg now uploads the full logs as the
 artifact `failure-logs-<cell>`, and quotes the decisive lines for each failed
 package in the job summary and in one error annotation.
+
+## Dependencies missing beneath the target's own packages (#1308)
+
+The gap measurement does not walk the dependencies of a package Hummingbird
+already ships, so it never lists what such a package itself lacks. Four sources
+that kde and niri need are missed this way. `openpgm` is declared in
+`bootstrap-07` and the other three in `bootstrap-08`:
+
+| Source | Provides | Needed by |
+|---|---|---|
+| `mesa-demos` | `glx-utils` | Hummingbird's `qt6-qtbase-gui` |
+| `tslib` | `libts.so.0` | Hummingbird's `qt6-qtbase-gui` |
+| `openpgm` | `libpgm-5.3.so.0` | Hummingbird's `zeromq` |
+| `newt` | `libnewt.so.0.52` | `NetworkManager-tui`, a niri root (missing on aarch64) |
+
+Publish exactly these four with:
+
+```text
+packages=mesa-demos,newt,openpgm,tslib
+```
+
+`tslib` also needs `libSDL2-2.0.so.0`, because Fedora builds it with
+`--with-sdl2`. `sdl2-compat` provides that library and needs `SDL3`. Both are
+queued only in `layer-07`, but they do not have to join this wave: on 2026-12-22
+the served aarch64 index (revision `1797932275`) and the x86_64 ORAS image
+(revision `1797951869`) already carried both. Adding Rawhide's builds of the four
+to each index and running the installability check gave no new blocker on either
+architecture. If a later index drops `sdl2-compat` or `SDL3`, add the missing one
+to the list, or the aarch64 ratchet will refuse the wave.
+
+No single tier builds all four: `tiers=bootstrap-08` leaves out `openpgm`, and
+`tiers=bootstrap-07` builds only `openpgm` of the four, plus `stoken` and `ppp`
+from the GNOME slice above. The same simulation with both tiers on aarch64 reported
+`libxml2.so.2` as a new GNOME blocker, needed by `stoken-libs`. Rawhide's `stoken`
+is linked to that old soname, while Hummingbird ships `libxml2.so.16`. A build in
+our root should link to `.so.16`, but no build has confirmed it. Until one has,
+use the `packages=` list, so that `stoken` cannot hold these four back.
+
+A change that only adds packages to `bootstrap-*` tiers of a build order now
+builds those tiers plus the canary tier, not the full chain. This applies to the
+pull request, the merge queue and the push to `main`. See "Queue-only pull
+requests and native canaries" in `docs/PACKAGE_FACTORY.md` for the exact rule.
+
+**When Hummingbird moves `qt6-qtbase` to a new minor version**, rebuild
+`layer-07` (`qt6-qtdeclarative` and its siblings) before any `tiers`-limited leg
+that builds later Qt or KDE layers. Our published `qt6-qtdeclarative` requires
+the exact `qt6-qtbase` version it was built against, plus that minor version's
+private API. Until it is rebuilt, builddep cannot resolve for anything that needs
+both. This is the likely cause of the `kf6-kirigami-addons` failure in run
+51064772793: the target had moved to Qt 6.12.1 while we still served 6.11.2.
+
+## Slices that close kde, niri and xfce (#1308)
+
+`--print-missing-sources` turns the installability report into the next
+`packages=` list. It maps each absent root or capability to its source package
+through the Fedora Rawhide index of the same architecture, or through the build
+order when Fedora does not carry the package. It is read-only and prints:
+
+- **Queued**: one `packages=` line in build-order sequence, ready to dispatch.
+- **Not queued**: the source is known, but the build order lacks it.
+- **Unmapped**: nothing in Rawhide provides the capability.
+- **Rebuild**: published packages built against an ABI that is not served, with
+  their source names.
+
+```bash
+image=$(python3 scripts/oci_repository.py resolve \
+  ghcr.io/tuna-os/tunaos-packages:hummingbird-x86_64)
+python3 scripts/check-hummingbird-installability.py --arch x86_64 \
+  --published-index "$image" --desktop kde --print-missing-sources
+python3 scripts/check-hummingbird-installability.py --arch aarch64 \
+  --desktop kde --print-missing-sources
+```
+
+Pass a fresh `--cache` directory to measure again: indexes are cached by URL.
+The option sees one hop only. What a missing package itself needs appears after
+that package is published, so measure again after each wave.
+
+The lists below were measured on 2026-12-23 against:
+
+| Arch | Published index | Target revision | Rawhide revision |
+|---|---|---|---|
+| x86_64 | ORAS image `sha256:bed4577001b0b7e9892fb7b02f0af5421aaaac6bd4ed90967f8e84385da582b5` | `1798015783` | `1798004585` |
+| aarch64 | served prefix, revision `1797932275` | `1798015567` | `1798004578` |
+
+Each list was also simulated: Rawhide's builds of its sources were added to the
+published index and the check was run again, as in the section above. "Added"
+and "held back" name every difference from what the option printed. No list has
+been built yet.
+
+### x86_64 (image `sha256:bed45770…`, 2026-12-23)
+
+First slice, per desktop:
+
+```text
+kde:  packages=librist,libvorbis,samba,gstreamer1-plugins-bad-free,libcanberra,gpsd,qca
+niri: packages=librist,libvorbis,samba,libffado,vdirsyncer,gstreamer1-plugins-bad-free,libcanberra,gpsd,granite,libreport
+xfce: packages=libvorbis,samba,gstreamer1-plugins-bad-free,libcanberra,libreport,xfce4-settings,xfdesktop,xfce4-power-manager
+```
+
+All three in one wave:
+
+```text
+packages=librist,libvorbis,samba,libffado,vdirsyncer,gstreamer1-plugins-bad-free,libcanberra,gpsd,granite,libreport,qca,xfce4-settings,xfdesktop,xfce4-power-manager
+```
+
+- **Held back**: `qt6-qtwebengine` (kde), `webkitgtk` and
+  `evolution-data-server` (xfce). See the large builds below.
+- **Rebuild**, after the first slice: `libcdio-paranoia` (niri, xfce) needs
+  `libcdio.so.21` while we serve `.so.19`, and `waybar` (niri) needs
+  `libjsoncpp.so.26` while Hummingbird ships `.so.27`. `libcdio`,
+  `libcdio-paranoia` and `gvfs` have to move together:
+  `scripts/hold-back-breaking-builds.py` records that a new `libcdio` alone
+  breaks the served `gvfs` and `libcdio-paranoia`.
+
+  ```text
+  packages=libcdio,libcdio-paranoia,waybar,gvfs
+  ```
+
+- **Unmapped**: `gnome50-el10-compat` (xfce), needed by the served
+  `gdm` 51~beta. The current `src/gnome-51/gdm` spec requires it only on EL, so a
+  newer `gdm` removes the blocker and the compat package must not be added here.
+  That spec needs `gnome-session` 51.0 or newer, so `gdm` is not in a list above.
+
+### aarch64 (served revision `1797932275`, 2026-12-23)
+
+First slice, per desktop, without the Qt and KDE packages:
+
+```text
+kde:  packages=openpgm,mesa-demos,tslib,libvorbis,samba,libsoup3,fwupd,gstreamer1-plugins-bad-free
+niri: packages=openpgm,mesa-demos,newt,tslib,libvorbis,samba,libsoup3,vdirsyncer,gstreamer1-plugins-bad-free,libadwaita,libreport,nautilus
+xfce: packages=libvorbis,samba,libsoup3,gstreamer1-plugins-bad-free,libadwaita,libreport,gnome-control-center,xfce4-settings,xfdesktop,xfce4-power-manager
+```
+
+All three in one wave. In the simulation this makes xfce resolvable:
+
+```text
+packages=openpgm,mesa-demos,newt,tslib,libvorbis,samba,libsoup3,vdirsyncer,fwupd,gstreamer1-plugins-bad-free,libadwaita,libreport,gnome-control-center,nautilus,xfce4-settings,xfdesktop,xfce4-power-manager
+```
+
+- **Added**, because the simulation showed new blockers without them:
+  `gstreamer1-plugins-bad-free` for kde (`qt6-qtmultimedia` needs it later),
+  `openpgm` and `samba` for niri, and `samba` for xfce (`gnome-control-center`
+  needs `libsmbclient`).
+- **Held back, second slice**: the KDE libraries that the option printed for kde
+  and niri. `kf6-kunitconversion` is added because `plasma5support` needs it.
+
+  ```text
+  packages=kf6-kguiaddons,kf6-kcoreaddons,kf6-kwidgetsaddons,qca,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kunitconversion,kf6-kjobwidgets,kf6-kxmlgui
+  ```
+
+- **Held back, not ready**: `qt6-qtmultimedia` (kde, niri), `plasma-workspace`
+  and `plasma-desktop` (kde). Rawhide's builds need the Qt 6.12 private API, and
+  we still serve `qt6-qtdeclarative` 6.11.2. Move Qt first, as the last paragraph
+  of the section above says. Moving the `qt6-*` sources alone is not enough: in
+  the simulation the served `quickshell`, `kf6-bluez-qt` and others then lost the
+  6.11 private API, so they have to be rebuilt in the same wave.
+- **Rebuild**: none.
+
+### Large builds, as their own later slice
+
+`qt6-qtwebengine` and `webkitgtk` are very large builds. Do not put them in a
+first slice.
+
+| Arch | Desktop | List | Note |
+|---|---|---|---|
+| x86_64 | xfce | `packages=webkitgtk,evolution-data-server` | `evolution-data-server` needs WebKitGTK, so without it the ratchet refuses the wave. Publish after the first slice. |
+| x86_64, aarch64 | kde | `packages=qt6-qtwebengine,qt6-qtwebview` | Needs the Qt 6.12 move first. The served `qt6-qtwebview` is a 6.11 build that asks for `Qt_6.11_PRIVATE_API` of WebEngine, which is the unmapped kde capability on both architectures. |
+
+### What the simulation cannot show
+
+Rawhide's binaries are linked against Rawhide. These blockers appeared only for
+that reason, and a build in our root should not have them, but no build has
+confirmed it: Python 3.15 for `vdirsyncer` (Hummingbird has 3.14), `libical.so.4`
+for `evolution-data-server` (our `libical` is 3.0), `libbluray.so.3` for `gvfs`
+(we serve `.so.4`), `libjsoncpp.so.26` for `waybar`, and FFmpeg 9 for
+`qt6-qtmultimedia` and `qt6-qtwebengine` (we serve 8.1). The publish ratchet
+still checks the real builds.

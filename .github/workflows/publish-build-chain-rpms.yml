@@ -589,7 +589,7 @@ jobs:
         env:
           BUILD_CHAIN_ORAS_PUSH: "1"
           MATRIX_ID: ${{ matrix.id }}
-        run: python3 scripts/oras-stage-artifacts.py push ".factory/${MATRIX_ID}/artifacts"
+        run: python3 scripts/oras-stage-artifacts.py push ".factory/${MATRIX_ID}/artifacts" --cell "${MATRIX_ID}"
   publish:
     needs: [plan, build]
     permissions:
@@ -669,8 +669,8 @@ jobs:
         with:
           name: publish-rpm-${{ matrix.id }}
           path: staged
-      # Pull in whatever ANY leg staged to ORAS -- not just this run's own
-      # `build` job above, but any independent one-off dispatch that pushed
+      # Pull in whatever ANY leg of this cell staged to ORAS -- not just this
+      # run's own `build` job above, but any independent one-off dispatch that pushed
       # results in the meantime (scripts/oras-stage-artifacts.py's module
       # docstring explains why those can run concurrently while only this
       # publish job stays serialized). publish-rpm-wave.sh globs `staged/`
@@ -707,11 +707,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "${GITHUB_TOKEN}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
       #
-      # Only this cell's %{dist} and architecture (or noarch). The ORAS repo
-      # is shared by every family, and everything pulled here is signed and
-      # placed in THIS prefix: unscoped, 345 staged .el10 RPMs were one
-      # hummingbird publish away from hummingbird/20251124-x86_64 (#832).
-      # Skipped for a tiers-limited or named-package leg: it is a slice, and pulling the shared
+      # Only what this cell staged, in its own ORAS repository: everything
+      # pulled here is signed and placed in THIS prefix. When all families
+      # shared one repository, gnome50 and xfce 10-stream-aarch64 were
+      # published with each other's RPMs (#832, #1117).
+      # Skipped for a tiers-limited or named-package leg: it is a slice, and pulling the
       # staging area into it publishes packages the dispatch did not name
       # (#1252, run 50663660639).
       - name: Pull this cell's RPMs staged in ORAS
@@ -720,8 +720,9 @@ jobs:
           set -euo pipefail
           dist=$(bash scripts/build-chain.sh --manifest "${MATRIX_MANIFEST}" --print-dist)
           python3 scripts/oras-stage-artifacts.py pull-all staged/oras \
-            --dist "$dist" --arch "${MATRIX_ARCHITECTURE}"
+            --cell "${MATRIX_ID}" --dist "$dist" --arch "${MATRIX_ARCHITECTURE}"
         env:
+          MATRIX_ID: ${{ matrix.id }}
           MATRIX_MANIFEST: ${{ matrix.manifest }}
           MATRIX_ARCHITECTURE: ${{ matrix.architecture }}
       # --evict-foreign: a family prefix carries only what this factory
@@ -1009,6 +1010,14 @@ jobs:
         with:
           name: publish-rpm-${{ matrix.id }}
           path: staged
+      - name: Plan withdrawn-package excludes
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python3 scripts/plan-withdrawn-excludes.py \
+            --target "${MATRIX_TARGET}" --out "$RUNNER_TEMP/withdrawn-excludes.txt"
+          echo "EXCLUDE_FILE=$RUNNER_TEMP/withdrawn-excludes.txt" >> "$GITHUB_ENV"
       - name: Import native signing key
         id: key
         uses: crazy-max/ghaction-import-gpg@v7.0.0

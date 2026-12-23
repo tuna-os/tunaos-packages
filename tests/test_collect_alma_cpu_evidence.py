@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 spec = importlib.util.spec_from_file_location(
     'alma_collector', Path(__file__).parents[1] / 'scripts/collect-alma-cpu-evidence.py')
@@ -726,3 +727,13 @@ def test_ci_pulls_the_pinned_image_with_retries():
     script = (Path(__file__).parents[1] / 'scripts/verify-alma-evtest-ci.sh').read_text()
     assert 'scripts/pull-container-image.sh "$image"' in script
     assert '\ndocker pull' not in script
+
+
+def test_ci_can_read_the_pinned_evtest_source_from_the_oras_store():
+    """Falsification: GitLab served bzip2 bytes at the pinned .tar.gz URL."""
+    lint = yaml.safe_load((Path(__file__).parents[1] / '.github/workflows/lint.yml').read_text())
+    steps = lint['jobs']['alma-cpu-proof']['steps']
+    oras = [i for i, step in enumerate(steps) if step.get('uses') == '$/.github/actions/install-oras']
+    proof = [i for i, step in enumerate(steps) if 'verify-alma-evtest-ci.sh' in step.get('run', '')]
+    assert len(oras) == len(proof) == 1
+    assert oras[0] < proof[0]

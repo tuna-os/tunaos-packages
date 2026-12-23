@@ -178,12 +178,16 @@ def test_publisher_runtime_failure_boundaries(tmp_path, case, expected_tag):
                CELL='gnome50-el10-x86_64', ARCH='x86_64', BUILD_MANIFEST='build-order.yml',
                SEED_DIGEST=SEED, GITHUB_REPOSITORY='tuna-os/tunaos-packages',
                GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1', ORAS_WORKDIR=str(tmp_path/'scratch'),
-               GITHUB_OUTPUT=str(tmp_path/'output'), DOCKER_CONFIG=str(tmp_path/'auth'))
+               GITHUB_OUTPUT=str(tmp_path/'output'), DOCKER_CONFIG=str(tmp_path/'auth'),
+               EXCLUDE_FILE=str(tmp_path/'excludes.txt'))
     result = subprocess.run([shutil.which('bash'), str(ROOT/'scripts/publish-oras-rpm.sh')],
                             env=env, cwd=tmp_path, capture_output=True, text=True)
     calls = [json.loads(line) for line in (tmp_path/'calls').read_text().splitlines()]
     assert any(c[:2] == ['oras', 'tag'] for c in calls) is expected_tag, result.stderr
     assert (result.returncode == 0) is (case == 'success'), result.stderr
+    # Every wave that is indexed is indexed without the withdrawn packages.
+    for wave in (c for c in calls if c[:2] == ['bash', 'scripts/publish-rpm-wave.sh']):
+        assert wave[wave.index('--exclude-file') + 1] == str(tmp_path/'excludes.txt')
     assert (tmp_path/'publication-receipt.json').exists() is (case == 'success')
     assert (tmp_path/'publication-intent.json').exists() is expected_tag
 

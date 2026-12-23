@@ -36,6 +36,10 @@ Usage:
        capability it could resolve before the wave)
   scripts/check-hummingbird-installability.py --arch ARCH --write-baseline
       (refresh the recorded state for one architecture)
+  scripts/check-hummingbird-installability.py --arch ARCH --desktop xfce \
+      --print-missing-sources
+      (which source packages to build next, as a ready packages= list for
+       publish-build-chain-rpms.yml; loads the Fedora reference index too)
 Exit status 0 unless --fail-on-unresolved and something is unresolved, or
 --fail-on-regression and a desktop went backwards; the report is the product.
 """
@@ -165,6 +169,91 @@ def rebuild_list(report: dict) -> dict:
             for needer in detail["needed_by"]:
                 packages.setdefault(needer, set()).add(cap)
     return {name: sorted(caps) for name, caps in sorted(packages.items())}
+
+
+def build_order_names(build_order: dict, target: str = "") -> list[str]:
+    """Source names in build sequence, as the publisher's `packages` input
+    spells them (scripts/resolve-named-packages.py)."""
+    return list(dict.fromkeys(
+        entry.get("distgit") or entry["path"].rsplit("/", 1)[-1]
+        for tier in build_order["tiers"]
+        for entry in tier.get("packages") or []
+        if entry.get("path") and target not in (entry.get("exclude_targets") or [])
+    ))
+
+
+def missing_sources(report: dict, reference: dict, build_order: dict,
+                    published_index: dict, target: str = "") -> dict:
+    """Map every absent root and capability to the source that would ship it.
+
+    One hop only: what a missing package itself needs shows up in the
+    measurement after it is published. A name the reference does not provide
+    is looked up in the build order, whose local specs (xfwl4) Fedora does
+    not carry.
+    """
+    wanted: dict[str, set[str]] = {}
+    for package_set, result in report.items():
+        for root in result["roots_absent"]:
+            wanted.setdefault(root, set()).add(f"root of {package_set}")
+        for cap, detail in result["unresolved"].items():
+            if detail["class"] == "absent":
+                wanted.setdefault(cap, set()).update(detail["needed_by"])
+
+    order = build_order_names(build_order, target)
+    queued: set[str] = set()
+    not_queued: dict[str, dict[str, list[str]]] = {}
+    unmapped: dict[str, list[str]] = {}
+    for cap, needers in sorted(wanted.items()):
+        # parse_primary records an i686-only package's provides but not the
+        # package, so a provider may have no entry to read a source from.
+        providers = {name for name in reference["provides"].get(cap, ())
+                     if name in reference["packages"]}
+        source = None
+        if providers:
+            provider = gap.choose_provider(cap, providers)
+            source = gap.srpm_name(reference["packages"][provider]["srpm"])
+        elif cap in order:
+            source = cap
+        if source is None:
+            unmapped[cap] = sorted(needers)
+        elif source in order:
+            queued.add(source)
+        else:
+            not_queued.setdefault(source, {})[cap] = sorted(needers)
+    return {
+        "queued": [name for name in order if name in queued],
+        "not_queued": dict(sorted(not_queued.items())),
+        "unmapped": unmapped,
+        "rebuild": {
+            name: {
+                "source": gap.srpm_name(
+                    published_index["packages"].get(name, {}).get("srpm")),
+                "capabilities": caps,
+            }
+            for name, caps in rebuild_list(report).items()
+        },
+    }
+
+
+def render_missing_sources(plan: dict) -> str:
+    def names(values) -> str:
+        return ", ".join(f"`{value}`" for value in values)
+
+    lines = ["**Queued** -- in the build order, not published yet:"]
+    # Never an empty `packages=`: that input's default builds the whole order.
+    lines.append(f"packages={','.join(plan['queued'])}" if plan["queued"] else "- none")
+    lines += ["", "**Not queued** -- the source is known, the build order lacks it:"]
+    lines += [f"- `{source}`: `{cap}` needed by {names(needers)}"
+              for source, caps in plan["not_queued"].items()
+              for cap, needers in caps.items()] or ["- none"]
+    lines += ["", "**Unmapped** -- nothing in the reference index provides it:"]
+    lines += [f"- `{cap}` needed by {names(needers)}"
+              for cap, needers in plan["unmapped"].items()] or ["- none"]
+    lines += ["", "**Rebuild** -- published, but built against an ABI that is not served:"]
+    lines += [f"- `{name}` (source `{item['source'] or 'unknown'}`): "
+              f"{names(item['capabilities'])}"
+              for name, item in plan["rebuild"].items()] or ["- none"]
+    return "\n".join(lines)
 
 
 def check(catalog: dict, target_index: dict, published_index: dict,
@@ -393,8 +482,17 @@ def main(argv: list[str] | None = None) -> int:
                          "feed list-served-nvrs.py --except-names -- "
                          "otherwise the chain skips them as already served "
                          "and the leak outlives every wave.")
+    ap.add_argument("--print-missing-sources", action="store_true",
+                    help="instead of the report, print the source packages "
+                         "that would provide what is absent: queued ones as "
+                         "one packages= line for publish-build-chain-rpms.yml, "
+                         "then those not in the build order, those without a "
+                         "known provider, and the published packages to rebuild")
     ap.add_argument("--fail-on-unresolved", action="store_true")
     args = ap.parse_args(argv)
+    if args.print_missing_sources and (args.as_json or args.print_rebuild_names):
+        ap.error("--print-missing-sources is an output of its own; it cannot be "
+                 "combined with --json or --print-rebuild-names")
 
     contract = factory_contract.load_contract(args.factory)
     target_contract = contract.target(args.target)
@@ -458,6 +556,22 @@ def main(argv: list[str] | None = None) -> int:
         # nothing else: a report line here would become a package name.
         for name in out["rebuild"]:
             print(name)
+    elif args.print_missing_sources:
+        measurement = gap.target_measurement(contract, args.target)
+        # The contract names the x86_64 tree; every arch has a sibling one.
+        reference_url = measurement["reference_index"].replace(
+            "/x86_64/", f"/{args.arch}/")
+        reference_blob, reference_prov = gap.primary_of(
+            reference_url, args.cache, args.arch)
+        build_order = yaml.safe_load(
+            (ROOT / measurement["drift"]["build_order"]).read_text(encoding="utf-8"))
+        for label, prov in (("target", target_prov), ("published", published_prov),
+                            ("reference", reference_prov)):
+            print(f"{label:<9} {prov['baseurl']}  (revision {prov['revision']})")
+        print()
+        print(render_missing_sources(missing_sources(
+            report, gap.parse_primary(reference_blob), build_order,
+            published_index, args.target)))
     elif args.as_json:
         print(json.dumps(out, indent=2, sort_keys=True))
     else:

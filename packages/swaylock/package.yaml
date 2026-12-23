@@ -1,0 +1,35 @@
+schema: 1
+name: swaylock
+version: "1.8.6"
+release: 1
+summary: Screen locker for Wayland
+description: >-
+  Screen locking utility for Wayland compositors that implement
+  ext-session-lock-v1, used by the TunaOS Niri session.
+license: MIT
+source:
+  url: https://github.com/swaywm/swaylock/releases/download/v1.8.6/swaylock-1.8.6.tar.gz
+  sha256: a15154348fef852fdb224112d137c393c826478b777f63479beb15e8d3812eaf
+  directory: swaylock-1.8.6
+build_system: meson
+build:
+  # PAM is an `auto` feature upstream. Without libpam, meson only warns and
+  # builds the shadow variant, which cannot unlock unless it is setuid.
+  meson_options: [-Dpam=enabled, -Dgdk-pixbuf=enabled, -Dman-pages=enabled]
+dependencies:
+  build:
+    targets:
+      # Everything here is in the ELN compose on both arches (scdoc from
+      # Extras, meson from CRB); nothing resolves from the factory's index.
+      eln: [gcc, meson, ninja-build, pkgconf-pkg-config, scdoc, pam-devel, cairo-devel, gdk-pixbuf2-devel, wayland-devel, wayland-protocols-devel, libxkbcommon-devel]
+files:
+  common:
+    - usr/bin/swaylock
+    - etc/pam.d/swaylock
+    - usr/share/man/man1/swaylock.1*
+    - usr/share/bash-completion/completions/swaylock
+    - usr/share/fish/vendor_completions.d/swaylock.fish
+    - usr/share/zsh/site-functions/_swaylock
+verify:
+  smoke: "swaylock --version && test -f /etc/pam.d/swaylock"
+targets: [eln]

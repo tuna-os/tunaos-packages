@@ -645,12 +645,36 @@ selected native cell. Keep all family and architecture combinations. Do not
 collapse them to one representative. Run 39466490732 selected twelve chains for GNOME with no depth limit. The queue
 branch returned before this bound took effect.
 
-A change to a cell's own manifest or source still builds the full chain.
-For example, a GNOME queue change plus a GNOME 51 manifest change selects six
-full GNOME 51 cells and six GNOME 50 canaries. Dependency-graph edits and runs
+A change to a cell's own manifest or source still builds the full chain, with
+the exceptions below. For example, a GNOME queue change plus a GNOME 51 manifest
+change selects six full GNOME 51 cells and six GNOME 50 canaries. Dependency-graph edits and runs
 without `--canary-common` retain full builds. This does not establish a policy
 that every pull request must avoid full builds. The tests in
 `tests/test_target_queue_canary_bounds.py` cover these distinctions.
+
+With `--canary-common`, these changes to a cell's own inputs do not build the
+full chain:
+
+- The manifest only gained packages in `bootstrap-*` tiers, compared with
+  `--base`. The cell builds its canary tiers plus the tiers that gained
+  packages. A removed, moved or edited entry, a package added to any other tier,
+  a changed source outside those tiers that is not a build tool, or a target
+  queue change in the same diff still builds the full chain.
+- Every changed source is a build tool or is in a canary tier, and the manifest
+  did not change. The cell builds its canary tiers.
+- Shared factory code changed in the same diff. Each cell selected as a canary
+  builds its canary tiers, plus the added bootstrap tiers when the first rule
+  applies.
+
+The workflow passes `--canary-common` for `pull_request`, `merge_group` and
+`push`, so the merge to `main` is bounded in the same way. Scheduled, manual and
+publish runs are not.
+
+The action key does not include the package list of the manifest. A cell bounded
+by the first rule therefore has a `base_id` that names the tiers that gained
+packages and ends in a digest of all the tiers it builds. A cached result from
+before a package was added cannot satisfy it. The tests in
+`tests/test_added_bootstrap_tiers_gate_on_canaries.py` cover these rules.
 
 ### One isolated manual attempt
 

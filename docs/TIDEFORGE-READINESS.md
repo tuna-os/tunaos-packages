@@ -83,13 +83,13 @@ Counted across all five queue manifests:
 | mock-build | 10 | **yes** |
 | niri-session-smoke | 7 | **no** |
 | xfce-wayland-session-smoke | 5 | **no** |
-| cosmic-session-smoke | 6 | **no** |
+| cosmic-session-smoke | 6 | partial — headless container, deb publish `verify` only |
 | gnome-session-smoke | 5 | **no** |
 | pacman-stage-install | 3 | partial |
 | plasma-session-smoke | 2 | **no** |
 | selinux-enforcing | 3 | **no** |
 
-**Every runtime/session gate is declared and none is implemented.** The manifests describe
+**Every runtime/session gate is declared and none is fully implemented.** The manifests describe
 a promotion contract that CI cannot currently evaluate. Until that changes, no Tideforge
 recipe is contract-legal for promotion regardless of how green the build matrix is.
 

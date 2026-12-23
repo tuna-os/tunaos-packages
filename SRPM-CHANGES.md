@@ -193,3 +193,12 @@ The GNOME 50 and GNOME 51 Alma package-factory chains now:
 *   **`libzip`**: Backported from Rawhide (dependency for Localsearch).
 *   **`glycin`**: Built from local SRPM to resolve `gdk-pixbuf2` obsolescence conflicts in Rawhide spec.
 *   **`mozjs140`**: Bumped to `140.17.0` (retaining bundled ICU) and added `rust-configure.patch` (Mozilla D330023 from Fedora `f44`) so `detect_rustc_target` maps `*-redhat-linux-gnu` to `unknown` when `rustc` >= 1.100 reports multiple target candidates (#1251).
+
+### Pantheon for Fedora 44 (`src/pantheon/`, #1262)
+*   **Origin**: New specs, written from the openSUSE Factory, Arch Linux or Fedora packaging. Each spec records the reference URL, its commit, and every Fedora change.
+*   **Releases**: The elementary 8 line, because Fedora 44 has gala 8.4 and the wingpanel 8 plugin API. Do not move one package to a 9.x release alone: gala 9 renamed its D-Bus names and systemd units.
+*   **Modifications**:
+    *   `wingpanel`: Fedora 44's own build requires `libmutter-17` and Fedora 44 has mutter 50, so it cannot be installed. This is Fedora's commit with upstream's mutter 50 patch (`8bc5eeb`), at release `1%{?dist}.1` so that it replaces Fedora's build.
+    *   `lightdm-pantheon-greeter`: a snapshot of upstream after 8.1.2, the last commit that has mutter 50 support and its own compositor. Later commits need gala 9.
+    *   `pantheon-session`: 9.0.0, without the X11 session.
+    *   `pantheon-default-settings`: ships no files in `/etc`, and uses the Fedora wallpaper and font packages.

@@ -92,8 +92,4 @@ verify:
     opensuse-tumbleweed:
       install_name: io.elementary.panel.power
       smoke: test -f /usr/lib64/wingpanel-9/libpower.so
-# Build gala in this cell: it needs gala 9, and the published index serves 8.6.2
-# until the gala 9 set is published as one wave. Remove it after that
-# (packaging/debian/README.md, "The gala 9 set").
-ci: {peers: [gala]}
 targets: [ubuntu, opensuse-tumbleweed]

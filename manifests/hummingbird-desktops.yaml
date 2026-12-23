@@ -319,3 +319,16 @@ bootstrap:
       - path: src/hummingbird/stoken
       - path: src/hummingbird/ppp
         distgit: ppp
+  # What kde and niri need beneath packages Hummingbird already ships (#1308):
+  # qt6-qtbase-gui needs glx-utils (mesa-demos) and libts.so.0 (tslib), and
+  # NetworkManager-tui needs libnewt.so.0.52 (newt).  The gap measurement does
+  # not walk the dependencies of a package the target ships, so it lists none
+  # of them; openpgm, above, is missed the same way.
+  - name: bootstrap-08
+    packages:
+      - path: src/hummingbird/mesa-demos
+        distgit: mesa-demos
+      - path: src/hummingbird/newt
+        distgit: newt
+      - path: src/hummingbird/tslib
+        distgit: tslib

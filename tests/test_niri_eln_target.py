@@ -31,7 +31,19 @@ WAVE1_PREREQS = (
     "wayland-protocols",
     "cpptrace-devel",
 )
-ELN_ROOTS = ("niri", "quickshell", "greetd", "dgop", "danksearch")
+ELN_ROOTS = (
+    "niri",
+    "quickshell",
+    "greetd",
+    "dms",
+    "dms-cli",
+    "dms-greeter",
+    "dgop",
+    "danksearch",
+    "iio-niri",
+    "swaylock",
+    "swayidle",
+)
 ALMA_MIRRORED_NIRI_RECIPES = ("dms", "dms-cli", "dms-greeter", "iio-niri")
 
 
@@ -157,3 +169,45 @@ def test_quickshell_prepare_inserts_the_guarded_block_after_project(tmp_path: Pa
 def test_quickshell_prepare_fails_when_the_project_line_changes(tmp_path: Path) -> None:
     (tmp_path / "CMakeLists.txt").write_text("project(renamed)\n", encoding="utf-8")
     assert run_quickshell_prepare(tmp_path).returncode != 0
+
+
+def eln_spec(package: str) -> str:
+    rendered = tideforge.render_rpm(load_recipe(package), "eln")
+    return next(text for name, text in rendered.items() if name.endswith(".spec"))
+
+
+def spec_section(spec: str, name: str) -> list[str]:
+    """Lines of one spec section, up to the next section header."""
+    lines = spec.splitlines()
+    body = lines[lines.index(name) + 1:]
+    end = next(
+        (i for i, line in enumerate(body) if line in ("%build", "%install", "%check", "%files", "%changelog")),
+        len(body),
+    )
+    return body[:end]
+
+
+def test_swaylock_eln_spec_enables_pam_and_ships_its_pam_service() -> None:
+    """Without libpam, swaylock's `auto` feature silently builds the shadow
+    variant, which cannot unlock unless it is setuid. Without the PAM service
+    file, the locked session cannot be unlocked either."""
+    spec = eln_spec("swaylock")
+    build = "\n".join(spec_section(spec, "%build"))
+    assert "-Dpam=enabled" in build
+    # %meson passes --sysconfdir=/etc; an override would move the service file.
+    assert "sysconfdir" not in build
+    assert "BuildRequires: pam-devel" in spec.splitlines()
+
+    files = [line.split()[-1] for line in spec_section(spec, "%files") if line.strip()]
+    assert "/etc/pam.d/swaylock" in files
+    assert not [path for path in files if path.startswith("/usr/etc")]
+
+
+def test_swayidle_eln_spec_requires_logind() -> None:
+    """`logind` is an `auto` feature upstream. Without it, before-sleep, lock
+    and unlock hooks are compiled out, so the screen is not locked on suspend."""
+    spec = eln_spec("swayidle")
+    build = "\n".join(spec_section(spec, "%build"))
+    assert "-Dlogind=enabled" in build
+    assert "-Dlogind-provider=systemd" in build
+    assert "BuildRequires: systemd-devel" in spec.splitlines()
