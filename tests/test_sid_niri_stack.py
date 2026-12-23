@@ -9,6 +9,7 @@ is part of the Sid stack with a real smoke check.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -74,3 +75,24 @@ def test_every_niri_target_has_its_dlopen_libraries_pinned() -> None:
     ]
 
     assert {target for targets, _ in cases for target in targets} == set(recipe["targets"])
+
+
+def test_niri_applies_the_libdisplay_info_0_4_backport() -> None:
+    """niri 26.04's locked crate refuses libdisplay-info >= 0.4, which Arch ships."""
+    recipe = _load(ROOT / "packages" / "niri" / "package.yaml")
+    [patch] = [
+        source
+        for source in recipe.get("sources", [])
+        if source["filename"] == "niri-libdisplay-info-0.4.patch"
+    ]
+
+    assert re.fullmatch(r"[0-9a-f]{64}", patch["sha256"])
+    # Every target needs it, and the archive extractor must leave it alone.
+    assert patch["extract"] is False
+    assert "targets" not in patch
+    assert f"patch -p1 < {patch['destination']}" in recipe["build"]["prepare"]
+    # The patch updates Cargo.lock too, so the build must stay --locked.
+    assert recipe["build"].get("cargo_locked", True) is not False
+    # Arch gets patch(1) from base-devel; the other targets must declare it.
+    for target, packages in recipe["dependencies"]["build"]["targets"].items():
+        assert target == "arch" or "patch" in packages, target

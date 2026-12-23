@@ -9,7 +9,20 @@ source:
   url: https://github.com/niri-wm/niri/archive/refs/tags/v26.04.tar.gz
   sha256: 134c602d8e0d53413a52d6cd58f9ce7e79a07d03288ee0a51ba1abd5db1b1ad9
   directory: niri-26.04
+sources:
+  # Arch's backport of upstream niri-wm/niri#4916. The libdisplay-info crate
+  # locked in niri 26.04 refuses libdisplay-info >= 0.4, which Arch now ships;
+  # the patched range (>= 0.1, < 0.5) still accepts the older versions on the
+  # other targets. Drop it at the next niri release that supports 0.4.
+  - url: https://gitlab.archlinux.org/archlinux/packaging/packages/niri/-/raw/1b145158d545622630d684214237ba8d093d835a/switch_to_libdisplay-info-rs_0.4.0_fork.patch
+    sha256: 2699d531b29e4a67b5a1d95ef0a1c632fd062b850b7fbeb65ad50d684df8dea3
+    filename: niri-libdisplay-info-0.4.patch
+    destination: patches/libdisplay-info-0.4.patch
+    extract: false
 build_system: cargo
+build:
+  # One Cargo.lock hunk applies with fuzz 2, so do not add --fuzz=0.
+  prepare: [patch -p1 < patches/libdisplay-info-0.4.patch]
 dependencies:
   build:
     # The rust capability renders the right toolchain name per target --
@@ -17,23 +30,23 @@ dependencies:
     # Build-Depends is unsatisfiable there.
     capabilities: [rust]
     targets:
-      el10: [gcc, clang-devel, pkgconfig, glib2-devel, cairo-devel, cairo-gobject-devel, pango-devel, pipewire-devel, libdrm-devel, mesa-libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
-      eln: [gcc, clang-devel, pkgconfig, glib2-devel, cairo-devel, cairo-gobject-devel, pango-devel, pipewire-devel, libdrm-devel, mesa-libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
-      alma10: [gcc, clang-devel, pkgconfig, glib2-devel, cairo-devel, cairo-gobject-devel, pango-devel, pipewire-devel, libdrm-devel, mesa-libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
-      alma10-kitten: [gcc, clang-devel, pkgconfig, glib2-devel, cairo-devel, cairo-gobject-devel, pango-devel, pipewire-devel, libdrm-devel, mesa-libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
+      el10: [gcc, patch, clang-devel, pkgconfig, glib2-devel, cairo-devel, cairo-gobject-devel, pango-devel, pipewire-devel, libdrm-devel, mesa-libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
+      eln: [gcc, patch, clang-devel, pkgconfig, glib2-devel, cairo-devel, cairo-gobject-devel, pango-devel, pipewire-devel, libdrm-devel, mesa-libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
+      alma10: [gcc, patch, clang-devel, pkgconfig, glib2-devel, cairo-devel, cairo-gobject-devel, pango-devel, pipewire-devel, libdrm-devel, mesa-libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
+      alma10-kitten: [gcc, patch, clang-devel, pkgconfig, glib2-devel, cairo-devel, cairo-gobject-devel, pango-devel, pipewire-devel, libdrm-devel, mesa-libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
       # Upstream's documented Ubuntu build dependencies (Getting-Started wiki),
       # plus debhelper-compat and pkg-config for the generated packaging. The
       # previous list had never been exercised and was missing the pango,
       # pipewire, gbm, dbus, systemd, and display-info stacks entirely.
-      ubuntu: [debhelper-compat, pkg-config, clang, libudev-dev, libgbm-dev, libxkbcommon-dev, libegl1-mesa-dev, libwayland-dev, libinput-dev, libdbus-1-dev, libsystemd-dev, libseat-dev, libpipewire-0.3-dev, libpango1.0-dev, libdisplay-info-dev]
-      debian: [debhelper-compat, pkg-config, clang, libudev-dev, libgbm-dev, libxkbcommon-dev, libegl1-mesa-dev, libwayland-dev, libinput-dev, libdbus-1-dev, libsystemd-dev, libseat-dev, libpipewire-0.3-dev, libpango1.0-dev, libdisplay-info-dev]
-      trixie: [pkg-config, clang, libudev-dev, libgbm-dev, libxkbcommon-dev, libegl1-mesa-dev, libwayland-dev, libinput-dev, libdbus-1-dev, libsystemd-dev, libseat-dev, libpipewire-0.3-dev, libpango1.0-dev, libdisplay-info-dev]
+      ubuntu: [debhelper-compat, patch, pkg-config, clang, libudev-dev, libgbm-dev, libxkbcommon-dev, libegl1-mesa-dev, libwayland-dev, libinput-dev, libdbus-1-dev, libsystemd-dev, libseat-dev, libpipewire-0.3-dev, libpango1.0-dev, libdisplay-info-dev]
+      debian: [debhelper-compat, patch, pkg-config, clang, libudev-dev, libgbm-dev, libxkbcommon-dev, libegl1-mesa-dev, libwayland-dev, libinput-dev, libdbus-1-dev, libsystemd-dev, libseat-dev, libpipewire-0.3-dev, libpango1.0-dev, libdisplay-info-dev]
+      trixie: [pkg-config, patch, clang, libudev-dev, libgbm-dev, libxkbcommon-dev, libegl1-mesa-dev, libwayland-dev, libinput-dev, libdbus-1-dev, libsystemd-dev, libseat-dev, libpipewire-0.3-dev, libpango1.0-dev, libdisplay-info-dev]
       # Mirrors the el10 list in openSUSE spellings, each verified against the
       # live Tumbleweed OSS index: cairo-devel provides pkgconfig(cairo-gobject)
       # (no separate cairo-gobject-devel), the gbm headers live in libgbm-devel
       # (not a Mesa-* name), and pkg-config resolves to pkgconf-pkg-config.
       # libseat-devel is factory-served — OSS ships only libseat1/seatd.
-      opensuse-tumbleweed: [gcc, clang-devel, pkg-config, glib2-devel, cairo-devel, pango-devel, pipewire-devel, libdrm-devel, libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
+      opensuse-tumbleweed: [gcc, patch, clang-devel, pkg-config, glib2-devel, cairo-devel, pango-devel, pipewire-devel, libdrm-devel, libgbm-devel, libdisplay-info-devel, libxkbcommon-devel, libinput-devel, libseat-devel, wayland-protocols-devel]
       # Arch ships headers alongside every library package, so the -devel split
       # does not exist.  Every package whose headers are consumed at build time
       # must appear in makedepends, not only in depends — relying on depends is
