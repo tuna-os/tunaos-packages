@@ -81,7 +81,7 @@ Counted across all five queue manifests:
 | apt-stage-install | 9 | partial — same |
 | greetd-login | 12 | **no** |
 | mock-build | 10 | **yes** |
-| niri-session-smoke | 7 | **no** |
+| niri-session-smoke | 7 | partial — headless container, deb publish `verify` only, no green CI run yet |
 | xfce-wayland-session-smoke | 5 | **no** |
 | cosmic-session-smoke | 6 | partial — headless container, deb publish `verify` only |
 | gnome-session-smoke | 5 | **no** |

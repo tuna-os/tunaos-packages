@@ -194,3 +194,13 @@ if [[ " ${package_names[*]} " == *" cosmic-session "* ]]; then
         libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0
     bash /scripts/deb-cosmic-session-smoke.sh "$evidence/cosmic-session/smoke"
 fi
+
+# The same for a wave that carries niri. The X11 check inside runs only when
+# the wave also installed xwayland-satellite.
+if [[ " ${package_names[*]} " == *" niri "* ]]; then
+    # The X11 libraries are for niri's nested backend, as above; x11-utils has
+    # the xdpyinfo client.
+    apt-get install -y --no-install-recommends xvfb dbus libegl1 libgl1-mesa-dri x11-utils \
+        libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0
+    bash /scripts/deb-niri-session-smoke.sh "$evidence/niri-session/smoke"
+fi
