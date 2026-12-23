@@ -330,14 +330,17 @@ jobs:
           # matrix.served names the repository; read it through the shim.
           url="${MATRIX_SERVED/#https:\/\/repo.tunaos.org\//http://127.0.0.1:8735/}"
           docker run --rm --network host --env PACKAGES --env TARGET --env URL="$url" \
-            --volume "$PWD/public.gpg:/run/tunaos/public.gpg:ro" "${MATRIX_IMAGE}" bash -lc '
+            --volume "$PWD/public.gpg:/run/tunaos/public.gpg:ro" \
+            --volume "$PWD/scripts:/scripts:ro" "${MATRIX_IMAGE}" bash -lc '
             set -euo pipefail
             if [[ "$TARGET" == opensuse-tumbleweed ]]; then
               # Only the committed key is trusted: strict checking refuses
               # unsigned or foreign metadata and packages.
               rpm --import /run/tunaos/public.gpg
               zypper --non-interactive addrepo --gpgcheck-strict --priority 200 "$URL" tunaos
-              zypper --non-interactive refresh
+              # Retries a mirror caught mid-rotation; 0 keeps it from trusting
+              # a key the repository offers.
+              ZYPPER_GPG_AUTO_IMPORT=0 bash /scripts/zypper-refresh-with-retry.sh
               zypper --non-interactive install --no-recommends $(echo "$PACKAGES" | tr "," " ")
             else
               if [[ "$TARGET" == el10 ]]; then

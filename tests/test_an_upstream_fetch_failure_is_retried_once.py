@@ -9,13 +9,14 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def run(tmp_path, first_log, second_ok=False, second_log=None):
+def run(tmp_path, first_log, second_ok=False, second_log=None,
+        script="scripts/run-package-factory-cell.sh", args=()):
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     for name in ("run-cell-with-upstream-retry.sh", "classify-chain-failures.py"):
         shutil.copy(ROOT / "scripts" / name, scripts / name)
     count = tmp_path / "count"
-    (scripts / "run-package-factory-cell.sh").write_text(
+    (tmp_path / script).write_text(
         f"""#!/usr/bin/env bash
 n=$(( $(cat {count} 2>/dev/null || echo 0) + 1 )); echo $n > {count}
 if [ $n = 1 ]; then cat <<'LOG'
@@ -27,7 +28,7 @@ exit 1; fi
     )
     summary = tmp_path / "summary"
     result = subprocess.run(
-        ["bash", "scripts/run-cell-with-upstream-retry.sh"],
+        ["bash", "scripts/run-cell-with-upstream-retry.sh", *args],
         cwd=tmp_path, capture_output=True, text=True,
         env={**os.environ, "CELL_ID": "c", "UPSTREAM_RETRY_DELAY": "0",
              "OUT_DIR": str(tmp_path / "out"), "GITHUB_STEP_SUMMARY": str(summary)},
@@ -62,3 +63,31 @@ def test_upstream_retry_followed_by_build_failure_does_not_label_infra(tmp_path)
     assert result.returncode == 1 and runs == 2
     assert "TUNAOS_UPSTREAM_UNAVAILABLE" not in result.stdout
     assert "failed again after one re-run" not in summary
+
+
+MIRROR_RETRY = (
+    'Preloading: libcom_err2-1.47.4-2.2.x86_64.rpm [Error: "The requested URL '
+    'returned error: 403", trying next mirror.]'
+)
+
+
+def test_a_log_with_only_zypper_mirror_retries_is_rerun_once(tmp_path):
+    result, runs, _ = run(tmp_path, MIRROR_RETRY)
+    assert result.returncode == 1 and runs == 2
+
+
+def test_zypper_mirror_retries_beside_a_build_failure_are_not_retried(tmp_path):
+    result, runs, _ = run(tmp_path, f"{MIRROR_RETRY}\ngcc: error: boom")
+    assert result.returncode == 1 and runs == 1
+
+
+def test_the_script_to_run_can_be_named(tmp_path):
+    """Only the named script exists here, so falling back to the default
+    could not reach a second, passing run. Built artifacts survive the re-run."""
+    package = tmp_path / "out" / "artifacts" / "demo.rpm"
+    package.parent.mkdir(parents=True)
+    package.write_text("built bytes")
+    verify = "scripts/verify-package-factory-cell.sh"
+    result, runs, _ = run(tmp_path, FETCH, second_ok=True, script=verify, args=(verify,))
+    assert result.returncode == 0 and runs == 2
+    assert package.read_text() == "built bytes"
