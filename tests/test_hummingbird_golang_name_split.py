@@ -25,6 +25,8 @@ alone without an ABI mismatch.
 from __future__ import annotations
 
 import configparser
+import fnmatch
+import importlib.util
 import io
 import re
 from pathlib import Path
@@ -33,6 +35,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG = ROOT / "mock" / "hummingbird-ci.cfg"
+CONFIGS = ["hummingbird-ci.cfg", "hummingbird-ci-aarch64.cfg"]
+GPGME_EXCLUDES = {"gpgme*", "python3-gpg"}
+
+_spec = importlib.util.spec_from_file_location(
+    "simulate_buildroot", ROOT / "scripts" / "simulate-buildroot-resolution.py")
+sim = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(sim)
 
 
 @pytest.fixture(scope="module")
@@ -64,13 +73,32 @@ def test_golang1_26_is_excluded_from_the_hummingbird_repo(conf) -> None:
 
 def test_the_exclusion_is_confined_to_golang1_26(conf) -> None:
     """This must not become a blanket exclude that also drops a future
-    plain `golang` package Hummingbird might start publishing."""
+    plain `golang` package Hummingbird might start publishing. The gpgme
+    version split (#1308) is the only other family allowed."""
     excludes = [g.strip() for g in conf.get("hummingbird", "excludepkgs").split(",") if g.strip()]
     assert "*" not in excludes, "hummingbird excludepkgs is unrestricted"
     for glob in excludes:
-        assert glob.startswith("golang1.26"), (
+        assert glob.startswith("golang1.26") or glob in GPGME_EXCLUDES, (
             f"hummingbird excludepkgs carries {glob!r}, which is outside the "
-            "golang1.26 name-split this exclusion exists for"
+            "golang1.26 name split and the gpgme version split"
+        )
+
+
+@pytest.mark.parametrize("config", CONFIGS)
+@pytest.mark.parametrize("name", ["gpgme", "gpgme-devel", "python3-gpg"])
+def test_gpgme_comes_from_fedora_as_one_set(config: str, name: str) -> None:
+    """Hummingbird's python3-gpg requires an older gpgme than it ships, so
+    samba's BuildRequires only resolve from Fedora 44's matching set (#1308)."""
+    path = ROOT / "mock" / config
+    hummingbird = next(r for r in sim.parse_mock_repos(path) if r["id"] == "hummingbird")
+    assert any(fnmatch.fnmatch(name, g) for g in hummingbird["excludepkgs"]), (
+        f"{config}: {name} is still a candidate from [hummingbird]"
+    )
+    fedora = {r["id"]: r["excludepkgs"] for r in sim.template_repos(path)}
+    assert set(fedora) == {"fedora", "updates"}
+    for repo, globs in fedora.items():
+        assert not any(fnmatch.fnmatch(name, g) for g in globs), (
+            f"{config}: {name} is excluded from [{repo}] too, so nothing provides it"
         )
 
 

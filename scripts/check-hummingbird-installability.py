@@ -50,6 +50,7 @@ import argparse
 import datetime
 import importlib.util
 import json
+import os
 import pathlib
 import re
 import sys
@@ -416,6 +417,16 @@ def render_comparison(verdict: dict) -> str:
     return "\n".join(lines) or "- no change against the baseline."
 
 
+def regression_annotation(verdict: dict, arch: str) -> str:
+    """One GitHub error line naming, per desktop, what the measurement broke."""
+    broken = "; ".join(
+        f"{desktop}: {', '.join(v['regressions']) or 'no longer resolvable'}"
+        for desktop, v in sorted(verdict.items())
+        if v["regressions"] or v["lost_resolvable"])
+    broken = broken.replace("%", "%25")
+    return f"::error title=hummingbird-installability::New blockers on {arch}: {broken}"
+
+
 BASELINE_ABOUT = (
     "What each Hummingbird desktop could NOT resolve when this was measured, "
     "per architecture. The publish gate compares a wave against it: a wave may "
@@ -588,6 +599,9 @@ def main(argv: list[str] | None = None) -> int:
     if verdict is not None and regressed(verdict):
         print("this measurement regresses the recorded installability baseline",
               file=sys.stderr)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            # stderr: the publish gate pipes stdout into its summary file.
+            print(regression_annotation(verdict, args.arch), file=sys.stderr)
         return 1
     if args.fail_on_unresolved and not all(r["resolvable"] for r in report.values()):
         return 1
