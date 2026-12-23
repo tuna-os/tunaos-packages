@@ -8,7 +8,7 @@ queues:
   eln:
     format: rpm
     implementation: tideforge-rpm
-    roots: [niri, quickshell, greetd, dgop, danksearch]
+    roots: [niri, quickshell, greetd, dms, dms-greeter, dgop, danksearch, iio-niri]
     gates: [container-build, rpm-md-stage-install, greetd-login, niri-session-smoke]
   ubuntu:
     format: deb
