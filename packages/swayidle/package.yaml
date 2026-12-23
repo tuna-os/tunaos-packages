@@ -1,0 +1,36 @@
+schema: 1
+name: swayidle
+version: "1.9.1"
+release: 1
+summary: Idle management daemon for Wayland
+description: >-
+  Idle management daemon for Wayland compositors that implement
+  ext-idle-notify-v1. Runs commands on idle, before sleep and on logind lock
+  and unlock, used by the TunaOS Niri session.
+license: MIT
+source:
+  url: https://github.com/swaywm/swayidle/releases/download/v1.9.1/swayidle-1.9.1.tar.gz
+  sha256: 6e1655ecba30db14de3df1652ef9dd1db72784946fa65cb222404a87ac825d57
+  directory: swayidle-1.9.1
+build_system: meson
+build:
+  # logind is an `auto` feature upstream. Without it the before-sleep, lock and
+  # unlock events are compiled out, so nothing locks the screen on suspend.
+  meson_options: [-Dlogind=enabled, -Dlogind-provider=systemd, -Dman-pages=enabled]
+dependencies:
+  build:
+    targets:
+      # Everything here is in the ELN compose on both arches (scdoc from
+      # Extras, meson from CRB); nothing resolves from the factory's index.
+      eln: [gcc, meson, ninja-build, pkgconf-pkg-config, scdoc, systemd-devel, wayland-devel, wayland-protocols-devel]
+files:
+  common:
+    - usr/bin/swayidle
+    - usr/share/man/man1/swayidle.1*
+    - usr/share/bash-completion/completions/swayidle
+    - usr/share/fish/vendor_completions.d/swayidle.fish
+    - usr/share/zsh/site-functions/_swayidle
+verify:
+  # `swayidle -h` prints its usage and exits 1.
+  smoke: "{ swayidle -h || true; } | grep -q Usage"
+targets: [eln]
