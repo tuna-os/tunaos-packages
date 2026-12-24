@@ -10603,19 +10603,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: openssl
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: openssl
-    upstream:
-      distgit: openssl
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: openxr
     family: hummingbird-desktops
     packaging:

@@ -364,6 +364,26 @@ def test_the_retired_soname_option_reaches_the_list(monkeypatch, capsys):
     assert capsys.readouterr().out == "perl-compat-5.42.2-1.bfin1\n"
 
 
+def test_an_old_soname_build_does_not_withhold_the_rebuild():
+    """The same for a soname: the superseded xorg-x11-server that needs
+    libcrypto.so.4 stays indexed beside its rebuild (#1252). The build that
+    needs it is withheld whole; the rebuild of the same names is not."""
+    def build(release: str, soname: str) -> str:
+        return "".join(
+            f'''<package type="rpm"><name>{name}</name>
+<version epoch="0" ver="21.1.26" rel="{release}"/>
+<format><rpm:sourcerpm>xorg-x11-server-21.1.26-{release}.src.rpm</rpm:sourcerpm>
+<rpm:requires><rpm:entry name="{needs}"/></rpm:requires></format>
+</package>''' for name, needs in (
+                ("xorg-x11-server-Xorg", f"{soname}()(64bit)"),
+                ("xorg-x11-server-common", "pixman")))
+
+    index = build("1.1.bfin1", "libcrypto.so.4") + build("2.1.bfin1", "libcrypto.so.3")
+    assert lister.nvrs(index, set(), {"libcrypto.so.4"}) == [
+        "xorg-x11-server-Xorg-21.1.26-2.1.bfin1",
+        "xorg-x11-server-common-21.1.26-2.1.bfin1"]
+
+
 def glibc_index(*requires: str) -> str:
     """A two-binary zvbi build whose main package needs `requires`, beside the
     glibc that provides GLIBC_2.45."""
@@ -453,3 +473,7 @@ def test_both_chain_callers_withhold_what_the_checker_names():
         assert "except+=(--except-glibc-newer-than 2.43)" in run, (
             f"{path.name}: our served glibc satisfies the builds that need "
             "GLIBC_2.44, so the checker does not name them (#1252)")
+        for soname in ("libcrypto.so.4", "libssl.so.4"):
+            assert f"except+=(--except-requires {soname})" in run, (
+                f"{path.name}: our served openssl satisfies the builds that need "
+                f"{soname}, so the checker does not name them (#1252)")

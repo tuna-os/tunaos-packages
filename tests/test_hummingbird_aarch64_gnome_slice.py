@@ -186,6 +186,7 @@ def test_the_list_after_the_published_slice_resolves_against_the_real_order(tmp_
     assert resolve(lists[0], tmp_path) == []
 
 
+# Served aarch64 source builds that need GLIBC_2.44 or newer, or libcrypto.so.4.
 GLIBC_LEAKED = set("""
 cosmic-app-library cosmic-applets cosmic-files cosmic-greeter cosmic-idle
 cosmic-initial-setup cosmic-launcher cosmic-notifications cosmic-osd cosmic-osk
@@ -194,14 +195,19 @@ cosmic-settings-daemon cosmic-term cosmic-workspaces cxx-rust-cssparser ffmpeg
 glycin imath pandoc-cli pop-launcher rpm-ostree tuna-desktop
 xdg-desktop-portal-cosmic xfwl4 xwayland-satellite zvbi
 """.split())
+OPENSSL_LEAKED = {"pipewire", "qt6-qtbase", "rpm-ostree", "xorg-x11-server",
+                  "xorg-x11-server-Xwayland"}
+# Hummingbird's aarch64 index ships every binary we serve from this source.
+SHIPPED_BY_HUMMINGBIRD = {"qt6-qtbase"}
 
 
-def test_the_glibc_rebuild_lists_resolve_and_cover_every_leaked_source(tmp_path):
-    lists = documented_lists("Rebuilds against glibc 2.43")
-    assert lists[0] == "imath,zvbi,glycin"
-    # Rawhide's 9.0 changes every soname, so it must not ride with a plain rebuild.
-    assert lists[-1] == "ffmpeg"
+def test_the_rebuild_list_resolves_and_covers_both_leaks(tmp_path):
+    lists = documented_lists("One rebuild for both leaks")
+    # One dispatch. Rawhide's ffmpeg 9.0 changes every soname, so it waits.
+    assert len(lists) == 2 and lists[1] == "ffmpeg"
+    assert lists[0].startswith("imath,zvbi,glycin,pipewire,"), "GNOME first"
     named = [name for packages in lists for name in packages.split(",")]
-    assert len(named) == len(set(named)) and set(named) == GLIBC_LEAKED
+    assert len(named) == len(set(named))
+    assert set(named) == (GLIBC_LEAKED | OPENSSL_LEAKED) - SHIPPED_BY_HUMMINGBIRD
     for packages in lists:
         resolve(packages, tmp_path)

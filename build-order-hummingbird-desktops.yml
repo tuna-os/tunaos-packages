@@ -402,8 +402,6 @@ tiers:
       - path: src/hummingbird/opencore-amr
         distgit: opencore-amr
       - path: src/hummingbird/openjph
-      - path: src/hummingbird/openssl
-        distgit: openssl
       - path: src/hummingbird/opus
       - path: src/hummingbird/orc
         distgit: orc
