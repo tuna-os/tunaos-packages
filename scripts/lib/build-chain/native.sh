@@ -4,7 +4,7 @@
 #
 # Contract supplied by the orchestrator:
 #   globals: FORCE, DIST, LOCAL_REPO, REPO_ROOT, RPM_SOURCES_CACHE (optional)
-#   functions: find_spec, log, err
+#   functions: find_spec, log, err, verify_staged_sources
 build_package_native() {
     local pkg_dir="$1"
     local spec_override="$2"
@@ -116,6 +116,8 @@ build_package_native() {
             -exec ln -f {} "${builddir}/SOURCES/" \; 2>/dev/null \
             || cp "$sources_cache"/* "${builddir}/SOURCES/" 2>/dev/null || true
     fi
+
+    verify_staged_sources "$builddir" "$spec_basename" "$abs_pkg_dir" || return 1
 
     log "[${pkg_name}] Installing BuildRequires..."
     dnf builddep -y \

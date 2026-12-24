@@ -41,7 +41,8 @@ def unfetchable(spec: Path) -> list[str]:
       a URL          spectool downloads it.
       a file beside  the spec directory carries it in-tree.
       the lookaside  the directory has a Fedora distgit `sources` manifest
-                     (`SHA512 (file) = …`), and the fetch goes through that.
+                     (`SHA512 (file) = …`) that names it, and the fetch goes
+                     through that.
 
     The third is why src/gnome-50/mutter, src/hummingbird/plasma-desktop and
     src/deps/selinux-policy carry bare filenames and build perfectly well.
@@ -49,13 +50,15 @@ def unfetchable(spec: Path) -> list[str]:
     which is exactly why its bare `gvdb.tar.xz` and `tinycdb-0.81.tar.gz` could
     never be fetched (#480).
     """
-    if (spec.parent / "sources").is_file():
-        return []
+    manifest = spec.parent / "sources"
+    # Only what it names: every package that fetches a URL has a `sources` file
+    # now (#1031), so its mere presence says nothing about a bare filename.
+    recorded = manifest.read_text(encoding="utf-8") if manifest.is_file() else ""
     missing = []
     for _, value in declared_sources(spec):
         if HAS_SCHEME.match(value) or "%{" in value:
             continue
-        if not (spec.parent / value).is_file():
+        if f"({value}) = " not in recorded and not (spec.parent / value).is_file():
             missing.append(value)
     return missing
 
@@ -90,6 +93,8 @@ def test_no_built_spec_declares_a_source_nothing_can_fetch():
     offenders = {}
     for directory in sorted(built_spec_dirs()):
         for spec in sorted(directory.glob("*.spec")):
+            if spec.name.endswith("-rawhide.spec"):
+                continue  # kept for reference; find_spec never builds one
             if missing := unfetchable(spec):
                 offenders[str(spec.relative_to(ROOT))] = missing
     assert not offenders, offenders
@@ -108,7 +113,9 @@ def test_the_rule_catches_the_malcontent_shape(tmp_path):
     assert unfetchable(spec) == ["gvdb.tar.xz"]
 
     # ...and the lookaside exemption is not a blanket one: it applies only
-    # where a `sources` manifest actually exists.
+    # where a `sources` manifest actually names the file.
+    (tmp_path / "sources").write_text("SHA512 (x-1.tar.xz) = abc\n", encoding="utf-8")
+    assert unfetchable(spec) == ["gvdb.tar.xz"]
     (tmp_path / "sources").write_text("SHA512 (gvdb.tar.xz) = abc\n", encoding="utf-8")
     assert unfetchable(spec) == []
 
