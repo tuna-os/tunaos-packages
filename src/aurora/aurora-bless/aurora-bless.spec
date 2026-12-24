@@ -1,3 +1,6 @@
+# EL10: Fedora's cargo build settings are not here, so the release profile
+# leaves no DWARF and the debugsource package would be empty.
+%global debug_package %{nil}
 %global commit d395240bc16a6ca38567036e0f5ad2829763c6e8
 Name: aurora-bless
 Version: 0.4.4
