@@ -28,6 +28,9 @@ Only the -doc subpackage of tinysparql was flagged, which looks odd until you
 notice line 103 is that subpackage's own License tag rather than the main
 package's -- the main package is plain GPL-2.0-or-later.
 
+A third defect came with the vendored ppp (#1252): rpmlint matches ids
+case-sensitively, so Fedora's `bsd-3-clause` is as invalid as a misspelling.
+
 Scope note: `invalid-license` is one of six findings scripts/lint-generated-rpm.sh
 treats as fatal out of the thousands rpmlint reports (341 packages, 3797
 findings, 6280 filtered on that run). This file checks the tag, not rpmlint's
@@ -50,6 +53,13 @@ REFISH = re.compile(r"\b(Licen[cs]eRef)-(\S+)")
 # What SPDX actually allows after "LicenseRef-".
 VALID_IDSTRING = re.compile(r"^[A-Za-z0-9.-]+$")
 
+# SPDX ids nearly all start with a capital. These, used here, really do not.
+LOWERCASE_IDS = {"bzip2-1.0.6", "xlock"}
+OPERATORS = {"and", "or", "with"}
+# Superseded and built by no manifest (COPR-AUDIT.md). Editing anything under
+# src/deps/ rebuilds every family, so its wrongly cased tag is left alone.
+NOT_BUILT = {"src/deps/lzo/lzo.spec"}
+
 
 def specs() -> list[Path]:
     return sorted(ROOT.rglob("*.spec"))
@@ -67,6 +77,16 @@ def bad_license_refs(spec: Path) -> list[str]:
     return found
 
 
+def lowercase_ids(spec: Path) -> list[str]:
+    """Ids on License: lines that start in lower case but should not."""
+    return [
+        token
+        for value in LICENSE_TAG.findall(spec.read_text(encoding="utf-8", errors="replace"))
+        for token in re.findall(r"[^\s()]+", value)
+        if token[0].islower() and token not in LOWERCASE_IDS | OPERATORS
+    ]
+
+
 def test_there_are_specs_to_check():
     assert len(specs()) > 50
 
@@ -78,6 +98,26 @@ def test_no_spec_carries_an_invalid_license_ref():
         if (found := bad_license_refs(spec))
     }
     assert not offenders, offenders
+
+
+def test_no_built_spec_carries_a_lowercased_id():
+    offenders = {
+        rel: found
+        for spec in specs()
+        if (rel := str(spec.relative_to(ROOT))) not in NOT_BUILT
+        and (found := lowercase_ids(spec))
+    }
+    assert not offenders, offenders
+
+
+def test_the_case_rule_flags_lowercased_ids_only(tmp_path):
+    spec = tmp_path / "case.spec"
+    spec.write_text(
+        "Name: x\n"
+        "License: bsd-3-clause AND xlock AND (MIT or licenseref-fedora-public-domain)\n",
+        encoding="utf-8",
+    )
+    assert lowercase_ids(spec) == ["bsd-3-clause", "licenseref-fedora-public-domain"]
 
 
 def test_the_two_specs_that_failed_are_fixed():

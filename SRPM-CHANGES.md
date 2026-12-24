@@ -23,6 +23,30 @@ this: the Hummingbird repo outranks Fedora's and its setuptools 83 lacks the
 module. The build order no longer re-imports the package from dist-git. The
 vendoring approach comes from PR #1290.
 
+## Hummingbird libvorbis vendored for its changelog header (2026-12-23)
+
+`src/hummingbird/libvorbis/` is Fedora Rawhide's packaging (dist-git
+`e5544dddd37f`, 1.3.7, Epoch 1) with all its patches. Rawhide's spec ends in
+`%autochangelog` without a `%changelog` line, so the generated text lands in the
+last `%files` section and rpmbuild stops with `File must begin with "/"`. The
+vendored spec has a real `%changelog` with one hand-written entry, and Release 20
+instead of `%autorelease` (Fedora 44 is at 14). The build order no longer imports
+libvorbis from dist-git (#1252).
+
+## Hummingbird ppp held at 2.5.1 (2026-12-23)
+
+`src/hummingbird/ppp/` is Fedora 44's packaging (dist-git branch `f44`,
+`5d32470dc586`, 2.5.1, Release 7) with its patches and auxiliary sources. Two
+things differ in the spec: added comments, and the `License:` ids, which now use
+their canonical SPDX case (`BSD-3-Clause`, not `bsd-3-clause`). rpmlint matches
+ids case-sensitively, and `scripts/lint-generated-rpm.sh` treats its
+`invalid-license` finding as fatal. The licences themselves are the same.
+Hummingbird's `NetworkManager-ppp` requires exactly `ppp = 2.5.1`, so Rawhide's
+2.5.5 does not satisfy it. The version must follow whatever `NetworkManager-ppp`
+requires. The published 2.5.5-1.1.bfin1 is withdrawn in
+`manifests/withdrawn-packages.yaml`, and the build order no longer imports ppp
+from dist-git (#1252).
+
 ## Hummingbird stoken port to nettle 4.0 (2026-12-23)
 
 `src/hummingbird/stoken/stoken.spec` is the Rawhide dist-git spec (0.93) with an
