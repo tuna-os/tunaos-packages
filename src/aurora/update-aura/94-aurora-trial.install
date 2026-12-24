@@ -1,0 +1,28 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+# Fedora's 20-grub queues the new BLS ID. Preserve the running trial's
+# saved default before 95-set-boot-entry promotes that queued ID.
+set -eu
+[[ $1 == add && -n ${KERNEL_INSTALL_STAGING_AREA:-} && -n ${KERNEL_INSTALL_MACHINE_ID:-} ]] || exit 0
+# Match the exclusions in Fedora's 20-grub.install.
+[[ ${KERNEL_INSTALL_LAYOUT:-} != uki && ! -d ${3:-} ]] || exit 0
+trial=$KERNEL_INSTALL_STAGING_AREA/aurora-trial-kernel
+[[ -f $trial ]] || exit 0
+read -r running < "$trial"
+current=$KERNEL_INSTALL_MACHINE_ID-$running
+added=$KERNEL_INSTALL_MACHINE_ID-$2
+[[ -f /boot/loader/entries/$current.conf && $current != "$added" ]] || exit 0
+envblock=$(grub2-editenv list)
+grep -Fxq "saved_entry=$current" <<< "$envblock" || exit 0
+if grep -Fxq "tmp_saved_entry=$added~debug" <<< "$envblock"; then
+    added+="~debug"
+elif ! grep -Fxq "tmp_saved_entry=$added" <<< "$envblock"; then
+    exit 0
+fi
+
+# Cancel only this add's promotion, even when the initramfs is bad.
+# With no queued default, 95 skips validation, so check the new entry here.
+grub2-editenv - unset tmp_saved_entry
+[[ -s /boot/loader/entries/$added.conf && -s /boot/vmlinuz-$2 && -s /boot/initramfs-$2.img ]]
+lsinitrd "/boot/initramfs-$2.img" >/dev/null
+echo "update-aura: kept running trial kernel $running as GRUB default; $2 is installed" >&2
