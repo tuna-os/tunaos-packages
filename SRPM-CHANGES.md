@@ -102,6 +102,19 @@ Both digests match `packaging/tiny-dfr/package.yaml`. The package is now in the
 package pulls in. It also undefines `_debugsource_packages`: the cargo release
 build records no source paths, and rpmbuild rejects the empty file list.
 
+## Every fetched source has a recorded hash (2026-12-23)
+
+The `sources` files of 116 package directories were added or corrected, so that each
+names the archives its spec fetches (#1031). No spec changed.
+`scripts/record-source-hashes.sh` wrote them. It compared each value with the Fedora
+lookaside and with the `.sha256sum` file on `download.gnome.org`, where those exist.
+The 116 include the 35 Fedora 44 directories in `src/pantheon/` and
+`src/asahi/apple-isp-kmod`; those archives also match the SHA-256 that each spec pins.
+`scripts/build-chain.sh` now stops a package whose download is not recorded,
+and the kept `spectool.log` names the package and the file.
+`src/deps/yq` records the archives of both architectures. `src/hummingbird/dms-greeter`
+had a SHA-256 line, which the build did not read; it is now SHA-512 of the same file.
+
 ## Hummingbird malcontent bootstrap pass in bootstrap-06 (2026-12-20)
 
 `src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec` is a copy of
