@@ -3675,19 +3675,6 @@ packages:
     membership: runtime
     referenced_by:
       - manifests/target-queues/gnome.yaml
-  - name: glibc
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: glibc
-    upstream:
-      distgit: glibc
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: glibmm2.4
     family: hummingbird-desktops
     packaging:

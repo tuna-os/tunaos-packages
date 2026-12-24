@@ -108,6 +108,10 @@ jobs:
             # so the checker does not name liboping (#1514). Remove when no
             # served package requires this soname.
             except+=(--except-requires libperl.so.5.42)
+            # Hummingbird ships glibc 2.43. Our own served glibc 2.44.9000
+            # satisfies the builds that linked against it, so the checker does
+            # not name them (#1252). Raise this when Hummingbird's glibc moves.
+            except+=(--except-glibc-newer-than 2.43)
           fi
           python3 scripts/list-served-nvrs.py "${INPUTS_SERVED_INDEX_URL}" \
             "${except[@]}" > /tmp/served-nvrs.txt

@@ -27,6 +27,12 @@ still indexes: Hummingbird moved to perl 5.44 and keeps its old perl-libs in
 the index, so the checker finds libperl.so.5.42 and does not name liboping
 (#1514). It stops matching once the rebuild is served.
 
+`--except-glibc-newer-than X.Y` withholds, the same way, every source build
+with a binary that requires a symbol version GLIBC_A.B above X.Y. It is for
+builds that linked against the glibc this chain once built itself: that glibc
+is served too and satisfies them, so the checker does not name them (#1252).
+GLIBC_PRIVATE, GLIBC_ABI_* and provides do not count.
+
 An unreachable or empty index prints nothing and exits 0: a first publish
 legitimately has nothing served, and the caller must build, not crash. An
 index that was fetched but cannot be decoded is an error: treating it as empty
@@ -65,8 +71,24 @@ def requires_any(body: str, sonames: set[str]) -> bool:
         for name in re.findall(r'\bname="([^"]+)"', block.group(1)))
 
 
+def glibc_version(text: str) -> tuple[int, ...]:
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)+", text):
+        raise argparse.ArgumentTypeError(f"not a glibc version: {text!r}")
+    return tuple(int(part) for part in text.split("."))
+
+
+def requires_newer_glibc(body: str, limit: tuple[int, ...]) -> bool:
+    """Whether a <package> body requires a GLIBC_X.Y symbol version above
+    `limit`. Its provides do not count."""
+    block = re.search(r"<rpm:requires>(.*?)</rpm:requires>", body, re.S)
+    return bool(block) and any(
+        glibc_version(version) > limit
+        for version in re.findall(r"\(GLIBC_([0-9]+(?:\.[0-9]+)+)\)", block.group(1)))
+
+
 def nvrs(data: str, withheld: set[str],
-         retired: set[str] = frozenset()) -> list[str]:
+         retired: set[str] = frozenset(),
+         glibc_limit: tuple[int, ...] | None = None) -> list[str]:
     """Served NVRs in document order, minus everything `withheld` reaches.
 
     A withheld BINARY name withholds every binary of the SAME SOURCE BUILD,
@@ -77,8 +99,12 @@ def nvrs(data: str, withheld: set[str],
     since September.
 
     A binary that requires a soname in `retired` is withheld as if named.
+    One that requires a glibc symbol version above `glibc_limit` withholds its
+    own source build only: the index keeps superseded builds, and by name an
+    old one would withhold the rebuild that replaced it.
     """
     parsed = []
+    leaked = set()
     withheld = set(withheld)
     for block in re.finditer(r'<package type="rpm">(.*?)</package>', data, re.S):
         body = block.group(1)
@@ -92,10 +118,12 @@ def nvrs(data: str, withheld: set[str],
         source_nvr = ""
         if source and source.group(1).endswith(".src.rpm"):
             source_nvr = source.group(1)[: -len(".src.rpm")]
+        if glibc_limit and requires_newer_glibc(body, glibc_limit):
+            leaked.add(source_nvr)
         parsed.append((name.group(1),
                        f"{name.group(1)}-{evr.group(1)}-{evr.group(2)}",
                        source_nvr))
-    sources = {
+    sources = leaked | {
         source_nvr for name, _, source_nvr in parsed
         if source_nvr and name in withheld
     }
@@ -120,6 +148,10 @@ def main(argv: list[str] | None = None) -> None:
                     metavar="SONAME",
                     help="also withhold every source build with a binary that "
                          "requires this soname. Repeatable.")
+    ap.add_argument("--except-glibc-newer-than", type=glibc_version,
+                    metavar="X.Y",
+                    help="also withhold every source build with a binary that "
+                         "requires a GLIBC_ symbol version above this one.")
     args = ap.parse_args(argv)
 
     withheld: set[str] = set()
@@ -139,7 +171,8 @@ def main(argv: list[str] | None = None) -> None:
     if not raw:
         return
     for nvr in nvrs(read_primary(m.group(1), raw).decode(errors="replace"), withheld,
-                    set(args.except_requires)):
+                    set(args.except_requires),
+                    args.except_glibc_newer_than):
         print(nvr)
 
 

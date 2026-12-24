@@ -44,6 +44,11 @@ distgit_prefix: src/hummingbird
 # (#1252). Its local spec in src/hummingbird is declared under `bootstrap:`; this
 # entry keeps the lookup, which searches src/deps first, off the EL10 one.
 prefer_distgit: [libnotify, libcanberra, libfprint, gnome-user-share]
+# Source packages this chain must not build, although the target's copy is older
+# than Rawhide's. glibc is the target's ABI: built here, it lands in
+# [local-build] (priority 1) and beats Hummingbird's 2.43, so every later tier
+# links against GLIBC_2.44 or newer, which the target does not provide (#1252).
+never_build: [glibc]
 # What the generated build order contains. `runtime` builds only what images
 # ship; BuildRequires-only tools (bison, transfig, gtk-doc, the Java stack the
 # documentation toolchains drag in) come from the Fedora 44 + Hummingbird
