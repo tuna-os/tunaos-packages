@@ -112,6 +112,10 @@ jobs:
             # satisfies the builds that linked against it, so the checker does
             # not name them (#1252). Raise this when Hummingbird's glibc moves.
             except+=(--except-glibc-newer-than 2.43)
+            # Hummingbird's OpenSSL is 3.5 (.so.3). Our own served openssl 4
+            # satisfies the builds that linked against it (#1252).
+            except+=(--except-requires libcrypto.so.4)
+            except+=(--except-requires libssl.so.4)
           fi
           python3 scripts/list-served-nvrs.py "${INPUTS_SERVED_INDEX_URL}" \
             "${except[@]}" > /tmp/served-nvrs.txt

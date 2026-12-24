@@ -23,6 +23,7 @@ import json
 import pathlib
 import sys
 
+import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -243,10 +244,21 @@ def test_a_never_build_source_is_in_neither_the_order_nor_the_report(
     assert [tier["sources"] for tier in report["build_order"]["tiers"]] == [["app"]]
 
 
-def test_hummingbird_never_builds_its_own_glibc() -> None:
+@pytest.mark.parametrize("source", ["glibc", "openssl"])
+def test_hummingbird_never_builds_its_own_abi(source) -> None:
+    """Both the order and the committed gap report: the desktop planners refuse
+    a report that needs a source no tier builds."""
     catalog = yaml.safe_load(
         (ROOT / "manifests/hummingbird-desktops.yaml").read_text())
-    assert "glibc" in catalog["never_build"]
+    assert source in catalog["never_build"]
+    report = json.loads(
+        (ROOT / "docs/hummingbird-desktop-gap.json").read_text())
+    for measured in [*report["desktops"].values(), report["retained_packages"],
+                     {"tiers": report["build_order"]["tiers"]}]:
+        assert source not in measured.get("source_packages_to_build", [])
+        assert not [name for name in measured.get("binary_packages_to_build", [])
+                    if name == source or name.startswith(f"{source}-")]
+        assert not [tier for tier in measured["tiers"] if source in tier["sources"]]
     order = yaml.safe_load(
         (ROOT / "build-order-hummingbird-desktops.yml").read_text())
     built = {package.get("distgit") or package["path"].rsplit("/", 1)[-1]

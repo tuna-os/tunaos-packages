@@ -388,6 +388,7 @@ Three changes, each small, together a closed loop:
    It withholds `liboping` until a rebuild against perl 5.44 is served.
    `--except-glibc-newer-than 2.43` does the same for builds that need a newer `glibc`
    than the target's, which our own served `glibc` hides from the checker (#1252).
+   `--except-requires libcrypto.so.4` and `libssl.so.4` do it for our served OpenSSL 4.
 3. **A wave that regresses installability does not publish.**
    `publish-rpm-wave.sh` signs and indexes the tree.
    Before `rclone sync` makes it the served index, the publisher checks the exact bytes about to ship.
@@ -933,35 +934,50 @@ the order and the gap report, also after a re-measure.
 
 #### Rebuilds against glibc 2.43
 
+The served builds that need `GLIBC_2.44` or newer are listed under
+"One rebuild for both leaks" below.
+
+#### The OpenSSL 4 leak
+
+The build order also listed Rawhide's `openssl`. It was built into `[local-build]`
+(priority 1), so later tiers linked against `libcrypto.so.4` and `libssl.so.4`.
+Hummingbird's ABI is OpenSSL 3.5 (`.so.3`). Our served `openssl` 4.0.4-1.1.bfin1
+satisfies those builds, so the installability checker does not name them.
+
+`never_build` now holds `openssl` too. Both chain callers pass
+`--except-requires libcrypto.so.4` and `--except-requires libssl.so.4`. No local
+spec in the order requires OpenSSL 4 at build time. The Rawhide specs of the five
+sources below, read on 2026-12-24, name no OpenSSL version either. In a rebuild,
+Hummingbird's `openssl-devel` (priority 10) hides ours (priority 12).
+
+In the served aarch64 index (revision `1798113353`), five source builds besides
+`openssl` need OpenSSL 4: `pipewire`, `qt6-qtbase`, `rpm-ostree`,
+`xorg-x11-server` and `xorg-x11-server-Xwayland`. Each also needs a newer `glibc`
+than the target's.
+
+#### One rebuild for both leaks
+
 **No rebuild has been published yet.** The remaining steps, in this order:
 
-1. Publish the rebuilds below. `scripts/list-served-nvrs.py
-   --except-glibc-newer-than 2.43`, which both chain callers pass, stops the chain
-   from skipping them as already served.
-2. Then withdraw `glibc` 2.44.9000-12.bfin1 in its own pull request. Before the
-   rebuilds are served, its withdrawal would make the installability ratchet refuse
-   the wave.
+1. Publish the list below in one run of `publish-build-chain-rpms.yml`, with
+   `cells=hummingbird-aarch64`. GNOME's names come first. The chain builds them in
+   tier order.
+2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1 and `glibc`
+   2.44.9000-12.bfin1. Before the rebuilds are served, a withdrawal would make the
+   installability ratchet refuse the wave.
 3. Then measure again.
 
-In the served aarch64 index (revision `1798099969`), 35 source builds under 29 names
-need `GLIBC_2.44` or newer, not counting `glibc` itself. All 29 names resolve against
-the build order. GNOME first:
-
 ```text
-packages=imath,zvbi,glycin
+packages=imath,zvbi,glycin,pipewire,xorg-x11-server-Xwayland,xorg-x11-server,rpm-ostree,cxx-rust-cssparser,pandoc-cli,tuna-desktop,xfwl4,xwayland-satellite,cosmic-app-library,cosmic-applets,cosmic-files,cosmic-greeter,cosmic-idle,cosmic-initial-setup,cosmic-launcher,cosmic-notifications,cosmic-osd,cosmic-osk,cosmic-panel,cosmic-screenshot,cosmic-session,cosmic-settings,cosmic-settings-daemon,cosmic-term,cosmic-workspaces,pop-launcher,xdg-desktop-portal-cosmic
 ```
 
-Rawhide has the same `imath` and `zvbi` versions that we serve. COSMIC:
+No build has confirmed this list. If the ratchet refuses the wave, its log names
+the blocker.
 
-```text
-packages=cosmic-app-library,cosmic-applets,cosmic-files,cosmic-greeter,cosmic-idle,cosmic-initial-setup,cosmic-launcher,cosmic-notifications,cosmic-osd,cosmic-osk,cosmic-panel,cosmic-screenshot,cosmic-session,cosmic-settings,cosmic-settings-daemon,cosmic-term,cosmic-workspaces,pop-launcher,xdg-desktop-portal-cosmic
-```
-
-The rest:
-
-```text
-packages=cxx-rust-cssparser,pandoc-cli,rpm-ostree,tuna-desktop,xfwl4,xwayland-satellite
-```
+`qt6-qtbase` is not in the list. Hummingbird's aarch64 index ships all 11 binary
+packages that we serve from it (debug packages aside), at 6.12.1, so it needs no
+rebuild. That index ships none of the listed sources. utah publishes x86_64 only,
+so it supplies nothing on aarch64.
 
 Held back, although it resolves:
 
