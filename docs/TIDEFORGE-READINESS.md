@@ -79,9 +79,9 @@ Counted across all five queue manifests:
 | container-build | 15 | **yes** |
 | rpm-md-stage-install | 13 | partial — 8 `Clean-install` jobs total |
 | apt-stage-install | 9 | partial — same |
-| greetd-login | 12 | **no** |
+| greetd-login | 12 | **no** — a Debian Sid niri VM gate exists (`greetd-login-gate.yml`), no green CI run yet |
 | mock-build | 10 | **yes** |
-| niri-session-smoke | 7 | partial — headless container, deb publish `verify` only, no green CI run yet |
+| niri-session-smoke | 7 | partial — headless container, deb publish `verify` only; green for Debian Sid in [run 51427048156](https://github.com/tuna-os/tunaos-packages/actions/runs/51427048156) |
 | xfce-wayland-session-smoke | 5 | **no** |
 | cosmic-session-smoke | 6 | partial — headless container, deb publish `verify` only |
 | gnome-session-smoke | 5 | **no** |
@@ -131,9 +131,9 @@ full staged-desktop gates (`rpm-md-stage-install`, `greetd-login`, or
 
 1. **Do not** attempt to move GNOME/EL10 to Tideforge. It is native-spec by design and the
    README's own policy keeps it authoritative. Treat this as settled, not pending.
-2. **Implement the session gates first**, modelling them on `build-gnome50-verify.yml`'s
-   Lima+VNC approach. Start with `greetd-login` — it is the most-declared runtime gate (7×)
-   and gates both COSMIC and niri.
+2. **Implement the session gates first**, as callers of `vm-boot-and-judge.yml` (see
+   [rfc011-phase3-gates.md](rfc011-phase3-gates.md)). Start with `greetd-login` — it is the
+   most-declared runtime gate (12×) and gates both COSMIC and niri.
 3. **Then promote niri**, not COSMIC. niri has full recipe coverage across four targets and
    the smallest runtime closure; COSMIC is blocked on a runtime closure that is not yet
    factory-built.
