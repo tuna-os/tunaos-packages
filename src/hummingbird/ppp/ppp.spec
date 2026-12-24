@@ -23,7 +23,7 @@ Name:    ppp
 # These all need to be patched (if necessary) and rebuilt for new
 # versions of ppp.
 Version: 2.5.1
-Release: 7%{?dist}
+Release: 8%{?dist}
 Summary: The Point-to-Point Protocol daemon
 # TunaOS: Fedora's ids in their canonical SPDX case; rpmlint is case-sensitive.
 License: BSD-3-Clause AND Zlib AND LicenseRef-Fedora-Public-Domain AND BSD-Attribution-HPND-disclaimer AND BSD-4.3TAHOE AND BSD-4-Clause-UC AND Apache-2.0 AND LGPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause OR BSD-3-Clause OR BSD-4-Clause) AND GPL-2.0-or-later AND xlock AND GPL-1.0-or-later AND Mackerras-3-Clause-acknowledgment AND Mackerras-3-Clause AND HPND-Fenneberg-Livingston AND Sun-PPP AND HPND-INRIA-IMAG AND Sun-PPP-2000
@@ -60,11 +60,10 @@ BuildRequires: systemd-devel
 BuildRequires: glib2-devel
 BuildRequires: openssl-devel
 BuildRequires: libxcrypt-devel
-%if %{defined rhel}
+# TunaOS: Fedora uses the bundled ATM code only on RHEL. No repository enabled
+# on a Hummingbird image provides libatm.so.1, so use it here too, and pass
+# --without-atm so that the buildroot's contents cannot change that (#1252).
 Provides: bundled(linux-atm) = 2.4.1
-%else
-BuildRequires: linux-atm-libs-devel
-%endif
 
 Requires: glibc >= 2.0.6
 Requires: /etc/pam.d/system-auth
@@ -102,7 +101,7 @@ EOF
 %build
 autoreconf -fi
 export CFLAGS="%{build_cflags} -fno-strict-aliasing"
-%configure --enable-systemd --enable-cbcp --with-pam --disable-openssl-engine
+%configure --enable-systemd --enable-cbcp --with-pam --without-atm --disable-openssl-engine
 %make_build
 %make_build -C ppp-watch LDFLAGS="%{?build_ldflags} -pie"
 
@@ -205,6 +204,9 @@ install -m0644 -D ppp.sysusers.conf %{buildroot}%{_sysusersdir}/ppp.conf
 %{_libdir}/pkgconfig/pppd.pc
 
 %changelog
+* Thu Dec 24 2026 TunaOS <noreply@tunaos.org> - 2.5.1-8
+- Build the pppoatm plugin with the bundled ATM code instead of libatm (#1252)
+
 * Sat Jan 17 2026 Fedora Release Engineering <releng@fedoraproject.org> - 2.5.1-7
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_44_Mass_Rebuild
 
