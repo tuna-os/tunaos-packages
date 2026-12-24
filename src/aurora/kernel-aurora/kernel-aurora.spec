@@ -269,6 +269,8 @@ find %{buildroot}/usr/lib/modules/%{krel} -type f -name '*.ko' > modules.files
 sed -i 's@%{buildroot}@@' modules.files
 find %{buildroot}/usr/lib/modules/%{krel} -maxdepth 1 -type f ! -name vmlinuz ! -name config ! -name System.map ! -name dtb-abi >> metadata.files
 sed -i 's@%{buildroot}@@' metadata.files
+# kernel-install runs depmod again, which only moves these files' timestamps.
+sed -i 's@^/usr/lib/modules/%{krel}/modules\.@%%verify(not mtime) &@' metadata.files
 install -Dm755 tools/aurora-userpages/userpages %{buildroot}%{_bindir}/userpages
 %{__strip} %{buildroot}%{_bindir}/userpages
 install -Dm644 tools/aurora-userpages/README.rst %{buildroot}%{_docdir}/aurora-userpages/README.rst

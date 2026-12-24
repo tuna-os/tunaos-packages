@@ -54,3 +54,9 @@ def test_the_kernel_does_not_require_the_unbuilt_audio_stack() -> None:
     spec = spec_text("kernel-aurora")
     assert "\nRequires: (aurora-audio >= 4.1-12 if aurora-audio)\n" in spec
     assert "--archive %{SOURCE8}" in spec
+
+
+def test_depmod_output_is_shipped_but_its_mtime_is_not_verified() -> None:
+    """kernel-install reruns depmod, and the cell's `rpm -V` failed on the timestamps."""
+    spec = spec_text("kernel-aurora")
+    assert "@%%verify(not mtime) &@' metadata.files\n" in spec

@@ -27,7 +27,9 @@ come from each Cargo.lock.
 | --- | --- | --- |
 | `kernel-aurora` | `Requires: aurora-audio` is conditional | The audio stack is not built. Without a speaker daemon the kernel holds the speakers at their floor |
 | `kernel-aurora` | The bindgen source is a Source, passed with `--archive` | No network in the build root |
-| `uboot-aurora` | No `openssl-devel-engine` | EL10 does not ship it |
+| `kernel-aurora` | `modules.*` files are `%verify(not mtime)` | `kernel-install` reruns depmod, which the cell's `rpm -V` reports |
+| `aurora-bless` | No debuginfo package | The release profile leaves no DWARF, so debugsource would be empty |
+| `uboot-aurora` | No `openssl-devel-engine`, and host tools built without libcrypto | EL10 does not ship it |
 | `avd-fw` | Repackages the firmware bytes of Aurora's own release build | EL10's clang has no 32-bit ARM target. `%check` runs Aurora's digest list on them |
 
 ## Not built yet
