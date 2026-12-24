@@ -109,6 +109,18 @@ targets:
     - name: perl-XML-Parser-tests
       evr: "2.59-4.1.fc43"
       reason: "public-hummingbird ships 2.61-1.hum1, built for perl 5.44; ours needs perl 5.42 (#1288)"
+    - name: ppp
+      evr: "2.5.5-1.1.bfin1"
+      reason: "public-hummingbird's NetworkManager-ppp requires exactly ppp = 2.5.1; src/hummingbird/ppp is held there (#1252)"
+    - name: ppp-debuginfo
+      evr: "2.5.5-1.1.bfin1"
+      reason: "public-hummingbird's NetworkManager-ppp requires exactly ppp = 2.5.1; src/hummingbird/ppp is held there (#1252)"
+    - name: ppp-debugsource
+      evr: "2.5.5-1.1.bfin1"
+      reason: "public-hummingbird's NetworkManager-ppp requires exactly ppp = 2.5.1; src/hummingbird/ppp is held there (#1252)"
+    - name: ppp-devel
+      evr: "2.5.5-1.1.bfin1"
+      reason: "public-hummingbird's NetworkManager-ppp requires exactly ppp = 2.5.1; src/hummingbird/ppp is held there (#1252)"
     - name: python3-dbus
       evr: "1.4.0-1.fc43"
       reason: "public-hummingbird ships 1.5.0-1.hum1 (#525)"

@@ -139,12 +139,12 @@ def test_the_documented_1308_wave_resolves_to_only_its_four_packages(tmp_path):
 # --- the declared tier -------------------------------------------------------
 
 def test_bootstrap_07_and_08_are_declared_and_mirrored_after_bootstrap_06():
-    # stoken is a local spec: it carries the nettle 4.0 port.
+    # Local specs: stoken carries the nettle 4.0 port, ppp is held at 2.5.1.
     expected = [
         {"name": "bootstrap-07", "packages": [
             {"path": "src/hummingbird/openpgm", "distgit": "openpgm"},
             {"path": "src/hummingbird/stoken"},
-            {"path": "src/hummingbird/ppp", "distgit": "ppp"}]},
+            {"path": "src/hummingbird/ppp"}]},
         {"name": "bootstrap-08", "packages": [
             {"path": f"src/hummingbird/{n}", "distgit": n} for n in ("mesa-demos", "newt", "tslib")]},
     ]
