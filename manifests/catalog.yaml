@@ -10564,9 +10564,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: openjph
+        native: src/hummingbird/openjph
     upstream:
-      distgit: openjph
+      version: 0.32.0
+      source: https://github.com/aous72/%{real_name}/archive/refs/tags/%{version}/%{real_name}-%{version}.tar.gz
+      spec: src/hummingbird/openjph/openjph.spec
     targets:
       - hummingbird
     membership: runtime
@@ -10629,9 +10631,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: opus
+        native: src/hummingbird/opus
     upstream:
-      distgit: opus
+      version: '1.6'
+      source: https://ftp.osuosl.org/pub/xiph/releases/%{name}/%{name}-%{version}%{?candidate:-%{candidate}}.tar.gz
+      spec: src/hummingbird/opus/opus.spec
     targets:
       - hummingbird
     membership: runtime

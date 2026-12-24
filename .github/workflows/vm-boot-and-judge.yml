@@ -1,0 +1,101 @@
+name: VM boot and judge
+
+# The shared harness for the session gates of docs/rfc011-phase3-gates.md:
+# boot a cloud image under KVM, install a payload from the tunaOS repositories,
+# reboot, and let a judge script in the guest decide. The caller supplies the
+# payload and the judge. It only reads: no publishing and no secrets.
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Short name of the payload, used for the job and its artifact
+        required: true
+        type: string
+      image_url:
+        description: qcow2 cloud image with cloud-init; SHA512SUMS must be beside it
+        required: true
+        type: string
+      repo_path:
+        description: Path of the package repository below repo.tunaos.org
+        required: true
+        type: string
+      packages:
+        description: Space-separated packages that must come from that repository
+        required: true
+        type: string
+      archive_packages:
+        description: Space-separated packages that must come from the distribution
+        required: true
+        type: string
+      session:
+        description: Name of the wayland-sessions entry to log in to
+        required: true
+        type: string
+      provision:
+        description: Guest script that installs the payload
+        required: true
+        type: string
+      judge:
+        description: Guest script whose exit status is the verdict
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  judge:
+    name: ${{ inputs.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install QEMU with virgl
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-system-gui qemu-system-modules-opengl qemu-utils \
+            ipxe-qemu libgl1-mesa-dri libegl1 xorriso xvfb
+          # The runner has /dev/kvm, but its user is not in the kvm group.
+          sudo chmod 0666 /dev/kvm
+      - name: Fetch the image
+        env:
+          IMAGE_URL: ${{ inputs.image_url }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/image"
+          cd "$RUNNER_TEMP/image"
+          curl -fsSL --retry 3 -O "$IMAGE_URL"
+          curl -fsSL --retry 3 -O "${IMAGE_URL%/*}/SHA512SUMS"
+          sha512sum --check --ignore-missing --strict SHA512SUMS
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
+      - name: Boot and judge
+        env:
+          IMAGE_URL: ${{ inputs.image_url }}
+          PROVISION: ${{ inputs.provision }}
+          JUDGE: ${{ inputs.judge }}
+          EVIDENCE_DIR: evidence
+          REPO_PATH: ${{ inputs.repo_path }}
+          GATE_PACKAGES: ${{ inputs.packages }}
+          GATE_ARCHIVE_PACKAGES: ${{ inputs.archive_packages }}
+          GATE_SESSION: ${{ inputs.session }}
+        run: |
+          set -euo pipefail
+          export IMAGE="$RUNNER_TEMP/image/${IMAGE_URL##*/}"
+          # 10.0.2.2 is this host's loopback, as the guest sees it.
+          export GATE_REPO="http://10.0.2.2:8735/${REPO_PATH}/"
+          bash scripts/vm/boot-and-judge.sh
+      - name: Keep the journal
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: vm-${{ inputs.name }}-attempt-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
