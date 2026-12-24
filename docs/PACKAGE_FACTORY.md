@@ -330,7 +330,7 @@ prevent.
 
 | Not covered | Scope | Why |
 | --- | --- | --- |
-| Runtime/session gates | all recipes | The 12 gate types the target-queue manifests declare (`greetd-login`, `*-session-smoke`, `selinux-enforcing`, …) are not implemented — see `TIDEFORGE-READINESS.md` and RFC 011 Phase 3. The install + smoke check above is the deepest automated gate today. |
+| Runtime/session gates | all recipes | None of the runtime gate types the target-queue manifests declare (`greetd-login`, `*-session-smoke`, `selinux-enforcing`, …) is fully implemented; a few cover single payloads, outside the factory build — see `rfc011-phase3-gates.md`. The install + smoke check above is the deepest gate a factory build runs. |
 | Staged install against the full desktop closure | `build-chain` families | The clean-install verify resolves from the target's system repositories, the published factory index, and the cell's own artifacts. A root package whose runtime closure is not yet fully published can pass build + lint while its desktop cannot yet be assembled — `docs/FACTORY-STATUS.md` is the honest ledger of that distance. |
 
 The old trap of a package directory existing but being in no matrix is now a

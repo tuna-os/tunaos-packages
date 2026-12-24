@@ -39,7 +39,7 @@ current contract, because the runtime gates the contract requires do not exist y
 | Source | **Proven** | `verify-tideforge-source.py` runs per package in CI; every recipe pins URL + SHA-256 |
 | Build | **Proven** (after #125) | All 40 recipes render for every declared target, 0 failures |
 | Install | **Partial** | 8 `Clean-install` jobs out of 40 recipes |
-| Runtime | **Not started** | 0 of 12 declared gate types implemented |
+| Runtime | **Started** | No runtime gate type is fully implemented; `greetd-login`, `niri-session-smoke` and `cosmic-session-smoke` are partial (see the gate table below) |
 
 ## Recipe coverage per queue root
 
@@ -79,7 +79,7 @@ Counted across all five queue manifests:
 | container-build | 15 | **yes** |
 | rpm-md-stage-install | 13 | partial — 8 `Clean-install` jobs total |
 | apt-stage-install | 9 | partial — same |
-| greetd-login | 12 | **no** — a Debian Sid niri VM gate exists (`greetd-login-gate.yml`), no green CI run yet |
+| greetd-login | 12 | partial — VM login, Debian Sid amd64 niri only (`greetd-login-gate.yml`); green in [run 51540079503](https://github.com/tuna-os/tunaos-packages/actions/runs/51540079503) |
 | mock-build | 10 | **yes** |
 | niri-session-smoke | 7 | partial — headless container, deb publish `verify` only; green for Debian Sid in [run 51427048156](https://github.com/tuna-os/tunaos-packages/actions/runs/51427048156) |
 | xfce-wayland-session-smoke | 5 | **no** |
