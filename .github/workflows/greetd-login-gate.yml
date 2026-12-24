@@ -1,0 +1,35 @@
+name: greetd login gate
+
+# The greetd-login gate of docs/rfc011-phase3-gates.md. It judges packages that
+# are already published, so a pull request runs it only when the gate itself
+# changes, and it is not a required check: Debian Sid moves without us.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/greetd-login-gate.yml
+      - .github/workflows/vm-boot-and-judge.yml
+      - scripts/vm/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  debian-sid-niri:
+    uses: $/.github/workflows/vm-boot-and-judge.yml
+    with:
+      name: greetd-login-debian-sid-niri-amd64
+      # generic, not genericcloud: the cloud kernel has no virtio GPU driver.
+      image_url: https://cloud.debian.org/images/cloud/sid/daily/latest/debian-sid-generic-amd64-daily.qcow2
+      repo_path: tideforge/debian-sid
+      # The debian roots of manifests/target-queues/niri.yaml. The last two are
+      # not in the tideforge index; Debian Sid's own archive has them.
+      packages: niri xwayland-satellite dms dms-cli dms-greeter dgop danksearch
+      archive_packages: greetd quickshell
+      session: niri
+      provision: scripts/vm/provision-greetd-deb.sh
+      judge: scripts/vm/judge-greetd-niri.sh
