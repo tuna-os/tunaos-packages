@@ -117,6 +117,10 @@ tiers:
       - path: src/gnome-51/gtk4
       - path: src/deps/gsound
       - path: src/deps/libgda
+      # gnome-control-center needs >= 26.27.3 and gnome-initial-setup
+      # >= 26.12.8; EL10 ships 23.13.9 (#1527). Its library is .so.1, EL10's
+      # .so.0, so every consumer must be in a later tier: malcontent first.
+      - path: src/deps/accountsservice
 
   # Tier 12: Desktop Foundations.
   - name: desktop-foundations
@@ -142,9 +146,6 @@ tiers:
   - name: shell-foundations
     packages:
       - path: src/deps/tecla
-      # gnome-control-center needs >= 26.27.3 and gnome-initial-setup
-      # >= 26.12.8; EL10 ships 23.13.9 (#1527).
-      - path: src/deps/accountsservice
       - path: src/gnome-51/gnome-settings-daemon
       - path: src/gnome-51/mutter
 

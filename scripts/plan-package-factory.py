@@ -425,6 +425,8 @@ def select_cells(
                 chosen.append(cell)
             elif (chain := changed_chain(cell)) is not None:
                 chosen.append(chain)
+            elif cell["id"] in extended and cell["id"] not in package_cells:
+                chosen.append(extended[cell["id"]])
         return with_package_cells(chosen)
 
     if formats is None:
@@ -450,10 +452,17 @@ def select_cells(
     if "manifests/package-factory.yaml" in changed:
         if changed_targets is None:
             return cells
+        # Registry rows edited in the same diff.
+        rows: set[str] | None = set()
+        if "manifests/package-builds.yaml" in changed:
+            rows = changed_native_ids
+        if rows is None:
+            return cells
         return with_changed([
             cell
             for cell in cells
-            if cell["target"] in changed_targets
+            if cell["id"] in rows
+            or cell["target"] in changed_targets
             or (
                 cell["engine"] == "tideforge"
                 and changed_capabilities is not None

@@ -118,6 +118,31 @@ def test_a_recipe_in_no_build_order_is_what_broke_both():
         assert "src/deps/libnotify" in tiers, order
 
 
+def test_everything_linking_accountsservice_is_built_after_it():
+    """Ours ships libaccountsservice.so.1, EL10's so.0. A consumer built in an
+    earlier tier links so.0, and then cannot be installed beside one that
+    links so.1: gnome-initial-setup needs both malcontent and gdm."""
+    tiers = tier_index("build-order-gnome51.yml")
+    consumers = [
+        path
+        for path in tiers
+        if any(
+            re.search(r"^BuildRequires:.*pkgconfig\(accountsservice\)", spec.read_text(encoding="utf-8"), re.M)
+            for spec in (ROOT / path).glob("*.spec")
+        )
+    ]
+    assert "src/deps/malcontent" in consumers
+    early = [path for path in consumers if tiers[path] <= tiers["src/deps/accountsservice"]]
+    assert not early, early
+
+
+def test_malcontent_is_rebuilt_against_the_new_accountsservice():
+    """0.14.0-4 was built against so.0. The chain skips an NVR it already has,
+    so only a new Release replaces it."""
+    text = (ROOT / "src/deps/malcontent/malcontent.spec").read_text(encoding="utf-8")
+    assert int(re.search(r"^Release:\s*(\d+)", text, re.M).group(1)) >= 5
+
+
 def test_accountsservice_reports_its_package_version():
     """Inside a git tree its generate-version.sh takes the version from the
     commit date, so `%autosetup -S git` writes a .pc file that names the week

@@ -181,6 +181,36 @@ def test_a_push_builds_the_whole_changed_chain_beside_a_shared_edit(tmp_path, be
 
 
 @pytest.mark.parametrize("beside", SHARED_EDITS)
+def test_added_bootstrap_packages_build_beside_a_shared_edit(tmp_path, beside):
+    """The bounded cell of an extended build order is that chain's own change."""
+    root = two_chains(tmp_path)
+    cells = [cell for cell in planner.all_cells(root) if cell["engine"] == "build-chain"]
+
+    selected = planner.select_cells(
+        cells, [beside, "order.yml"], canary_common=True, root=root,
+        added_tiers={"order.yml": ["apps"]}, changed_native_ids=set(), changed_targets=set())
+
+    assert sorted((cell["id"], cell["tiers"]) for cell in selected) == [
+        ("first-canary", "base,apps"), ("gnome-canary", "base,apps")]
+
+
+@pytest.mark.parametrize("native_ids, expected", [
+    ({"gnome"}, ["gnome"]),
+    # Unreadable rows: everything.
+    (None, ["first", "gnome"]),
+])
+def test_registry_rows_build_beside_a_factory_contract_edit(tmp_path, native_ids, expected):
+    root = two_chains(tmp_path)
+    cells = [cell for cell in planner.all_cells(root) if cell["engine"] == "build-chain"]
+
+    selected = planner.select_cells(
+        cells, ["manifests/package-factory.yaml", "manifests/package-builds.yaml"],
+        canary_common=True, root=root, changed_native_ids=native_ids, changed_targets=set())
+
+    assert sorted(cell["id"] for cell in selected) == expected
+
+
+@pytest.mark.parametrize("beside", SHARED_EDITS)
 def test_a_changed_recipe_builds_beside_a_shared_edit(tmp_path, beside):
     root = repo(tmp_path)
 

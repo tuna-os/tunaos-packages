@@ -21,6 +21,12 @@ gnome-initial-setup 51 needs 26.12.8; EL10 ships 23.13.9 (#1527). It uses a plai
 `generate-version.sh` takes the version from the commit date. EL10's own patch
 for "Lastname, Firstname" in `/etc/passwd` (RHEL-12265) is not carried.
 
+This version ships `libaccountsservice.so.1`; EL10's ships `.so.0`. It builds in
+the `gtk-core` tier, before every package that links it. `malcontent` built one
+tier earlier linked `.so.0`, so gnome-initial-setup, which also needs gdm
+(`.so.1`), had no installable buildroot. `malcontent` Release is now 5, so the
+`.so.0` build is replaced.
+
 ## GNOME 51 mutter wayland floor on EL10 (2026-12-24)
 
 `mutter-el10-wayland-1.25.patch` lowers mutter's meson floor for wayland-server
