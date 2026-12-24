@@ -12,6 +12,17 @@ then sends icons and sounds as file descriptors, which `org.gtk.Notifications`
 cannot take: the patch converts icons back to `bytes` and drops custom sounds
 and any other property that holds a descriptor. Other sessions are unchanged.
 
+## Hummingbird libfyaml vendored for pkg_resources (2026-12-23)
+
+`src/hummingbird/libfyaml/` is Fedora Rawhide's packaging (dist-git
+`dedcfabb09fc`, 0.9.6), imported with `scripts/import-fedora-distgit.py`, with
+Release 1.1 and one added `BuildRequires: python3-pkg_resources` (#1288). The
+man-page step loads linuxdoc, whose `compat.py` imports `pkg_resources`;
+setuptools 82 and later no longer ship it. `python3-setuptools` would not fix
+this: the Hummingbird repo outranks Fedora's and its setuptools 83 lacks the
+module. The build order no longer re-imports the package from dist-git. The
+vendoring approach comes from PR #1290.
+
 ## Hummingbird libvorbis vendored for its changelog header (2026-12-23)
 
 `src/hummingbird/libvorbis/` is Fedora Rawhide's packaging (dist-git
@@ -31,17 +42,6 @@ spec comment is added. Hummingbird's `NetworkManager-ppp` requires exactly
 whatever `NetworkManager-ppp` requires. The published 2.5.5-1.1.bfin1 is withdrawn
 in `manifests/withdrawn-packages.yaml`, and the build order no longer imports ppp
 from dist-git (#1252).
-
-## Hummingbird libfyaml vendored for pkg_resources (2026-12-23)
-
-`src/hummingbird/libfyaml/` is Fedora Rawhide's packaging (dist-git
-`dedcfabb09fc`, 0.9.6), imported with `scripts/import-fedora-distgit.py`, with
-Release 1.1 and one added `BuildRequires: python3-pkg_resources` (#1288). The
-man-page step loads linuxdoc, whose `compat.py` imports `pkg_resources`;
-setuptools 82 and later no longer ship it. `python3-setuptools` would not fix
-this: the Hummingbird repo outranks Fedora's and its setuptools 83 lacks the
-module. The build order no longer re-imports the package from dist-git. The
-vendoring approach comes from PR #1290.
 
 ## Hummingbird stoken port to nettle 4.0 (2026-12-23)
 

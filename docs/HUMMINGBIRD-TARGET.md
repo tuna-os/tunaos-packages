@@ -832,6 +832,10 @@ the proof.
   newer Rust crates than Fedora 44 has, and `libreport` can take `satyr-devel` from
   Fedora 44.
 
+The full-chain CI run 51410087601 of the pull request with these fixes (#1517)
+reported one failed package on both architectures, `giflib`. The cause is Rawhide's
+`giflib` packaging, not these fixes, and #1510 tracks it.
+
 ```text
 packages=ppp,libvorbis,samba,libfprint,fprintd,libsoup3,libreport
 ```
