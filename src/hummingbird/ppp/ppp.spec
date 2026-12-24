@@ -25,7 +25,8 @@ Name:    ppp
 Version: 2.5.1
 Release: 7%{?dist}
 Summary: The Point-to-Point Protocol daemon
-License: bsd-3-clause AND zlib AND licenseref-fedora-public-domain AND bsd-attribution-hpnd-disclaimer AND bsd-4.3tahoe AND bsd-4-clause-uc AND apache-2.0 AND lgpl-2.0-or-later AND (gpl-2.0-or-later OR bsd-2-clause OR bsd-3-clause OR bsd-4-clause) AND gpl-2.0-or-later AND xlock AND gpl-1.0-or-later AND mackerras-3-clause-acknowledgment AND mackerras-3-clause AND hpnd-fenneberg-Livingston AND sun-ppp AND hpnd-inria-imag AND sun-ppp-2000
+# TunaOS: Fedora's ids in their canonical SPDX case; rpmlint is case-sensitive.
+License: BSD-3-Clause AND Zlib AND LicenseRef-Fedora-Public-Domain AND BSD-Attribution-HPND-disclaimer AND BSD-4.3TAHOE AND BSD-4-Clause-UC AND Apache-2.0 AND LGPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause OR BSD-3-Clause OR BSD-4-Clause) AND GPL-2.0-or-later AND xlock AND GPL-1.0-or-later AND Mackerras-3-Clause-acknowledgment AND Mackerras-3-Clause AND HPND-Fenneberg-Livingston AND Sun-PPP AND HPND-INRIA-IMAG AND Sun-PPP-2000
 URL:     http://www.samba.org/ppp
 
 Source0: https://github.com/paulusmack/ppp/archive/ppp-%{version}.tar.gz

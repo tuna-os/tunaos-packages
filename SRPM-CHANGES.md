@@ -36,11 +36,15 @@ libvorbis from dist-git (#1252).
 ## Hummingbird ppp held at 2.5.1 (2026-12-23)
 
 `src/hummingbird/ppp/` is Fedora 44's packaging (dist-git branch `f44`,
-`5d32470dc586`, 2.5.1, Release 7) with its patches and auxiliary sources; only a
-spec comment is added. Hummingbird's `NetworkManager-ppp` requires exactly
-`ppp = 2.5.1`, so Rawhide's 2.5.5 does not satisfy it. The version must follow
-whatever `NetworkManager-ppp` requires. The published 2.5.5-1.1.bfin1 is withdrawn
-in `manifests/withdrawn-packages.yaml`, and the build order no longer imports ppp
+`5d32470dc586`, 2.5.1, Release 7) with its patches and auxiliary sources. Two
+things differ in the spec: added comments, and the `License:` ids, which now use
+their canonical SPDX case (`BSD-3-Clause`, not `bsd-3-clause`). rpmlint matches
+ids case-sensitively, and `scripts/lint-generated-rpm.sh` treats its
+`invalid-license` finding as fatal. The licences themselves are the same.
+Hummingbird's `NetworkManager-ppp` requires exactly `ppp = 2.5.1`, so Rawhide's
+2.5.5 does not satisfy it. The version must follow whatever `NetworkManager-ppp`
+requires. The published 2.5.5-1.1.bfin1 is withdrawn in
+`manifests/withdrawn-packages.yaml`, and the build order no longer imports ppp
 from dist-git (#1252).
 
 ## Hummingbird stoken port to nettle 4.0 (2026-12-23)

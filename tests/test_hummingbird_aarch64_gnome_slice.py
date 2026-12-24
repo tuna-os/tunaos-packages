@@ -79,6 +79,21 @@ def test_ppp_is_held_at_the_version_networkmanager_requires():
     assert_inputs_are_present("ppp", spec)
 
 
+def test_ppp_license_uses_the_canonical_spdx_spelling():
+    """Fedora's tag is lower case; rpmlint matches ids case-sensitively and
+    lint-generated-rpm.sh treats its `invalid-license` as fatal."""
+    spec = (VENDORED / "ppp" / "ppp.spec").read_text(encoding="utf-8")
+    assert tag(spec, "License") == (
+        "BSD-3-Clause AND Zlib AND LicenseRef-Fedora-Public-Domain"
+        " AND BSD-Attribution-HPND-disclaimer AND BSD-4.3TAHOE AND BSD-4-Clause-UC"
+        " AND Apache-2.0 AND LGPL-2.0-or-later"
+        " AND (GPL-2.0-or-later OR BSD-2-Clause OR BSD-3-Clause OR BSD-4-Clause)"
+        " AND GPL-2.0-or-later AND xlock AND GPL-1.0-or-later"
+        " AND Mackerras-3-Clause-acknowledgment AND Mackerras-3-Clause"
+        " AND HPND-Fenneberg-Livingston AND Sun-PPP AND HPND-INRIA-IMAG"
+        " AND Sun-PPP-2000")
+
+
 @pytest.mark.parametrize("name", ["ppp", "ppp-devel", "ppp-debuginfo", "ppp-debugsource"])
 def test_the_newer_ppp_is_withdrawn(name):
     """Without this, dnf prefers the published 2.5.5 over 2.5.1."""
