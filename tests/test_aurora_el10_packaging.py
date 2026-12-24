@@ -52,17 +52,24 @@ def test_every_fetched_source_has_a_recorded_digest(name: str) -> None:
     """The build root has no network, so nothing may arrive outside `sources`."""
     fetched = set()
     for value in re.findall(r"^(?:Source|Patch)\d*:\s*(\S+://\S+)$", spec_text(name), re.M):
-        fetched.add(value.rsplit("/", 1)[-1])
+        # pipewire's snapshot Source0 sits in an inactive %if branch.
+        if "%{shortcommit}" not in value.rsplit("/", 1)[-1]:
+            fetched.add(value.rsplit("/", 1)[-1])
     sources = ROOT / "src" / "aurora" / name / "sources"
     recorded = set(re.findall(r"^SHA512 \((.+)\) = [0-9a-f]{128}$",
                               sources.read_text(encoding="utf-8") if sources.exists() else "", re.M))
     assert fetched == recorded
 
 
-def test_the_kernel_does_not_require_the_unbuilt_audio_stack() -> None:
+def test_the_kernel_pulls_in_the_audio_stack_that_is_built() -> None:
     spec = spec_text("kernel-aurora")
-    assert "\nRequires: (aurora-audio >= 4.1-12 if aurora-audio)\n" in spec
+    assert "\nRequires: aurora-audio >= 4.1-12\n" in spec
     assert "--archive %{SOURCE8}" in spec
+
+
+def test_pipewire_builds_the_filter_chain_the_speaker_stack_needs() -> None:
+    rhel = spec_text("pipewire").split("# Features disabled for RHEL\n", 1)[1].split("\n%else\n")[0]
+    assert "\n%bcond_without lv2\n" in rhel
 
 
 def test_depmod_output_is_shipped_but_its_mtime_is_not_verified() -> None:

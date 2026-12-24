@@ -128,10 +128,7 @@ Macs, including MacBook Neo. Matching DTBs and modules are built together.
 Summary: Aurora kernel image and device trees
 Requires: coreutils kmod dracut grubby
 # A kernel-only upgrade must also restore the legacy speaker graphs.
-# EL10: conditional, because tunaOS does not build aurora-audio yet (it needs
-# Aurora's PipeWire). Without a speaker daemon the kernel holds the speakers at
-# their floor.
-Requires: (aurora-audio >= 4.1-12 if aurora-audio)
+Requires: aurora-audio >= 4.1-12
 Requires: (aurora-platform-core >= 44-23 if aurora-platform-core)
 # 20261107-6 counts a kernel without a dtb-abi marker as generation 1. An older
 # update-m1n1 refuses it, and kernel-install then stops before this kernel's

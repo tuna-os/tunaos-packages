@@ -74,6 +74,10 @@ def upstream_sources(checkout: Path, package: str) -> dict[str, dict]:
 
 def expand_globals(text: str, value: str) -> str:
     pins = dict(re.findall(r"^%global (\w+) (\S+)$", text, re.M))
+    for tag in ("name", "version"):
+        found = re.search(rf"^{tag}:\s*(\S+)$", text, re.M | re.I)
+        if found:
+            pins.setdefault(tag, found[1])
     for _ in range(3):
         value = re.sub(r"%\{(\w+)\}", lambda m: pins.get(m[1], m[0]), value)
     return value
@@ -118,6 +122,8 @@ def import_package(name: str, options: dict, checkout: Path, cache: Path) -> Non
 
     def source_line(match: re.Match) -> str:
         file_name = expand_globals(spec, match[2])
+        if "://" in file_name:
+            file_name = file_name.rsplit("/", 1)[-1]
         entry = archives.get(file_name)
         if entry is None:
             return match[0]
