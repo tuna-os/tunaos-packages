@@ -848,6 +848,34 @@ Left out:
   older `openexr`.
 - `gnome-initial-setup` and `gnome-user-share`: not in the build order yet.
 
+#### After run 51490869850: the next aarch64 list
+
+Nothing was published. In the build job only `samba` and `libreport` failed. The
+installability gate then refused the wave for one new blocker,
+`gnome: libatm.so.1()(64bit)`, which came from `ppp`.
+
+- **`ppp`**: its `pppoatm` plugin linked to `libatm`, which only Fedora 44's
+  `linux-atm-libs` provides. Fedora 44 is a buildroot input and is never enabled
+  on an image. `ppp` 2.5.1-8 uses its bundled ATM code instead.
+- **`samba`**: fails because Fedora 44's Ceph libraries need ICU 77.
+- **`libreport`**: fails because our served `xmlrpc-c-devel` does not install in
+  the buildroot.
+
+Open PR #1512 (issue #1308) carries the fixes for `samba` and `libreport`, so both
+are left out until it merges. No publish has confirmed any of this yet.
+
+Next list:
+
+```text
+packages=ppp,libvorbis,libfprint,fprintd,libsoup3
+```
+
+After #1512 merges:
+
+```text
+packages=samba,libreport
+```
+
 ### Large builds, as their own later slice
 
 `qt6-qtwebengine` and `webkitgtk` are very large builds. Do not put them in a
