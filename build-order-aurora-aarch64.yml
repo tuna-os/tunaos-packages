@@ -27,6 +27,18 @@ tiers:
       - path: src/aurora/aurora-firmware-refresh
       - path: src/aurora/alsa-ucm-conf-aurora
 
+  # What mesa-aurora needs and EL10 lacks or ships too old.
+  - name: aurora-mesa-deps
+    packages:
+      - path: src/aurora-deps/spirv-llvm-translator
+      - path: src/aurora-deps/wayland-protocols
+
+  # The kernel and Mesa are one unit (tunaOS ADR 0020). Each is alone in its
+  # tier, so it gets every core of the runner.
+  - name: aurora-mesa
+    packages:
+      - path: src/aurora/mesa-aurora
+
   # Alone in its tier, so it gets every core of the runner.
   - name: aurora-kernel
     packages:

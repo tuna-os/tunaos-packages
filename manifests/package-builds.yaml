@@ -425,7 +425,7 @@ native_builds:
     verify_image: quay.io/centos/centos:stream10
     manifest: build-order-aurora-aarch64.yml
     mock_config: centos-stream-10-ci-aurora-aarch64
-    source_paths: [src/aurora/, packaging/aurora/]
+    source_paths: [src/aurora/, src/aurora-deps/, packaging/aurora/]
     r2_path: aurora/10-stream-aarch64
     canary_tiers: aurora-boot
 

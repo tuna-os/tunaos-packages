@@ -32,12 +32,22 @@ come from each Cargo.lock.
 | `uboot-aurora` | No `openssl-devel-engine`, and host tools built without libcrypto | EL10 does not ship it |
 | `avd-fw` | Repackages the firmware bytes of Aurora's own release build | EL10's clang has no 32-bit ARM target. `%check` runs Aurora's digest list on them |
 
+## Mesa
+
+`mesa-aurora` builds from Aurora's spec unchanged. The Aurora kernel needs it
+for GPU acceleration (tunaOS ADR 0020 keeps the two together). EL10 lacks two
+things it needs, maintained by hand in `src/aurora-deps/`:
+
+| Package | Why |
+| --- | --- |
+| `spirv-llvm-translator` | EL10 has LLVM 23; EPEL10 only has the translator for LLVM 15. It builds with the SPIRV-Headers commit its release names, because EL10's headers are older |
+| `wayland-protocols` | Mesa needs 1.50; EL10 has 1.49 |
+
+`libclc` is also missing from EL10. Aurora's recipe already uses pinned libclc
+artifacts instead.
+
 ## Not built yet
 
-- **Mesa.** The Aurora kernel needs Aurora's Mesa for GPU acceleration.
-  `mesa-aurora` needs SPIRV-LLVM-Translator for the LLVM that EL10 ships; EPEL10
-  only has the one for LLVM 15. EL10 also has no libclc, which the Aurora recipe
-  already replaces with pinned libclc artifacts.
 - **Audio.** `speakerguardd-v2` needs `pipewire-speaker-graph >= 3`, which only
   Aurora's PipeWire fork provides. `aurora-audio` requires `speakerguardd-v2`.
   EPEL10 already has `lv2-bankstown`, `lv2-triforce` and `lsp-plugins-lv2`.

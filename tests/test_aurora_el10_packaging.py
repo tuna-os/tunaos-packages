@@ -24,7 +24,16 @@ def test_the_recipes_are_pinned_to_one_commit() -> None:
 
 def test_the_build_order_builds_every_imported_package() -> None:
     built = {p["path"] for tier in ORDER["tiers"] for p in tier["packages"]}
-    assert built == {f"src/aurora/{name}" for name in UPSTREAM["packages"]}
+    imported = {f"src/aurora/{name}" for name in UPSTREAM["packages"]}
+    ours = {f"src/aurora-deps/{p.name}" for p in (ROOT / "src" / "aurora-deps").iterdir()}
+    assert built == imported | ours
+
+
+def test_mesa_builds_after_the_translator_it_needs() -> None:
+    tiers = [{p["path"] for p in tier["packages"]} for tier in ORDER["tiers"]]
+    translator = next(i for i, t in enumerate(tiers) if "src/aurora-deps/spirv-llvm-translator" in t)
+    mesa = next(i for i, t in enumerate(tiers) if "src/aurora/mesa-aurora" in t)
+    assert translator < mesa
 
 
 @pytest.mark.parametrize("patch", sorted(PACKAGING.glob("*.patch")), ids=lambda p: p.stem)
@@ -60,3 +69,11 @@ def test_depmod_output_is_shipped_but_its_mtime_is_not_verified() -> None:
     """kernel-install reruns depmod, and the cell's `rpm -V` failed on the timestamps."""
     spec = spec_text("kernel-aurora")
     assert "@%%verify(not mtime) &@' metadata.files\n" in spec
+
+
+def test_the_cell_publishes_to_a_routed_prefix_it_owns() -> None:
+    cells = yaml.safe_load((ROOT / "manifests" / "package-builds.yaml").read_text())["native_builds"]
+    mine = next(c for c in cells if c["id"] == "aurora-el10-aarch64")
+    assert [c["id"] for c in cells if c.get("r2_path") == mine["r2_path"]] == [mine["id"]]
+    routes = (ROOT / "workers" / "wrangler.toml").read_text()
+    assert f'"{mine["r2_path"]}/": "tuna-os/tunaos-repo/aurora-10-stream-aarch64:current"' in routes
