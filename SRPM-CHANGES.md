@@ -2,6 +2,16 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## GNOME 51 macros.gnome supplied to the EL10 and Alma chroots (2026-12-24)
+
+libadwaita, gnome-settings-daemon, gnome-session and orca keep Rawhide's
+`%gnome_check_version` and version helpers; gjs, gnome-online-accounts and
+vte291 use `%{gnome_major_minor_version}`. Fedora defines these in
+`gnome-srpm-macros`, which EL10 and Alma do not ship, so the chroot stopped with
+`Unknown tag: %gnome_check_version` (#1527). `mock/gnome-srpm-macros.cfg` now
+defines them, and all six EL10 and Alma GNOME 51 mock configs include it. The
+specs are unchanged except for a corrected comment in `gnome-session.spec`.
+
 ## GNOME 51 xdg-desktop-portal-gnome notification replies for Tuna (2026-12-23)
 
 `src/gnome-51/xdg-desktop-portal-gnome/` carries

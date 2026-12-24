@@ -45,7 +45,10 @@ def test_every_mock_profile_names_its_root_after_its_file() -> None:
     profile's FILENAME.  mock derives it from config_opts['root'].  They are
     the same string in every profile here, and that is the only reason the
     derivation is sound -- so it is pinned rather than assumed."""
-    profiles = sorted((ROOT / "mock").glob("*.cfg"))
+    # gnome-srpm-macros.cfg is a fragment that profiles include, never a
+    # MOCK_CONFIG itself, so it must not set a root.
+    profiles = sorted(set((ROOT / "mock").glob("*.cfg"))
+                      - {ROOT / "mock" / "gnome-srpm-macros.cfg"})
     assert profiles, "no mock profiles found"
     for cfg in profiles:
         m = re.search(r"""config_opts\['root'\]\s*=\s*['"]([^'"]+)['"]""",
