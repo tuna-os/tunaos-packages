@@ -20,7 +20,7 @@
 # consumer would not find pkgconfig(libmutter-51) if this stayed wrong.
 %global mutter_api_version 51
 %global wayland_protocols_version 1.45
-%global wayland_server_version 1.24
+%global wayland_server_version 1.26
 
 %global major_version %%(echo %{version} | cut -d '.' -f1 | cut -d '~' -f 1)
 %global tarball_version %%(echo %{version} | tr '~' '.')
@@ -107,6 +107,7 @@ Requires: gnome-settings-daemon
 Requires: gtk4%{?_isa} >= %{gtk4_version}
 Requires: libeis%{?_isa} >= %{libei_version}
 Requires: libinput%{?_isa} >= %{libinput_version}
+Requires: libwayland-server%{?_isa} >= %{wayland_server_version}
 Requires: pipewire%{_isa} >= %{pipewire_version}
 Requires: startup-notification
 Requires: dbus

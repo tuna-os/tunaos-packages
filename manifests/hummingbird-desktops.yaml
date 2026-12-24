@@ -40,7 +40,9 @@ distgit_prefix: src/hummingbird
 # its real sound backends, rather than inheriting that cross-target override.
 # libfprint's src/deps spec is pinned to 1.94.8 for EL10, but fprintd 1.94.5
 # needs libfprint-2 >= 1.94.9 (#1252).
-prefer_distgit: [libnotify, libcanberra, libfprint]
+# wayland and accountsservice in src/deps are the GNOME 51 EL10 imports (#1522);
+# Hummingbird keeps following Rawhide dist-git for both.
+prefer_distgit: [libnotify, libcanberra, libfprint, wayland, accountsservice]
 # What the generated build order contains. `runtime` builds only what images
 # ship; BuildRequires-only tools (bison, transfig, gtk-doc, the Java stack the
 # documentation toolchains drag in) come from the Fedora 44 + Hummingbird

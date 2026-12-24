@@ -2,6 +2,23 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## GNOME 51 chain builds wayland 1.26 and accountsservice 26.27.3 (2026-12-24)
+
+With the fixes below, mutter and gnome-control-center reached `meson setup` and
+stopped on version floors EL10 does not meet: `wayland-server >= 1.26` and
+`accountsservice >= 26.27.3` (#1522). gnome-shell and gnome-initial-setup failed
+behind them. Both are imported from Fedora Rawhide into `src/deps/` and added to
+`build-order-gnome51.yml`.
+
+- `wayland`: the source signature check is removed (EL10 has no `openpgpverify`;
+  `sources` pins the archive hash).
+- `accountsservice`: `%autorelease` and `%autochangelog` are replaced by fixed
+  values. The library soname moves from `.so.0` to `.so.1`. On EL10 and EPEL 10
+  only gdm, gnome-control-center and gnome-initial-setup link `.so.0`, and this
+  chain rebuilds all three.
+- `mutter`: requires `libwayland-server >= 1.26`, because the soname does not
+  change and RPM would not otherwise upgrade it.
+
 ## GNOME 51 EL10 and Alma chroots define Fedora's GNOME macros (2026-12-24)
 
 `libadwaita`, `gnome-settings-daemon` and `gnome-session` use macros from
