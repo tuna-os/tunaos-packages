@@ -33,6 +33,22 @@ vendored spec has a real `%changelog` with one hand-written entry, and Release 2
 instead of `%autorelease` (Fedora 44 is at 14). The build order no longer imports
 libvorbis from dist-git (#1252).
 
+## Hummingbird openjph and opus vendored without MinGW (2026-12-24)
+
+`src/hummingbird/openjph/` (dist-git `121bb653276d`, 0.32.0, Release 2.1) and
+`src/hummingbird/opus/` (dist-git `589859eb2c16`, 1.6, Release 4.1) are Fedora
+Rawhide's packaging with the `mingw` bcond off and a real `Release` and
+`%changelog` (#1530). Rawhide turned on ucrt64 builds in both on 2026-12-21 and
+2026-12-22, and the Fedora 44 buildroot cannot build them:
+
+- Fedora 44 has no `ucrt64-libtiff`, which openjph then BuildRequires.
+- Fedora 44's `%ucrt64_pkg_name` only rewrites a `mingw-` prefix, so
+  `%mingw_debug_package` names that debug package `<name>-debuginfo`, which the
+  native build also defines. This is the giflib fault of #1510.
+
+No image needs the MinGW packages. The build order no longer re-imports either
+package from dist-git.
+
 ## Hummingbird ppp held at 2.5.1 (2026-12-23)
 
 `src/hummingbird/ppp/` is Fedora 44's packaging (dist-git branch `f44`,
