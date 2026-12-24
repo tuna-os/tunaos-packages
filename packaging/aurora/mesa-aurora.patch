@@ -1,0 +1,19 @@
+--- a/mesa-aurora.spec
++++ b/mesa-aurora.spec
+@@ -160,6 +160,16 @@
+ %autosetup -n mesa-%{commit} -p1
+ mkdir -p subprojects/packagecache
+ cp %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} subprojects/packagecache/
++# EL10: GCC 14 keeps an inline path of hk_cmd_buffer.h that calls into a file
++# hk_host_flush_test does not link. The test never takes it.
++cat >> src/aurora/vulkan/tests/test-hk-host-flush.c <<'STUB'
++
++bool
++hk_cs_init_graphics(struct hk_cmd_buffer *cmd, struct hk_cs *cs)
++{
++   abort();
++}
++STUB
+ 
+ # Use the release inputs selected by Mesa CI for this OpenCL compiler.
+ install -Dm644 "%{SOURCE7}" mesa-libclc/spirv-mesa3d-.spv
