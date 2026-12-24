@@ -9,8 +9,8 @@ libadwaita, gnome-settings-daemon, gnome-session and orca keep Rawhide's
 vte291 use `%{gnome_major_minor_version}`. Fedora defines these in
 `gnome-srpm-macros`, which EL10 and Alma do not ship, so the chroot stopped with
 `Unknown tag: %gnome_check_version` (#1527). `mock/gnome-srpm-macros.cfg` now
-defines them, and all six EL10 and Alma GNOME 51 mock configs include it. The
-specs are unchanged.
+defines them, and all six EL10 and Alma GNOME 51 mock configs include it. No spec
+logic changes; a wrong comment in `gnome-session.spec` is corrected.
 
 ## GNOME 51 accountsservice 26.27.3 for EL10 (2026-12-24)
 

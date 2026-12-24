@@ -8,9 +8,8 @@ Summary:        GNOME session manager
 License:        GPL-2.0-or-later
 URL:            https://gitlab.gnome.org/GNOME/gnome-session
 # %%{gnome_major_version}/%%{gnome_tarball_version}/%%gnome_check_version come
-# from /usr/lib/rpm/macros.d/macros.gnome, confirmed present in our own
-# hummingbird-ci (centos-stream-10) mock buildroot -- not Fedora-only, so we
-# use Rawhide's exact macros instead of re-deriving the same values locally.
+# from Fedora's gnome-srpm-macros. EL10 and Alma do not ship it, so
+# mock/gnome-srpm-macros.cfg supplies them to those chroots (#1527).
 Source:         https://download.gnome.org/sources/%{name}/%{gnome_major_version}/%{name}-%{gnome_tarball_version}.tar.xz
 
 %gnome_check_version

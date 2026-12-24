@@ -706,11 +706,17 @@ The push to `main`, scheduled runs and manual runs do not use this flag. The
 tests in `tests/test_a_hummingbird_pr_builds_only_its_changed_packages.py` cover
 these rules.
 
-### A shared edit does not deselect a changed chain
+### A shared edit does not deselect a changed package
 
-When a diff changes a package that a build chain builds after its canary tiers,
-the planner selects that chain in full. This also holds when the same diff edits
-shared factory code or another cell's row in `manifests/package-builds.yaml`.
+One diff can change packages and also edit shared factory code,
+`manifests/package-factory.yaml`, or a row in `manifests/package-builds.yaml`.
+The planner then still selects the changed recipes and build chains:
+
+- A change to a chain's build order, or to a package after its canary tiers,
+  selects the full chain.
+- A change that the canary tiers cover selects those tiers on a pull request,
+  and the full chain elsewhere.
+
 Hummingbird pull requests stay bounded as described above.
 
 ### One isolated manual attempt

@@ -397,18 +397,35 @@ def select_cells(
             return False
         return package not in (added_targets or {}) or cell["target"] in added_targets[package]
 
-    def chain_changed(cell: dict[str, Any]) -> bool:
-        """Whether a package this chain builds after its canary tiers changed.
+    def changed_chain(cell: dict[str, Any]) -> dict[str, Any] | None:
+        """What a chain's own changes need next to a shared edit, or None.
 
-        An edit to shared code or to another cell's row must not deselect it.
+        An edit to shared code, a target contract or another cell's row must not
+        deselect them. A pull request bounds changes that the canary tiers cover
+        to those tiers. Cells in ``extended`` already have their own bound.
         """
         if cell["engine"] != "build-chain" or root is None or cell["id"] in extended:
-            return False
+            return None
+        if cell["manifest"] in changed:
+            return cell
+        owned = owned_native_sources(root, cell, changed)
+        if not owned:
+            return None
         canary_tiers = str(cell.get("canary_tiers") or "").split(",")
-        return any(
-            not (build_tool or tier in canary_tiers)
-            for _, build_tool, tier in owned_native_sources(root, cell, changed)
-        )
+        if canary_common and all(build_tool or tier in canary_tiers for _, build_tool, tier in owned):
+            return bound_to_canary_tiers([cell])[0]
+        return cell
+
+    def with_changed(cells_of_edit: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """A shared manifest's own cells, plus what changed beside it."""
+        picked = {cell["id"] for cell in cells_of_edit}
+        chosen = []
+        for cell in cells:
+            if cell["id"] in picked or recipe_changed(cell):
+                chosen.append(cell)
+            elif (chain := changed_chain(cell)) is not None:
+                chosen.append(chain)
+        return with_package_cells(chosen)
 
     if formats is None:
         if not canary_common:
@@ -417,12 +434,12 @@ def select_cells(
         # the same diff still builds its own cells.
         # canary_cells() may have collapsed an extended cell into another
         # family's representative; that representative stays, and it is added.
-        chains = [cell for cell in cells if chain_changed(cell)]
-        whole = {cell["id"] for cell in chains}
+        chains = [chain for cell in cells if (chain := changed_chain(cell)) is not None]
+        replaced = {chain["id"].removesuffix("-canary") for chain in chains} | extended.keys()
         canaries = [
             cell
             for cell in canary_cells(cells)
-            if cell["id"].removesuffix("-canary") not in whole | extended.keys()
+            if cell["id"].removesuffix("-canary") not in replaced
         ] + list(extended.values()) + chains
         picked = {cell["id"] for cell in canaries}
         return canaries + [
@@ -433,13 +450,10 @@ def select_cells(
     if "manifests/package-factory.yaml" in changed:
         if changed_targets is None:
             return cells
-        # A recipe changed in the same diff still builds its own cells: only
-        # the contract's targets would gate otherwise.
-        return with_package_cells([
+        return with_changed([
             cell
             for cell in cells
             if cell["target"] in changed_targets
-            or recipe_changed(cell)
             or (
                 cell["engine"] == "tideforge"
                 and changed_capabilities is not None
@@ -449,9 +463,7 @@ def select_cells(
     if "manifests/package-builds.yaml" in changed:
         if changed_native_ids is None:
             return cells
-        return with_package_cells([
-            cell for cell in cells if cell["id"] in changed_native_ids or chain_changed(cell)
-        ])
+        return with_changed([cell for cell in cells if cell["id"] in changed_native_ids])
     graph_paths = {
         path for path in changed if DEPENDENCY_TREE_CHANGE.match(path) or TARGET_QUEUE_CHANGE.match(path)
     }
