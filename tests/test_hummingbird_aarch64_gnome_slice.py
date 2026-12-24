@@ -104,17 +104,47 @@ def test_the_newer_ppp_is_withdrawn(name):
     assert wp.is_withdrawn(wp.load(), "hummingbird", name, "2.5.5-1.1.bfin1")
 
 
-def test_the_documented_next_slice_resolves_against_the_real_order(tmp_path):
-    section = DOC.read_text(encoding="utf-8").split(
-        "#### After run 51370057976", 1)[1].split("\n### ", 1)[0]
-    lists = re.findall(r"^packages=(\S+)$", section, re.M)
-    assert lists == ["ppp,libvorbis,samba,libfprint,fprintd,libsoup3,libreport"]
-    paths = tmp_path / "paths"
+def test_ppp_uses_its_bundled_atm_code():
+    """Only Fedora 44's linux-atm-libs provides libatm.so.1, and no image enables
+    that repository, so the ratchet refused publish run 51490869850 over it."""
+    spec = (VENDORED / "ppp" / "ppp.spec").read_text(encoding="utf-8")
+    assert not re.search(r"^BuildRequires:.*linux-atm", spec, re.M)
+    preamble = spec.split("\n%description", 1)[0]
+    assert re.search(r"^Provides: bundled\(linux-atm\) = 2\.4\.1$", preamble, re.M)
+    assert not re.search(r"^%(if|else)", preamble, re.M), "the Provides must be unconditional"
+    configure = re.search(r"^%configure .*$", spec, re.M)
+    assert configure and "--without-atm" in configure[0].split()
+    # A libatm-linked 2.5.1-7 was already built and staged.
+    assert tag(spec, "Release") == "8%{?dist}"
+
+
+def documented_lists(heading: str) -> list[str]:
+    """The `packages=` lists of one level-four subsection, up to the next heading."""
+    section = DOC.read_text(encoding="utf-8").split(f"\n#### {heading}", 1)[1]
+    section = re.split(r"\n#{1,4} ", section, maxsplit=1)[0]
+    return re.findall(r"^packages=(\S+)$", section, re.M)
+
+
+def resolve(packages: str, tmp_path: Path) -> list[str]:
+    """The dist-git imports the list needs; the rest are local specs."""
     done = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "resolve-named-packages.py"),
-         "--build-order", str(ORDER), "--packages", lists[0],
-         "--paths-file", str(paths), "--target", "hummingbird"],
+         "--build-order", str(ORDER), "--packages", packages,
+         "--paths-file", str(tmp_path / "paths"), "--target", "hummingbird"],
         capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+    return sorted(done.stdout.split())
+
+
+def test_the_documented_next_slice_resolves_against_the_real_order(tmp_path):
+    lists = documented_lists("After run 51370057976")
+    assert lists == ["ppp,libvorbis,samba,libfprint,fprintd,libsoup3,libreport"]
     # Everything else in the list is a vendored or shared local spec.
-    assert sorted(done.stdout.split()) == ["libfprint", "libreport", "libsoup3", "samba"]
+    assert resolve(lists[0], tmp_path) == ["libfprint", "libreport", "libsoup3", "samba"]
+
+
+def test_the_lists_after_the_libatm_refusal_resolve_against_the_real_order(tmp_path):
+    lists = documented_lists("After run 51490869850")
+    assert lists == ["ppp,libvorbis,libfprint,fprintd,libsoup3", "samba,libreport"]
+    assert resolve(lists[0], tmp_path) == ["libfprint", "libsoup3"]
+    assert resolve(lists[1], tmp_path) == ["libreport", "samba"]
