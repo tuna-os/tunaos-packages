@@ -159,6 +159,25 @@ def test_another_packages_archive_in_the_cache_is_not_this_ones_problem(chain):
     assert result.returncode == 0, result.stderr
 
 
+def test_a_committed_file_does_not_overwrite_its_namesake_in_the_cache(chain):
+    """The native backend hard-links the cache into SOURCES, so copying the
+    committed file over the link must replace it, not write through it (#1531)."""
+    chain.record()
+    chain.declare(f"Source0: https://example.invalid/{ARCHIVE}", "Patch0: fix.patch")
+    (chain.package / "fix.patch").write_text("committed\n")
+    cache = chain.tmp / "cache"
+    cache.mkdir()
+    (cache / "fix.patch").write_text("cached\n")
+    chain.env["RPM_SOURCES_CACHE"] = str(cache)
+    # The build directory must share the cache's filesystem to be hard-linked.
+    chain.env["TMPDIR"] = str(chain.tmp)
+    chain.tool(chain.tmp / "bin/rpmbuild",
+               f'#!/bin/sh\ncp "${{3#_topdir }}/SOURCES/fix.patch" "{chain.tmp}/built.patch"\n')
+    chain.shell('build_package_native src/demo ""')
+    assert (chain.tmp / "built.patch").read_text() == "committed\n"
+    assert (cache / "fix.patch").read_text() == "cached\n"
+
+
 def test_a_line_for_the_other_architecture_is_not_fetched(chain):
     """src/deps/yq picks its Source by %ifarch and records both archives."""
     chain.record()
