@@ -876,6 +876,54 @@ After #1512 merges:
 packages=samba,libreport
 ```
 
+#### After run 51538762386: the next aarch64 GNOME list
+
+All jobs passed. Measured on 2026-12-24 against the served index (revision
+`1798099969`), GNOME no longer lists `ppp`, `libvorbis`, `libfprint`, `fprintd` or
+`libsoup3` as missing. It still lacks `samba`, `gstreamer1-plugins-bad-free`,
+`libreport`, `gnome-control-center`, `nautilus`, `gnome-initial-setup` and
+`gnome-user-share`.
+
+`gnome-user-share` is now declared as `bootstrap-09`. Its first canary build, from
+the unmodified Rawhide spec (run 51564296760), failed on both architectures. The
+BuildRequires resolved and the Rust code compiled, but packaging stopped at:
+
+```text
+error: File not found: .../BUILDROOT/usr/lib/systemd/user/gnome-user-share-webdav.service
+```
+
+Meson looks up the user unit directory in `systemd.pc`. The buildroot has
+`systemd-devel` and `systemd-rpm-macros` but not that file (`Run-time dependency
+systemd found: NO`), so Meson fell back to `/usr/lib64/systemd/user`. The package is
+now a local spec, `src/hummingbird/gnome-user-share`, which passes
+`-Dsystemduserunitdir=%{_userunitdir}`. The canary cells of the change that added
+it are the proof that it builds. Rawhide's build of the package installs from the
+Hummingbird and TunaOS repositories alone. Next list:
+
+```text
+packages=gnome-user-share
+```
+
+`samba` and `libreport` still wait for #1512, as above. What blocks the rest, in the
+same simulation:
+
+- `gnome-control-center`: needs `samba` to build and to run, so it follows that.
+- `gnome-initial-setup`: not in the build order yet. `gdm-devel` pulls in
+  `gdm`, `gnome-session`, `gnome-shell` and then `gnome-control-center`, so it can
+  only be built once `gnome-control-center` is served.
+- `nautilus`: needs `samba` (through `localsearch` and FFmpeg), and a `glycin`
+  that does not need `GLIBC_2.45`.
+- `gstreamer1-plugins-bad-free`: three conflicts. Fedora's `opencv` needs OpenEXR
+  3.2 and we serve 3.4; Fedora's `onnxruntime` needs an older `abseil-cpp` than
+  our `webrtc-audio-processing`; our `zvbi` needs `GLIBC_2.44`.
+
+**The aarch64 prefix serves its own `glibc`.** It carries 2.44.9000-12.bfin1, while
+Hummingbird ships 2.43. `glycin-libs`, `zvbi`, `rpm-ostree`, `tuna-desktop` and most
+of the `cosmic-*` packages, among others, need `GLIBC_2.44` or `GLIBC_2.45` from it.
+The installability check counts that `glibc` as a provider, so it does not list
+them under "Rebuild". They need a rebuild against 2.43, and that `glibc` has to be
+withdrawn, before the desktop closure is sound.
+
 ### Large builds, as their own later slice
 
 `qt6-qtwebengine` and `webkitgtk` are very large builds. Do not put them in a
