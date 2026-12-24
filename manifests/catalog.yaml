@@ -2967,6 +2967,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: fcft
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/fcft
+    upstream:
+      version: 3.3.3
+      source: https://codeberg.org/dnkl/fcft/archive/3.3.3.tar.gz
+      sha256: b0c0f4a599f43723736c8565b8b84337c4195077f07f1bb8bb3252bb13a2306a
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: fdk-aac-free
     family: hummingbird-desktops
     packaging:
@@ -3191,6 +3205,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: fuzzel
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/fuzzel
+    upstream:
+      version: 1.15.1
+      source: https://codeberg.org/dnkl/fuzzel/archive/1.15.1.tar.gz
+      sha256: c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: fuzzel
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/fuzzel
+    upstream:
+      version: 1.15.1
+      source: https://codeberg.org/dnkl/fuzzel/archive/1.15.1.tar.gz
+      sha256: c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: fwupd
     family: hummingbird-desktops
     packaging:
@@ -11351,8 +11393,8 @@ packages:
         tideforge: packages/plasma-setup
     upstream:
       version: 6.7.3
-      source: https://invent.kde.org/plasma/plasma-setup/-/archive/v6.7.3/plasma-setup-v6.7.3.tar.gz
-      sha256: ae1b165ee4c3e6403f5c74b7b89da86cfe43308521534cbfe802a06a4da7a819
+      source: https://download.kde.org/stable/plasma/6.7.3/plasma-setup-6.7.3.tar.xz
+      sha256: b80bdeb20264fc7110f171670d7e684048cb58c061314dba1e551b02e3afbc26
     targets:
       - arch
     membership: runtime
@@ -11365,8 +11407,8 @@ packages:
         tideforge: packages/plasma-setup
     upstream:
       version: 6.7.3
-      source: https://invent.kde.org/plasma/plasma-setup/-/archive/v6.7.3/plasma-setup-v6.7.3.tar.gz
-      sha256: ae1b165ee4c3e6403f5c74b7b89da86cfe43308521534cbfe802a06a4da7a819
+      source: https://download.kde.org/stable/plasma/6.7.3/plasma-setup-6.7.3.tar.xz
+      sha256: b80bdeb20264fc7110f171670d7e684048cb58c061314dba1e551b02e3afbc26
     targets:
       - arch
     membership: runtime
@@ -15238,6 +15280,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: waybar
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/waybar
+    upstream:
+      version: 0.16.0
+      source: https://github.com/Alexays/Waybar/archive/refs/tags/0.16.0.tar.gz
+      sha256: ce74962053002c35e80f569298baebd6887088c80454d0ce9a2c9ca5e21e97c7
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: waybar
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/waybar
+    upstream:
+      version: 0.16.0
+      source: https://github.com/Alexays/Waybar/archive/refs/tags/0.16.0.tar.gz
+      sha256: ce74962053002c35e80f569298baebd6887088c80454d0ce9a2c9ca5e21e97c7
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: wayland
     family: hummingbird-desktops
     packaging:

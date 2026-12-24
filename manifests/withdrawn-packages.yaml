@@ -151,3 +151,163 @@ targets:
     - name: xkeyboard-config-devel
       evr: "2.48-1.fc43"
       reason: "public-hummingbird ships 2.48-4.hum1 (#525)"
+    # perl 5.42 builds (#1514), read from hummingbird-x86_64 at
+    # sha256:cdbde4fa0369 (2026-12-23). The base is on perl 5.44.
+    # liboping needs perl 5.42 too, but it is NOT listed: it is in
+    # build-order-hummingbird-desktops.yml and igt-gpu-tools needs it, so it is
+    # rebuilt. The rebuild gets the same EVR, and an entry here would hide it.
+    # list-served-nvrs.py --except-requires libperl.so.5.42 makes the next
+    # build leg rebuild it instead of skipping it as served.
+    - name: perl-Archive-Tar
+      evr: "3.12-529.1.fc43"
+      reason: "public-hummingbird ships 3.12-528.2.hum1; ours needs the withdrawn perl-Compress-Raw-Lzma through perl-IO-Compress-Lzma (#1514)"
+    - name: perl-Archive-Tar-tests
+      evr: "3.12-529.1.fc43"
+      reason: "test package of the withdrawn perl-Archive-Tar build (#1514)"
+    - name: perl-Clone
+      evr: "0.50-3.1.fc43"
+      reason: "public-hummingbird ships 0.53-1.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-Clone-tests
+      evr: "0.50-3.1.fc43"
+      reason: "test package of the withdrawn perl-Clone build (#1514)"
+    - name: perl-Compress-Raw-Bzip2
+      evr: "2.218-528.1.fc43"
+      reason: "public-hummingbird ships 2.218-528.2.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-Compress-Raw-Bzip2-tests
+      evr: "2.218-528.1.fc43"
+      reason: "test package of the withdrawn perl-Compress-Raw-Bzip2 build (#1514)"
+    - name: perl-Compress-Raw-Lzma
+      evr: "2.221-4.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-IO-Compress-Lzma needs it (#1514)"
+    - name: perl-Compress-Raw-Lzma-tests
+      evr: "2.221-4.1.fc43"
+      reason: "test package of the withdrawn perl-Compress-Raw-Lzma build (#1514)"
+    - name: perl-Compress-Raw-Zlib
+      evr: "2.222-528.1.fc43"
+      reason: "public-hummingbird ships 2.222-528.2.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-Compress-Raw-Zlib-tests
+      evr: "2.222-528.1.fc43"
+      reason: "test package of the withdrawn perl-Compress-Raw-Zlib build (#1514)"
+    - name: perl-Crypt-URandom
+      evr: "0.55-3.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-Authen-SASL needs it (#1514)"
+    - name: perl-Crypt-URandom-tests
+      evr: "0.55-3.1.fc43"
+      reason: "test package of the withdrawn perl-Crypt-URandom build (#1514)"
+    - name: perl-Devel-CallChecker
+      evr: "0.009-13.1.fc43"
+      reason: "needs perl 5.42 (MODULE_COMPAT); not in public-hummingbird or our build order; only perl-Params-Classify needs it (#1514)"
+    - name: perl-Devel-CallChecker-tests
+      evr: "0.009-13.1.fc43"
+      reason: "test package of the withdrawn perl-Devel-CallChecker build (#1514)"
+    - name: perl-Devel-Caller
+      evr: "2.07-13.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-Devel-LexAlias needs it (#1514)"
+    - name: perl-Devel-LexAlias
+      evr: "0.05-44.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-Eval-Closure needs it (#1514)"
+    - name: perl-Digest-SHA
+      evr: "1:6.04-528.1.fc43"
+      reason: "public-hummingbird ships 1:6.04-528.2.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-Digest-SHA-tests
+      evr: "1:6.04-528.1.fc43"
+      reason: "test package of the withdrawn perl-Digest-SHA build (#1514)"
+    - name: perl-GSSAPI
+      evr: "0.28-53.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-Authen-SASL needs it (#1514)"
+    - name: perl-HTML-Parser
+      evr: "3.85-3.1.fc43"
+      reason: "public-hummingbird ships 3.87-1.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-HTML-Parser-tests
+      evr: "3.85-3.1.fc43"
+      reason: "test package of the withdrawn perl-HTML-Parser build (#1514)"
+    - name: perl-IPC-SysV
+      evr: "2.09-528.1.fc43"
+      reason: "public-hummingbird ships 2.09-528.2.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-IPC-SysV-tests
+      evr: "2.09-528.1.fc43"
+      reason: "test package of the withdrawn perl-IPC-SysV build (#1514)"
+    - name: perl-NKF
+      evr: "1:2.1.4-40.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; nothing served needs it (#1514)"
+    - name: perl-Package-Stash-XS
+      evr: "0.30-15.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-Package-Stash needs it (#1514)"
+    - name: perl-PadWalker
+      evr: "2.5-21.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-Devel-Caller needs it (#1514)"
+    - name: perl-Params-Classify
+      evr: "0.015-30.1.fc43"
+      reason: "needs perl 5.42 (MODULE_COMPAT); not in public-hummingbird or our build order; only perl-DateTime-TimeZone-SystemV, perl-DateTime-TimeZone-Tzfile need it (#1514)"
+    - name: perl-Params-Util
+      evr: "1.102-22.1.fc43"
+      reason: "public-hummingbird ships 1.102-23.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-Params-Validate
+      evr: "1.31-15.1.fc43"
+      reason: "needs perl 5.42 (MODULE_COMPAT); not in public-hummingbird or our build order; nothing served needs it (#1514)"
+    - name: perl-Ref-Util-XS
+      evr: "0.117-30.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-Ref-Util needs it (#1514)"
+    - name: perl-Sort-Key
+      evr: "1.33-38.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; nothing served needs it (#1514)"
+    - name: perl-Sys-Syslog
+      evr: "0.36-528.1.fc43"
+      reason: "public-hummingbird ships 0.36-528.2.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-Sys-Syslog-tests
+      evr: "0.36-528.1.fc43"
+      reason: "test package of the withdrawn perl-Sys-Syslog build (#1514)"
+    - name: perl-Text-BibTeX
+      evr: "0.91-1.fc43"
+      reason: "needs perl 5.42 (MODULE_COMPAT); not in public-hummingbird or our build order; nothing served needs it (#1514)"
+    - name: perl-Text-Soundex
+      evr: "3.05-38.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-LDAP needs it (#1514)"
+    - name: perl-Text-Soundex-tests
+      evr: "3.05-38.1.fc43"
+      reason: "test package of the withdrawn perl-Text-Soundex build (#1514)"
+    - name: perl-Unicode-Collate
+      evr: "1.31-527.1.fc43"
+      reason: "public-hummingbird ships 1.31-528.2.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-Unicode-Collate-tests
+      evr: "1.31-527.1.fc43"
+      reason: "test package of the withdrawn perl-Unicode-Collate build (#1514)"
+    - name: perl-Unicode-LineBreak
+      evr: "2019.001-28.1.fc43"
+      reason: "public-hummingbird ships 2019.001-28.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-Unicode-Normalize
+      evr: "1.32-527.1.fc43"
+      reason: "public-hummingbird ships 1.32-528.2.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-Unicode-Normalize-tests
+      evr: "1.32-527.1.fc43"
+      reason: "test package of the withdrawn perl-Unicode-Normalize build (#1514)"
+    - name: perl-Variable-Magic
+      evr: "0.64-9.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-B-Hooks-EndOfScope needs it (#1514)"
+    - name: perl-XML-LibXML
+      evr: "1:2.0213-3.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; only perl-XML-LibXML-Simple, perl-XML-LibXSLT need it (#1514)"
+    - name: perl-XML-LibXML-tests
+      evr: "1:2.0213-3.1.fc43"
+      reason: "test package of the withdrawn perl-XML-LibXML build (#1514)"
+    - name: perl-XML-LibXSLT
+      evr: "2.003.000-8.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; nothing served needs it (#1514)"
+    - name: perl-XML-LibXSLT-tests
+      evr: "2.003.000-8.1.fc43"
+      reason: "test package of the withdrawn perl-XML-LibXSLT build (#1514)"
+    - name: perl-XString
+      evr: "0.005-20.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; nothing served needs it (#1514)"
+    - name: perl-autovivification
+      evr: "0.18-30.1.fc43"
+      reason: "needs perl 5.42; not in public-hummingbird or our build order; nothing served needs it (#1514)"
+    - name: perl-libintl-perl
+      evr: "1.37-3.1.fc43"
+      reason: "public-hummingbird ships 1.38-1.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-version
+      evr: "9:0.99.34-528.1.fc43"
+      reason: "public-hummingbird ships 9:0.99.34-528.2.hum1, built for perl 5.44; ours needs perl 5.42 (#1514)"
+    - name: perl-version-tests
+      evr: "9:0.99.34-528.1.fc43"
+      reason: "test package of the withdrawn perl-version build (#1514)"

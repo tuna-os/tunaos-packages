@@ -90,6 +90,30 @@ for package in "${package_names[@]}"; do
 done
 apt-get install -y --no-install-recommends "${package_names[@]}"
 
+# niri opens these with dlopen, so dh_shlibdeps cannot add them to its Depends.
+# Check before any test tool is installed: the session smokes below bring
+# libEGL themselves and would hide a missing dependency (#1271).
+case " ${package_names[*]} " in
+    *" niri "*)
+        python3 - <<'PY'
+import ctypes
+import sys
+
+missing = False
+for library in ("libwayland-server.so.0", "libEGL.so.1"):
+    try:
+        ctypes.CDLL(library)
+    except OSError as error:
+        print(
+            f"niri cannot load {library}: the niri deb must depend on the package that ships it ({error})",
+            file=sys.stderr,
+        )
+        missing = True
+sys.exit(1 if missing else 0)
+PY
+        ;;
+esac
+
 curl --fail --location --silent --show-error --retry 3 \
     "${url%/}/InRelease" -o "$evidence/InRelease"
 # --no-options stops gpg from creating its home directory, and a clean

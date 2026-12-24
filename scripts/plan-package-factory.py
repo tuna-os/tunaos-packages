@@ -62,6 +62,9 @@ TIDEFORGE_BACKENDS = "scripts/tideforge_compiler/backends/"
 NATIVE_INPUTS = build_chain_inputs.COMMON_INPUTS | build_chain_inputs.ALMA_INPUTS
 DISTGIT_INPUTS = build_chain_inputs.DISTGIT_INPUTS
 DEPENDENCY_TREE_CHANGE = re.compile(r"^manifests/dependency-trees/[^/]+\.ya?ml$")
+# Families whose pull requests build the canary tiers plus the changed packages
+# instead of the chain (#1520): 767 packages took most of a day per change.
+PACKAGE_BOUNDED_FAMILIES = {"hummingbird-desktops"}
 TARGET_QUEUE_CHANGE = re.compile(r"^manifests/target-queues/[^/]+\.ya?ml$")
 
 
@@ -354,6 +357,7 @@ def select_cells(
     root: pathlib.Path | None = None,
     added_tiers: dict[str, list[str]] | None = None,
     added_targets: dict[str, set[str]] | None = None,
+    package_cells: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """The cells a change set must build.
 
@@ -361,6 +365,8 @@ def select_cells(
     gained packages in it (see added_bootstrap_tiers). ``added_targets`` maps a
     package whose recipe only gained targets to those targets (see
     added_recipe_targets); any other changed recipe builds every target.
+    ``package_cells`` maps a registered id to the cell that builds that chain's
+    changed packages (see package_bounded_cells).
     """
     if changed_files is None:
         return cells
@@ -374,6 +380,14 @@ def select_cells(
             candidate = extended_canary(root, cell, changed, added_tiers or {})
             if candidate is not None:
                 extended[cell["id"]] = candidate
+    package_cells = package_cells or {}
+    extended.update(package_cells)
+
+    def with_package_cells(chosen: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Add the chains whose own packages changed next to a shared manifest."""
+        picked = {cell["id"] for cell in chosen}
+        return chosen + [cell for name, cell in package_cells.items() if name not in picked]
+
     formats = affected_formats(changed)
     changed_packages = {match.group(1) for path in changed if (match := RECIPE_CHANGE.match(path))}
 
@@ -406,7 +420,7 @@ def select_cells(
             return cells
         # A recipe changed in the same diff still builds its own cells: only
         # the contract's targets would gate otherwise.
-        return [
+        return with_package_cells([
             cell
             for cell in cells
             if cell["target"] in changed_targets
@@ -416,11 +430,11 @@ def select_cells(
                 and changed_capabilities is not None
                 and any((capability, cell["target"]) in changed_capabilities for capability in cell["capabilities"])
             )
-        ]
+        ])
     if "manifests/package-builds.yaml" in changed:
         if changed_native_ids is None:
             return cells
-        return [cell for cell in cells if cell["id"] in changed_native_ids]
+        return with_package_cells([cell for cell in cells if cell["id"] in changed_native_ids])
     graph_paths = {
         path for path in changed if DEPENDENCY_TREE_CHANGE.match(path) or TARGET_QUEUE_CHANGE.match(path)
     }
@@ -450,6 +464,15 @@ def select_cells(
             native = [cell for cell in shared if cell["engine"] == "build-chain"]
             shared = [cell for cell in shared if cell["engine"] != "build-chain"]
             shared += bound_to_canary_tiers(native)
+        # A dependency-tree edit that selects the chain still builds all of it.
+        full = (
+            {cell["id"] for cell in graph_cells}
+            if any(DEPENDENCY_TREE_CHANGE.match(path) for path in graph_paths)
+            else set()
+        )
+        owners = [
+            cell if cell["id"] in full else package_cells.get(cell["id"], cell) for cell in owners
+        ]
         return owners + shared
     canary_formats: set[str] = set()
     if canary_common:
@@ -557,6 +580,127 @@ def extended_canary(
     digest = hashlib.sha256(content).hexdigest()[:12]
     candidate["base_id"] = "-".join([candidate["id"], *added, digest])
     return candidate
+
+
+def changed_entries(root: pathlib.Path, base: str, manifest: str) -> set[str] | None:
+    """Paths of the build-order entries added, edited or moved to a tier since base.
+
+    None when anything but package entries changed, or when base is unreadable.
+    """
+    try:
+        orders = [yaml_at_revision(root, base, manifest), load_yaml(root / manifest)]
+        old, new = (
+            [tier.get("packages") or [] for tier in order["tiers"]] for order in orders
+        )
+    except (OSError, subprocess.CalledProcessError, LookupError, ValueError, yaml.YAMLError):
+        return None
+    for order in orders:
+        order["tiers"] = [{**tier, "packages": None} for tier in order["tiers"]]
+    if orders[0] != orders[1]:
+        return None
+    return {
+        str(package["path"]).rstrip("/")
+        for before, after in zip(old, new, strict=True)
+        for package in after
+        if package not in before and package.get("path")
+    }
+
+
+def package_bounded_cells(
+    root: pathlib.Path,
+    base: str | None,
+    cells: list[dict[str, Any]],
+    changed: set[str],
+    added_tiers: dict[str, list[str]],
+) -> dict[str, dict[str, Any]]:
+    """What a pull request builds of each changed chain in PACKAGE_BOUNDED_FAMILIES.
+
+    By registered id: the canary tiers plus the packages whose sources or
+    build-order entries changed. When the build order changed in another way,
+    the added bootstrap tiers (extended_canary) or the full chain. Raises when
+    a changed package is in a directory of this chain alone, but not in its
+    build order: no chain would build it.
+    """
+    result = {}
+    for cell in cells:
+        canary = {tier for tier in str(cell.get("canary_tiers") or "").split(",") if tier}
+        if cell["family"] not in PACKAGE_BOUNDED_FAMILIES or not canary:
+            continue
+        manifest = cell["manifest"]
+        tiers = [
+            {
+                "name": tier["name"],
+                "packages": [
+                    package
+                    for package in tier.get("packages") or []
+                    if package.get("path")
+                    and cell["target"] not in (package.get("exclude_targets") or [])
+                ],
+            }
+            for tier in load_yaml(root / manifest)["tiers"]
+        ]
+        listed = {package["path"].rstrip("/") for tier in tiers for package in tier["packages"]}
+        shared = {
+            prefix
+            for other in cells
+            if other["manifest"] != manifest
+            for prefix in other["source_paths"]
+        }
+        sources, lost = set(), set()
+        for path in changed:
+            owner = next((entry for entry in listed if f"{path}/".startswith(f"{entry}/")), None)
+            if owner:
+                sources.add(owner)
+                continue
+            for prefix in set(cell["source_paths"]) - shared:
+                name, slash, _ = path.removeprefix(prefix).partition("/")
+                # A directory that is gone was removed together with its entry.
+                if path.startswith(prefix) and slash and (root / prefix / name).is_dir():
+                    lost.add(f"{prefix}{name}")
+        if lost:
+            names = ", ".join(sorted(lost))
+            raise ValueError(f"{cell['id']}: changed but not in {manifest}: {names}")
+        if not sources and manifest not in changed:
+            continue
+        entries: set[str] | None = set()
+        if manifest in changed:
+            entries = changed_entries(root, base, manifest) if base else None
+        if entries is None:
+            result[cell["id"]] = extended_canary(root, cell, changed, added_tiers) or cell
+            continue
+        wanted = sources | (entries & listed)
+        plan = []
+        for tier in tiers:
+            packages = [
+                package
+                for package in tier["packages"]
+                if tier["name"] in canary or package["path"].rstrip("/") in wanted
+            ]
+            if packages:
+                plan.append({"name": tier["name"], "packages": packages})
+
+        # The same name that resolve-named-packages.py gives an entry.
+        def name_of(package: dict[str, Any]) -> str:
+            return str(package.get("distgit") or package["path"].rsplit("/", 1)[-1])
+
+        candidate = dict(cell)
+        candidate["id"] += "-canary"
+        candidate["packages"] = ",".join(
+            dict.fromkeys(name_of(package) for tier in plan for package in tier["packages"])
+        )
+        candidate["changed_packages"] = sorted(
+            {name_of(package) for tier in plan for package in tier["packages"]
+             if package["path"].rstrip("/") in wanted}
+        )
+        # No continuation resumes this cell, so one that runs out of time must
+        # fail: the packages it deferred were never built.
+        candidate["single_attempt"] = True
+        # As in extended_canary: the action key covers base_id, not the list.
+        content = json.dumps(plan, sort_keys=True, separators=(",", ":"), default=str).encode()
+        digest = hashlib.sha256(content).hexdigest()[:12]
+        candidate["base_id"] = f"{candidate['id']}-packages-{digest}"
+        result[cell["id"]] = candidate
+    return result
 
 
 def bound_to_canary_tiers(cells: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -923,7 +1067,9 @@ def select_by(cells: list[dict[str, Any]], selector: str) -> list[dict[str, Any]
 
 
 def is_full_chain_cell(cell: dict) -> bool:
-    return cell.get("engine") == "build-chain" and not cell.get("tiers") and not cell.get("canary")
+    return cell.get("engine") == "build-chain" and not any(
+        cell.get(bound) for bound in ("tiers", "packages", "canary")
+    )
 
 
 def continuation_count(cell: dict) -> int:
@@ -998,6 +1144,11 @@ def main() -> int:
     parser.add_argument("--cell", help="optional exact cell ID for a manual run")
     parser.add_argument("--selector", help="cell ID or target=/family=/engine=/architecture=")
     parser.add_argument("--canary-common", action="store_true")
+    parser.add_argument(
+        "--changed-packages-only",
+        action="store_true",
+        help="pull requests: build a Hummingbird chain's canary tiers and changed packages only",
+    )
     parser.add_argument("--single-attempt", action="store_true")
     parser.add_argument("--expected-source-revision")
     parser.add_argument("--batch-index", type=int, default=0)
@@ -1045,9 +1196,19 @@ def main() -> int:
         added_targets = {}
         if args.base:
             added_targets = added_recipe_targets(args.root, args.base, changed or [])
+        package_cells = {}
+        if args.changed_packages_only:
+            package_cells = package_bounded_cells(
+                args.root, args.base, cells, {path.strip() for path in changed or []}, added_tiers
+            )
+            for name, cell in package_cells.items():
+                if "changed_packages" in cell:
+                    names = " ".join(cell["changed_packages"]) or "none"
+                    print(f"{name}: changed packages: {names}", file=sys.stderr)
         selected = select_cells(
             cells,
             changed,
+            package_cells=package_cells,
             added_tiers=added_tiers,
             added_targets=added_targets,
             changed_targets=target_changes,

@@ -322,6 +322,47 @@ def test_a_name_no_longer_leaking_comes_back_into_the_skip_list():
     assert "gtk4-4.22.1-1.bfin1" in lister.nvrs(SERVED, {"libavutil-free"})
 
 
+LIBOPING = """<metadata>
+<package type="rpm"><name>liboping</name>
+<version epoch="0" ver="1.10.0" rel="38.1.bfin1"/>
+<format><rpm:sourcerpm>liboping-1.10.0-38.1.bfin1.src.rpm</rpm:sourcerpm>
+<rpm:provides><rpm:entry name="liboping.so.0()(64bit)"/></rpm:provides>
+<rpm:requires><rpm:entry name="libperl.so.5.42()(64bit)"/></rpm:requires></format>
+</package>
+<package type="rpm"><name>liboping-devel</name>
+<version epoch="0" ver="1.10.0" rel="38.1.bfin1"/>
+<format><rpm:sourcerpm>liboping-1.10.0-38.1.bfin1.src.rpm</rpm:sourcerpm></format>
+</package>
+<package type="rpm"><name>perl-compat</name>
+<version epoch="0" ver="5.42.2" rel="1.bfin1"/>
+<format><rpm:sourcerpm>perl-compat-5.42.2-1.bfin1.src.rpm</rpm:sourcerpm>
+<rpm:provides><rpm:entry name="libperl.so.5.42()(64bit)"/></rpm:provides></format>
+</package>
+</metadata>
+"""
+
+
+def test_a_build_that_needs_a_retired_soname_does_not_count_as_built():
+    """The base still indexes an old perl-libs with libperl.so.5.42, so the
+    checker finds the soname and never names liboping (#1514)."""
+    assert lister.nvrs(LIBOPING, set(), {"libperl.so.5.42"}) == [
+        "perl-compat-5.42.2-1.bfin1"], "requiring it counts, providing it does not"
+
+
+def test_a_build_rebuilt_against_the_new_soname_counts_as_built():
+    rebuilt = LIBOPING.replace("libperl.so.5.42", "libperl.so.5.44")
+    assert "liboping-1.10.0-38.1.bfin1" in lister.nvrs(
+        rebuilt, set(), {"libperl.so.5.42"})
+
+
+def test_the_retired_soname_option_reaches_the_list(monkeypatch, capsys):
+    monkeypatch.setattr(
+        lister, "fetch", lambda url: b'href="repodata/x-primary.xml"'
+        if url.endswith("repomd.xml") else LIBOPING.encode())
+    lister.main(["https://example.test/", "--except-requires", "libperl.so.5.42"])
+    assert capsys.readouterr().out == "perl-compat-5.42.2-1.bfin1\n"
+
+
 def test_both_chain_callers_withhold_what_the_checker_names():
     for path, target_expr in (
         (WORKFLOW, '"$TARGET" == hummingbird'),
@@ -339,3 +380,6 @@ def test_both_chain_callers_withhold_what_the_checker_names():
         assert "--print-rebuild-names" in run and "--except-names" in run, (
             f"{path.name}: a served package the target cannot install must "
             "not count as built, or the leak outlives every wave")
+        assert "--except-requires libperl.so.5.42" in run, (
+            f"{path.name}: liboping's rebuild gets the NVR already served, so "
+            "without this every wave skips it (#1514)")
