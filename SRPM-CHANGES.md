@@ -2,6 +2,15 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## GNOME 51 EL10 and Alma chroots define Fedora's GNOME macros (2026-12-24)
+
+`libadwaita`, `gnome-settings-daemon` and `gnome-session` use macros from
+Fedora's `gnome-srpm-macros`, which EL10 and Alma do not ship. `rpmbuild` stopped
+in the chroot at "Unknown tag: %gnome_check_version", and seven more packages,
+mutter among them, then failed on the missing builds (#1522). The specs are
+unchanged: `mock/gnome-srpm-macros.cfg` defines the macros, and the six
+`*-ci-gnome51*` chroots include it.
+
 ## GNOME 51 mutter EL10 libinput patch always in the SRPM (2026-12-23)
 
 `src/gnome-51/mutter/mutter.spec` declares `mutter-el10-libinput-1.30.patch`

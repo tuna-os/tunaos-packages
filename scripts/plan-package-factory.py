@@ -397,6 +397,19 @@ def select_cells(
             return False
         return package not in (added_targets or {}) or cell["target"] in added_targets[package]
 
+    def chain_changed(cell: dict[str, Any]) -> bool:
+        """Whether a package this chain builds after its canary tiers changed.
+
+        An edit to shared code or to another cell's row must not deselect it.
+        """
+        if cell["engine"] != "build-chain" or root is None or cell["id"] in extended:
+            return False
+        canary_tiers = str(cell.get("canary_tiers") or "").split(",")
+        return any(
+            not (build_tool or tier in canary_tiers)
+            for _, build_tool, tier in owned_native_sources(root, cell, changed)
+        )
+
     if formats is None:
         if not canary_common:
             return cells
@@ -404,11 +417,13 @@ def select_cells(
         # the same diff still builds its own cells.
         # canary_cells() may have collapsed an extended cell into another
         # family's representative; that representative stays, and it is added.
+        chains = [cell for cell in cells if chain_changed(cell)]
+        whole = {cell["id"] for cell in chains}
         canaries = [
             cell
             for cell in canary_cells(cells)
-            if cell["id"].removesuffix("-canary") not in extended
-        ] + list(extended.values())
+            if cell["id"].removesuffix("-canary") not in whole | extended.keys()
+        ] + list(extended.values()) + chains
         picked = {cell["id"] for cell in canaries}
         return canaries + [
             cell
@@ -434,7 +449,9 @@ def select_cells(
     if "manifests/package-builds.yaml" in changed:
         if changed_native_ids is None:
             return cells
-        return with_package_cells([cell for cell in cells if cell["id"] in changed_native_ids])
+        return with_package_cells([
+            cell for cell in cells if cell["id"] in changed_native_ids or chain_changed(cell)
+        ])
     graph_paths = {
         path for path in changed if DEPENDENCY_TREE_CHANGE.match(path) or TARGET_QUEUE_CHANGE.match(path)
     }
