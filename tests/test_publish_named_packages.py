@@ -139,7 +139,8 @@ def test_the_documented_1308_wave_resolves_to_only_its_four_packages(tmp_path):
 # --- the declared tier -------------------------------------------------------
 
 def test_bootstrap_07_to_09_are_declared_and_mirrored_after_bootstrap_06():
-    # Local specs: stoken carries the nettle 4.0 port, ppp is held at 2.5.1.
+    # Local specs: stoken carries the nettle 4.0 port, ppp is held at 2.5.1, and
+    # gnome-user-share names its systemd user unit directory.
     expected = [
         {"name": "bootstrap-07", "packages": [
             {"path": "src/hummingbird/openpgm", "distgit": "openpgm"},
@@ -148,7 +149,7 @@ def test_bootstrap_07_to_09_are_declared_and_mirrored_after_bootstrap_06():
         {"name": "bootstrap-08", "packages": [
             {"path": f"src/hummingbird/{n}", "distgit": n} for n in ("mesa-demos", "newt", "tslib")]},
         {"name": "bootstrap-09", "packages": [
-            {"path": "src/hummingbird/gnome-user-share", "distgit": "gnome-user-share"}]},
+            {"path": "src/hummingbird/gnome-user-share"}]},
     ]
     order = yaml.safe_load(ORDER.read_text())["tiers"]
     for tiers in (yaml.safe_load(CATALOG.read_text())["bootstrap"], order):

@@ -105,7 +105,6 @@ tiers:
   - name: bootstrap-09
     packages:
       - path: src/hummingbird/gnome-user-share
-        distgit: gnome-user-share
 
   - name: layer-00
     packages:

@@ -4187,9 +4187,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: gnome-user-share
+        native: src/hummingbird/gnome-user-share
     upstream:
-      distgit: gnome-user-share
+      version: '48.3'
+      source: http://download.gnome.org/sources/%{name}/%{gnome_major_version}/%{name}-%{gnome_tarball_version}.tar.xz
+      spec: src/hummingbird/gnome-user-share/gnome-user-share.spec
     targets:
       - hummingbird
     membership: runtime

@@ -884,10 +884,21 @@ All jobs passed. Measured on 2026-12-24 against the served index (revision
 `libreport`, `gnome-control-center`, `nautilus`, `gnome-initial-setup` and
 `gnome-user-share`.
 
-`gnome-user-share` is now declared as `bootstrap-09` and comes from Rawhide
-dist-git. In a dnf5 simulation of the aarch64 buildroot its BuildRequires resolve,
-including the Rust crates, and Rawhide's build of it installs from the Hummingbird
-and TunaOS repositories alone. No RPM has been built yet. Next list:
+`gnome-user-share` is now declared as `bootstrap-09`. Its first canary build, from
+the unmodified Rawhide spec (run 51564296760), failed on both architectures. The
+BuildRequires resolved and the Rust code compiled, but packaging stopped at:
+
+```text
+error: File not found: .../BUILDROOT/usr/lib/systemd/user/gnome-user-share-webdav.service
+```
+
+Meson looks up the user unit directory in `systemd.pc`. The buildroot has
+`systemd-devel` and `systemd-rpm-macros` but not that file (`Run-time dependency
+systemd found: NO`), so Meson fell back to `/usr/lib64/systemd/user`. The package is
+now a local spec, `src/hummingbird/gnome-user-share`, which passes
+`-Dsystemduserunitdir=%{_userunitdir}`. The canary cells of the change that added
+it are the proof that it builds. Rawhide's build of the package installs from the
+Hummingbird and TunaOS repositories alone. Next list:
 
 ```text
 packages=gnome-user-share
