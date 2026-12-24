@@ -102,6 +102,11 @@ tiers:
       - path: src/hummingbird/tslib
         distgit: tslib
 
+  - name: bootstrap-09
+    packages:
+      - path: src/hummingbird/gnome-user-share
+        distgit: gnome-user-share
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip

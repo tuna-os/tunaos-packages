@@ -4183,6 +4183,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: gnome-user-share
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: gnome-user-share
+    upstream:
+      distgit: gnome-user-share
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: gnome50-el10-compat
     family: gnome50
     packaging:

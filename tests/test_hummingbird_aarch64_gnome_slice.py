@@ -148,3 +148,20 @@ def test_the_lists_after_the_libatm_refusal_resolve_against_the_real_order(tmp_p
     assert lists == ["ppp,libvorbis,libfprint,fprintd,libsoup3", "samba,libreport"]
     assert resolve(lists[0], tmp_path) == ["libfprint", "libsoup3"]
     assert resolve(lists[1], tmp_path) == ["libreport", "samba"]
+
+
+def test_gnome_user_share_comes_from_distgit_not_the_el10_spec():
+    """No aarch64 repository we enable carries this GNOME root, and utah ships it on
+    x86_64, so the measured gap never lists it. The src/deps spec is EL10's: it
+    has a vendor tarball and no mod_dnssd."""
+    entry = {"path": "src/hummingbird/gnome-user-share", "distgit": "gnome-user-share"}
+    catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    assert {"name": "bootstrap-09", "packages": [entry]} in catalog["bootstrap"]
+    assert "gnome-user-share" in catalog["prefer_distgit"]
+    assert order_entries("gnome-user-share") == [entry]
+
+
+def test_the_list_after_the_published_slice_resolves_against_the_real_order(tmp_path):
+    lists = documented_lists("After run 51538762386")
+    assert lists == ["gnome-user-share"]
+    assert resolve(lists[0], tmp_path) == ["gnome-user-share"]

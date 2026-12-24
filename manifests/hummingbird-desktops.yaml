@@ -40,7 +40,8 @@ distgit_prefix: src/hummingbird
 # its real sound backends, rather than inheriting that cross-target override.
 # libfprint's src/deps spec is pinned to 1.94.8 for EL10, but fprintd 1.94.5
 # needs libfprint-2 >= 1.94.9 (#1252).
-prefer_distgit: [libnotify, libcanberra, libfprint]
+# gnome-user-share's src/deps spec is EL10's: vendored crates, no mod_dnssd (#1252).
+prefer_distgit: [libnotify, libcanberra, libfprint, gnome-user-share]
 # What the generated build order contains. `runtime` builds only what images
 # ship; BuildRequires-only tools (bison, transfig, gtk-doc, the Java stack the
 # documentation toolchains drag in) come from the Fedora 44 + Hummingbird
@@ -334,3 +335,10 @@ bootstrap:
         distgit: newt
       - path: src/hummingbird/tslib
         distgit: tslib
+  # A GNOME root the x86_64-measured order cannot list, because utah-packages
+  # ships it there and publishes nothing for aarch64 (#1252).  Its spec comes
+  # from dist-git: src/deps/gnome-user-share is EL10's, without mod_dnssd.
+  - name: bootstrap-09
+    packages:
+      - path: src/hummingbird/gnome-user-share
+        distgit: gnome-user-share
