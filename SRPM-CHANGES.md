@@ -46,16 +46,25 @@ libvorbis from dist-git (#1252).
 ## Hummingbird ppp held at 2.5.1 (2026-12-23)
 
 `src/hummingbird/ppp/` is Fedora 44's packaging (dist-git branch `f44`,
-`5d32470dc586`, 2.5.1, Release 7) with its patches and auxiliary sources. Two
-things differ in the spec: added comments, and the `License:` ids, which now use
-their canonical SPDX case (`BSD-3-Clause`, not `bsd-3-clause`). rpmlint matches
-ids case-sensitively, and `scripts/lint-generated-rpm.sh` treats its
-`invalid-license` finding as fatal. The licences themselves are the same.
+`5d32470dc586`, 2.5.1, Release 7) with its patches and auxiliary sources. Three
+things differ in the spec: added comments, the ATM change described below, and
+the `License:` ids, which now use their canonical SPDX case (`BSD-3-Clause`, not
+`bsd-3-clause`). rpmlint matches ids case-sensitively, and
+`scripts/lint-generated-rpm.sh` treats its `invalid-license` finding as fatal. The
+licences themselves are the same.
 Hummingbird's `NetworkManager-ppp` requires exactly `ppp = 2.5.1`, so Rawhide's
 2.5.5 does not satisfy it. The version must follow whatever `NetworkManager-ppp`
 requires. The published 2.5.5-1.1.bfin1 is withdrawn in
 `manifests/withdrawn-packages.yaml`, and the build order no longer imports ppp
 from dist-git (#1252).
+
+Release 8 (2026-12-24) builds the `pppoatm` plugin with ppp's bundled ATM code,
+which Fedora's spec does only on RHEL. `BuildRequires: linux-atm-libs-devel` is
+gone, `Provides: bundled(linux-atm) = 2.4.1` is unconditional, and `%configure`
+gets `--without-atm`. Only Fedora 44's `linux-atm-libs` provides `libatm.so.1`,
+and no Hummingbird image enables that repository, so the installability gate
+refused publish run 51490869850. The Release is raised because a libatm-linked
+2.5.1-7 was already built and staged.
 
 ## Hummingbird stoken port to nettle 4.0 (2026-12-23)
 
