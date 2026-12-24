@@ -122,6 +122,23 @@ packages:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: accountsservice
+    family: gnome51
+    packaging:
+      rpm:
+        native: src/deps/accountsservice
+    upstream:
+      version: 26.27.3
+      source: https://gitlab.freedesktop.org/accountsservice/accountsservice/-/archive/%{version}/accountsservice-%{version}.tar.bz2
+      spec: src/deps/accountsservice/accountsservice.spec
+    targets:
+      - alma10
+      - alma10-kitten
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-gnome51.yml
+      - manifests/package-builds.yaml
+  - name: accountsservice
     family: hummingbird-desktops
     packaging:
       rpm:
@@ -15301,6 +15318,23 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: wayland
+    family: gnome51
+    packaging:
+      rpm:
+        native: src/deps/wayland
+    upstream:
+      version: 1.26.0
+      source: https://gitlab.freedesktop.org/%{name}/%{name}/-/releases/%{version}/downloads/%{name}-%{version}.tar.xz
+      spec: src/deps/wayland/wayland.spec
+    targets:
+      - alma10
+      - alma10-kitten
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-gnome51.yml
+      - manifests/package-builds.yaml
   - name: wayland
     family: hummingbird-desktops
     packaging:

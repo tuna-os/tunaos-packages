@@ -2,6 +2,40 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## GNOME 51 chain builds wayland 1.26 and accountsservice 26.27.3 (2026-12-24)
+
+With the fixes below, mutter and gnome-control-center reached `meson setup` and
+stopped on version floors EL10 does not meet: `wayland-server >= 1.26` and
+`accountsservice >= 26.27.3` (#1522). gnome-shell and gnome-initial-setup failed
+behind them. Both are imported from Fedora Rawhide into `src/deps/` and added to
+`build-order-gnome51.yml`.
+
+- `wayland`: the source signature check is removed (EL10 has no `openpgpverify`;
+  `sources` pins the archive hash).
+- `accountsservice`: `%autorelease` and `%autochangelog` are replaced by fixed
+  values. The library soname moves from `.so.0` to `.so.1`. On EL10 and EPEL 10
+  only gdm, gnome-control-center and gnome-initial-setup link `.so.0`, and this
+  chain rebuilds all three.
+- `mutter`: requires `libwayland-server >= 1.26`, because the soname does not
+  change and RPM would not otherwise upgrade it.
+
+## GNOME 51 EL10 and Alma chroots define Fedora's GNOME macros (2026-12-24)
+
+`libadwaita`, `gnome-settings-daemon` and `gnome-session` use macros from
+Fedora's `gnome-srpm-macros`, which EL10 and Alma do not ship. `rpmbuild` stopped
+in the chroot at "Unknown tag: %gnome_check_version", and seven more packages,
+mutter among them, then failed on the missing builds (#1522). The specs are
+unchanged: `mock/gnome-srpm-macros.cfg` defines the macros, and the six
+`*-ci-gnome51*` chroots include it.
+
+## GNOME 51 mutter EL10 libinput patch always in the SRPM (2026-12-23)
+
+`src/gnome-51/mutter/mutter.spec` declares `mutter-el10-libinput-1.30.patch`
+outside any conditional (#1522). The SRPM is built on Fedora, where `%{?rhel}` is
+unset, so the conditional declaration left the patch out and the EL10 rebuild
+failed. `%prep` still applies it only when `rhel` is set; Fedora-family builds
+stay unpatched.
+
 ## GNOME 51 xdg-desktop-portal-gnome notification replies for Tuna (2026-12-23)
 
 `src/gnome-51/xdg-desktop-portal-gnome/` carries

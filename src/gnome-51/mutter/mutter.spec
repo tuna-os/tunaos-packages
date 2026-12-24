@@ -20,7 +20,7 @@
 # consumer would not find pkgconfig(libmutter-51) if this stayed wrong.
 %global mutter_api_version 51
 %global wayland_protocols_version 1.45
-%global wayland_server_version 1.24
+%global wayland_server_version 1.26
 
 %global major_version %%(echo %{version} | cut -d '.' -f1 | cut -d '~' -f 1)
 %global tarball_version %%(echo %{version} | tr '~' '.')
@@ -38,12 +38,12 @@ Source0:        https://download.gnome.org/sources/%{name}/%{major_version}/%{na
 # disable-while-typing timeout setter. The patch lowers the meson floor and
 # no-ops that one setter, so the el10 build proceeds with the libinput it
 # has. Fedora-family chroots (%%{?rhel} unset) build unpatched with 1.31.
+# Declared unconditionally, applied conditionally: the SRPM is built on Fedora,
+# so a declaration under an rhel conditional leaves the file out of it (#1522).
 # pango 1.58 (src/deps/pango) defines the PangoRenderer autoptr; clutter's
 # own definition then collides. Guarded by PANGO_VERSION_CHECK in-source.
 Patch99: mutter-51-pango-158-autoptr.patch
-%if 0%{?rhel}
 Patch100: mutter-el10-libinput-1.30.patch
-%endif
 
 BuildRequires: gcc
 BuildRequires: gcc-c++
@@ -107,6 +107,7 @@ Requires: gnome-settings-daemon
 Requires: gtk4%{?_isa} >= %{gtk4_version}
 Requires: libeis%{?_isa} >= %{libei_version}
 Requires: libinput%{?_isa} >= %{libinput_version}
+Requires: libwayland-server%{?_isa} >= %{wayland_server_version}
 Requires: pipewire%{_isa} >= %{pipewire_version}
 Requires: startup-notification
 Requires: dbus
@@ -180,7 +181,12 @@ Requires: %{name}%{?_isa} = %{version}-%{release}
 Viewer for nested mutter instances.
 
 %prep
-%autosetup -n %{name}-%{tarball_version} -p1
+%autosetup -n %{name}-%{tarball_version} -N
+# Patches up to 99 apply everywhere; 100 and up are distribution-specific.
+%autopatch -p1 -M 99
+%if 0%{?rhel}
+%patch -P 100 -p1
+%endif
 
 %build
 # mutter 51 dropped the egl_device option along with EGLStream support;

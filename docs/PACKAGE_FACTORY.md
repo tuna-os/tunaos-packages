@@ -706,6 +706,13 @@ The push to `main`, scheduled runs and manual runs do not use this flag. The
 tests in `tests/test_a_hummingbird_pr_builds_only_its_changed_packages.py` cover
 these rules.
 
+### A shared edit does not deselect a changed chain
+
+When a diff changes a package that a build chain builds after its canary tiers,
+the planner selects that chain in full. This also holds when the same diff edits
+shared factory code or another cell's row in `manifests/package-builds.yaml`.
+Hummingbird pull requests stay bounded as described above.
+
 ### One isolated manual attempt
 
 The `single_attempt` boolean is optional and defaults to false. Use it only

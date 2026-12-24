@@ -35,6 +35,8 @@ tiers:
     packages:
       - path: src/deps/wayland-protocols
         build_tool: true
+      # mutter 51 needs wayland-server >= 1.26; EL10 has 1.25.
+      - path: src/deps/wayland
       - path: src/deps/harfbuzz
         build_tool: true
       - path: src/deps/libxcvt
@@ -117,6 +119,9 @@ tiers:
       - path: src/gnome-51/gtk4
       - path: src/deps/gsound
       - path: src/deps/libgda
+      # gnome-control-center 51 needs accountsservice >= 26.27.3, which EL10
+      # does not have. Needs python-dbusmock (Tier 10).
+      - path: src/deps/accountsservice
 
   # Tier 12: Desktop Foundations.
   - name: desktop-foundations

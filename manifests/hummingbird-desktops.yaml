@@ -43,7 +43,9 @@ distgit_prefix: src/hummingbird
 # gnome-user-share's src/deps spec is EL10's: vendored crates, no mod_dnssd
 # (#1252). Its local spec in src/hummingbird is declared under `bootstrap:`; this
 # entry keeps the lookup, which searches src/deps first, off the EL10 one.
-prefer_distgit: [libnotify, libcanberra, libfprint, gnome-user-share]
+# wayland and accountsservice in src/deps are the GNOME 51 EL10 imports (#1522);
+# Hummingbird keeps following Rawhide dist-git for both.
+prefer_distgit: [libnotify, libcanberra, libfprint, gnome-user-share, wayland, accountsservice]
 # Source packages this chain must not build, although the target's copy is older
 # than Rawhide's. glibc is the target's ABI: built here, it lands in
 # [local-build] (priority 1) and beats Hummingbird's 2.43, so every later tier
