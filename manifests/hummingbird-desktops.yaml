@@ -40,9 +40,19 @@ distgit_prefix: src/hummingbird
 # its real sound backends, rather than inheriting that cross-target override.
 # libfprint's src/deps spec is pinned to 1.94.8 for EL10, but fprintd 1.94.5
 # needs libfprint-2 >= 1.94.9 (#1252).
+# gnome-user-share's src/deps spec is EL10's: vendored crates, no mod_dnssd
+# (#1252). Its local spec in src/hummingbird is declared under `bootstrap:`; this
+# entry keeps the lookup, which searches src/deps first, off the EL10 one.
 # wayland and accountsservice in src/deps are the GNOME 51 EL10 imports (#1522);
 # Hummingbird keeps following Rawhide dist-git for both.
-prefer_distgit: [libnotify, libcanberra, libfprint, wayland, accountsservice]
+prefer_distgit: [libnotify, libcanberra, libfprint, gnome-user-share, wayland, accountsservice]
+# Source packages this chain must not build, although the target's copy is older
+# than Rawhide's. glibc is the target's ABI: built here, it lands in
+# [local-build] (priority 1) and beats Hummingbird's 2.43, so every later tier
+# links against GLIBC_2.44 or newer, which the target does not provide (#1252).
+# openssl is the same case: Rawhide's 4 provides libcrypto.so.4 and libssl.so.4,
+# and Hummingbird's ABI is OpenSSL 3.5 (.so.3).
+never_build: [glibc, openssl]
 # What the generated build order contains. `runtime` builds only what images
 # ship; BuildRequires-only tools (bison, transfig, gtk-doc, the Java stack the
 # documentation toolchains drag in) come from the Fedora 44 + Hummingbird
@@ -336,3 +346,10 @@ bootstrap:
         distgit: newt
       - path: src/hummingbird/tslib
         distgit: tslib
+  # A GNOME root the x86_64-measured order cannot list, because utah-packages
+  # ships it there and publishes nothing for aarch64 (#1252).  It is a local copy
+  # of Rawhide's spec that names the systemd user unit directory; the buildroot
+  # has no systemd.pc to look it up in.
+  - name: bootstrap-09
+    packages:
+      - path: src/hummingbird/gnome-user-share

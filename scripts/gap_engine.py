@@ -831,6 +831,7 @@ def measure_roots(roots: list[str], reference: dict, have: set[str],
                   have_evr: dict[str, set[str]] | None = None,
                   source_versioned_index: dict | None = None,
                   target_evr: dict[str, set[str]] | None = None,
+                  never_build: frozenset[str] = frozenset(),
                   ) -> tuple[dict, set[str]]:
     """Measure one declared package set and return its report and build set.
 
@@ -845,6 +846,10 @@ def measure_roots(roots: list[str], reference: dict, have: set[str],
     version-driven rebuilds.  A consumed package is never rebuilt here, so the
     EVR it carries (utah's gnome-shell 51~beta-1 against Rawhide's 51.1) is no
     reason to build it.
+
+    `never_build` holds the roots manifest's source names of that key.  They
+    are left out of the report as well as the build order, because the desktop
+    planners refuse a report that needs a source no tier builds.
     """
     roots = list(dict.fromkeys(roots))
     already = sorted(name for name in roots if name in target_packages)
@@ -881,6 +886,7 @@ def measure_roots(roots: list[str], reference: dict, have: set[str],
         name
         for name in reachable
         if needs_package(name) and name in reference["packages"]
+        and srpm_name(reference["packages"][name]["srpm"]) not in never_build
     )
     tiers, cycles = tier_sources(
         need, reference, have, source_index,
@@ -1062,6 +1068,7 @@ def main() -> None:
         "desktops": {},
     }
     union_need: set[str] = set()
+    never_build = frozenset(catalog.get("never_build") or [])
 
     for desktop in wanted:
         definition = catalog["desktops"][desktop]
@@ -1079,6 +1086,7 @@ def main() -> None:
             have_evr=have_evr,
             source_versioned_index=source_versioned_index,
             target_evr=target_evr,
+            never_build=never_build,
         )
         union_need |= need
         report["desktops"][desktop] = measured
@@ -1100,6 +1108,7 @@ def main() -> None:
             have_evr=have_evr,
             source_versioned_index=source_versioned_index,
             target_evr=target_evr,
+            never_build=never_build,
         )
         union_need |= need
         report["retained_packages"] = measured

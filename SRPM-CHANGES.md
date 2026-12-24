@@ -83,6 +83,17 @@ Rawhide's packaging with the `mingw` bcond off and a real `Release` and
 No image needs the MinGW packages. The build order no longer re-imports either
 package from dist-git.
 
+## Hummingbird gnome-user-share vendored for its user unit directory (2026-12-24)
+
+`src/hummingbird/gnome-user-share/` is Fedora Rawhide's packaging (dist-git
+`7f6a11c`, 48.3) with its gtk-rs 0.21 patch, a real `Release` (5) and
+`%changelog`, and one build change: `%meson` gets
+`-Dsystemduserunitdir=%{_userunitdir}` (#1252). Meson looks that directory up in
+`systemd.pc`. The Hummingbird buildroot has `systemd-devel` and
+`systemd-rpm-macros` but not that file, so the unit was installed in
+`/usr/lib64/systemd/user` and `%files` did not find it. The build order does not
+import the package from dist-git. The EL10 spec in `src/deps` is unchanged.
+
 ## Hummingbird ppp held at 2.5.1 (2026-12-23)
 
 `src/hummingbird/ppp/` is Fedora 44's packaging (dist-git branch `f44`,
