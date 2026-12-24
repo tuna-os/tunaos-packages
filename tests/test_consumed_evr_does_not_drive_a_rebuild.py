@@ -65,7 +65,9 @@ def primary_xml(*packages: dict) -> bytes:
             f'<package type="rpm"><name>{pkg["name"]}</name>'
             f'<arch>x86_64</arch>'
             f'<version epoch="0" ver="{pkg["ver"]}" rel="{pkg["rel"]}"/>'
-            f'<format><rpm:requires>{"".join(requires)}</rpm:requires>'
+            f'<format><rpm:sourcerpm>{pkg["name"]}-{pkg["ver"]}-{pkg["rel"]}'
+            f'.src.rpm</rpm:sourcerpm>'
+            f'<rpm:requires>{"".join(requires)}</rpm:requires>'
             f'</format></package>'
         )
     out.append("</metadata>")
@@ -123,6 +125,8 @@ CATALOG = {
         "dist": ".bfin1",
     },
     "membership": "runtime",
+    "source_paths": ["src/hummingbird"],
+    "distgit_prefix": "src/hummingbird",
     "desktops": {
         "gnome": {
             "consumed_from": "utah-packages",
@@ -137,8 +141,11 @@ CATALOG = {
 }
 
 
-def run_measure(tmp_path, monkeypatch) -> dict:
-    """Run gap_engine.main() over the fixtures and return its JSON report."""
+def run_measure(tmp_path, monkeypatch, **catalog_keys) -> dict:
+    """Run gap_engine.main() over the fixtures and return its JSON report.
+
+    The build order goes to tmp_path / "order.yml". `catalog_keys` are added
+    to the roots manifest."""
     blobs = {
         TARGET_URL: TARGET_XML,
         REFERENCE_URL: REFERENCE_XML,
@@ -146,13 +153,14 @@ def run_measure(tmp_path, monkeypatch) -> dict:
     }
 
     def fake_primary_of(url, cache, arch="x86_64"):
-        return blobs[url], {"baseurl": url, "revision": "test"}
+        return blobs[url], {"baseurl": url, "revision": "test",
+                            "primary_sha256": "0" * 64}
 
     monkeypatch.setattr(gap, "primary_of", fake_primary_of)
     factory = tmp_path / "package-factory.yaml"
     factory.write_text(yaml.safe_dump(FACTORY))
     catalog = tmp_path / "hummingbird-desktops.yaml"
-    catalog.write_text(yaml.safe_dump(CATALOG))
+    catalog.write_text(yaml.safe_dump({**CATALOG, **catalog_keys}))
     report_path = tmp_path / "report.json"
     monkeypatch.setattr(sys, "argv", [
         "gap_engine.py",
@@ -161,6 +169,7 @@ def run_measure(tmp_path, monkeypatch) -> dict:
         "--catalog", str(catalog),
         "--cache", str(tmp_path / "cache"),
         "--report-json", str(report_path),
+        "--build-order", str(tmp_path / "order.yml"),
     ])
     gap.main()
     return json.loads(report_path.read_text())
@@ -206,3 +215,40 @@ def test_a_target_package_older_than_rawhide_is_still_rebuilt(
     )
     assert "app" in versioned["binary_packages_to_build"]
 
+
+def ordered(tmp_path) -> list[str]:
+    order = yaml.safe_load((tmp_path / "order.yml").read_text())
+    return [package["distgit"] for tier in order["tiers"]
+            for package in tier["packages"]]
+
+
+def test_a_never_build_source_is_in_neither_the_order_nor_the_report(
+    tmp_path, monkeypatch
+) -> None:
+    """glibc's case (#1252): the target ships it, Rawhide's is newer, and
+    building it links every later tier against an ABI the target lacks.
+
+    The report must agree with the order: select-desktop-tiers.py and
+    plan-hummingbird-desktop-fanout.py refuse a report that needs a source no
+    tier builds.
+    """
+    run_measure(tmp_path, monkeypatch)
+    assert sorted(ordered(tmp_path)) == ["app", "lib"]
+
+    report = run_measure(tmp_path, monkeypatch, never_build=["lib"])
+    assert ordered(tmp_path) == ["app"]
+    versioned = report["desktops"]["versioned"]
+    assert versioned["binary_packages_to_build"] == ["app"]
+    assert versioned["source_packages_to_build"] == ["app"]
+    assert [tier["sources"] for tier in report["build_order"]["tiers"]] == [["app"]]
+
+
+def test_hummingbird_never_builds_its_own_glibc() -> None:
+    catalog = yaml.safe_load(
+        (ROOT / "manifests/hummingbird-desktops.yaml").read_text())
+    assert "glibc" in catalog["never_build"]
+    order = yaml.safe_load(
+        (ROOT / "build-order-hummingbird-desktops.yml").read_text())
+    built = {package.get("distgit") or package["path"].rsplit("/", 1)[-1]
+             for tier in order["tiers"] for package in tier["packages"]}
+    assert not built & set(catalog["never_build"])

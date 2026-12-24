@@ -184,3 +184,24 @@ def test_the_list_after_the_published_slice_resolves_against_the_real_order(tmp_
     assert lists == ["gnome-user-share"]
     # A local spec, so nothing is imported from dist-git.
     assert resolve(lists[0], tmp_path) == []
+
+
+GLIBC_LEAKED = set("""
+cosmic-app-library cosmic-applets cosmic-files cosmic-greeter cosmic-idle
+cosmic-initial-setup cosmic-launcher cosmic-notifications cosmic-osd cosmic-osk
+cosmic-panel cosmic-screenshot cosmic-session cosmic-settings
+cosmic-settings-daemon cosmic-term cosmic-workspaces cxx-rust-cssparser ffmpeg
+glycin imath pandoc-cli pop-launcher rpm-ostree tuna-desktop
+xdg-desktop-portal-cosmic xfwl4 xwayland-satellite zvbi
+""".split())
+
+
+def test_the_glibc_rebuild_lists_resolve_and_cover_every_leaked_source(tmp_path):
+    lists = documented_lists("Rebuilds against glibc 2.43")
+    assert lists[0] == "imath,zvbi,glycin"
+    # Rawhide's 9.0 changes every soname, so it must not ride with a plain rebuild.
+    assert lists[-1] == "ffmpeg"
+    named = [name for packages in lists for name in packages.split(",")]
+    assert len(named) == len(set(named)) and set(named) == GLIBC_LEAKED
+    for packages in lists:
+        resolve(packages, tmp_path)

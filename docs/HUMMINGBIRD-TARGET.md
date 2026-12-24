@@ -386,6 +386,8 @@ Three changes, each small, together a closed loop:
    Hummingbird moved to perl 5.44 and still lists its perl 5.42 `perl-libs`.
    Thus `--except-requires libperl.so.5.42` names that soname directly (#1514).
    It withholds `liboping` until a rebuild against perl 5.44 is served.
+   `--except-glibc-newer-than 2.43` does the same for builds that need a newer `glibc`
+   than the target's, which our own served `glibc` hides from the checker (#1252).
 3. **A wave that regresses installability does not publish.**
    `publish-rpm-wave.sh` signs and indexes the tree.
    Before `rclone sync` makes it the served index, the publisher checks the exact bytes about to ship.
@@ -921,8 +923,57 @@ same simulation:
 Hummingbird ships 2.43. `glycin-libs`, `zvbi`, `rpm-ostree`, `tuna-desktop` and most
 of the `cosmic-*` packages, among others, need `GLIBC_2.44` or `GLIBC_2.45` from it.
 The installability check counts that `glibc` as a provider, so it does not list
-them under "Rebuild". They need a rebuild against 2.43, and that `glibc` has to be
-withdrawn, before the desktop closure is sound.
+them under "Rebuild".
+
+The cause was our own build order. It listed `glibc` in `layer-00`, because Rawhide's
+is newer than the target's. The chain built it into `[local-build]` (priority 1),
+where it beat Hummingbird's 2.43 (priority 10), and later tiers linked against it.
+`never_build: [glibc]` in `manifests/hummingbird-desktops.yaml` now keeps it out of
+the order and the gap report, also after a re-measure.
+
+#### Rebuilds against glibc 2.43
+
+**No rebuild has been published yet.** The remaining steps, in this order:
+
+1. Publish the rebuilds below. `scripts/list-served-nvrs.py
+   --except-glibc-newer-than 2.43`, which both chain callers pass, stops the chain
+   from skipping them as already served.
+2. Then withdraw `glibc` 2.44.9000-12.bfin1 in its own pull request. Before the
+   rebuilds are served, its withdrawal would make the installability ratchet refuse
+   the wave.
+3. Then measure again.
+
+In the served aarch64 index (revision `1798099969`), 35 source builds under 29 names
+need `GLIBC_2.44` or newer, not counting `glibc` itself. All 29 names resolve against
+the build order. GNOME first:
+
+```text
+packages=imath,zvbi,glycin
+```
+
+Rawhide has the same `imath` and `zvbi` versions that we serve. COSMIC:
+
+```text
+packages=cosmic-app-library,cosmic-applets,cosmic-files,cosmic-greeter,cosmic-idle,cosmic-initial-setup,cosmic-launcher,cosmic-notifications,cosmic-osd,cosmic-osk,cosmic-panel,cosmic-screenshot,cosmic-session,cosmic-settings,cosmic-settings-daemon,cosmic-term,cosmic-workspaces,pop-launcher,xdg-desktop-portal-cosmic
+```
+
+The rest:
+
+```text
+packages=cxx-rust-cssparser,pandoc-cli,rpm-ostree,tuna-desktop,xfwl4,xwayland-satellite
+```
+
+Held back, although it resolves:
+
+```text
+packages=ffmpeg
+```
+
+Rawhide's `ffmpeg` is 9.0.3 (`libavcodec.so.63`) and we serve 8.1.2
+(`libavcodec.so.62`), so this is a soname change and not only a rebuild. The served
+`chromaprint`, `kf6-kfilemetadata`, `kpipewire`, `libheif` and `libvncserver` need
+the old soname and have to move in the same wave. It also needs `samba` (#1512) for
+`libsmbclient`.
 
 ### Large builds, as their own later slice
 
