@@ -142,6 +142,9 @@ tiers:
   - name: shell-foundations
     packages:
       - path: src/deps/tecla
+      # gnome-control-center needs >= 26.27.3 and gnome-initial-setup
+      # >= 26.12.8; EL10 ships 23.13.9 (#1527).
+      - path: src/deps/accountsservice
       - path: src/gnome-51/gnome-settings-daemon
       - path: src/gnome-51/mutter
 

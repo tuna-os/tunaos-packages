@@ -10,7 +10,31 @@ vte291 use `%{gnome_major_minor_version}`. Fedora defines these in
 `gnome-srpm-macros`, which EL10 and Alma do not ship, so the chroot stopped with
 `Unknown tag: %gnome_check_version` (#1527). `mock/gnome-srpm-macros.cfg` now
 defines them, and all six EL10 and Alma GNOME 51 mock configs include it. The
-specs are unchanged except for a corrected comment in `gnome-session.spec`.
+specs are unchanged.
+
+## GNOME 51 accountsservice 26.27.3 for EL10 (2026-12-24)
+
+`src/deps/accountsservice/` is Fedora Rawhide's spec with an explicit Release
+and changelog. gnome-control-center 51 needs accountsservice 26.27.3 and
+gnome-initial-setup 51 needs 26.12.8; EL10 ships 23.13.9 (#1527). It uses a plain
+`%autosetup` instead of `-S git`: inside a git tree, upstream's
+`generate-version.sh` takes the version from the commit date. EL10's own patch
+for "Lastname, Firstname" in `/etc/passwd` (RHEL-12265) is not carried.
+
+## GNOME 51 mutter wayland floor on EL10 (2026-12-24)
+
+`mutter-el10-wayland-1.25.patch` lowers mutter's meson floor for wayland-server
+and wayland-client from 1.26 to 1.25, the EL10 version (#1527). It applies only
+when `rhel` is set. mutter 51.0 uses none of the functions or protocol versions
+that wayland 1.26 added.
+
+## GNOME 51 mutter EL10 libinput patch always in the SRPM (2026-12-23)
+
+`src/gnome-51/mutter/mutter.spec` declares `mutter-el10-libinput-1.30.patch`
+outside any conditional (#1522). The SRPM is built on Fedora, where `%{?rhel}` is
+unset, so the conditional declaration left the patch out and the EL10 rebuild
+failed. `%prep` still applies it only when `rhel` is set; Fedora-family builds
+stay unpatched.
 
 ## GNOME 51 xdg-desktop-portal-gnome notification replies for Tuna (2026-12-23)
 

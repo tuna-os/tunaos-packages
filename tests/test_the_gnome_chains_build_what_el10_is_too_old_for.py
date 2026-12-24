@@ -51,6 +51,10 @@ FLOORS = [
     ("build-order-gnome51.yml", "src/gnome-51/gnome-settings-daemon", "libnotify", "src/deps/libnotify"),
     ("build-order.yml", "src/gnome-50/gnome-control-center", "tecla", "src/deps/tecla"),
     ("build-order-gnome51.yml", "src/gnome-51/gnome-control-center", "tecla", "src/deps/tecla"),
+    # Meson floors: accountsservice >= 26.27.3 and >= 26.12.8. EL10 ships
+    # 23.13.9 (#1527).
+    ("build-order-gnome51.yml", "src/gnome-51/gnome-control-center", "accountsservice", "src/deps/accountsservice"),
+    ("build-order-gnome51.yml", "src/gnome-51/gnome-initial-setup", "accountsservice", "src/deps/accountsservice"),
 ]
 
 
@@ -85,7 +89,7 @@ def test_each_floor_is_built_before_the_package_that_needs_it():
 def test_the_recipes_are_new_enough_to_clear_the_floor():
     """Building it is not enough if the version still sits under the floor."""
     versions = {}
-    for recipe in ("src/deps/libnotify", "src/deps/tecla"):
+    for recipe in ("src/deps/libnotify", "src/deps/tecla", "src/deps/accountsservice"):
         spec = next((ROOT / recipe).glob("*.spec"))
         text = spec.read_text(encoding="utf-8")
         versions[recipe] = re.search(r"^Version:\s*(\S+)", text, re.M).group(1)
@@ -100,6 +104,9 @@ def test_the_recipes_are_new_enough_to_clear_the_floor():
     assert "~" not in tecla, f"tecla pinned to a pre-release: {tecla}"
     assert int(tecla.split(".")[0]) >= 47, tecla
 
+    accounts = versions["src/deps/accountsservice"]
+    assert tuple(map(int, accounts.split("."))) >= (26, 27, 3), accounts
+
 
 def test_a_recipe_in_no_build_order_is_what_broke_both():
     """The failure mode, stated as a check: these two paths must appear in
@@ -109,3 +116,22 @@ def test_a_recipe_in_no_build_order_is_what_broke_both():
         tiers = tier_index(order)
         assert "src/deps/tecla" in tiers, order
         assert "src/deps/libnotify" in tiers, order
+
+
+def test_accountsservice_reports_its_package_version():
+    """Inside a git tree its generate-version.sh takes the version from the
+    commit date, so `%autosetup -S git` writes a .pc file that names the week
+    of the build instead of the release."""
+    text = (ROOT / "src/deps/accountsservice/accountsservice.spec").read_text(encoding="utf-8")
+    assert re.search(r"^%autosetup$", text, re.M)
+
+
+def test_mutter_lowers_the_wayland_floor_only_on_rhel():
+    """EL10 has wayland 1.25; mutter 51 asks for 1.26 but uses none of its API."""
+    package = ROOT / "src/gnome-51/mutter"
+    text = (package / "mutter.spec").read_text(encoding="utf-8")
+    prep = text.split("\n%prep\n", 1)[1].split("\n%build\n", 1)[0]
+    assert "\nPatch101: mutter-el10-wayland-1.25.patch\n" in text
+    assert re.search(r"^%if 0%\{\?rhel\}\n(?:%patch .*\n)*%patch -P 101 -p1\n", prep, re.M)
+    patch = (package / "mutter-el10-wayland-1.25.patch").read_text(encoding="utf-8")
+    assert "+wayland_server_req = '>= 1.25'" in patch
