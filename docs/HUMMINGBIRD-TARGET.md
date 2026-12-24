@@ -386,6 +386,9 @@ Three changes, each small, together a closed loop:
    Hummingbird moved to perl 5.44 and still lists its perl 5.42 `perl-libs`.
    Thus `--except-requires libperl.so.5.42` names that soname directly (#1514).
    It withholds `liboping` until a rebuild against perl 5.44 is served.
+   `--except-glibc-newer-than 2.43` does the same for builds that need a newer `glibc`
+   than the target's, which our own served `glibc` hides from the checker (#1252).
+   `--except-requires libcrypto.so.4` and `libssl.so.4` do it for our served OpenSSL 4.
 3. **A wave that regresses installability does not publish.**
    `publish-rpm-wave.sh` signs and indexes the tree.
    Before `rclone sync` makes it the served index, the publisher checks the exact bytes about to ship.
@@ -875,6 +878,118 @@ After #1512 merges:
 ```text
 packages=samba,libreport
 ```
+
+#### After run 51538762386: the next aarch64 GNOME list
+
+All jobs passed. Measured on 2026-12-24 against the served index (revision
+`1798099969`), GNOME no longer lists `ppp`, `libvorbis`, `libfprint`, `fprintd` or
+`libsoup3` as missing. It still lacks `samba`, `gstreamer1-plugins-bad-free`,
+`libreport`, `gnome-control-center`, `nautilus`, `gnome-initial-setup` and
+`gnome-user-share`.
+
+`gnome-user-share` is now declared as `bootstrap-09`. Its first canary build, from
+the unmodified Rawhide spec (run 51564296760), failed on both architectures. The
+BuildRequires resolved and the Rust code compiled, but packaging stopped at:
+
+```text
+error: File not found: .../BUILDROOT/usr/lib/systemd/user/gnome-user-share-webdav.service
+```
+
+Meson looks up the user unit directory in `systemd.pc`. The buildroot has
+`systemd-devel` and `systemd-rpm-macros` but not that file (`Run-time dependency
+systemd found: NO`), so Meson fell back to `/usr/lib64/systemd/user`. The package is
+now a local spec, `src/hummingbird/gnome-user-share`, which passes
+`-Dsystemduserunitdir=%{_userunitdir}`. The canary cells of the change that added
+it are the proof that it builds. Rawhide's build of the package installs from the
+Hummingbird and TunaOS repositories alone. Next list:
+
+```text
+packages=gnome-user-share
+```
+
+`samba` and `libreport` still wait for #1512, as above. What blocks the rest, in the
+same simulation:
+
+- `gnome-control-center`: needs `samba` to build and to run, so it follows that.
+- `gnome-initial-setup`: not in the build order yet. `gdm-devel` pulls in
+  `gdm`, `gnome-session`, `gnome-shell` and then `gnome-control-center`, so it can
+  only be built once `gnome-control-center` is served.
+- `nautilus`: needs `samba` (through `localsearch` and FFmpeg), and a `glycin`
+  that does not need `GLIBC_2.45`.
+- `gstreamer1-plugins-bad-free`: three conflicts. Fedora's `opencv` needs OpenEXR
+  3.2 and we serve 3.4; Fedora's `onnxruntime` needs an older `abseil-cpp` than
+  our `webrtc-audio-processing`; our `zvbi` needs `GLIBC_2.44`.
+
+**The aarch64 prefix serves its own `glibc`.** It carries 2.44.9000-12.bfin1, while
+Hummingbird ships 2.43. `glycin-libs`, `zvbi`, `rpm-ostree`, `tuna-desktop` and most
+of the `cosmic-*` packages, among others, need `GLIBC_2.44` or `GLIBC_2.45` from it.
+The installability check counts that `glibc` as a provider, so it does not list
+them under "Rebuild".
+
+The cause was our own build order. It listed `glibc` in `layer-00`, because Rawhide's
+is newer than the target's. The chain built it into `[local-build]` (priority 1),
+where it beat Hummingbird's 2.43 (priority 10), and later tiers linked against it.
+`never_build: [glibc]` in `manifests/hummingbird-desktops.yaml` now keeps it out of
+the order and the gap report, also after a re-measure.
+
+#### Rebuilds against glibc 2.43
+
+The served builds that need `GLIBC_2.44` or newer are listed under
+"One rebuild for both leaks" below.
+
+#### The OpenSSL 4 leak
+
+The build order also listed Rawhide's `openssl`. It was built into `[local-build]`
+(priority 1), so later tiers linked against `libcrypto.so.4` and `libssl.so.4`.
+Hummingbird's ABI is OpenSSL 3.5 (`.so.3`). Our served `openssl` 4.0.4-1.1.bfin1
+satisfies those builds, so the installability checker does not name them.
+
+`never_build` now holds `openssl` too. Both chain callers pass
+`--except-requires libcrypto.so.4` and `--except-requires libssl.so.4`. No local
+spec in the order requires OpenSSL 4 at build time. The Rawhide specs of the five
+sources below, read on 2026-12-24, name no OpenSSL version either. In a rebuild,
+Hummingbird's `openssl-devel` (priority 10) hides ours (priority 12).
+
+In the served aarch64 index (revision `1798113353`), five source builds besides
+`openssl` need OpenSSL 4: `pipewire`, `qt6-qtbase`, `rpm-ostree`,
+`xorg-x11-server` and `xorg-x11-server-Xwayland`. Each also needs a newer `glibc`
+than the target's.
+
+#### One rebuild for both leaks
+
+**No rebuild has been published yet.** The remaining steps, in this order:
+
+1. Publish the list below in one run of `publish-build-chain-rpms.yml`, with
+   `cells=hummingbird-aarch64`. GNOME's names come first. The chain builds them in
+   tier order.
+2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1 and `glibc`
+   2.44.9000-12.bfin1. Before the rebuilds are served, a withdrawal would make the
+   installability ratchet refuse the wave.
+3. Then measure again.
+
+```text
+packages=imath,zvbi,glycin,pipewire,xorg-x11-server-Xwayland,xorg-x11-server,rpm-ostree,cxx-rust-cssparser,pandoc-cli,tuna-desktop,xfwl4,xwayland-satellite,cosmic-app-library,cosmic-applets,cosmic-files,cosmic-greeter,cosmic-idle,cosmic-initial-setup,cosmic-launcher,cosmic-notifications,cosmic-osd,cosmic-osk,cosmic-panel,cosmic-screenshot,cosmic-session,cosmic-settings,cosmic-settings-daemon,cosmic-term,cosmic-workspaces,pop-launcher,xdg-desktop-portal-cosmic
+```
+
+No build has confirmed this list. If the ratchet refuses the wave, its log names
+the blocker.
+
+`qt6-qtbase` is not in the list. Hummingbird's aarch64 index ships all 11 binary
+packages that we serve from it (debug packages aside), at 6.12.1, so it needs no
+rebuild. That index ships none of the listed sources. utah publishes x86_64 only,
+so it supplies nothing on aarch64.
+
+Held back, although it resolves:
+
+```text
+packages=ffmpeg
+```
+
+Rawhide's `ffmpeg` is 9.0.3 (`libavcodec.so.63`) and we serve 8.1.2
+(`libavcodec.so.62`), so this is a soname change and not only a rebuild. The served
+`chromaprint`, `kf6-kfilemetadata`, `kpipewire`, `libheif` and `libvncserver` need
+the old soname and have to move in the same wave. It also needs `samba` (#1512) for
+`libsmbclient`.
 
 ### Large builds, as their own later slice
 

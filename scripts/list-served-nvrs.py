@@ -25,7 +25,15 @@ chain builds, so both the binary name and its source are withheld.
 binary that requires SONAME. It is for a library the base has replaced but
 still indexes: Hummingbird moved to perl 5.44 and keeps its old perl-libs in
 the index, so the checker finds libperl.so.5.42 and does not name liboping
-(#1514). It stops matching once the rebuild is served.
+(#1514). The same serves for an ABI this chain once built itself and still
+serves, such as libcrypto.so.4 (#1252). A build stops matching once its
+rebuild no longer requires SONAME, although the old build stays indexed.
+
+`--except-glibc-newer-than X.Y` withholds, the same way, every source build
+with a binary that requires a symbol version GLIBC_A.B above X.Y. It is for
+builds that linked against the glibc this chain once built itself: that glibc
+is served too and satisfies them, so the checker does not name them (#1252).
+GLIBC_PRIVATE, GLIBC_ABI_* and provides do not count.
 
 An unreachable or empty index prints nothing and exits 0: a first publish
 legitimately has nothing served, and the caller must build, not crash. An
@@ -65,8 +73,24 @@ def requires_any(body: str, sonames: set[str]) -> bool:
         for name in re.findall(r'\bname="([^"]+)"', block.group(1)))
 
 
+def glibc_version(text: str) -> tuple[int, ...]:
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)+", text):
+        raise argparse.ArgumentTypeError(f"not a glibc version: {text!r}")
+    return tuple(int(part) for part in text.split("."))
+
+
+def requires_newer_glibc(body: str, limit: tuple[int, ...]) -> bool:
+    """Whether a <package> body requires a GLIBC_X.Y symbol version above
+    `limit`. Its provides do not count."""
+    block = re.search(r"<rpm:requires>(.*?)</rpm:requires>", body, re.S)
+    return bool(block) and any(
+        glibc_version(version) > limit
+        for version in re.findall(r"\(GLIBC_([0-9]+(?:\.[0-9]+)+)\)", block.group(1)))
+
+
 def nvrs(data: str, withheld: set[str],
-         retired: set[str] = frozenset()) -> list[str]:
+         retired: set[str] = frozenset(),
+         glibc_limit: tuple[int, ...] | None = None) -> list[str]:
     """Served NVRs in document order, minus everything `withheld` reaches.
 
     A withheld BINARY name withholds every binary of the SAME SOURCE BUILD,
@@ -76,9 +100,13 @@ def nvrs(data: str, withheld: set[str],
     libavutil-free is never rebuilt -- the leak survives exactly as it has
     since September.
 
-    A binary that requires a soname in `retired` is withheld as if named.
+    A binary that requires a soname in `retired`, or a glibc symbol version
+    above `glibc_limit`, withholds its own source build only: the index keeps
+    superseded builds, and by name an old one would withhold the rebuild that
+    replaced it.
     """
     parsed = []
+    leaked = set()
     withheld = set(withheld)
     for block in re.finditer(r'<package type="rpm">(.*?)</package>', data, re.S):
         body = block.group(1)
@@ -86,22 +114,24 @@ def nvrs(data: str, withheld: set[str],
         evr = re.search(r'ver="([^"]+)" rel="([^"]+)"', body)
         if not name or not evr:
             continue
-        if retired and requires_any(body, retired):
-            withheld.add(name.group(1))
         source = re.search(r"<rpm:sourcerpm>([^<]*)</rpm:sourcerpm>", body)
         source_nvr = ""
         if source and source.group(1).endswith(".src.rpm"):
             source_nvr = source.group(1)[: -len(".src.rpm")]
-        parsed.append((name.group(1),
-                       f"{name.group(1)}-{evr.group(1)}-{evr.group(2)}",
-                       source_nvr))
-    sources = {
+        nvr = f"{name.group(1)}-{evr.group(1)}-{evr.group(2)}"
+        if ((retired and requires_any(body, retired))
+                or (glibc_limit and requires_newer_glibc(body, glibc_limit))):
+            leaked.add(source_nvr or nvr)
+        parsed.append((name.group(1), nvr, source_nvr))
+    sources = leaked | {
         source_nvr for name, _, source_nvr in parsed
         if source_nvr and name in withheld
     }
     out, seen = [], set()
     for name, nvr, source_nvr in parsed:
-        if name in withheld or (source_nvr and source_nvr in sources) or nvr in seen:
+        # `nvr in leaked`: a leaked binary whose entry names no source rpm.
+        if (name in withheld or (source_nvr and source_nvr in sources)
+                or nvr in leaked or nvr in seen):
             continue
         seen.add(nvr)
         out.append(nvr)
@@ -120,6 +150,10 @@ def main(argv: list[str] | None = None) -> None:
                     metavar="SONAME",
                     help="also withhold every source build with a binary that "
                          "requires this soname. Repeatable.")
+    ap.add_argument("--except-glibc-newer-than", type=glibc_version,
+                    metavar="X.Y",
+                    help="also withhold every source build with a binary that "
+                         "requires a GLIBC_ symbol version above this one.")
     args = ap.parse_args(argv)
 
     withheld: set[str] = set()
@@ -139,7 +173,8 @@ def main(argv: list[str] | None = None) -> None:
     if not raw:
         return
     for nvr in nvrs(read_primary(m.group(1), raw).decode(errors="replace"), withheld,
-                    set(args.except_requires)):
+                    set(args.except_requires),
+                    args.except_glibc_newer_than):
         print(nvr)
 
 

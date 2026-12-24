@@ -67,6 +67,33 @@ vendored spec has a real `%changelog` with one hand-written entry, and Release 2
 instead of `%autorelease` (Fedora 44 is at 14). The build order no longer imports
 libvorbis from dist-git (#1252).
 
+## Hummingbird openjph and opus vendored without MinGW (2026-12-24)
+
+`src/hummingbird/openjph/` (dist-git `121bb653276d`, 0.32.0, Release 2.1) and
+`src/hummingbird/opus/` (dist-git `589859eb2c16`, 1.6, Release 4.1) are Fedora
+Rawhide's packaging with the `mingw` bcond off and a real `Release` and
+`%changelog` (#1530). Rawhide turned on ucrt64 builds in both on 2026-12-21 and
+2026-12-22, and the Fedora 44 buildroot cannot build them:
+
+- Fedora 44 has no `ucrt64-libtiff`, which openjph then BuildRequires.
+- Fedora 44's `%ucrt64_pkg_name` only rewrites a `mingw-` prefix, so
+  `%mingw_debug_package` names that debug package `<name>-debuginfo`, which the
+  native build also defines. This is the giflib fault of #1510.
+
+No image needs the MinGW packages. The build order no longer re-imports either
+package from dist-git.
+
+## Hummingbird gnome-user-share vendored for its user unit directory (2026-12-24)
+
+`src/hummingbird/gnome-user-share/` is Fedora Rawhide's packaging (dist-git
+`7f6a11c`, 48.3) with its gtk-rs 0.21 patch, a real `Release` (5) and
+`%changelog`, and one build change: `%meson` gets
+`-Dsystemduserunitdir=%{_userunitdir}` (#1252). Meson looks that directory up in
+`systemd.pc`. The Hummingbird buildroot has `systemd-devel` and
+`systemd-rpm-macros` but not that file, so the unit was installed in
+`/usr/lib64/systemd/user` and `%files` did not find it. The build order does not
+import the package from dist-git. The EL10 spec in `src/deps` is unchanged.
+
 ## Hummingbird ppp held at 2.5.1 (2026-12-23)
 
 `src/hummingbird/ppp/` is Fedora 44's packaging (dist-git branch `f44`,

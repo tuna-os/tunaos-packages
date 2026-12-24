@@ -42,8 +42,10 @@ def assert_inputs_are_present(package: str, spec: str) -> None:
     values = re.findall(r"^(?:Source|Patch)\d*:\s*(\S+)", spec, re.M)
     assert values
     for value in values:
-        name = value.replace("%{name}", package).replace(
-            "%{version}", tag(spec, "Version")).rsplit("/", 1)[-1]
+        name = value.replace("%{name}", package)
+        for macro in ("%{version}", "%{gnome_tarball_version}"):
+            name = name.replace(macro, tag(spec, "Version"))
+        name = name.rsplit("/", 1)[-1]
         assert (directory / name).is_file() or name in pinned, name
 
 
@@ -148,3 +150,64 @@ def test_the_lists_after_the_libatm_refusal_resolve_against_the_real_order(tmp_p
     assert lists == ["ppp,libvorbis,libfprint,fprintd,libsoup3", "samba,libreport"]
     assert resolve(lists[0], tmp_path) == ["libfprint", "libsoup3"]
     assert resolve(lists[1], tmp_path) == ["libreport", "samba"]
+
+
+def test_gnome_user_share_is_a_local_spec_not_the_el10_one():
+    """No aarch64 repository we enable carries this GNOME root, and utah ships it on
+    x86_64, so the measured gap never lists it. The src/deps spec is EL10's: it
+    has a vendor tarball and no mod_dnssd. A `distgit:` key would import Rawhide's
+    spec over the fixed one."""
+    entry = {"path": "src/hummingbird/gnome-user-share"}
+    catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    assert {"name": "bootstrap-09", "packages": [entry]} in catalog["bootstrap"]
+    assert "gnome-user-share" in catalog["prefer_distgit"]
+    assert order_entries("gnome-user-share") == [entry]
+
+
+def test_gnome_user_share_names_its_user_unit_directory():
+    """The buildroot has no systemd.pc, so Meson fell back to %{_libdir}/systemd/user
+    and canary run 51564296760 stopped at 'File not found: .../usr/lib/systemd/user/
+    gnome-user-share-webdav.service' on both architectures."""
+    spec = (VENDORED / "gnome-user-share" / "gnome-user-share.spec").read_text(encoding="utf-8")
+    meson = re.findall(r"^%meson\b(?!_).*$", spec, re.M)
+    assert meson == ["%meson -Dsystemduserunitdir=%{_userunitdir}"]
+    assert "%{_userunitdir}/gnome-user-share-webdav.service" in spec.splitlines()
+    for need in ("httpd", "mod_dnssd"):
+        assert re.search(rf"^Requires:\s+{need}$", spec, re.M), need
+    assert "%autochangelog" not in spec and "%autorelease" not in spec
+    assert tag(spec, "Release") == "5%{?dist}"
+    assert_inputs_are_present("gnome-user-share", spec)
+
+
+def test_the_list_after_the_published_slice_resolves_against_the_real_order(tmp_path):
+    lists = documented_lists("After run 51538762386")
+    assert lists == ["gnome-user-share"]
+    # A local spec, so nothing is imported from dist-git.
+    assert resolve(lists[0], tmp_path) == []
+
+
+# Served aarch64 source builds that need GLIBC_2.44 or newer, or libcrypto.so.4.
+GLIBC_LEAKED = set("""
+cosmic-app-library cosmic-applets cosmic-files cosmic-greeter cosmic-idle
+cosmic-initial-setup cosmic-launcher cosmic-notifications cosmic-osd cosmic-osk
+cosmic-panel cosmic-screenshot cosmic-session cosmic-settings
+cosmic-settings-daemon cosmic-term cosmic-workspaces cxx-rust-cssparser ffmpeg
+glycin imath pandoc-cli pop-launcher rpm-ostree tuna-desktop
+xdg-desktop-portal-cosmic xfwl4 xwayland-satellite zvbi
+""".split())
+OPENSSL_LEAKED = {"pipewire", "qt6-qtbase", "rpm-ostree", "xorg-x11-server",
+                  "xorg-x11-server-Xwayland"}
+# Hummingbird's aarch64 index ships every binary we serve from this source.
+SHIPPED_BY_HUMMINGBIRD = {"qt6-qtbase"}
+
+
+def test_the_rebuild_list_resolves_and_covers_both_leaks(tmp_path):
+    lists = documented_lists("One rebuild for both leaks")
+    # One dispatch. Rawhide's ffmpeg 9.0 changes every soname, so it waits.
+    assert len(lists) == 2 and lists[1] == "ffmpeg"
+    assert lists[0].startswith("imath,zvbi,glycin,pipewire,"), "GNOME first"
+    named = [name for packages in lists for name in packages.split(",")]
+    assert len(named) == len(set(named))
+    assert set(named) == (GLIBC_LEAKED | OPENSSL_LEAKED) - SHIPPED_BY_HUMMINGBIRD
+    for packages in lists:
+        resolve(packages, tmp_path)

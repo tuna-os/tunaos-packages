@@ -350,13 +350,15 @@ verify_staged_sources() {
     # $RPM_SOURCES_CACHE is unset spectool downloads straight into SOURCES,
     # so the guard above never sees those writes; this makes "dist-git wins"
     # true on both paths rather than only on the cached one.
+    # --remove-destination: a staged file can be a hard link into
+    # $RPM_SOURCES_CACHE, and a plain copy would write through it.
     find "$abs_pkg_dir" -maxdepth 1 -type f \
         ! -name "*.spec" \
         ! -name "sources" \
         ! -name "changelog" \
         ! -name "rpminspect.yaml" \
         ! -name "*.md" \
-        -exec cp -f {} "${builddir}/SOURCES/" \;
+        -exec cp --remove-destination -f {} "${builddir}/SOURCES/" \;
 
     # Fetch dist-git lookaside sources. A package imported from Fedora dist-git
     # can list artifacts in its `sources` file that have no URL in the spec at
