@@ -703,6 +703,11 @@ published index and the check was run again, as in the section above. "Added"
 and "held back" name every difference from what the option printed. No list has
 been built and published yet; the first aarch64 attempt is described below.
 
+`xfdesktop` needs `xfce4-session-devel >= 4.21.2`, which only our
+`xfce4-session` provides. Package factory run 51737573688 failed on it. Until it
+is served, add `xfce4-session` to every list below that names `xfdesktop`. No run
+has built `xfce4-session` for Hummingbird yet.
+
 ### x86_64 (image `sha256:bed45770…`, 2026-12-23)
 
 First slice, per desktop:

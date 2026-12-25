@@ -644,6 +644,35 @@ def changed_entries(root: pathlib.Path, base: str, manifest: str) -> set[str] | 
     }
 
 
+# A literal version floor. A macro (mutter's) follows the published stack.
+VERSION_FLOOR = re.compile(r"^BuildRequires:\s*(\S+)-devel\s*>=\s*\d", re.M)
+
+
+def floored_providers(root: pathlib.Path, tiers: list[dict], wanted: set[str]) -> set[str]:
+    """``wanted`` plus our own specs that it sets a version floor on.
+
+    The repositories publish no build of ours until the chain has made one, so a
+    bounded cell without the provider cannot resolve ``foo-devel >= N``.
+    Dist-git entries have no spec here and are left to the repositories.
+    """
+    ours = {
+        entry.rsplit("/", 1)[-1]: entry
+        for tier in tiers
+        for package in tier["packages"]
+        if not package.get("distgit")
+        for entry in [package["path"].rstrip("/")]
+    }
+    found, pending = set(wanted), list(wanted)
+    while pending:
+        for spec in (root / pending.pop()).glob("*.spec"):
+            for name in VERSION_FLOOR.findall(spec.read_text(encoding="utf-8")):
+                provider = ours.get(name)
+                if provider and provider not in found:
+                    found.add(provider)
+                    pending.append(provider)
+    return found
+
+
 def package_bounded_cells(
     root: pathlib.Path,
     base: str | None,
@@ -654,10 +683,10 @@ def package_bounded_cells(
     """What a pull request builds of each changed chain in PACKAGE_BOUNDED_FAMILIES.
 
     By registered id: the canary tiers plus the packages whose sources or
-    build-order entries changed. When the build order changed in another way,
-    the added bootstrap tiers (extended_canary) or the full chain. Raises when
-    a changed package is in a directory of this chain alone, but not in its
-    build order: no chain would build it.
+    build-order entries changed, and what floored_providers adds. When the build
+    order changed in another way, the added bootstrap tiers (extended_canary) or
+    the full chain. Raises when a changed package is in a directory of this
+    chain alone, but not in its build order: no chain would build it.
     """
     result = {}
     for cell in cells:
@@ -707,12 +736,13 @@ def package_bounded_cells(
             result[cell["id"]] = extended_canary(root, cell, changed, added_tiers) or cell
             continue
         wanted = sources | (entries & listed)
+        needed = floored_providers(root, tiers, wanted)
         plan = []
         for tier in tiers:
             packages = [
                 package
                 for package in tier["packages"]
-                if tier["name"] in canary or package["path"].rstrip("/") in wanted
+                if tier["name"] in canary or package["path"].rstrip("/") in needed
             ]
             if packages:
                 plan.append({"name": tier["name"], "packages": packages})

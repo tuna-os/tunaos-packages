@@ -101,7 +101,8 @@ class Repo:
     def __init__(self, root: Path):
         self.root = root
         for path in ("manifests/package-builds.yaml", "manifests/package-factory.yaml",
-                     *(p.name for p in ROOT.glob("build-order*.yml")), ".copr/build-order-gnome49.yml"):
+                     *(p.name for p in ROOT.glob("build-order*.yml")), ".copr/build-order-gnome49.yml",
+                     *(p.relative_to(ROOT) for p in ROOT.glob("src/xfce-wayland/*/*.spec"))):
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_bytes((ROOT / path).read_bytes())
         self.order = yaml.safe_load((ROOT / ORDER).read_text(encoding="utf-8"))
@@ -197,7 +198,9 @@ def test_the_held_pull_requests_build_the_canary_and_their_packages(repo, files,
     base = repo.commit()
     repo.edit(change)
     lane = repo.lane([*files, *extra], base=base)
-    assert built(lane) == CANARY | expected
+    # The repositories publish no xfce4-session new enough for xfdesktop.
+    wanted = CANARY | expected | ({"xfce4-session"} if "xfdesktop" in expected else set())
+    assert built(lane) == wanted
     assert set(lane["changed_packages"]) == expected
     assert not lane["tiers"], "the cell runner refuses PACKAGES together with TIERS"
     # The cell's own resolver accepts the list and keeps all of it.
@@ -206,7 +209,15 @@ def test_the_held_pull_requests_build_the_canary_and_their_packages(repo, files,
                            "--packages", lane["packages"], "--target", lane["target"],
                            "--paths-file", str(paths)], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
-    assert {p.rsplit("/", 1)[-1] for p in paths.read_text().splitlines()} == CANARY | expected
+    assert {p.rsplit("/", 1)[-1] for p in paths.read_text().splitlines()} == wanted
+
+
+@pytest.mark.parametrize("name", ["xfdesktop", "xfce4-panel"])
+def test_a_version_floor_on_our_own_spec_builds_that_provider_too(repo, name):
+    """Run 51737573688: No match for argument: xfce4-session-devel >= 4.21.2."""
+    lane = repo.lane([f"src/xfce-wayland/{name}/{name}.spec"])
+    assert built(lane) == CANARY | {name, "xfce4-session"}
+    assert lane["changed_packages"] == [name]
 
 
 def test_the_planner_log_names_the_changed_packages(repo):
