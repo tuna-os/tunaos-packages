@@ -957,25 +957,16 @@ than the target's.
 
 #### One rebuild for both leaks
 
-**Most of the list is rebuilt. Three sources are not clean yet.** Measured on
-2026-12-25 from the served aarch64 index (revision `1798166273`), read through
-`scripts/ghcr-repo-shim.sh`:
+**The list is rebuilt. Only `ffmpeg`, which was held back, is left** (see
+"Held back" below).
 
-- Almost every source in the list below is rebuilt and clean.
-- `glycin` 2.0.8-116.bfin1, `tuna-desktop` 1.0.0~beta.4-1.bfin1 and `xfwl4`
-  4.21.0-1.bfin1 still require `GLIBC_2.44` or `GLIBC_2.45`. Run `51703682467`
-  built all three on 2026-12-25, after `never_build` held `glibc`.
-- Hummingbird's aarch64 index tops out at `glibc` 2.43. The only served provider
-  of `GLIBC_2.45` found is our own `glibc` 2.44.9000-12.bfin1. So those builds
-  very likely took it, although repository priority should have hidden it. No
-  `root.log` was read, so how it got into the buildroot is not confirmed.
+An earlier measurement (revision `1798166273`) found `glycin`, `tuna-desktop`
+and `xfwl4` still needing `GLIBC_2.44` or `GLIBC_2.45`, very likely from our own
+served `glibc`. Both mock configs now exclude `glibc*` from
+`[tunaos-hummingbird]`, and all three are clean since. The remaining steps, in
+this order:
 
-Both mock configs now exclude `glibc*` from `[tunaos-hummingbird]`. The remaining
-steps, in this order:
-
-1. Publish the three sources in one run of `publish-build-chain-rpms.yml`, with
-   `cells=hummingbird-aarch64` and `packages=glycin,tuna-desktop,xfwl4`. If a
-   build then fails to resolve, its log names what asked for the newer `glibc`.
+1. Publish `ffmpeg`.
 2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1 and `glibc`
    2.44.9000-12.bfin1. Before the rebuilds are served, a withdrawal would make the
    installability ratchet refuse the wave.
@@ -995,17 +986,44 @@ packages that we serve from it (debug packages aside), at 6.12.1, so it needs no
 rebuild. That index ships none of the listed sources. utah publishes x86_64 only,
 so it supplies nothing on aarch64.
 
-Held back, although it resolves:
+Held back from the first rebuild, and now pinned to Fedora 44:
 
 ```text
 packages=ffmpeg
 ```
 
-Rawhide's `ffmpeg` is 9.0.3 (`libavcodec.so.63`) and we serve 8.1.2
-(`libavcodec.so.62`), so this is a soname change and not only a rebuild. The served
-`chromaprint`, `kf6-kfilemetadata`, `kpipewire`, `libheif` and `libvncserver` need
-the old soname and have to move in the same wave. It also needs `samba` (#1512) for
-`libsmbclient`.
+Measured on 2026-12-25 from the served aarch64 index (revision `1798175788`),
+read through `scripts/ghcr-repo-shim.sh`:
+
+- Every source in the list above now has a latest build that needs no
+  `GLIBC_2.44` or newer and no OpenSSL 4. This includes `glycin`, `tuna-desktop`
+  and `xfwl4`.
+- `ffmpeg` 8.1.2-12.1.bfin1 is the exception: `libavutil-free` and
+  `libavfilter-free` still require `GLIBC_2.44`.
+- `openssl` 4.0.4-1.1.bfin1 and `glibc` 2.44.9000-12.bfin1 are still served. Our
+  `qt6-qtbase` 6.12.1-1.1.bfin1 binary package still requires `libcrypto.so.4`
+  and `libssl.so.4`. `gnome-user-share` 48.3-5.bfin1 is served.
+
+Rawhide's `ffmpeg` is 9.x, which changes the soname. Fedora 44's is 8.1.4, with
+the sonames we serve (`libavcodec.so.62`). `distgit_branches` in
+`manifests/hummingbird-desktops.yaml` now imports `ffmpeg` from `f44`, so it can
+be rebuilt without moving `chromaprint`, `samba` or its other consumers.
+
+Next publish: `publish-build-chain-rpms.yml` with `cells=hummingbird-aarch64` and
+`packages=ffmpeg`, with the same `distribution` and `dry_run` inputs as the
+earlier named-package publishes. A person with write access must dispatch it.
+
+**It may be blocked by `samba`.** The f44 spec has an unconditional
+`BuildRequires: pkgconfig(smbclient)`. Neither our served aarch64 index nor
+Hummingbird's carries `libsmbclient`, so only Fedora 44 can provide it in the
+buildroot, and "After run 51370057976" above records that Fedora's
+`samba-core-libs` wants ICU 77. No build has tried it. If `smbclient` does not
+resolve, `samba` must be fixed (#1512) and published first, or in the same run
+(`samba` is in an earlier tier than `ffmpeg`).
+
+`openssl` and `glibc` are not withdrawn yet. `glibc` cannot be until the rebuilt
+`ffmpeg` is served, and a withdrawal applies to the whole `hummingbird` target,
+of which x86_64 has not been measured.
 
 ### Large builds, as their own later slice
 

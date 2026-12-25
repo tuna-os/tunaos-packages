@@ -1207,6 +1207,8 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
     # so the shared directory cannot silently downgrade it.
     always_distgit = set(catalog.get("prefer_distgit") or [])
     cycles = {name for cycle in global_cycles for name in cycle}
+    # Imports that do not follow the importer's default branch.
+    branches = catalog.get("distgit_branches") or {}
 
     def locate(name):
         if name not in always_distgit:
@@ -1278,6 +1280,8 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
             lines.append(f"      - path: {pkg['path']}")
             if "distgit" in pkg:
                 lines.append(f"        distgit: {pkg['distgit']}")
+                if pkg["distgit"] in branches:
+                    lines.append(f"        distgit_branch: {branches[pkg['distgit']]}")
             seen.add(pkg.get("distgit") or pkg["path"].rsplit("/", 1)[-1])
         lines.append("")
 
@@ -1298,6 +1302,8 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
             lines.append(f"      - path: {location}")
             if imported:
                 lines.append(f"        distgit: {name}")
+                if name in branches:
+                    lines.append(f"        distgit_branch: {branches[name]}")
             if name in cycles:
                 lines.append("        bootstrap: true")
         lines.append("")

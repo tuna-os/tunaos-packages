@@ -976,6 +976,7 @@ tiers:
         bootstrap: true
       - path: src/hummingbird/ffmpeg
         distgit: ffmpeg
+        distgit_branch: f44
         bootstrap: true
       - path: src/hummingbird/flite
         distgit: flite
