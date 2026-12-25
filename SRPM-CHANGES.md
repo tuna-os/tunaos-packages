@@ -2,6 +2,17 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird giflib vendored without MinGW (2026-12-23)
+
+`src/hummingbird/giflib/` is Fedora Rawhide's packaging (dist-git
+`cd5b6dc75c4d`, 6.1.3), imported with `scripts/import-fedora-distgit.py`, with
+Release 5.1 and the `mingw` bcond off (#1510). Rawhide's 6.1.3-4 added a ucrt64
+build. Fedora 44's `%ucrt64_pkg_name` only rewrites a `mingw-` prefix, so
+`%mingw_debug_package` names that debug package `giflib-debuginfo`, which the
+native build also defines. Rawhide's mingw-filesystem has the corrected macro.
+No image needs the MinGW packages. The build order no longer re-imports the
+package from dist-git.
+
 ## GNOME 51 chain builds wayland 1.26 and accountsservice 26.27.3 (2026-12-24)
 
 With the fixes below, mutter and gnome-control-center reached `meson setup` and
