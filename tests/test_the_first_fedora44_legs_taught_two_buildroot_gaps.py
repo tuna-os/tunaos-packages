@@ -32,6 +32,7 @@ ORDER = ROOT / "build-order-hummingbird-desktops.yml"
 CATALOG = ROOT / "manifests" / "hummingbird-desktops.yaml"
 LANGTABLE = ROOT / "src" / "hummingbird" / "langtable"
 LIBFYAML = ROOT / "src" / "hummingbird" / "libfyaml"
+GIFLIB = ROOT / "src" / "hummingbird" / "giflib"
 
 
 def tiers() -> list[dict]:
@@ -91,6 +92,27 @@ def test_libfyaml_is_built_from_the_vendored_spec_not_reimported():
         pytest.skip("libfyaml is not in the current build order")
     _, entry = order["libfyaml"]
     assert entry["path"] == "src/hummingbird/libfyaml"
+    assert "distgit" not in entry, entry
+
+
+def test_giflib_builds_without_its_mingw_subpackages():
+    """Issue #1510: Fedora 44's %ucrt64_pkg_name leaves "giflib" unchanged,
+    so %mingw_debug_package defines a second giflib-debuginfo."""
+    spec = (GIFLIB / "giflib.spec").read_text(encoding="utf-8")
+    assert re.findall(r"^%bcond\w*\s+mingw\b.*$", spec, re.M) == ["%bcond mingw 0"]
+    # The switch only helps while every MinGW line stays behind it.
+    outside = re.sub(r"^%if %\{with mingw\}$.*?^%endif$", "", spec, flags=re.M | re.S)
+    outside = outside.split("%changelog")[0].replace("%bcond mingw 0", "")
+    code = [line for line in outside.splitlines() if not line.startswith("#")]
+    assert not [line for line in code if re.search("mingw|ucrt64", line)]
+
+
+def test_giflib_is_built_from_the_vendored_spec_not_reimported():
+    order = entries()
+    if "giflib" not in order:
+        pytest.skip("giflib is not in the current build order")
+    _, entry = order["giflib"]
+    assert entry["path"] == "src/hummingbird/giflib"
     assert "distgit" not in entry, entry
 
 

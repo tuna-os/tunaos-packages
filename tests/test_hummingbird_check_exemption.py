@@ -1,8 +1,10 @@
-"""fwupd skips %check on Hummingbird, and nothing else does (#1308).
+"""fwupd and libsoup3 skip %check on Hummingbird, and nothing else does (#1308, #1252).
 
 Factory cells pass --with-checks. fwupd's fu-engine-gtypes-test aborts there on
 "g_hmac_new: GLib HMAC is disabled for FIPS compliance", which is the target's
 GLib and not fwupd, and its spec hardcodes enable_tests so no bcond reaches it.
+libsoup3's ntlm-test aborts for the same reason: its probe calls g_hmac_new(),
+which logs a warning there, and warnings are fatal under g_test.
 
 These tests run both real backends against stub podman, mock and createrepo_c
 commands and read the arguments mock was given.
@@ -76,11 +78,14 @@ build_package_{backend} src/hummingbird/{package} ""
 @pytest.mark.parametrize(("package", "config", "skipped"), [
     ("fwupd", "hummingbird-ci", True),
     ("fwupd", "hummingbird-ci-aarch64", True),
+    ("libsoup3", "hummingbird-ci", True),
+    ("libsoup3", "hummingbird-ci-aarch64", True),
     ("samba", "hummingbird-ci-aarch64", False),
     ("fwupd-efi", "hummingbird-ci", False),
     ("fwupd", "fedora-44-ci", False),
+    ("libsoup3", "fedora-44-ci", False),
 ])
-def test_only_fwupd_on_hummingbird_skips_check(tmp_path, backend, package, config, skipped):
+def test_only_exempt_packages_on_hummingbird_skip_check(tmp_path, backend, package, config, skipped):
     assert skips_check(tmp_path, backend, package, config) is skipped
 
 
@@ -89,9 +94,10 @@ def test_without_with_checks_every_package_still_skips_check(tmp_path, backend):
     assert skips_check(tmp_path, backend, "samba", "fedora-44-ci", with_checks=False)
 
 
-def test_the_list_holds_only_fwupd():
+def test_the_list_holds_only_fwupd_and_libsoup3():
     """Each entry hides a test suite, so adding one has to be deliberate."""
-    assert re.search(r"^NOCHECK_PACKAGES=\((.*?)\)", exemption_block(), re.S)[1].split() == ["fwupd"]
+    listed = re.search(r"^NOCHECK_PACKAGES=\((.*?)\)", exemption_block(), re.S)[1].split()
+    assert listed == ["fwupd", "libsoup3"]
 
 
 SPEC = """%install

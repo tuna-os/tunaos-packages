@@ -75,6 +75,9 @@ GitHub environments only.
    package, or this factory legitimately catching back up -- is a
    different glob and is served normally; nothing here can suppress it by
    accident.
+
+   Keep a nonzero epoch (`9:0.99.34-528.1.fc43`). The exclude glob drops it,
+   because an RPM file name has none. An epoch of `0:` may be left out.
 3. Open a PR. `tests/test_withdrawn_packages.py` validates the manifest
    (declared targets are real, no duplicate entries, no glob metacharacters
    in `name`/`evr`); `scripts/check-upstream-shadowing.py` stops failing

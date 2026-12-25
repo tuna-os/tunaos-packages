@@ -1,8 +1,10 @@
-"""samba builds without its Ceph modules on Hummingbird, and only there (#1308).
+"""Per-package bconds are off on Hummingbird, and only there (#1308).
 
 Publish run 51335185694 was refused because samba did not build. Its spec turns
 the Ceph bconds on for Fedora, and Fedora 44's Ceph libraries need ICU 77 while
 the target ships ICU 78, so builddep cannot resolve.
+
+giflib, opus, wavpack and openjph likewise drop their MinGW subpackages.
 
 The flags must reach the SRPM build, whose header builddep reads, and mock. As
 in test_hummingbird_check_exemption.py, both real backends run against stubs.
@@ -83,4 +85,16 @@ build_package_{backend} src/hummingbird/{package} ""
     ("samba-extras", "hummingbird-ci", []),
 ])
 def test_only_samba_on_hummingbird_drops_ceph(tmp_path, backend, package, config, expected):
+    assert without_flags(tmp_path, backend, package, config) == {"srpm": expected, "mock": expected}
+
+
+@pytest.mark.parametrize("backend", ["podman", "mock"])
+@pytest.mark.parametrize("package", ["giflib", "opus", "wavpack", "openjph"])
+@pytest.mark.parametrize(("config", "expected"), [
+    ("hummingbird-ci", ["mingw"]),
+    ("hummingbird-ci-aarch64", ["mingw"]),
+    ("fedora-44-ci", []),
+])
+def test_these_packages_drop_mingw_on_hummingbird(tmp_path, backend, package, config, expected):
+    """Fedora 44 cannot build their Rawhide MinGW subpackages (#1308)."""
     assert without_flags(tmp_path, backend, package, config) == {"srpm": expected, "mock": expected}

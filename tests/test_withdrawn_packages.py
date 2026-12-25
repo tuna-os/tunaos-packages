@@ -77,6 +77,25 @@ def test_the_perl_542_xml_parser_is_withdrawn_from_hummingbird() -> None:
         assert wp.is_withdrawn(targets, "hummingbird", name, "2.59-4.1.fc43"), name
 
 
+def test_the_perl_542_builds_are_withdrawn_from_hummingbird() -> None:
+    """One served build per case of #1514: the base ships it for perl 5.44,
+    the base does not ship it, only MODULE_COMPAT pins it, the build has an
+    epoch, and a pure-perl build that only resolved through a withdrawn one."""
+    targets = wp.load()
+    for name, evr in (("perl-HTML-Parser", "3.85-3.1.fc43"),
+                      ("perl-XML-LibXSLT", "2.003.000-8.1.fc43"),
+                      ("perl-Params-Validate", "1.31-15.1.fc43"),
+                      ("perl-version", "9:0.99.34-528.1.fc43"),
+                      ("perl-Archive-Tar", "3.12-529.1.fc43")):
+        assert wp.is_withdrawn(targets, "hummingbird", name, evr), name
+
+
+def test_liboping_is_rebuilt_not_withdrawn() -> None:
+    """Its rebuild gets the served EVR again (Fedora's Release has not
+    moved), so an entry here would hide the good build as well (#1514)."""
+    assert "liboping" not in {e["name"] for e in wp.load()["hummingbird"]}
+
+
 def test_load_a_missing_file_is_nothing_withdrawn(tmp_path) -> None:
     assert wp.load(tmp_path / "does-not-exist.yaml") == {}
 
@@ -126,6 +145,24 @@ def test_excludes_for_builds_one_glob_per_entry() -> None:
     # Only the requested target's entries -- a shared file must not leak
     # one target's withdrawal into another target's publish.
     assert "*unrelated-1-1.*.rpm" not in globs
+
+
+def test_is_withdrawn_reads_epoch_zero_as_no_epoch() -> None:
+    """check-upstream-shadowing.py reports every epoch, 0 included."""
+    targets = {"hummingbird": [{"name": "sudo", "evr": "1.9.17-1.p2.fc43"},
+                               {"name": "perl-version", "evr": "9:0.99-1"}]}
+    assert wp.is_withdrawn(targets, "hummingbird", "sudo", "0:1.9.17-1.p2.fc43")
+    assert not wp.is_withdrawn(targets, "hummingbird", "sudo", "1:1.9.17-1.p2.fc43")
+    assert not wp.is_withdrawn(targets, "hummingbird", "perl-version", "0:0.99-1")
+
+
+def test_excludes_for_drops_the_epoch() -> None:
+    """The index reports 9:0.99.34-528.1.fc43, but an RPM file name carries no
+    epoch: a glob with one matches nothing and the build stays served."""
+    targets = {"hummingbird": [
+        {"name": "perl-version", "evr": "9:0.99.34-528.1.fc43"}]}
+    assert wp.excludes_for(targets, "hummingbird") == [
+        "*perl-version-0.99.34-528.1.fc43.*.rpm"]
 
 
 def test_excludes_for_an_undeclared_target_is_empty() -> None:

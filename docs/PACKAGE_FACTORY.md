@@ -330,7 +330,7 @@ prevent.
 
 | Not covered | Scope | Why |
 | --- | --- | --- |
-| Runtime/session gates | all recipes | The 12 gate types the target-queue manifests declare (`greetd-login`, `*-session-smoke`, `selinux-enforcing`, …) are not implemented — see `TIDEFORGE-READINESS.md` and RFC 011 Phase 3. The install + smoke check above is the deepest automated gate today. |
+| Runtime/session gates | all recipes | None of the runtime gate types the target-queue manifests declare (`greetd-login`, `*-session-smoke`, `selinux-enforcing`, …) is fully implemented; a few cover single payloads, outside the factory build — see `rfc011-phase3-gates.md`. The install + smoke check above is the deepest gate a factory build runs. |
 | Staged install against the full desktop closure | `build-chain` families | The clean-install verify resolves from the target's system repositories, the published factory index, and the cell's own artifacts. A root package whose runtime closure is not yet fully published can pass build + lint while its desktop cannot yet be assembled — `docs/FACTORY-STATUS.md` is the honest ledger of that distance. |
 
 The old trap of a package directory existing but being in no matrix is now a
@@ -683,6 +683,41 @@ by the first rule therefore has a `base_id` that names the tiers that gained
 packages and ends in a digest of all the tiers it builds. A cached result from
 before a package was added cannot satisfy it. The tests in
 `tests/test_added_bootstrap_tiers_gate_on_canaries.py` cover these rules.
+
+### Hummingbird pull requests build only the changed packages
+
+On a pull request, the workflow also passes `--changed-packages-only`. A
+Hummingbird cell then builds its canary tier plus the packages whose sources or
+build-order entries changed. All other dependencies come from the published
+repositories. The cell builds the packages tier by tier, so a changed package can
+use another one from an earlier tier.
+
+- The cell passes the list to the cell runner as `PACKAGES`. The planner log and
+  the `changed_packages` field of the cell name the changed packages.
+- `base_id` ends in a digest of the exact list, so a bounded result cannot
+  replace the result of a full chain.
+- A changed directory under `src/hummingbird/` that is not in the build order
+  stops the planner with an error.
+- A change to the build order that is not limited to package entries builds the
+  full chain. Added `bootstrap-*` tiers follow the rule above.
+- The cell has no continuation. If it runs out of time, it fails.
+
+The push to `main`, scheduled runs and manual runs do not use this flag. The
+tests in `tests/test_a_hummingbird_pr_builds_only_its_changed_packages.py` cover
+these rules.
+
+### A shared edit does not deselect a changed package
+
+One diff can change packages and also edit shared factory code,
+`manifests/package-factory.yaml`, or a row in `manifests/package-builds.yaml`.
+The planner then still selects the changed recipes and build chains:
+
+- A change to a chain's build order, or to a package after its canary tiers,
+  selects the full chain.
+- A change that the canary tiers cover selects those tiers on a pull request,
+  and the full chain elsewhere.
+
+Hummingbird pull requests stay bounded as described above.
 
 ### One isolated manual attempt
 

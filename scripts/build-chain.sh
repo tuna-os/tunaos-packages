@@ -471,7 +471,12 @@ fi
 #          for FIPS compliance". That is the target's GLib, not fwupd, and the
 #          spec hardcodes `%global enable_tests 1`, so no bcond reaches it
 #          (#1308).
-NOCHECK_PACKAGES=(fwupd)
+#
+#   libsoup3  ntlm-test aborts for the same reason: the target's GLib makes
+#          g_hmac_new() log a warning and return NULL, and warnings are fatal
+#          under g_test. At run time libsoup handles the NULL and does not
+#          offer NTLM (#1252).
+NOCHECK_PACKAGES=(fwupd libsoup3)
 
 # Whether %check runs for the package named $1.
 checks_run_for() {
@@ -491,8 +496,17 @@ checks_run_for() {
 #          and libcephfs2 need libicuuc.so.77, but samba's libicu-devel is
 #          Hummingbird's ICU 78, so builddep cannot resolve (#1308). Remove the
 #          entry when Fedora's Ceph and Hummingbird agree on an ICU.
+#
+#  giflib, opus, wavpack, openjph
+#         Rawhide's mingw bcond is on for Fedora. Fedora 44 cannot build those
+#         subpackages, and no Hummingbird desktop needs them (#1308). giflib,
+#         opus and openjph are also vendored with it off (#1510, #1530).
 declare -A PACKAGE_WITHOUT=(
     [samba]="vfs_cephfs vfs_ceph_rgw ceph_mutex"
+    [giflib]="mingw"
+    [opus]="mingw"
+    [wavpack]="mingw"
+    [openjph]="mingw"
 )
 
 # The --without arguments for the package named $1, on one line. The backends

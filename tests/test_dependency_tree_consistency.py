@@ -57,8 +57,13 @@ KNOWN_UNDECLARED_EDGES = {
 }
 
 
+def _base(dependency: str) -> str:
+    return dependency.split()[0].split(">=")[0].split("<=")[0].split("=")[0].strip()
+
+
 def _provides() -> dict[str, str]:
-    """Map every name a recipe answers to (dir name, install_names) to its dir."""
+    """Map every name a recipe answers to (dir name, install_names, declared
+    provides, RPM subpackages) to its dir."""
     provides: dict[str, str] = {}
     for name, recipe in PACKAGES.items():
         provides[name] = name
@@ -68,14 +73,18 @@ def _provides() -> dict[str, str]:
         for override in (verify.get("targets") or {}).values():
             if override.get("install_name"):
                 provides[override["install_name"]] = name
+    # Second pass with setdefault: an alias such as tllist-devel or
+    # playerctl-devel must never take over a recipe's own name.
+    for name, recipe in PACKAGES.items():
+        rpm = (recipe.get("outputs") or {}).get("rpm") or {}
+        aliases = [_base(entry) for entry in tideforge.provides_entries(recipe)]
+        aliases += [f"{name}-{sub['name']}" for sub in rpm.get("subpackages") or []]
+        for alias in aliases:
+            provides.setdefault(alias, name)
     return provides
 
 
 PROVIDES = _provides()
-
-
-def _base(dependency: str) -> str:
-    return dependency.split()[0].split(">=")[0].split("<=")[0].split("=")[0].strip()
 
 
 def _factory_dependencies(recipe: dict, kind: str) -> set[str]:

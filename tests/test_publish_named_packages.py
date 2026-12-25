@@ -138,22 +138,25 @@ def test_the_documented_1308_wave_resolves_to_only_its_four_packages(tmp_path):
 
 # --- the declared tier -------------------------------------------------------
 
-def test_bootstrap_07_and_08_are_declared_and_mirrored_after_bootstrap_06():
-    # stoken is a local spec: it carries the nettle 4.0 port.
+def test_bootstrap_07_to_09_are_declared_and_mirrored_after_bootstrap_06():
+    # Local specs: stoken carries the nettle 4.0 port, ppp is held at 2.5.1, and
+    # gnome-user-share names its systemd user unit directory.
     expected = [
         {"name": "bootstrap-07", "packages": [
             {"path": "src/hummingbird/openpgm", "distgit": "openpgm"},
             {"path": "src/hummingbird/stoken"},
-            {"path": "src/hummingbird/ppp", "distgit": "ppp"}]},
+            {"path": "src/hummingbird/ppp"}]},
         {"name": "bootstrap-08", "packages": [
             {"path": f"src/hummingbird/{n}", "distgit": n} for n in ("mesa-demos", "newt", "tslib")]},
+        {"name": "bootstrap-09", "packages": [
+            {"path": "src/hummingbird/gnome-user-share"}]},
     ]
     order = yaml.safe_load(ORDER.read_text())["tiers"]
     for tiers in (yaml.safe_load(CATALOG.read_text())["bootstrap"], order):
         at = [t["name"] for t in tiers].index("bootstrap-07")
         assert tiers[at - 1]["name"] == "bootstrap-06"
-        assert tiers[at:at + 2] == expected
-    assert order[at + 2]["name"] == "layer-00"
+        assert tiers[at:at + 3] == expected
+    assert order[at + 3]["name"] == "layer-00"
 
 
 # --- the cell script ---------------------------------------------------------
