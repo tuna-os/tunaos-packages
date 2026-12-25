@@ -261,8 +261,10 @@ def check(catalog: dict, target_index: dict, published_index: dict,
           package_sets: list[str], consumed: list[dict] | None = None) -> dict:
     """Per package set: absent roots, closure size, and unresolved capabilities.
 
-    `consumed` indexes may declare `serves`. Scoped indexes are not enabled
-    for retained roots. On a name collision an enabled consumed index wins:
+    `consumed` indexes may declare `serves`, or `installability_serves`, which
+    replaces it here and nowhere else: the images that enable a repository are
+    more than the desktops the build order consumes it for. Scoped indexes are
+    not enabled for retained roots. On a name collision an enabled consumed index wins:
     tunaOS enables utah-packages at priority 4, our prefix at 5
     and the base's own repository at 10 (manifests/desktops/gnome.yaml
     there), so a name utah ships masks the prefix's copy exactly as dnf's
@@ -274,7 +276,12 @@ def check(catalog: dict, target_index: dict, published_index: dict,
     report = {}
     for package_set in package_sets:
         desktop = None if package_set == RETAINED_SET else package_set
-        enabled = tuple(i for i, index in enumerate(consumed) if gap.index_serves(index, desktop))
+        enabled = tuple(
+            i for i, index in enumerate(consumed)
+            if gap.index_serves(
+                {"serves": index.get("installability_serves") or index.get("serves")},
+                desktop)
+        )
         active = [consumed[i] for i in enabled]
         if enabled not in universes:
             universe = merge_indexes(*active, published_index, target_index)
@@ -528,7 +535,8 @@ def main(argv: list[str] | None = None) -> int:
     consumed_meta = gap.consumed_indexes(measurement, args.arch, args.cache)
     consumed = [
         {**gap.parse_primary(gap.primary_of(c["baseurl"], args.cache, args.arch)[0]),
-         "serves": c.get("serves")}
+         "serves": c.get("serves"),
+         "installability_serves": c.get("installability_serves")}
         for c in consumed_meta
     ]
     for c in consumed_meta:

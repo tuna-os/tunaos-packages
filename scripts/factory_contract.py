@@ -198,7 +198,7 @@ GAP_MEASUREMENT_FIELDS = frozenset({
     "consumed_indexes",
 })
 DRIFT_FIELDS = frozenset({"mode", "build_order", "compare_to", "report_json"})
-CONSUMED_INDEX_FIELDS = frozenset({"id", "index", "serves"})
+CONSUMED_INDEX_FIELDS = frozenset({"id", "index", "serves", "installability_serves"})
 
 # Inert for every format: derived directly from TARGET_FIELDS rather than a
 # second hand-maintained blacklist.
@@ -318,11 +318,15 @@ class ConsumedIndexSpec:
     id: str
     index: str
     serves: tuple[str, ...] = ()
+    # Read by the installability check only; replaces `serves` there.
+    installability_serves: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"id": self.id, "index": self.index}
         if self.serves:
             out["serves"] = list(self.serves)
+        if self.installability_serves:
+            out["installability_serves"] = list(self.installability_serves)
         return out
 
 
@@ -731,7 +735,14 @@ def _parse_gap_measurement(raw: Any, target_id: str) -> GapMeasurementSpec | Non
             serves = _string_list(
                 item.get("serves"), f"{target_id}.consumed_indexes[{idx}].serves"
             )
-            consumed.append(ConsumedIndexSpec(id=cid, index=cindex, serves=serves))
+            installability_serves = _string_list(
+                item.get("installability_serves"),
+                f"{target_id}.consumed_indexes[{idx}].installability_serves",
+            )
+            consumed.append(ConsumedIndexSpec(
+                id=cid, index=cindex, serves=serves,
+                installability_serves=installability_serves,
+            ))
 
     return GapMeasurementSpec(
         roots_manifest=str(raw.get("roots_manifest") or ""),

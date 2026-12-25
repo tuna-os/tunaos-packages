@@ -540,6 +540,9 @@ targets:
         - id: utah-packages
           index: oci://ghcr.io/projectbluefin/utah-packages@sha256:fc3c1f34d74d321eb5c3e5412cad92d8d384832d7b711c5a22f693f7932cde6b
           serves: [gnome]
+          # The Tuna and COSMIC images enable utah too. Only the
+          # installability check reads this; the build order keeps `serves`.
+          installability_serves: [gnome, tuna, cosmic]
     # Buildroot inputs only, never repositories on a produced image. Fedora
     # Rawhide supplies -devel headers and build backends Hummingbird has no
     # build of yet; Fedora 44 supplies the Python namespace at the target's
