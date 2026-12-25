@@ -37,6 +37,31 @@ cat > /etc/portage/repos.conf/tunaos.conf <<'EOF'
 location = /work/overlay
 EOF
 
+# Custom overlay categories (cosmic-base, ...) are not in ::gentoo's
+# profiles/categories; without them Portage cannot load the ebuild metadata.
+mkdir -p /work/overlay/profiles /etc/portage
+printf '%s\n' "${atoms[@]%%/*}" | sort -u > /work/overlay/profiles/categories
+printf '%s\n' "${atoms[@]%%/*}" | sort -u >> /etc/portage/categories
+
+# On failure, record the cause in /work/failure.log (the caller turns it into
+# an annotation); the tail of the job log only shows post-job cleanup.
+# fail_step <step> [captured-output-file]: a non-empty file wins, else the
+# newest build.log, else a short message.
+fail_step() {
+  local step=$1 out=${2:-} log
+  if [[ -n $out && -s $out ]]; then
+    tail -n 200 "$out" | tee /work/failure.log >&2
+    exit 1
+  fi
+  log=$(find /var/tmp/portage -name build.log ${marker:+-newer "$marker"} -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
+  if [[ -n $log ]]; then
+    tail -n 200 "$log" | tee /work/failure.log >&2
+  else
+    echo "gentoo-build-cell: emerge ${step} failed for ${atoms[*]} (no build.log)" | tee /work/failure.log >&2
+  fi
+  exit 1
+}
+
 # Portage verifies every distfile against the Manifest before unpacking, and
 # writes it from the files it is given: these are the bytes the recipe's
 # sha256 already pinned, so the BLAKE2B/SHA512 lines describe the same
@@ -48,7 +73,11 @@ for atom in "${atoms[@]}"; do
     exit 1
   fi
   for ebuild_path in "${ebuild_paths[@]}"; do
-    DISTDIR=/work/distfiles ebuild "$ebuild_path" manifest
+    manifest_out=$(mktemp)
+    if ! DISTDIR=/work/distfiles ebuild "$ebuild_path" manifest >"$manifest_out" 2>&1; then
+      cat "$manifest_out" >&2
+      fail_step manifest "$manifest_out"
+    fi
   done
 done
 targets=("${atoms[@]/%/::tunaos}")
@@ -58,22 +87,9 @@ targets=("${atoms[@]/%/::tunaos}")
 # one). Keep respect-use enabled, like guppy's desktop stage (its base
 # bootstrap alone disables it): otherwise this stage3 takes abi_x86_32 and
 # elogind builds that cannot resolve against the installed systemd world.
-# On failure, record the cause in /work/failure.log (the caller turns it into
-# an annotation); the tail of the job log only shows post-job cleanup.
-fail_emerge() {
-  local step=$1 log
-  log=$(find /var/tmp/portage -name build.log ${marker:+-newer "$marker"} -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
-  if [[ -n $log ]]; then
-    tail -n 200 "$log" | tee /work/failure.log >&2
-  else
-    echo "gentoo-build-cell: emerge ${step} failed for ${atoms[*]} (no build.log)" | tee /work/failure.log >&2
-  fi
-  exit 1
-}
-
 if ! emerge --quiet-build --getbinpkg --jobs="$jobs" \
   --load-average="$jobs" --onlydeps --with-bdeps=y "${targets[@]}"; then
-  fail_emerge onlydeps
+  fail_step onlydeps
 fi
 
 # The package itself, from source and only into /work/binpkgs: --getbinpkg=n
@@ -84,7 +100,7 @@ mkdir -p /work/binpkgs
 marker=$(mktemp)
 if ! DISTDIR=/work/distfiles PKGDIR=/work/binpkgs emerge --quiet-build=n --oneshot \
   --getbinpkg=n --usepkg=n --buildpkg "${targets[@]}"; then
-  fail_emerge buildpkg
+  fail_step buildpkg
 fi
 
 find /work/binpkgs -name '*.gpkg.tar' -exec cp -t /work/artifacts {} +

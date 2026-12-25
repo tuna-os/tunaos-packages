@@ -662,13 +662,13 @@ def test_gh_report_failure_escapes_title_and_fences(tmp_path):
     assert "a ` `` b" in summary.read_text()
 
 
-def test_fail_emerge_without_portage_dir_writes_failure_log(tmp_path):
+def test_fail_step_without_portage_dir_writes_failure_log(tmp_path):
     script = (ROOT / "scripts/gentoo-build-cell.sh").read_text()
-    start = script.index("fail_emerge() {")
+    start = script.index("fail_step() {")
     body = script[start:script.index("\n}\n", start) + 3]
     body = body.replace("/var/tmp/portage", str(tmp_path / "missing")).replace("/work/failure.log", str(tmp_path / "failure.log"))
     result = subprocess.run(
-        ["bash", "-c", f'set -euo pipefail; atoms=(a/b); {body}\nfail_emerge onlydeps'],
+        ["bash", "-c", f'set -euo pipefail; atoms=(a/b); {body}\nfail_step onlydeps'],
         capture_output=True, text=True,
     )
     assert result.returncode == 1
@@ -695,3 +695,37 @@ def test_gpkg_branch_reports_failure_and_keeps_exit_status(tmp_path):
     assert result.returncode == 7
     assert "unreachable" not in result.stdout
     assert "::error title=gentoo build failed (a/b)::boom 100%25%0Aline2" in result.stdout
+
+
+def test_fail_step_uses_captured_output_file(tmp_path):
+    script = (ROOT / "scripts/gentoo-build-cell.sh").read_text()
+    start = script.index("fail_step() {")
+    body = script[start:script.index("\n}\n", start) + 3]
+    body = body.replace("/work/failure.log", str(tmp_path / "failure.log"))
+    out = tmp_path / "out.txt"
+    out.write_text("!!! bad ebuild\nKeyError: 'x'\n")
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail; atoms=(a/b); {body}\nfail_step manifest "$1"', "x", str(out)],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 1
+    assert "KeyError: 'x'" in (tmp_path / "failure.log").read_text()
+
+
+def test_category_registration_writes_sorted_unique_categories(tmp_path):
+    for script in ("scripts/gentoo-build-cell.sh", "scripts/gentoo-clean-install.sh"):
+        text = (ROOT / script).read_text()
+        assert "/etc/portage/categories" in text, script
+    assert "/work/overlay/profiles/categories" in (ROOT / "scripts/gentoo-build-cell.sh").read_text()
+    for atoms in (["gui-wm/b", "cosmic-base/a", "cosmic-base/c"], ["cosmic-base/a"]):
+        for script in ("scripts/gentoo-build-cell.sh", "scripts/gentoo-clean-install.sh"):
+            out = tmp_path / "categories"
+            out.write_text("")
+            lines = [
+                ln.strip() for ln in (ROOT / script).read_text().splitlines()
+                if ln.startswith("printf") and ">> /etc/portage/categories" in ln
+            ]
+            assert lines, script
+            cmd = lines[0].replace("/etc/portage/categories", str(out))
+            subprocess.run(["bash", "-c", f"atoms=({' '.join(atoms)}); {cmd}"], check=True)
+            assert out.read_text().split() == sorted({a.split('/')[0] for a in atoms})
