@@ -10266,6 +10266,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: mesa-aurora
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/mesa-aurora
+    upstream:
+      version: 27.0.0
+      source: https://codeload.github.com/aurora-silicon/mesa/tar.gz/6e98bc6c8765cdc25fcf0a51d140827123203449#/mesa-aurora-6e98bc6c8765cdc25fcf0a51d140827123203449.tar.gz
+      spec: src/aurora/mesa-aurora/mesa-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: mesa-aurora
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/mesa-aurora
+    upstream:
+      version: 27.0.0
+      source: https://codeload.github.com/aurora-silicon/mesa/tar.gz/6e98bc6c8765cdc25fcf0a51d140827123203449#/mesa-aurora-6e98bc6c8765cdc25fcf0a51d140827123203449.tar.gz
+      spec: src/aurora/mesa-aurora/mesa-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: mesa-demos
     family: hummingbird-desktops
     packaging:
@@ -14071,6 +14100,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: spirv-llvm-translator
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora-deps/spirv-llvm-translator
+    upstream:
+      version: 23.1.4
+      source: https://codeload.github.com/KhronosGroup/SPIRV-LLVM-Translator/tar.gz/refs/tags/v%{version}#/%{name}-%{version}.tar.gz
+      spec: src/aurora-deps/spirv-llvm-translator/spirv-llvm-translator.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: spirv-llvm-translator
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora-deps/spirv-llvm-translator
+    upstream:
+      version: 23.1.4
+      source: https://codeload.github.com/KhronosGroup/SPIRV-LLVM-Translator/tar.gz/refs/tags/v%{version}#/%{name}-%{version}.tar.gz
+      spec: src/aurora-deps/spirv-llvm-translator/spirv-llvm-translator.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: spirv-tools
     family: hummingbird-desktops
     packaging:
@@ -15694,6 +15752,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: wayland-protocols
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora-deps/wayland-protocols
+    upstream:
+      version: '1.50'
+      source: https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/%{version}/downloads/%{name}-%{version}.tar.xz
+      spec: src/aurora-deps/wayland-protocols/wayland-protocols.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: wayland-protocols
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora-deps/wayland-protocols
+    upstream:
+      version: '1.50'
+      source: https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/%{version}/downloads/%{name}-%{version}.tar.xz
+      spec: src/aurora-deps/wayland-protocols/wayland-protocols.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: wayland-protocols
     family: gnome50
     packaging:

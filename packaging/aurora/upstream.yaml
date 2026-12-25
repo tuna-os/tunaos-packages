@@ -42,3 +42,4 @@ packages:
   aurora-wifi-firmware: {}
   aurora-firmware-refresh: {}
   alsa-ucm-conf-aurora: {}
+  mesa-aurora: {}
