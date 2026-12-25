@@ -1010,16 +1010,28 @@ the sonames we serve (`libavcodec.so.62`). `distgit_branches` in
 be rebuilt without moving `chromaprint`, `samba` or its other consumers.
 
 Next publish: `publish-build-chain-rpms.yml` with `cells=hummingbird-aarch64` and
-`packages=ffmpeg`, with the same `distribution` and `dry_run` inputs as the
+`packages=samba,ffmpeg`, with the same `distribution` and `dry_run` inputs as the
 earlier named-package publishes. A person with write access must dispatch it.
 
-**It may be blocked by `samba`.** The f44 spec has an unconditional
-`BuildRequires: pkgconfig(smbclient)`. Neither our served aarch64 index nor
-Hummingbird's carries `libsmbclient`, so only Fedora 44 can provide it in the
-buildroot, and "After run 51370057976" above records that Fedora's
-`samba-core-libs` wants ICU 77. No build has tried it. If `smbclient` does not
-resolve, `samba` must be fixed (#1512) and published first, or in the same run
-(`samba` is in an earlier tier than `ffmpeg`).
+**`ffmpeg` needs two things fixed in its buildroot.** Fedora 44's `ffmpeg`
+BuildRequires were resolved with dnf5 against the aarch64 repositories of the
+mock config on 2026-12-25. Two did not resolve, and everything else did:
+
+- `pkgconfig(smbclient)`: Fedora 44's `samba-core-libs` needs ICU 77 and the
+  target ships ICU 78. No repository we read carries another `libsmbclient`, so
+  `samba` has to be built first. It builds without its Ceph modules on
+  Hummingbird (`PACKAGE_WITHOUT` in `scripts/build-chain.sh`, taken from #1512).
+  `build_with` in `manifests/hummingbird-desktops.yaml` records the need, so the
+  canary of a pull request that changes `ffmpeg` builds `samba` before it. A
+  named publish does not read `build_with`: name both, as above.
+- `libcdio-paranoia`: our `libcdio` 2.4.0 hides Fedora's, and Fedora's
+  `libcdio-paranoia` needs the old `libcdio.so.19`. We already serve 9.1.bfin1
+  built against `.so.21`, but `[tunaos-hummingbird]` excluded it for a `+` in its
+  version. The served files are renamed and download now, so the exclusion is
+  gone from both mock configs.
+
+`samba`'s own BuildRequires resolve the same way, without the Ceph ones. Neither
+build has been run here.
 
 `openssl` and `glibc` are not withdrawn yet. `glibc` cannot be until the rebuilt
 `ffmpeg` is served, and a withdrawal applies to the whole `hummingbird` target,

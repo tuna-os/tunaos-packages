@@ -35,7 +35,8 @@ exit 0
 
 
 def exemption_block() -> str:
-    match = re.search(r"^NOCHECK_PACKAGES=\(.*?^}$", SCRIPT.read_text(), re.S | re.M)
+    """The per-package tables and helpers, which the backends call."""
+    match = re.search(r"^NOCHECK_PACKAGES=\(.*?^# --- Helpers ---$", SCRIPT.read_text(), re.S | re.M)
     assert match, "build-chain.sh defines no per-package %check exemption"
     return match.group(0)
 

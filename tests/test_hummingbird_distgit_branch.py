@@ -86,6 +86,7 @@ def test_regenerating_keeps_the_override(tmp_path):
     catalog = {
         "source_paths": ["src/deps"], "distgit_prefix": "src/hummingbird",
         "distgit_branches": {"ffmpeg": "f44", "early": "f43"}, "desktops": {},
+        "build_with": {"ffmpeg": ["samba"], "early": ["samba"]},
         "bootstrap": [{"name": "bootstrap-00", "packages": [
             {"path": "src/hummingbird/early", "distgit": "early"}]}],
         "target": {"id": "hummingbird-20251124-x86_64", "r2_path": "hummingbird/x"},
@@ -97,3 +98,21 @@ def test_regenerating_keeps_the_override(tmp_path):
     entries = {e["distgit"]: e.get("distgit_branch")
                for t in yaml.safe_load(out.read_text())["tiers"] for e in t["packages"]}
     assert entries == {"early": "f43", "ffmpeg": "f44", "flite": None}
+    needs = {e["distgit"]: e.get("build_with")
+             for t in yaml.safe_load(out.read_text())["tiers"] for e in t["packages"]}
+    assert needs == {"early": ["samba"], "ffmpeg": ["samba"], "flite": None}
+
+
+def test_ffmpeg_is_built_with_samba_from_an_earlier_tier():
+    """f44's ffmpeg BuildRequires smbclient, and no repository provides it:
+    Fedora 44's samba needs ICU 77, so only our own build does."""
+    order = yaml.safe_load(ORDER.read_text())
+    where = {entry.get("distgit"): (index, entry)
+             for index, tier in enumerate(order["tiers"]) for entry in tier["packages"]}
+    declared = yaml.safe_load(CATALOG.read_text())["build_with"]
+    assert declared == {"ffmpeg": ["samba"]}
+    emitted = {name: entry["build_with"] for name, (_, entry) in where.items()
+               if "build_with" in entry}
+    assert emitted == declared
+    for name, needs in emitted.items():
+        assert all(where[need][0] < where[name][0] for need in needs)
