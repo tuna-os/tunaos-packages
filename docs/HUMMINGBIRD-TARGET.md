@@ -387,8 +387,9 @@ Three changes, each small, together a closed loop:
    Thus `--except-requires libperl.so.5.42` names that soname directly (#1514).
    It withholds `liboping` until a rebuild against perl 5.44 is served.
    `--except-glibc-newer-than 2.43` does the same for builds that need a newer `glibc`
-   than the target's, which our own served `glibc` hides from the checker (#1252).
-   `--except-requires libcrypto.so.4` and `libssl.so.4` do it for our served OpenSSL 4.
+   than the target's. A `glibc` of our own in the index hides them from the checker (#1252).
+   `--except-requires libcrypto.so.4` and `libssl.so.4` do the same for OpenSSL 4 builds.
+   We served both until the withdrawal in "One rebuild for both leaks" below.
 3. **A wave that regresses installability does not publish.**
    `publish-rpm-wave.sh` signs and indexes the tree.
    Before `rclone sync` makes it the served index, the publisher checks the exact bytes about to ship.
@@ -959,11 +960,16 @@ same simulation:
   3.2 and we serve 3.4; Fedora's `onnxruntime` needs an older `abseil-cpp` than
   our `webrtc-audio-processing`; our `zvbi` needs `GLIBC_2.44`.
 
-**The aarch64 prefix serves its own `glibc`.** It carries 2.44.9000-12.bfin1, while
-Hummingbird ships 2.43. `glycin-libs`, `zvbi`, `rpm-ostree`, `tuna-desktop` and most
-of the `cosmic-*` packages, among others, need `GLIBC_2.44` or `GLIBC_2.45` from it.
-The installability check counts that `glibc` as a provider, so it does not list
-them under "Rebuild".
+That list is as of revision `1798099969`. In revision `1798215268`, `samba`,
+`gnome-user-share` and `gnome-control-center` are served. The newest `glycin-libs`
+(2.0.8-116.bfin1) and `zvbi` (0.2.46-1.1.bfin1) need nothing newer than
+`GLIBC_2.43`.
+
+**The aarch64 prefix served its own `glibc`** until the withdrawal below. It
+carried 2.44.9000-12.bfin1, while Hummingbird shipped 2.43. `glycin-libs`, `zvbi`,
+`rpm-ostree`, `tuna-desktop` and most of the `cosmic-*` packages, among others,
+needed `GLIBC_2.44` or `GLIBC_2.45` from it. The installability check counted that
+`glibc` as a provider, so it did not list them under "Rebuild".
 
 The cause was our own build order. It listed `glibc` in `layer-00`, because Rawhide's
 is newer than the target's. The chain built it into `[local-build]` (priority 1),
@@ -973,15 +979,16 @@ the order and the gap report, also after a re-measure.
 
 #### Rebuilds against glibc 2.43
 
-The served builds that need `GLIBC_2.44` or newer are listed under
+The builds still served that need `GLIBC_2.44` or newer are listed under
 "One rebuild for both leaks" below.
 
 #### The OpenSSL 4 leak
 
 The build order also listed Rawhide's `openssl`. It was built into `[local-build]`
 (priority 1), so later tiers linked against `libcrypto.so.4` and `libssl.so.4`.
-Hummingbird's ABI is OpenSSL 3.5 (`.so.3`). Our served `openssl` 4.0.4-1.1.bfin1
-satisfies those builds, so the installability checker does not name them.
+Hummingbird's ABI is OpenSSL 3.5 (`.so.3`). While we served `openssl`
+4.0.4-1.1.bfin1, it satisfied those builds, so the installability checker did not
+name them.
 
 `never_build` now holds `openssl` too. Both chain callers pass
 `--except-requires libcrypto.so.4` and `--except-requires libssl.so.4`. No local
@@ -989,9 +996,9 @@ spec in the order requires OpenSSL 4 at build time. The Rawhide specs of the fiv
 sources below, read on 2026-12-24, name no OpenSSL version either. In a rebuild,
 Hummingbird's `openssl-devel` (priority 10) hides ours (priority 12).
 
-In the served aarch64 index (revision `1798113353`), five source builds besides
-`openssl` need OpenSSL 4: `pipewire`, `qt6-qtbase`, `rpm-ostree`,
-`xorg-x11-server` and `xorg-x11-server-Xwayland`. Each also needs a newer `glibc`
+In the served aarch64 index of revision `1798113353`, five source builds besides
+`openssl` needed OpenSSL 4: `pipewire`, `qt6-qtbase`, `rpm-ostree`,
+`xorg-x11-server` and `xorg-x11-server-Xwayland`. Each also needed a newer `glibc`
 than the target's.
 
 #### One rebuild for both leaks
@@ -1048,7 +1055,7 @@ packages=imath,zvbi,glycin,pipewire,xorg-x11-server-Xwayland,xorg-x11-server,rpm
 ```
 
 `qt6-qtbase` is not in the list. Hummingbird's aarch64 index ships all 11 binary
-packages that we serve from it (debug packages aside), at 6.12.1, so it needs no
+packages that we served from it (debug packages aside), at 6.12.1, so it needs no
 rebuild. That index ships none of the listed sources. utah publishes x86_64 only,
 so it supplies nothing on aarch64.
 
@@ -1060,9 +1067,10 @@ packages=ffmpeg
 
 Before its publish, the served aarch64 index (revision `1798175788`, measured on
 2026-12-25 through `scripts/ghcr-repo-shim.sh`) showed every source in the list
-above with a latest build that needs no `GLIBC_2.44` or newer and no OpenSSL 4.
-`ffmpeg` 8.1.2-12.1.bfin1 was the exception: `libavutil-free` and
-`libavfilter-free` still required `GLIBC_2.44`.
+above with a most recently built build that needs no `GLIBC_2.44` or newer and no
+OpenSSL 4. There were two exceptions. `ffmpeg` 8.1.2-12.1.bfin1 still required
+`GLIBC_2.44` (`libavutil-free` and `libavfilter-free`). The clean `imath` build
+sorted below the `.fc43` one, which requires it too.
 
 Rawhide's `ffmpeg` is 9.x, which changes the soname. Fedora 44's is 8.1.4, with
 the sonames we serve (`libavcodec.so.62`). `distgit_branches` in
@@ -1111,9 +1119,9 @@ still checks the real builds.
 
 ### `gstreamer1-plugins-bad-free` without OpenCV and ONNX (#1252)
 
-Measured on 2026-12-25: the served aarch64 index is still at revision
-`1798175788`, so the `samba,ffmpeg` publish has not run. GNOME, Niri, XFCE,
-COSMIC and Tuna list `gstreamer1-plugins-bad-free` as queued. A dnf5 resolution
+Measured on 2026-12-25, before the `samba,ffmpeg` publish, when the served
+aarch64 index was at revision `1798175788`. GNOME, Niri, XFCE,
+COSMIC and Tuna listed `gstreamer1-plugins-bad-free` as queued. A dnf5 resolution
 of its Rawhide BuildRequires against the repositories of the mock config failed
 on two Fedora 44 libraries: `opencv` needs OpenEXR 3.2 and we serve 3.4, and
 `onnxruntime` needs an older `abseil-cpp` than our `webrtc-audio-processing`.
@@ -1121,9 +1129,9 @@ on two Fedora 44 libraries: `opencv` needs OpenEXR 3.2 and we serve 3.4, and
 `PACKAGE_WITHOUT` in `scripts/build-chain.sh` now turns both bconds off on
 Hummingbird, so the `-opencv` subpackage and the ONNX plugin are not built.
 Neither index served them. With the bconds off, all BuildRequires resolve on
-aarch64. On x86_64 one blocker remains: the served `zvbi` still needs
-`GLIBC_2.44`. No build has been run. The resolution does not need the
-`samba,ffmpeg` publish first. Next list for this package:
+aarch64. On x86_64 one blocker remained: the newest served `zvbi`
+(0.2.45-1.1.fc43) needs `GLIBC_2.44`. No build had been run. The resolution did
+not need the `samba,ffmpeg` publish first. Next list for this package:
 
 ```text
 packages=gstreamer1-plugins-bad-free
