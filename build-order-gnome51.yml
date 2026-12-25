@@ -119,8 +119,10 @@ tiers:
       - path: src/gnome-51/gtk4
       - path: src/deps/gsound
       - path: src/deps/libgda
-      # gnome-control-center 51 needs accountsservice >= 26.27.3, which EL10
-      # does not have. Needs python-dbusmock (Tier 10).
+      # gnome-control-center needs >= 26.27.3 and gnome-initial-setup
+      # >= 26.12.8; EL10 ships 23.13.9 (#1527). Needs python-dbusmock (Tier 10).
+      # Its library is .so.1, EL10's .so.0, so every consumer must be in a later
+      # tier: malcontent first.
       - path: src/deps/accountsservice
 
   # Tier 12: Desktop Foundations.

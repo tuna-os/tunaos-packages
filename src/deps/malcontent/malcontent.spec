@@ -1,6 +1,6 @@
 Name:           malcontent
 Version:        0.14.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Parental controls implementation
 
 License:        LGPL-2.1-only AND CC-BY-3.0
@@ -234,6 +234,10 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/org.freed
 %{_docdir}/libmalcontent-ui-1
 
 %changelog
+* Thu Dec 24 2026 TunaOS <copr@tunaos.org> - 0.14.0-5
+- Rebuild against accountsservice 26.27.3 (libaccountsservice.so.1) for
+  GNOME 51 on EL10
+
 * Sun Oct 18 2026 TunaOS Package Factory <packages@tunaos.org> - 0.14.0-4
 - Use GitLab's gzip archive endpoint; the bzip2 endpoint returns HTTP 406 in
   the package factory downloader.

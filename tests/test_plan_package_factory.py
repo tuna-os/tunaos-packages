@@ -123,29 +123,102 @@ def test_native_registry_change_selects_only_changed_row(tmp_path):
     assert [cell["id"] for cell in selected] == ["gnome"]
 
 
-@pytest.mark.parametrize("beside", ["manifests/package-builds.yaml", "scripts/plan-package-factory.py"])
-def test_a_changed_chain_source_builds_beside_a_shared_edit(tmp_path, beside):
-    """A registry or shared-code edit must not drop the chain a spec belongs to.
+SHARED_EDITS = [
+    "manifests/package-factory.yaml",
+    "manifests/package-builds.yaml",
+    "scripts/plan-package-factory.py",
+]
 
-    Either edit beside a gnome51 spec deselected all gnome51 cells, so the gate
-    would have passed without building the changed package (#1522).
-    """
+
+def two_chains(tmp_path: pathlib.Path) -> pathlib.Path:
+    """Two chains on one contract, so a canary run keeps only one of them."""
     root = repo(tmp_path)
     (root / "order.yml").write_text(
         "tiers: [{name: base, packages: [{path: src/gnome/tool}]}, {name: apps, packages: [{path: src/gnome/demo}]}]\n")
     registry = root / "manifests" / "package-builds.yaml"
     row = registry.read_text().splitlines()[1].replace("source_paths:", "canary_tiers: base, source_paths:")
     registry.write_text("native_builds:\n" + row.replace("id: gnome", "id: first") + "\n" + row + "\n")
+    return root
+
+
+def chains_beside(root: pathlib.Path, *paths: str, canary_common: bool = True) -> list[tuple[str, str]]:
+    cells = [cell for cell in planner.all_cells(root) if cell["engine"] == "build-chain"]
+    selected = planner.select_cells(cells, list(paths), canary_common=canary_common, root=root,
+                                    changed_native_ids=set(), changed_targets=set())
+    return sorted((cell["id"], cell["tiers"]) for cell in selected)
+
+
+@pytest.mark.parametrize("beside", SHARED_EDITS)
+@pytest.mark.parametrize("changed, expected", [
+    # A later tier: the whole chain.
+    ("src/gnome/demo/demo.spec", [("first", ""), ("gnome", "")]),
+    # A canary tier: the bounded cell of every chain that owns the package.
+    ("src/gnome/tool/tool.spec", [("first-canary", "base"), ("gnome-canary", "base")]),
+    # The build order itself.
+    ("order.yml", [("first", ""), ("gnome", "")]),
+])
+def test_a_changed_chain_source_builds_beside_a_shared_edit(tmp_path, beside, changed, expected):
+    """A registry, contract or shared-code edit must not drop a changed chain.
+
+    Any of them beside a gnome51 change could deselect gnome51 cells, so the
+    gate would have passed without building the changed package (#1522).
+    """
+    root = two_chains(tmp_path)
+
+    assert chains_beside(root, beside, changed) == expected
+    # The shared edit alone keeps its own selection.
+    assert ("gnome", "") not in chains_beside(root, beside)
+    assert ("gnome-canary", "base") not in chains_beside(root, beside)
+
+
+@pytest.mark.parametrize("beside", SHARED_EDITS[:2])
+def test_a_push_builds_the_whole_changed_chain_beside_a_shared_edit(tmp_path, beside):
+    root = two_chains(tmp_path)
+
+    selected = chains_beside(root, beside, "src/gnome/tool/tool.spec", canary_common=False)
+
+    assert selected == [("first", ""), ("gnome", "")]
+
+
+@pytest.mark.parametrize("beside", SHARED_EDITS)
+def test_added_bootstrap_packages_build_beside_a_shared_edit(tmp_path, beside):
+    """The bounded cell of an extended build order is that chain's own change."""
+    root = two_chains(tmp_path)
     cells = [cell for cell in planner.all_cells(root) if cell["engine"] == "build-chain"]
 
-    def native(*paths):
-        selected = planner.select_cells(cells, [beside, *paths], canary_common=True,
-                                        changed_native_ids=set(), root=root)
-        return sorted((cell["id"], cell["tiers"]) for cell in selected)
+    selected = planner.select_cells(
+        cells, [beside, "order.yml"], canary_common=True, root=root,
+        added_tiers={"order.yml": ["apps"]}, changed_native_ids=set(), changed_targets=set())
 
-    assert native("src/gnome/demo/demo.spec") == [("first", ""), ("gnome", "")]
-    # The shared edit alone keeps its own selection.
-    assert ("gnome", "") not in native()
+    assert sorted((cell["id"], cell["tiers"]) for cell in selected) == [
+        ("first-canary", "base,apps"), ("gnome-canary", "base,apps")]
+
+
+@pytest.mark.parametrize("native_ids, expected", [
+    ({"gnome"}, ["gnome"]),
+    # Unreadable rows: everything.
+    (None, ["first", "gnome"]),
+])
+def test_registry_rows_build_beside_a_factory_contract_edit(tmp_path, native_ids, expected):
+    root = two_chains(tmp_path)
+    cells = [cell for cell in planner.all_cells(root) if cell["engine"] == "build-chain"]
+
+    selected = planner.select_cells(
+        cells, ["manifests/package-factory.yaml", "manifests/package-builds.yaml"],
+        canary_common=True, root=root, changed_native_ids=native_ids, changed_targets=set())
+
+    assert sorted(cell["id"] for cell in selected) == expected
+
+
+@pytest.mark.parametrize("beside", SHARED_EDITS)
+def test_a_changed_recipe_builds_beside_a_shared_edit(tmp_path, beside):
+    root = repo(tmp_path)
+
+    selected = planner.select_cells(
+        planner.all_cells(root), [beside, "packages/demo/package.yaml"], canary_common=True,
+        root=root, changed_native_ids=set(), changed_targets=set())
+
+    assert {cell["target"] for cell in selected if cell.get("package") == "demo"} == {"el10", "debian"}
 
 
 def test_dependency_catalog_change_selects_only_consumers_and_target(tmp_path):

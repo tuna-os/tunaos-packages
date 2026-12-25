@@ -15,7 +15,6 @@ BuildRequires:  systemd
 BuildRequires:  systemd-devel
 BuildRequires:  gobject-introspection-devel
 BuildRequires:  gtk-doc
-BuildRequires:  git-core
 BuildRequires:  meson
 BuildRequires:  vala
 BuildRequires:  python3-dbusmock
@@ -49,7 +48,9 @@ files needed to build applications that use accountsservice-libs.
 
 
 %prep
-%autosetup -S git
+# Not Fedora's -S git: inside a git tree generate-version.sh takes the version
+# from the commit date, so accountsservice.pc would not say %%{version}.
+%autosetup
 
 %build
 %meson \
@@ -110,5 +111,7 @@ mkdir -p $RPM_BUILD_ROOT%{_datadir}/accountsservice/interfaces/
 %{_datadir}/vala/vapi/accountsservice.*
 
 %changelog
-* Thu Dec 24 2026 TunaOS <noreply@tunaos.org> - 26.27.3-1
-- Import from Fedora Rawhide for gnome-control-center 51
+* Thu Dec 24 2026 TunaOS <copr@tunaos.org> - 26.27.3-1
+- Import from Fedora Rawhide for GNOME 51 on EL10: gnome-control-center needs
+  accountsservice 26.27.3 and gnome-initial-setup 26.12.8, which EL10 lacks
+- Unpack without git, so that accountsservice.pc carries the package version

@@ -39,6 +39,21 @@ mutter among them, then failed on the missing builds (#1522). The specs are
 unchanged: `mock/gnome-srpm-macros.cfg` defines the macros, and the six
 `*-ci-gnome51*` chroots include it.
 
+## GNOME 51 accountsservice 26.27.3 for EL10 (2026-12-24)
+
+gnome-initial-setup 51 also needs accountsservice (26.12.8 or later; #1527).
+The spec uses a plain
+`%autosetup` instead of `-S git`: inside a git tree, upstream's `generate-version.sh`
+takes the version
+from the commit date. EL10's own patch
+for "Lastname, Firstname" in `/etc/passwd` (RHEL-12265) is not carried.
+
+This version ships `libaccountsservice.so.1`; EL10's ships `.so.0`. It builds in
+the `gtk-core` tier, before every package that links it. `malcontent` built one
+tier earlier linked `.so.0`, so gnome-initial-setup, which also needs gdm
+(`.so.1`), had no installable buildroot. `malcontent` Release is now 5, so the
+`.so.0` build is replaced.
+
 ## GNOME 51 mutter EL10 libinput patch always in the SRPM (2026-12-23)
 
 `src/gnome-51/mutter/mutter.spec` declares `mutter-el10-libinput-1.30.patch`
