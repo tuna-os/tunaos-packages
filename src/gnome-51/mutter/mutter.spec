@@ -20,7 +20,7 @@
 # consumer would not find pkgconfig(libmutter-51) if this stayed wrong.
 %global mutter_api_version 51
 %global wayland_protocols_version 1.45
-%global wayland_server_version 1.24
+%global wayland_server_version 1.26
 
 %global major_version %%(echo %{version} | cut -d '.' -f1 | cut -d '~' -f 1)
 %global tarball_version %%(echo %{version} | tr '~' '.')
@@ -44,9 +44,6 @@ Source0:        https://download.gnome.org/sources/%{name}/%{major_version}/%{na
 # own definition then collides. Guarded by PANGO_VERSION_CHECK in-source.
 Patch99: mutter-51-pango-158-autoptr.patch
 Patch100: mutter-el10-libinput-1.30.patch
-# el10 ships wayland 1.25; mutter 51 raised its floor to 1.26 but uses none of
-# the API or protocol versions added there (#1527). Lowers the meson floor only.
-Patch101: mutter-el10-wayland-1.25.patch
 
 BuildRequires: gcc
 BuildRequires: gcc-c++
@@ -110,6 +107,7 @@ Requires: gnome-settings-daemon
 Requires: gtk4%{?_isa} >= %{gtk4_version}
 Requires: libeis%{?_isa} >= %{libei_version}
 Requires: libinput%{?_isa} >= %{libinput_version}
+Requires: libwayland-server%{?_isa} >= %{wayland_server_version}
 Requires: pipewire%{_isa} >= %{pipewire_version}
 Requires: startup-notification
 Requires: dbus
@@ -188,7 +186,6 @@ Viewer for nested mutter instances.
 %autopatch -p1 -M 99
 %if 0%{?rhel}
 %patch -P 100 -p1
-%patch -P 101 -p1
 %endif
 
 %build

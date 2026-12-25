@@ -2,23 +2,39 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
-## GNOME 51 macros.gnome supplied to the EL10 and Alma chroots (2026-12-24)
+## GNOME 51 chain builds wayland 1.26 and accountsservice 26.27.3 (2026-12-24)
 
-libadwaita, gnome-settings-daemon, gnome-session and orca keep Rawhide's
-`%gnome_check_version` and version helpers; gjs, gnome-online-accounts and
-vte291 use `%{gnome_major_minor_version}`. Fedora defines these in
-`gnome-srpm-macros`, which EL10 and Alma do not ship, so the chroot stopped with
-`Unknown tag: %gnome_check_version` (#1527). `mock/gnome-srpm-macros.cfg` now
-defines them, and all six EL10 and Alma GNOME 51 mock configs include it. No spec
-logic changes; a wrong comment in `gnome-session.spec` is corrected.
+With the fixes below, mutter and gnome-control-center reached `meson setup` and
+stopped on version floors EL10 does not meet: `wayland-server >= 1.26` and
+`accountsservice >= 26.27.3` (#1522). gnome-shell and gnome-initial-setup failed
+behind them. Both are imported from Fedora Rawhide into `src/deps/` and added to
+`build-order-gnome51.yml`.
+
+- `wayland`: the source signature check is removed (EL10 has no `openpgpverify`;
+  `sources` pins the archive hash).
+- `accountsservice`: `%autorelease` and `%autochangelog` are replaced by fixed
+  values. The library soname moves from `.so.0` to `.so.1`. On EL10 and EPEL 10
+  only gdm, gnome-control-center and gnome-initial-setup link `.so.0`, and this
+  chain rebuilds all three.
+- `mutter`: requires `libwayland-server >= 1.26`, because the soname does not
+  change and RPM would not otherwise upgrade it.
+
+## GNOME 51 EL10 and Alma chroots define Fedora's GNOME macros (2026-12-24)
+
+`libadwaita`, `gnome-settings-daemon` and `gnome-session` use macros from
+Fedora's `gnome-srpm-macros`, which EL10 and Alma do not ship. `rpmbuild` stopped
+in the chroot at "Unknown tag: %gnome_check_version", and seven more packages,
+mutter among them, then failed on the missing builds (#1522). The specs are
+unchanged: `mock/gnome-srpm-macros.cfg` defines the macros, and the six
+`*-ci-gnome51*` chroots include it.
 
 ## GNOME 51 accountsservice 26.27.3 for EL10 (2026-12-24)
 
-`src/deps/accountsservice/` is Fedora Rawhide's spec with an explicit Release
-and changelog. gnome-control-center 51 needs accountsservice 26.27.3 and
-gnome-initial-setup 51 needs 26.12.8; EL10 ships 23.13.9 (#1527). It uses a plain
-`%autosetup` instead of `-S git`: inside a git tree, upstream's
-`generate-version.sh` takes the version from the commit date. EL10's own patch
+gnome-initial-setup 51 also needs accountsservice (26.12.8 or later; #1527).
+The spec uses a plain
+`%autosetup` instead of `-S git`: inside a git tree, upstream's `generate-version.sh`
+takes the version
+from the commit date. EL10's own patch
 for "Lastname, Firstname" in `/etc/passwd` (RHEL-12265) is not carried.
 
 This version ships `libaccountsservice.so.1`; EL10's ships `.so.0`. It builds in
@@ -26,13 +42,6 @@ the `gtk-core` tier, before every package that links it. `malcontent` built one
 tier earlier linked `.so.0`, so gnome-initial-setup, which also needs gdm
 (`.so.1`), had no installable buildroot. `malcontent` Release is now 5, so the
 `.so.0` build is replaced.
-
-## GNOME 51 mutter wayland floor on EL10 (2026-12-24)
-
-`mutter-el10-wayland-1.25.patch` lowers mutter's meson floor for wayland-server
-and wayland-client from 1.26 to 1.25, the EL10 version (#1527). It applies only
-when `rhel` is set. mutter 51.0 uses none of the functions or protocol versions
-that wayland 1.26 added.
 
 ## GNOME 51 mutter EL10 libinput patch always in the SRPM (2026-12-23)
 

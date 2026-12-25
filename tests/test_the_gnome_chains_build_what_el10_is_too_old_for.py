@@ -149,14 +149,3 @@ def test_accountsservice_reports_its_package_version():
     of the build instead of the release."""
     text = (ROOT / "src/deps/accountsservice/accountsservice.spec").read_text(encoding="utf-8")
     assert re.search(r"^%autosetup$", text, re.M)
-
-
-def test_mutter_lowers_the_wayland_floor_only_on_rhel():
-    """EL10 has wayland 1.25; mutter 51 asks for 1.26 but uses none of its API."""
-    package = ROOT / "src/gnome-51/mutter"
-    text = (package / "mutter.spec").read_text(encoding="utf-8")
-    prep = text.split("\n%prep\n", 1)[1].split("\n%build\n", 1)[0]
-    assert "\nPatch101: mutter-el10-wayland-1.25.patch\n" in text
-    assert re.search(r"^%if 0%\{\?rhel\}\n(?:%patch .*\n)*%patch -P 101 -p1\n", prep, re.M)
-    patch = (package / "mutter-el10-wayland-1.25.patch").read_text(encoding="utf-8")
-    assert "+wayland_server_req = '>= 1.25'" in patch

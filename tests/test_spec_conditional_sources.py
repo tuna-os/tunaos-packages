@@ -57,7 +57,7 @@ def test_mutter_applies_the_el10_patch_only_on_rhel():
     # -N: autosetup must not apply every declared patch.
     assert re.search(r"^%autosetup .*-N\b", prep, re.MULTILINE)
     assert "\n%autopatch -p1 -M 99\n" in prep
-    assert re.search(r"^%if 0%\{\?rhel\}\n%patch -P 100 -p1\n(?:%patch .*\n)*%endif", prep, re.MULTILINE)
+    assert "\n%if 0%{?rhel}\n%patch -P 100 -p1\n%endif" in prep
 
 
 def test_the_rule_flags_each_conditional_form():

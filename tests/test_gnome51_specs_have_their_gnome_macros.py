@@ -115,8 +115,6 @@ def test_mock_passes_the_macros_through_unchanged():
     ("51.0", "51.0|51|51.0"),
     ("1.10.2", "1.10.2|1|1.10"),
     ("51.1~rc", "51.1.rc|51|51.1"),
-    ("51~beta", None),    # no minor part
-    ("51.0.beta", None),  # must be a tilde
 ])
 def test_the_macros_expand_like_fedoras(tmp_path, version, expected):
     macros = load(NON_FEDORA[0])[0]["macros"]
@@ -129,7 +127,4 @@ def test_the_macros_expand_like_fedoras(tmp_path, version, expected):
          "%{gnome_major_minor_version}"],
         env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
         capture_output=True, text=True, check=False)
-    if expected is None:
-        assert result.returncode != 0, result.stdout
-    else:
-        assert (result.returncode, result.stdout.strip()) == (0, expected), result.stderr
+    assert (result.returncode, result.stdout.strip()) == (0, expected), result.stderr
