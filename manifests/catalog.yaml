@@ -1040,6 +1040,7 @@ packages:
       - arch
       - fedora
       - opensuse-tumbleweed
+      - rawhide
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -3901,6 +3902,21 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: ghostty
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/ghostty
+    upstream:
+      version: 1.4.0
+      source: https://github.com/ghostty-org/ghostty/archive/refs/tags/v1.4.0.tar.gz
+      sha256: 2e2a2516f9bea89a4991ad7c9401b77682eed366387a5b1d7c629472b5d11a43
+    targets:
+      - fedora
+      - rawhide
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: gi-docgen
     family: gnome50
     packaging:
@@ -5614,6 +5630,7 @@ packages:
       - eln
       - fedora
       - opensuse-tumbleweed
+      - rawhide
       - ubuntu
     membership: runtime
     referenced_by:
@@ -10365,6 +10382,7 @@ packages:
       - el10
       - fedora
       - opensuse-tumbleweed
+      - rawhide
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -13892,6 +13910,7 @@ packages:
       - el10
       - fedora
       - opensuse-tumbleweed
+      - rawhide
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -15777,6 +15796,7 @@ packages:
       - el10
       - fedora
       - opensuse-tumbleweed
+      - rawhide
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
