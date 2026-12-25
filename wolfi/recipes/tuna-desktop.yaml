@@ -6,14 +6,15 @@
 # (logind behind it, so no seatd daemon runs).
 package:
   name: tuna-desktop
-  version: "1.0.0_beta3"
-  epoch: 1
+  version: "1.0.0_beta4"
+  epoch: 0
   description: "Tuna Desktop: GNOME-style Wayland desktop session in Rust"
   copyright:
     - license: GPL-3.0-or-later
   dependencies:
     runtime:
       - adwaita-fonts
+      - colord
       - dbus
       - fontconfig
       - gdk-pixbuf
@@ -25,7 +26,12 @@ package:
       - libadwaita
       - libcanberra
       - libseat
+      - libgweather4
       - librsvg
+      # tuna-x11-frames dlopens libX11 and libXi: no so: dependency is generated for them.
+      - libx11
+      - libxfixes
+      - libxi
       - mesa
       - mesa-egl
       - mesa-gbm
@@ -48,6 +54,7 @@ environment:
       - gtk4-layer-shell-dev
       - libadwaita-dev
       - libdrm-dev
+      - libgweather4-dev
       - libinput-dev
       - libseat-dev
       - libxkbcommon-dev
@@ -62,14 +69,14 @@ environment:
 
 vars:
   # The release tag; package.version is apk's spelling of it.
-  tag: v1.0.0-beta.3
+  tag: v1.0.0-beta.4
 
 pipeline:
   - uses: git-checkout
     with:
       repository: https://github.com/tuna-os/tuna-desktop.git
       tag: ${{vars.tag}}
-      expected-commit: 721c55033dd5d2a1127f24473542e16646cb34e5
+      expected-commit: 30197b98dbfe49c2f6b776fe0bd860ae1c173304
 
   # tuna-geoclue-agent-policy reads GeoClue's packaged config digest from the native package
   # database, and knows pacman, dpkg, rpm and Portage only. On Wolfi the tuna image build stopped
@@ -84,23 +91,31 @@ pipeline:
       # Every binary's --version reports the tag, as the release's packages do.
       export TUNA_VERSION=${{vars.tag}}
       cargo build --locked --release \
-        -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk
+        -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk \
+        -p tuna-x11-frames -p tuna-greeter
 
   - name: install
     runs: |
       d=${{targets.destdir}}
-      for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg; do
+      for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
         install -Dm0755 target/release/$bin "$d/usr/bin/$bin"
       done
       install -Dm0644 share/wayland-sessions/tuna.desktop "$d/usr/share/wayland-sessions/tuna.desktop"
       install -Dm0644 share/compat/wayland-sessions/roost.desktop "$d/usr/share/wayland-sessions/roost.desktop"
       install -Dm0644 share/systemd/user/tuna-session.target "$d/usr/lib/systemd/user/tuna-session.target"
+      # The login screen and Initial Setup, both inactive until an image opts in.
+      install -Dm0644 share/systemd/user/tuna-greeter.service "$d/usr/lib/systemd/user/tuna-greeter.service"
+      install -Dm0644 share/greeter/gnome-login.session.conf "$d/usr/share/tuna-desktop/greeter/gnome-login.session.conf"
+      install -Dm0644 share/systemd/user/tuna-initial-setup.service "$d/usr/lib/systemd/user/tuna-initial-setup.service"
+      install -Dm0644 share/initial-setup/gnome-initial-setup.conf "$d/usr/share/tuna-desktop/initial-setup/gnome-initial-setup.conf"
+      install -Dm0644 share/glib-2.0/schemas/org.tuna.shell.gschema.xml "$d/usr/share/glib-2.0/schemas/org.tuna.shell.gschema.xml"
       install -Dm0644 share/xdg-desktop-portal/portals/tuna.portal "$d/usr/share/xdg-desktop-portal/portals/tuna.portal"
       install -Dm0644 packaging/marlin/tuna-portals.conf "$d/usr/share/xdg-desktop-portal/tuna-portals.conf"
       install -Dm0755 packaging/marlin/tuna-geoclue-agent-policy "$d/usr/libexec/tuna-geoclue-agent-policy"
       install -d "$d/usr/share/tuna-desktop/icons"
       cp -a share/tuna-desktop/icons/. "$d/usr/share/tuna-desktop/icons/"
       install -Dm0644 share/pam.d/tuna-lock "$d/etc/pam.d/tuna-lock"
+      install -Dm0644 share/pam.d/tuna-lock-fingerprint "$d/etc/pam.d/tuna-lock-fingerprint"
       install -Dm0644 share/compat/pam.d/roost-lock "$d/etc/pam.d/roost-lock"
       install -Dm0644 LICENSE "$d/usr/share/licenses/tuna-desktop/LICENSE"
 
@@ -115,9 +130,11 @@ test:
   pipeline:
     - name: every program runs and reports the release
       runs: |
-        for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg; do
+        for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
           ! ldd /usr/bin/$bin | grep 'not found'
-          $bin --version | grep -F 1.0.0-beta.3
+          $bin --version | grep -F 1.0.0-beta.4
         done
         test -f /usr/share/wayland-sessions/tuna.desktop
+        test -f /usr/lib/systemd/user/tuna-greeter.service
+        test -f /usr/share/tuna-desktop/greeter/gnome-login.session.conf
         grep -q "backend = 'apk'" /usr/libexec/tuna-geoclue-agent-policy
