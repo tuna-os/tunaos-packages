@@ -36,3 +36,29 @@ def test_el10_still_builds_the_provider_first(package, module, old_name, provide
     position = {entry["path"].rsplit("/", 1)[-1]: index
                 for index, tier in enumerate(tiers) for entry in tier["packages"]}
     assert position[provider] < position[package]
+
+
+# meson.build minimums of the pinned tarballs that Fedora 44 does not meet: it
+# serves libxfce4util 4.20.1, libxfce4ui 4.20.2 and libxfce4windowing 4.20.4.
+FLOORS = [("xfce4-session", "libxfce4util", "4.21.0"),
+          ("xfce4-session", "libxfce4ui", "4.21.0"),
+          ("xfce4-settings", "libxfce4ui", "4.21.9"),
+          ("xfce4-power-manager", "libxfce4ui", "4.21.0"),
+          ("xfdesktop", "libxfce4ui", "4.21.0"),
+          ("xfdesktop", "libxfce4windowing", "4.20.6"),
+          ("xfce4-panel", "libxfce4ui", "4.21.8"),
+          ("xfce4-panel", "libxfce4windowing", "4.20.6")]
+
+
+def release(version: str) -> tuple[int, ...]:
+    return tuple(map(int, version.split(".")))
+
+
+@pytest.mark.parametrize(("package", "provider", "minimum"), FLOORS)
+def test_the_spec_declares_the_meson_minimum_our_provider_meets(package, provider, minimum):
+    """meson reads the floor too late: dnf must already pick a new enough build."""
+    spec = (XFCE / package / f"{package}.spec").read_text()
+    assert re.search(rf"^BuildRequires:\s*{provider}-devel >= {re.escape(minimum)}$", spec, re.M)
+    ours = (XFCE / provider / f"{provider}.spec").read_text()
+    assert release(re.search(r"^Version:\s*(\S+)", ours, re.M)[1]) >= release(minimum)
+    test_el10_still_builds_the_provider_first(package, None, None, provider)

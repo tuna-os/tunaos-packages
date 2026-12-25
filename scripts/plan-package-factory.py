@@ -648,28 +648,40 @@ def changed_entries(root: pathlib.Path, base: str, manifest: str) -> set[str] | 
 VERSION_FLOOR = re.compile(r"^BuildRequires:\s*(\S+)-devel\s*>=\s*\d", re.M)
 
 
-def floored_providers(root: pathlib.Path, tiers: list[dict], wanted: set[str]) -> set[str]:
-    """``wanted`` plus our own specs that it sets a version floor on.
+def needed_providers(
+    root: pathlib.Path, tiers: list[dict], by_name: dict[str, dict], wanted: set[str]
+) -> set[str]:
+    """``wanted`` plus what those entries need that no repository has yet.
 
-    The repositories publish no build of ours until the chain has made one, so a
-    bounded cell without the provider cannot resolve ``foo-devel >= N``.
-    Dist-git entries have no spec here and are left to the repositories.
+    That is what an entry names in ``build_with``, and our own specs that its
+    spec sets a version floor on: the repositories publish no build of ours until
+    the chain has made one, so a bounded cell without the provider cannot resolve
+    ``foo-devel >= N``. Every entry added is followed both ways in turn. A
+    dist-git entry has no spec here, so its floors are left to the repositories.
     """
+    entries = {
+        package["path"].rstrip("/"): package for tier in tiers for package in tier["packages"]
+    }
     ours = {
-        entry.rsplit("/", 1)[-1]: entry
-        for tier in tiers
-        for package in tier["packages"]
+        path.rsplit("/", 1)[-1]: path
+        for path, package in entries.items()
         if not package.get("distgit")
-        for entry in [package["path"].rstrip("/")]
     }
     found, pending = set(wanted), list(wanted)
     while pending:
-        for spec in (root / pending.pop()).glob("*.spec"):
-            for name in VERSION_FLOOR.findall(spec.read_text(encoding="utf-8")):
-                provider = ours.get(name)
-                if provider and provider not in found:
-                    found.add(provider)
-                    pending.append(provider)
+        path = pending.pop()
+        needed = []
+        for name in entries[path].get("build_with") or []:
+            if name not in by_name:
+                raise ValueError(f"build_with names no entry: {name}")
+            needed.append(by_name[name]["path"].rstrip("/"))
+        for spec in (root / path).glob("*.spec"):
+            floors = VERSION_FLOOR.findall(spec.read_text(encoding="utf-8"))
+            needed += [ours[name] for name in floors if name in ours]
+        for provider in needed:
+            if provider not in found:
+                found.add(provider)
+                pending.append(provider)
     return found
 
 
@@ -683,7 +695,7 @@ def package_bounded_cells(
     """What a pull request builds of each changed chain in PACKAGE_BOUNDED_FAMILIES.
 
     By registered id: the canary tiers plus the packages whose sources or
-    build-order entries changed, and what floored_providers adds. When the build
+    build-order entries changed, and what needed_providers adds. When the build
     order changed in another way, the added bootstrap tiers (extended_canary) or
     the full chain. Raises when a changed package is in a directory of this
     chain alone, but not in its build order: no chain would build it.
@@ -740,20 +752,11 @@ def package_bounded_cells(
             return str(package.get("distgit") or package["path"].rsplit("/", 1)[-1])
 
         wanted = sources | (entries & listed)
-        # `build_with` names what no repository can give a changed package, so
-        # the lane builds those too, and whatever they name in turn.
         by_name = {name_of(package): package for tier in tiers for package in tier["packages"]}
-        pending = [package for package in by_name.values() if package["path"].rstrip("/") in wanted]
-        while pending:
-            for name in pending.pop().get("build_with") or []:
-                needed = by_name.get(name)
-                if needed is None:
-                    raise ValueError(
-                        f"{cell['id']}: build_with names no entry of {manifest}: {name}")
-                if needed["path"].rstrip("/") not in wanted:
-                    wanted.add(needed["path"].rstrip("/"))
-                    pending.append(needed)
-        needed = floored_providers(root, tiers, wanted)
+        try:
+            needed = needed_providers(root, tiers, by_name, wanted)
+        except ValueError as error:
+            raise ValueError(f"{cell['id']}: {manifest}: {error}") from error
         plan = []
         for tier in tiers:
             packages = [

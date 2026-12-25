@@ -8,7 +8,7 @@ Source0: https://archive.xfce.org/src/xfce/xfce4-power-manager/4.21/xfce4-power-
 
 BuildRequires: gcc
 BuildRequires: gtk3-devel
-BuildRequires: libxfce4ui-devel
+BuildRequires: libxfce4ui-devel >= 4.21.0
 BuildRequires: libxfce4util-devel
 BuildRequires: libxfce4windowing-devel
 BuildRequires: xfconf-devel
@@ -63,6 +63,7 @@ Power manager for the Xfce desktop environment with Wayland support.
 %changelog
 * Wed Dec 23 2026 TunaOS Bot <bot@tunaos.org> - 4.21.1-3
 - BuildRequire pkgconfig(wlr-protocols): Fedora's package is wlr-protocols-devel (#1308)
+- Declare the meson.build minimums of our XFCE libraries, so dnf picks builds that meet them (#1308)
 
 * Fri Nov 20 2026 James Reilly <jreilly1821@gmail.com> - 4.21.1-2
 - Build from the 4.21.1 release tarball instead of the same commit's git archive (XFCE 4.21 tag set shared with tuna-os/brussels)

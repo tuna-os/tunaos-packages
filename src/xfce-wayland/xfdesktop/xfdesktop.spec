@@ -9,11 +9,11 @@ Source0: https://archive.xfce.org/src/xfce/xfdesktop/4.21/xfdesktop-%{version}.t
 
 BuildRequires: gcc
 BuildRequires:  gtk3-devel
-BuildRequires:  libxfce4ui-devel
+BuildRequires:  libxfce4ui-devel >= 4.21.0
 BuildRequires:  libxfce4util-devel
 # libxfce4session-client-1 >= 4.21.2
 BuildRequires:  xfce4-session-devel >= 4.21.2
-BuildRequires:  libxfce4windowing-devel
+BuildRequires:  libxfce4windowing-devel >= 4.20.6
 BuildRequires:  garcon-devel
 BuildRequires:  xfconf-devel
 BuildRequires:  pkgconfig(thunarx-3)
@@ -64,6 +64,7 @@ Wayland compositors for use in TunaOS EL10.
 %changelog
 * Wed Dec 23 2026 TunaOS Bot <bot@tunaos.org> - 4.21.1-2
 - BuildRequire pkgconfig(thunarx-3): Fedora's package is Thunar-devel (#1308)
+- Declare the meson.build minimums of our XFCE libraries, so dnf picks builds that meet them (#1308)
 
 * Fri Nov 20 2026 James Reilly <jreilly1821@gmail.com> - 4.21.1-1
 - Update to the 4.21.1 release tarball (XFCE 4.21 tag set shared with tuna-os/brussels)

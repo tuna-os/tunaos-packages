@@ -1,6 +1,6 @@
 Name:           xfce4-session
 Version:        4.21.2
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Session manager for the Xfce desktop environment (Wayland)
 
 License:        GPL-2.0-or-later
@@ -9,8 +9,8 @@ Source0: https://archive.xfce.org/src/xfce/xfce4-session/4.21/xfce4-session-%{ve
 
 BuildRequires: gcc
 BuildRequires:  gtk3-devel
-BuildRequires:  libxfce4ui-devel
-BuildRequires:  libxfce4util-devel
+BuildRequires:  libxfce4ui-devel >= 4.21.0
+BuildRequires:  libxfce4util-devel >= 4.21.0
 BuildRequires:  libxfce4windowing-devel
 BuildRequires:  xfconf-devel
 BuildRequires:  polkit-devel
@@ -89,6 +89,9 @@ xfce4-panel, xfdesktop and thunar link against from 4.21.
 %{_datadir}/vala/vapi/libxfce4session-client-1.*
 
 %changelog
+* Fri Dec 25 2026 TunaOS Bot <bot@tunaos.org> - 4.21.2-2
+- Declare the meson.build minimums of our XFCE libraries, so dnf picks builds that meet them (#1308)
+
 * Fri Nov 20 2026 James Reilly <jreilly1821@gmail.com> - 4.21.2-1
 - Update to the 4.21.2 release tarball (XFCE 4.21 tag set shared with tuna-os/brussels)
 

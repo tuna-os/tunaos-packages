@@ -9,7 +9,7 @@ Source0: https://archive.xfce.org/src/xfce/xfce4-settings/4.21/xfce4-settings-%{
 
 BuildRequires: gcc
 BuildRequires:  gtk3-devel
-BuildRequires:  libxfce4ui-devel
+BuildRequires:  libxfce4ui-devel >= 4.21.9
 BuildRequires:  libxfce4util-devel
 BuildRequires:  xfconf-devel
 BuildRequires:  colord-devel
@@ -73,6 +73,7 @@ xfsettingsd applies preferences at session startup.
 %changelog
 * Wed Dec 23 2026 TunaOS Bot <bot@tunaos.org> - 4.21.3-2
 - BuildRequire pkgconfig(wlr-protocols): Fedora's package is wlr-protocols-devel (#1308)
+- Declare the meson.build minimums of our XFCE libraries, so dnf picks builds that meet them (#1308)
 
 * Fri Nov 20 2026 James Reilly <jreilly1821@gmail.com> - 4.21.3-1
 - Update to the 4.21.3 release tarball (XFCE 4.21 tag set shared with tuna-os/brussels)

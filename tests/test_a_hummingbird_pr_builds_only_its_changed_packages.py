@@ -198,8 +198,11 @@ def test_the_held_pull_requests_build_the_canary_and_their_packages(repo, files,
     base = repo.commit()
     repo.edit(change)
     lane = repo.lane([*files, *extra], base=base)
-    # The repositories publish no xfce4-session new enough for xfdesktop.
-    wanted = CANARY | expected | ({"xfce4-session"} if "xfdesktop" in expected else set())
+    # The repositories publish no XFCE library new enough for these specs.
+    providers = set()
+    if "xfdesktop" in expected:
+        providers = {"xfce4-session", "libxfce4util", "libxfce4ui", "libxfce4windowing"}
+    wanted = CANARY | expected | providers
     assert built(lane) == wanted
     assert set(lane["changed_packages"]) == expected
     assert not lane["tiers"], "the cell runner refuses PACKAGES together with TIERS"
@@ -212,12 +215,33 @@ def test_the_held_pull_requests_build_the_canary_and_their_packages(repo, files,
     assert {p.rsplit("/", 1)[-1] for p in paths.read_text().splitlines()} == wanted
 
 
-@pytest.mark.parametrize("name", ["xfdesktop", "xfce4-panel"])
-def test_a_version_floor_on_our_own_spec_builds_that_provider_too(repo, name):
-    """Run 51737573688: No match for argument: xfce4-session-devel >= 4.21.2."""
+SESSION = {"xfce4-session", "libxfce4util", "libxfce4ui"}
+
+
+@pytest.mark.parametrize("name,providers", [
+    ("xfdesktop", SESSION | {"libxfce4windowing"}),
+    ("xfce4-panel", SESSION | {"libxfce4windowing"}),
+    ("xfce4-session", SESSION),
+    ("xfce4-settings", {"libxfce4ui"}),
+    ("xfce4-power-manager", {"libxfce4ui"}),
+])
+def test_a_version_floor_on_our_own_spec_builds_that_provider_too(repo, name, providers):
+    """Run 51737573688: No match for argument: xfce4-session-devel >= 4.21.2.
+
+    The canary then failed in xfce4-session's meson on an older libxfce4util.
+    """
     lane = repo.lane([f"src/xfce-wayland/{name}/{name}.spec"])
-    assert built(lane) == CANARY | {name, "xfce4-session"}
+    assert built(lane) == CANARY | {name} | providers
     assert lane["changed_packages"] == [name]
+
+
+def test_a_provider_added_for_a_floor_gets_its_own_build_with(repo):
+    replace(repo.order, "libxfce4util",
+            path="src/xfce-wayland/libxfce4util", build_with=["stoken"])
+    repo.write(repo.order)
+    base = repo.commit()
+    lane = repo.lane(["src/xfce-wayland/xfce4-session/xfce4-session.spec"], base=base)
+    assert built(lane) == CANARY | SESSION | {"stoken"}
 
 
 def test_the_planner_log_names_the_changed_packages(repo):

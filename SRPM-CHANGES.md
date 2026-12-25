@@ -2,6 +2,22 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## XFCE specs declare their meson.build minimums (2026-12-25)
+
+meson stopped `xfce4-session` on an older `libxfce4util` that dnf had accepted,
+because the floor was only in `meson.build`. These specs now declare the minimums
+from their pinned tarballs that Fedora 44 does not meet (#1308):
+
+| Spec (Release) | BuildRequires |
+|---|---|
+| `xfce4-session` (2) | `libxfce4util-devel >= 4.21.0`, `libxfce4ui-devel >= 4.21.0` |
+| `xfce4-panel` (2) | `libxfce4ui-devel >= 4.21.8`, `libxfce4windowing-devel >= 4.20.6` |
+| `xfdesktop` (2) | `libxfce4ui-devel >= 4.21.0`, `libxfce4windowing-devel >= 4.20.6` |
+| `xfce4-settings` (2) | `libxfce4ui-devel >= 4.21.9` |
+| `xfce4-power-manager` (3) | `libxfce4ui-devel >= 4.21.0` |
+
+No mock build was run with these.
+
 ## XFCE build dependencies that also resolve on Fedora 44 (2026-12-23)
 
 `xfce4-settings` (Release 2) and `xfce4-power-manager` (Release 3) now
