@@ -216,6 +216,8 @@ def test_packages_mode_imports_only_the_named_distgit_packages(cell):
     assert args[args.index("--package") + 1] == "satyr" and args.count("--package") == 1
     assert "--build-order" not in args
     assert args[args.index("--branch") + 1] == "rawhide"
+    # The build order's `distgit_branch:` pins apply to named imports (#1541).
+    assert args[args.index("--branches-from") + 1].endswith(".yml")
     assert "--state" in args and "--release-bump" in args
 
 

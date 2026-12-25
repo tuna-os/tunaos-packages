@@ -11,6 +11,9 @@ dist-git `samba`, which `ffmpeg` needs, with `--without vfs_cephfs
 only, because Fedora 44's Ceph libraries need ICU 77 and the target ships ICU 78
 (#1252, #1308).
 
+After the rebuild is served, `qt6-qtbase` 6.12.1-1.1.bfin1 (needs
+`libcrypto.so.4`) is to be withdrawn together with `openssl` and `glibc`.
+
 ## Hummingbird giflib vendored without MinGW (2026-12-23)
 
 `src/hummingbird/giflib/` is Fedora Rawhide's packaging (dist-git

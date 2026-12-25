@@ -966,11 +966,13 @@ served `glibc`. Both mock configs now exclude `glibc*` from
 `[tunaos-hummingbird]`, and all three are clean since. The remaining steps, in
 this order:
 
-1. Publish `ffmpeg`.
-2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1 and `glibc`
-   2.44.9000-12.bfin1. Before the rebuilds are served, a withdrawal would make the
+1. Publish `ffmpeg`, with `samba` (see "Held back" below).
+2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1, `glibc`
+   2.44.9000-12.bfin1 and `qt6-qtbase` 6.12.1-1.1.bfin1. The last one needs
+   `libcrypto.so.4`, so it goes with `openssl`; Hummingbird ships those
+   binaries. Before the rebuilds are served, a withdrawal would make the
    installability ratchet refuse the wave.
-3. Then measure again.
+3. Publish once more and measure again.
 
 The full list of the first rebuild, GNOME's names first (the chain builds them in
 tier order):

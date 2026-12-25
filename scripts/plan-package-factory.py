@@ -718,7 +718,10 @@ def package_bounded_cells(
         while pending:
             for name in pending.pop().get("build_with") or []:
                 needed = by_name.get(name)
-                if needed and needed["path"].rstrip("/") not in wanted:
+                if needed is None:
+                    raise ValueError(
+                        f"{cell['id']}: build_with names no entry of {manifest}: {name}")
+                if needed["path"].rstrip("/") not in wanted:
                     wanted.add(needed["path"].rstrip("/"))
                     pending.append(needed)
         plan = []

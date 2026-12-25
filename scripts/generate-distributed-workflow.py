@@ -87,6 +87,11 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
     # fail once a package needed one of those repos. The cache keys hash the
     # SELECTED config, not the default one, for the same reason.
     mock_flag = f' --mock-config {mock_config}' if mock_config else ''
+    # A `--package` import does not read the build order, so name it when it
+    # holds `distgit_branch:` pins.
+    pinned = any('distgit_branch' in pkg
+                 for tier in tiers for pkg in tier.get('packages', []))
+    pins_flag = f' --branches-from {manifest_filename}' if pinned else ''
     mock_cfg_file = f'mock/{mock_config}.cfg' if mock_config else 'mock/centos-stream-10-ci.cfg'
 
     for i, tier in enumerate(tiers):
@@ -162,7 +167,7 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
                     # Packages under src/deps are maintained in this repository and
                     # carry no distgit key, so their spec is already checked out.
                     # The existence test is what tells the two apart.
-                    {'name': "Import this package's dist-git packaging", 'run': 'set -euo pipefail\npkg_path="${{ matrix.package }}"\nif [ -d "$pkg_path" ]; then\n  echo "$pkg_path is maintained in-tree; nothing to import"\nelse\n  python3 scripts/import-fedora-distgit.py \\\n    --package "$(basename "$pkg_path")" \\\n    --dest "$(dirname "$pkg_path")" \\\n    --branch rawhide --release-bump\nfi\n'},
+                    {'name': "Import this package's dist-git packaging", 'run': 'set -euo pipefail\npkg_path="${{ matrix.package }}"\nif [ -d "$pkg_path" ]; then\n  echo "$pkg_path is maintained in-tree; nothing to import"\nelse\n  python3 scripts/import-fedora-distgit.py \\\n    --package "$(basename "$pkg_path")" \\\n    --dest "$(dirname "$pkg_path")" \\\n    --branch rawhide --release-bump' + pins_flag + '\nfi\n'},
                     {'name': 'Build package', 'env': {'MOCK_CACHE_DIR': '${{ github.workspace }}/.mock-cache'}, 'run': f'touch .build-marker\nARGS=(--backend podman --tier {tier_name} --package ${{{{ matrix.package }}}}{manifest_flag}{mock_flag})\nif [[ "${{{{ github.event.inputs.force }}}}" == "true" ]]; then\n  ARGS+=(--force)\nfi\n./scripts/build-chain.sh "${{ARGS[@]}}"\n'},
                     {'name': 'Find new RPMs', 'id': 'find-rpms', 'run': 'mkdir -p new-rpms\nfind local-repo -name "*.rpm" -newer .build-marker -exec cp {} new-rpms/ \\;\ncount=$(ls -1 new-rpms/*.rpm 2>/dev/null | wc -l)\necho "count=$count" >> $GITHUB_OUTPUT\n'},
                     {'name': 'Upload RPMs', 'if': "steps.find-rpms.outputs.count > '0'", 'uses': 'actions/upload-artifact@v7', 'with': {'name': f'rpms-{tier_name}-{chunk_index}-${{{{ strategy.job-index }}}}', 'path': 'new-rpms/*.rpm', 'retention-days': 1}}
