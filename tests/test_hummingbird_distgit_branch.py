@@ -107,10 +107,10 @@ def test_ffmpeg_is_built_with_samba_from_an_earlier_tier():
     """f44's ffmpeg BuildRequires smbclient, and no repository provides it:
     Fedora 44's samba needs ICU 77, so only our own build does."""
     order = yaml.safe_load(ORDER.read_text())
-    where = {entry.get("distgit"): (index, entry)
+    where = {entry.get("distgit") or entry["path"].rsplit("/", 1)[-1]: (index, entry)
              for index, tier in enumerate(order["tiers"]) for entry in tier["packages"]}
     declared = yaml.safe_load(CATALOG.read_text())["build_with"]
-    assert declared == {"ffmpeg": ["samba"]}
+    assert declared == {"ffmpeg": ["samba"], "gnome-initial-setup": ["malcontent"]}
     emitted = {name: entry["build_with"] for name, (_, entry) in where.items()
                if "build_with" in entry}
     assert emitted == declared
