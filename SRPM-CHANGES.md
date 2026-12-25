@@ -2,6 +2,47 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## XFCE specs declare their meson.build minimums (2026-12-25)
+
+meson stopped `xfce4-session` on an older `libxfce4util` that dnf had accepted,
+because the floor was only in `meson.build`. These specs now declare the minimums
+from their pinned tarballs that Fedora 44 does not meet (#1308):
+
+| Spec (Release) | BuildRequires |
+|---|---|
+| `xfce4-session` (2) | `libxfce4util-devel >= 4.21.0`, `libxfce4ui-devel >= 4.21.0` |
+| `xfce4-panel` (2) | `libxfce4ui-devel >= 4.21.8`, `libxfce4windowing-devel >= 4.20.6` |
+| `xfdesktop` (2) | `libxfce4ui-devel >= 4.21.0`, `libxfce4windowing-devel >= 4.20.6` |
+| `xfce4-settings` (2) | `libxfce4ui-devel >= 4.21.9` |
+| `xfce4-power-manager` (3) | `libxfce4ui-devel >= 4.21.0` |
+
+No mock build was run with these.
+
+## XFCE build dependencies that also resolve on Fedora 44 (2026-12-23)
+
+`xfce4-settings` (Release 2) and `xfce4-power-manager` (Release 3) now
+BuildRequire `pkgconfig(wlr-protocols)`, and `xfdesktop` (Release 2)
+`pkgconfig(thunarx-3)`. The old names, `wlr-protocols` and `thunar-devel`, exist
+only in our EL10 stack; Fedora calls them `wlr-protocols-devel` and
+`Thunar-devel`, so the Hummingbird buildroot could not resolve them (#1308). The
+EL10 packages ship the same `.pc` files.
+
+## Hummingbird giflib, opus, wavpack and openjph without MinGW (2026-12-25)
+
+No spec changed. `PACKAGE_WITHOUT` in `scripts/build-chain.sh` adds
+`--without mingw` for these four under the Hummingbird mock configs only (#1308).
+Run 51376477972 failed to build their Rawhide MinGW subpackages on Fedora 44.
+`giflib`, `opus` and `openjph` have since been vendored with the bcond off (see
+below), so only the dist-git `wavpack` depends on the entry. Nothing has been
+built with this yet.
+
+## Hummingbird samba without Ceph (2026-12-23)
+
+No spec changed. `PACKAGE_WITHOUT` in `scripts/build-chain.sh` builds the dist-git
+`samba` with `--without vfs_cephfs --without vfs_ceph_rgw --without ceph_mutex`
+under the Hummingbird mock configs only, because Fedora 44's Ceph libraries need
+ICU 77 and the target ships ICU 78 (#1308).
+
 ## Hummingbird samba without Ceph, ffmpeg from f44 (2026-12-25)
 
 No spec changed. `ffmpeg` is imported from Fedora's `f44` dist-git branch
@@ -10,6 +51,9 @@ dist-git `samba`, which `ffmpeg` needs, with `--without vfs_cephfs
 --without vfs_ceph_rgw --without ceph_mutex` under the Hummingbird mock configs
 only, because Fedora 44's Ceph libraries need ICU 77 and the target ships ICU 78
 (#1252, #1308).
+
+After the rebuild is served, `qt6-qtbase` 6.12.1-1.1.bfin1 (needs
+`libcrypto.so.4`) is to be withdrawn together with `openssl` and `glibc`.
 
 ## Hummingbird giflib vendored without MinGW (2026-12-23)
 
@@ -80,6 +124,7 @@ contains `Tuna`, the Notification backend reports version 2 and supports the
 then sends icons and sounds as file descriptors, which `org.gtk.Notifications`
 cannot take: the patch converts icons back to `bytes` and drops custom sounds
 and any other property that holds a descriptor. Other sessions are unchanged.
+The release is bumped from `%autorelease` to 2 so the patched build has a new NVR (#1547).
 
 ## Arch xdg-desktop-portal-gnome notification replies for Tuna (2026-12-25)
 

@@ -17,9 +17,12 @@ tail always carries it.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import textwrap
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build-chain.sh"
@@ -326,3 +329,120 @@ def test_no_annotation_outside_github_actions() -> None:
         assert proc.returncode == 1
         assert proc.stdout == ""
         assert "ERROR: Failed packages (3):" in proc.stderr
+
+
+def _function(name: str) -> str:
+    match = re.search(rf"^{name}\(\) \{{.*?^\}}$", SCRIPT.read_text(), re.S | re.M)
+    assert match, f"build-chain.sh defines no {name}"
+    return match.group(0)
+
+
+def _annotations(tmp_path: Path, logs: dict[str, str], actions: str = "true",
+                 script_dir: Path = ROOT / "scripts") -> list[str]:
+    """What the real helpers print for these failed packages and their logs."""
+    lines = ["set -eEuo pipefail", f"SCRIPT_DIR={script_dir}", "declare -A FAILURE_REASONS=()",
+             _function("_note_failure_reason"), _function("_annotate_failed_packages")]
+    for index, (path, text) in enumerate(logs.items()):
+        log = tmp_path / f"{index}.log"
+        log.write_text(text)
+        lines.append(f"_note_failure_reason '{path}' '{log}'")
+    lines += ["_annotate_failed_packages " + " ".join(f"'{p}'" for p in logs), "echo survived"]
+    proc = subprocess.run(["bash", "-c", "\n".join(lines)], capture_output=True, text=True,
+                          env={**os.environ, "GITHUB_ACTIONS": actions})
+    assert proc.returncode == 0, proc.stderr
+    printed = proc.stdout.splitlines()
+    assert printed.pop() == "survived"
+    return printed
+
+
+def test_each_failed_package_says_why_in_its_own_annotation(tmp_path: Path) -> None:
+    """libvorbis and libsoup3 failed in run 51335185694 and nothing readable
+    said why (#1308)."""
+    assert _annotations(tmp_path, {"src/hummingbird/samba": (
+        "DEBUG util.py:459:  Curl error (22): The requested URL returned error: 404\n"
+        "ERROR: mock failed. Printing build.log:\n"
+        "ERROR: Printing root.log:\n"
+        "DEBUG util.py:459:  Problem: conflicting requests\n"
+        "DEBUG util.py:459:    - nothing provides libicuuc.so.77 needed by librgw2\n"
+        "filler\n")}) == [
+            "::error title=build-chain samba::Problem: conflicting requests | "
+            "- nothing provides libicuuc.so.77 needed by librgw2"]
+
+
+def test_the_last_reasons_win_and_the_line_is_capped(tmp_path: Path) -> None:
+    log = "".join(f"src/file{i}.c:1:2: error: {'x' * 400} \n" for i in range(30))
+    (line,) = _annotations(tmp_path, {"src/a": log + "error: Bad exit status from (%build)\n"})
+    message = line.removeprefix("::error title=build-chain a::")
+    assert len(message) <= 600
+    assert message.endswith("error: Bad exit status from (%25build)")
+    assert "file29.c" in message and "file0.c" not in message
+
+
+def test_the_annotation_escapes_workflow_command_characters(tmp_path: Path) -> None:
+    (line,) = _annotations(tmp_path, {
+        "src/a": "error: 100% broken\rtail\n::error::forged error: two\n"})
+    message = line.removeprefix("::error title=build-chain a::")
+    assert "100%25 broken" in message
+    assert "%" not in message.replace("%25", "")
+    assert "\r" not in message
+
+
+def test_a_log_with_no_known_error_line_shows_how_it_ended(tmp_path: Path) -> None:
+    """The end of a worker's log is the ERR trap's banner, which says nothing."""
+    log = "compiling\nstopped at step 7\n" + (
+        "\n=============== package build FAILED (worker) ===============\n"
+        "exit status : 1\nat line     : 612\ncommand     : return 1\n"
+        "tier filter : <all>\npackage     : <none in scope>\n" + "=" * 61 + "\n")
+    assert _annotations(tmp_path, {"src/a": log}) == [
+        "::error title=build-chain a::no known error line; the log ends: "
+        "compiling | stopped at step 7"]
+
+
+def test_only_the_first_eight_packages_are_annotated(tmp_path: Path) -> None:
+    """GitHub drops annotations past ten per step."""
+    printed = _annotations(tmp_path, {f"src/p{i}": "error: x\n" for i in range(12)})
+    assert [line.split("::")[1] for line in printed] == [
+        f"error title=build-chain p{i}" for i in range(8)]
+
+
+def test_no_package_annotation_outside_github_actions(tmp_path: Path) -> None:
+    assert _annotations(tmp_path, {"src/a": "error: x\n"}, actions="false") == []
+
+
+def test_a_broken_report_does_not_change_the_result(tmp_path: Path) -> None:
+    assert _annotations(tmp_path, {"src/a": "error: x\n"}, script_dir=tmp_path / "gone") == [
+        "::error title=build-chain a::no reason could be read from its log"]
+
+
+@pytest.mark.parametrize(("mode", "builds_ok"), [("tier", False), ("stream", False), ("tier", True)])
+def test_the_final_attempt_supplies_the_reason(tmp_path: Path, mode: str, builds_ok: bool) -> None:
+    """A retried package is reported for its second failure, whose output still
+    reaches the job log; one that builds on retry is not reported."""
+    final = "true" if builds_ok else "{ echo 'error: second'; false; }"
+    call = "build_tier t total failed" if mode == "tier" else "build_stream total failed"
+    harness = "\n".join([
+        "set -eEuo pipefail",
+        f"SCRIPT_DIR={tmp_path}/scripts MANIFEST=m JOBS=1 DRY_RUN=false DEADLINE_HIT=false",
+        "FILTER_TIERS= FACTORY_TARGET= total=0 failed=()",
+        "declare -A FAILURE_REASONS=()",
+        "log() { :; }; err() { :; }; _record_result() { :; }; update_local_repo() { :; }",
+        "_package_filtered_out() { false; }; _past_deadline() { false; }",
+        f"_repo_rpm_count() {{ ls {tmp_path}/rpms | wc -l; }}",
+        f"build_package() {{ if [[ -e {tmp_path}/rpms/x ]]; then {final}; "
+        f"else touch {tmp_path}/rpms/x; echo 'error: first'; false; fi; }}",
+        _function("_note_failure_reason"), _function("_annotate_failed_packages"),
+        _function(f"build_{mode}"), call,
+        '_annotate_failed_packages "${failed[@]}"',
+        'echo "failed=${#failed[@]}"'])
+    (tmp_path / "rpms").mkdir()
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "parse-build-order.py").write_text("print('src/a\\t')\n")
+    (tmp_path / "scripts" / "report-failed-packages.py").symlink_to(
+        ROOT / "scripts" / "report-failed-packages.py")
+    proc = subprocess.run(["bash", "-c", harness], capture_output=True, text=True,
+                          env={**os.environ, "GITHUB_ACTIONS": "true"})
+    assert proc.returncode == 0, proc.stderr
+    printed = proc.stdout.splitlines()
+    assert printed[0] == "error: first"
+    assert printed[1:] == (["failed=0"] if builds_ok else [
+        "error: second", "::error title=build-chain a::error: second", "failed=1"])

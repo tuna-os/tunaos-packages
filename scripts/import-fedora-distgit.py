@@ -342,12 +342,14 @@ def build_order_packages(
 
 def branch_overrides(manifest: pathlib.Path) -> dict[str, str]:
     """Per-package dist-git branches: a build order's `distgit_branch:` keys."""
-    return {
-        package["distgit"]: package["distgit_branch"]
-        for tier in yaml.safe_load(manifest.read_text()).get("tiers", [])
-        for package in tier.get("packages", [])
-        if "distgit_branch" in package
-    }
+    overrides: dict[str, str] = {}
+    for tier in yaml.safe_load(manifest.read_text()).get("tiers", []):
+        for package in tier.get("packages", []):
+            name, branch = package.get("distgit"), package.get("distgit_branch")
+            if name and branch and overrides.setdefault(name, branch) != branch:
+                raise SystemExit(
+                    f"{manifest}: {name} is pinned to both {overrides[name]} and {branch}")
+    return overrides
 
 
 def bump_release(specdir: pathlib.Path) -> str | None:

@@ -692,6 +692,10 @@ build-order entries changed. All other dependencies come from the published
 repositories. The cell builds the packages tier by tier, so a changed package can
 use another one from an earlier tier.
 
+- A changed spec of ours can set a version floor on another spec of ours, such as
+  `xfce4-session-devel >= 4.21.2`. The repositories have no such build until the
+  chain makes one, so the cell builds that provider too. A floor written as a
+  macro, or on a dist-git package, adds nothing.
 - The cell passes the list to the cell runner as `PACKAGES`. The planner log and
   the `changed_packages` field of the cell name the changed packages.
 - `base_id` ends in a digest of the exact list, so a bounded result cannot

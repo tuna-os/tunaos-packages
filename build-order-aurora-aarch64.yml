@@ -39,6 +39,16 @@ tiers:
     packages:
       - path: src/aurora/mesa-aurora
 
+  # Aurora's PipeWire fork provides pipewire-speaker-graph, which
+  # speakerguardd-v2 needs. kernel-aurora-core Requires aurora-audio.
+  - name: aurora-audio
+    packages:
+      - path: src/aurora/pipewire
+      - path: src/aurora/bankstown
+      - path: src/aurora/speakerguardd-v2
+      - path: src/aurora/aurora-speaker-upgrade
+      - path: src/aurora/aurora-audio
+
   # Alone in its tier, so it gets every core of the runner.
   - name: aurora-kernel
     packages:

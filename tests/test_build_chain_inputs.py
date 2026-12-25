@@ -54,6 +54,7 @@ def test_inventory_is_one_module_used_by_both_readers():
         "scripts/alma-candidate-resume.py",
         "scripts/github_api.py",
         "scripts/import-fedora-distgit.py",
+        "scripts/report-failed-packages.py",
     ],
 )
 def test_every_inventory_entry_exists(script):

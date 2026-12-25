@@ -25,12 +25,22 @@ come from each Cargo.lock.
 
 | Package | Change | Why |
 | --- | --- | --- |
-| `kernel-aurora` | `Requires: aurora-audio` is conditional | The audio stack is not built. Without a speaker daemon the kernel holds the speakers at their floor |
+| `pipewire` | The LV2 filter chain is on, LDAC is off | The speaker stack needs the module. EL10 has no libldac |
+| `bankstown` | No debuginfo package | As `aurora-bless` |
+| `mesa-aurora` | `%prep` gives one unit test an aborting stub | GCC 14 keeps an inline call into a file the test does not link |
 | `kernel-aurora` | The bindgen source is a Source, passed with `--archive` | No network in the build root |
 | `kernel-aurora` | `modules.*` files are `%verify(not mtime)` | `kernel-install` reruns depmod, which the cell's `rpm -V` reports |
 | `aurora-bless` | No debuginfo package | The release profile leaves no DWARF, so debugsource would be empty |
 | `uboot-aurora` | No `openssl-devel-engine`, and host tools built without libcrypto | EL10 does not ship it |
 | `avd-fw` | Repackages the firmware bytes of Aurora's own release build | EL10's clang has no 32-bit ARM target. `%check` runs Aurora's digest list on them |
+
+## Audio
+
+`pipewire` is Aurora's 1.6.12 fork and replaces EL10's. It alone provides
+`pipewire-speaker-graph`, which `speakerguardd-v2` requires, and
+`kernel-aurora-core` requires `aurora-audio`. `bankstown` is built because
+`aurora-audio` requires it by that name. `lv2-triforce` and `lsp-plugins-lv2`
+come from EPEL10.
 
 ## Mesa
 
@@ -48,9 +58,6 @@ artifacts instead.
 
 ## Not built yet
 
-- **Audio.** `speakerguardd-v2` needs `pipewire-speaker-graph >= 3`, which only
-  Aurora's PipeWire fork provides. `aurora-audio` requires `speakerguardd-v2`.
-  EPEL10 already has `lv2-bankstown`, `lv2-triforce` and `lsp-plugins-lv2`.
 - **Desktop integration** (`aurora-platform`, `aurora-release`, the desktop
   forks).
 

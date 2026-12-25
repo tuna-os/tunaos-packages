@@ -311,3 +311,795 @@ targets:
     - name: perl-version-tests
       evr: "9:0.99.34-528.1.fc43"
       reason: "test package of the withdrawn perl-version build (#1514)"
+    - name: openssl
+      evr: "1:4.0.4-1.1.bfin1"
+      reason: "our Rawhide openssl build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: openssl-debuginfo
+      evr: "1:4.0.4-1.1.bfin1"
+      reason: "our Rawhide openssl build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: openssl-debugsource
+      evr: "1:4.0.4-1.1.bfin1"
+      reason: "our Rawhide openssl build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: openssl-devel
+      evr: "1:4.0.4-1.1.bfin1"
+      reason: "our Rawhide openssl build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: openssl-libs
+      evr: "1:4.0.4-1.1.bfin1"
+      reason: "our Rawhide openssl build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: openssl-libs-debuginfo
+      evr: "1:4.0.4-1.1.bfin1"
+      reason: "our Rawhide openssl build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: openssl-perl
+      evr: "1:4.0.4-1.1.bfin1"
+      reason: "our Rawhide openssl build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-common
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-debuginfo
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-debugsource
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-devel
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-devel-debuginfo
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-examples
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-examples-debuginfo
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-gui
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-gui-debuginfo
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-ibase
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-ibase-debuginfo
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-mysql
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-mysql-debuginfo
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-odbc
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-odbc-debuginfo
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-postgresql
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-postgresql-debuginfo
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-private-devel
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: qt6-qtbase-static
+      evr: "6.12.1-1.1.bfin1"
+      reason: "our Rawhide qt6-qtbase build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: compat-libpthread-nonshared
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-all-langpacks
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-benchtests
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-benchtests-debuginfo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-common
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-common-debuginfo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-debuginfo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-debugsource
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-devel
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-doc
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-gconv-extra
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-gconv-extra-debuginfo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-locale-source
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-minimal-langpack
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-nss-devel
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-static
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-utils
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-utils-debuginfo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: libnsl
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: libnsl-debuginfo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: nss_db
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: nss_db-debuginfo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: nss_hesiod
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: nss_hesiod-debuginfo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: sysroot-aarch64-fc44-glibc
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-aa
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-af
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-agr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ak
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-am
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-an
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-anp
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ar
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-as
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ast
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ayc
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-az
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-be
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-bem
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-bg
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-bhb
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-bho
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-bi
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-bn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-bo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-br
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-brh
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-brx
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-bs
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-bua
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-byn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ca
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ce
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-chr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ckb
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-cmn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-crh
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-cs
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-csb
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-cv
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-cy
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-da
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-de
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-doi
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-dsb
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-dv
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-dz
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-el
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-en
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-eo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-es
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-et
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-eu
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-fa
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ff
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-fi
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-fil
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-fo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-fr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-fur
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-fy
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ga
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-gbm
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-gd
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-gez
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-gl
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-gu
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-gv
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ha
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-hak
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-he
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-hi
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-hif
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-hne
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-hr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-hrx
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-hsb
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ht
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-hu
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-hy
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ia
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-id
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ig
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ik
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-is
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-it
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-iu
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ja
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ka
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-kab
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-kk
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-kl
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-km
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-kn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ko
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-kok
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ks
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ku
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-kv
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-kw
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ky
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-lb
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-lg
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-li
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-lij
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ln
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-lo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-lt
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ltg
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-lv
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-lzh
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mag
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mai
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mdf
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mfe
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mg
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mhr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mi
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-miq
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mjw
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mk
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ml
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mni
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mnw
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ms
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-mt
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-my
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-nan
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-nb
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-nds
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ne
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-nhn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-niu
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-nl
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-nn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-nr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-nso
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-oc
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-om
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-or
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-os
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-pa
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-pap
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-pl
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ps
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-pt
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-quz
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-raj
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-rif
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ro
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ru
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-rw
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sa
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sah
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sat
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sc
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-scn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sd
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-se
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sgs
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-shn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-shs
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-si
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sid
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sk
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sl
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sm
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-so
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sq
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ss
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ssy
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-st
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-su
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sv
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-sw
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-syr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-szl
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ta
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tcy
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-te
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tg
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-th
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-the
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ti
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tig
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tk
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tl
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tn
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-to
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tok
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tpi
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tr
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ts
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-tt
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ug
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-uk
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-unm
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ur
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-uz
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-ve
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-vi
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-wa
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-wae
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-wal
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-wo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-xh
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-yi
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-yo
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-yue
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-yuw
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-zgh
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-zh
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"
+    - name: glibc-langpack-zu
+      evr: "2.44.9000-12.bfin1"
+      reason: "our Rawhide glibc build leaks into the Hummingbird ABI; Hummingbird ships its own (#1252, #1558)"

@@ -90,6 +90,17 @@ def test_the_perl_542_builds_are_withdrawn_from_hummingbird() -> None:
         assert wp.is_withdrawn(targets, "hummingbird", name, evr), name
 
 
+def test_the_rawhide_abi_leaks_are_withdrawn_from_hummingbird() -> None:
+    """Our Rawhide glibc, openssl and qt6-qtbase builds leaked into the
+    Hummingbird ABI; Hummingbird ships its own (#1252, #1558)."""
+    targets = wp.load()
+    for name, evr in (("openssl-libs", "1:4.0.4-1.1.bfin1"),
+                      ("glibc", "2.44.9000-12.bfin1"),
+                      ("glibc-langpack-de", "2.44.9000-12.bfin1"),
+                      ("qt6-qtbase-gui", "6.12.1-1.1.bfin1")):
+        assert wp.is_withdrawn(targets, "hummingbird", name, evr), name
+
+
 def test_liboping_is_rebuilt_not_withdrawn() -> None:
     """Its rebuild gets the served EVR again (Fedora's Release has not
     moved), so an entry here would hide the good build as well (#1514)."""

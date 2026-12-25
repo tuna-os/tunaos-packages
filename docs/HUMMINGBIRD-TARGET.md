@@ -703,6 +703,19 @@ published index and the check was run again, as in the section above. "Added"
 and "held back" name every difference from what the option printed. No list has
 been built and published yet; the first aarch64 attempt is described below.
 
+Some XFCE specs need newer libraries than Fedora 44 serves (`libxfce4util`
+4.20.1, `libxfce4ui` 4.20.2, `libxfce4windowing` 4.20.4). Until ours are served,
+add these to every list below:
+
+| List names | Add |
+|---|---|
+| `xfdesktop` | `libxfce4util,libxfce4ui,libxfce4windowing,xfce4-session` |
+| `xfce4-settings` or `xfce4-power-manager` | `libxfce4ui` |
+
+Package factory run 51737573688 failed on `xfce4-session-devel >= 4.21.2`. A
+later run built `xfce4-session` without the newer `libxfce4util` and failed in
+its `meson.build`. None of these has been built for Hummingbird yet.
+
 ### x86_64 (image `sha256:bed45770…`, 2026-12-23)
 
 First slice, per desktop:
@@ -808,6 +821,32 @@ packages=openpgm,mesa-demos,newt,tslib,libvorbis,samba,libsoup3,fwupd,libadwaita
 
 A failed wave now names its failed packages, and the ratchet its new blockers, in
 the job's annotations.
+
+#### After run 51335185694: why seven packages failed
+
+This aarch64 wave was refused for the same missing `libsmbclient.so.0`: `samba`
+did not build, and `gnome-control-center` needs it. The fixes below are
+**simulated only**: BuildRequires resolve in dnf5 against the live indexes of
+2026-12-23, and nothing has been built with them.
+
+| Failed package | Cause | Change |
+|---|---|---|
+| `samba` | The spec enables its Ceph modules on Fedora. Fedora 44's `librgw2` and `libcephfs2` need ICU 77; the target has ICU 78. The 404 downloads in its log are not the cause. | `PACKAGE_WITHOUT` in `scripts/build-chain.sh` turns the three Ceph bconds off, for `samba` under the Hummingbird mock configs only. Resolves on both architectures. |
+| `libreport` | Our `xmlrpc-c-devel` needs `xmlrpc-c-client++`, which the `*+*` exclude hides. | `xmlrpc-c*` is excluded from `[tunaos-hummingbird]`, so Fedora 44's set is used. Resolves on aarch64. |
+| `xfce4-settings`, `xfce4-power-manager` | Fedora has no package named `wlr-protocols`. | They ask for `pkgconfig(wlr-protocols)`. Resolves on aarch64. |
+| `xfdesktop` | Fedora has no package named `thunar-devel`. | It asks for `pkgconfig(thunarx-3)`. Resolves on aarch64. |
+| `libvorbis`, `libsoup3` | **Undiagnosed.** Their main BuildRequires resolve in the simulation, so it is something else. | None. |
+
+Each of the first eight failed packages now gets its own annotation with the last
+error lines of its log, so the next run should say why `libvorbis` and `libsoup3`
+fail. The next aarch64 list stays as it is above.
+
+The pull request's Package factory run 51376477972 then failed `giflib`, `opus`
+and `wavpack` on a duplicate `debuginfo` package, and `openjph` on the missing
+`ucrt64-libtiff`. All four come from Rawhide's MinGW subpackages, so
+`PACKAGE_WITHOUT` also turns `mingw` off for them. `giflib`, `opus` and `openjph`
+have since been vendored with it off, so only `wavpack` depends on the entry.
+No spec changed for this, and nothing has been built with it yet.
 
 #### After run 51370057976: the next aarch64 GNOME list
 
@@ -957,20 +996,29 @@ than the target's.
 
 #### One rebuild for both leaks
 
-**The list is rebuilt. Only `ffmpeg`, which was held back, is left** (see
-"Held back" below).
+**The list is rebuilt, `ffmpeg` and `samba` are published, and the withdrawal is
+recorded. What is left is to publish once more and measure again.**
 
 An earlier measurement (revision `1798166273`) found `glycin`, `tuna-desktop`
 and `xfwl4` still needing `GLIBC_2.44` or `GLIBC_2.45`, very likely from our own
 served `glibc`. Both mock configs now exclude `glibc*` from
-`[tunaos-hummingbird]`, and all three are clean since. The remaining steps, in
-this order:
+`[tunaos-hummingbird]`, and all three are clean since.
 
-1. Publish `ffmpeg`.
-2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1 and `glibc`
-   2.44.9000-12.bfin1. Before the rebuilds are served, a withdrawal would make the
-   installability ratchet refuse the wave.
-3. Then measure again.
+The served aarch64 index, read on 2026-12-25 after the publish, has `ffmpeg`
+8.1.4-1.1.bfin1 and `samba` 4.25.3-1.bfin1. The new `ffmpeg` needs nothing newer
+than `GLIBC_2.43`.
+
+`manifests/withdrawn-packages.yaml` now withdraws every binary of `openssl`
+4.0.4-1.1.bfin1, `glibc` 2.44.9000-12.bfin1 and `qt6-qtbase` 6.12.1-1.1.bfin1.
+The last one needs `libcrypto.so.4`, so it goes with `openssl`; Hummingbird ships
+those binaries. A withdrawal applies to the whole `hummingbird` target. The
+x86_64 primary index in
+`ghcr.io/tuna-os/tunaos-repo/hummingbird-20251124-x86_64:current` has no source
+build of these three, so the entries should match nothing there. The separate
+ORAS publish image was not read.
+
+The withdrawal takes effect on the next publish. Publish then, and measure again.
+If the ratchet refuses a wave, its log names the blocker.
 
 The full list of the first rebuild, GNOME's names first (the chain builds them in
 tier order):
@@ -978,8 +1026,6 @@ tier order):
 ```text
 packages=imath,zvbi,glycin,pipewire,xorg-x11-server-Xwayland,xorg-x11-server,rpm-ostree,cxx-rust-cssparser,pandoc-cli,tuna-desktop,xfwl4,xwayland-satellite,cosmic-app-library,cosmic-applets,cosmic-files,cosmic-greeter,cosmic-idle,cosmic-initial-setup,cosmic-launcher,cosmic-notifications,cosmic-osd,cosmic-osk,cosmic-panel,cosmic-screenshot,cosmic-session,cosmic-settings,cosmic-settings-daemon,cosmic-term,cosmic-workspaces,pop-launcher,xdg-desktop-portal-cosmic
 ```
-
-If the ratchet refuses a wave, its log names the blocker.
 
 `qt6-qtbase` is not in the list. Hummingbird's aarch64 index ships all 11 binary
 packages that we serve from it (debug packages aside), at 6.12.1, so it needs no
@@ -992,26 +1038,16 @@ Held back from the first rebuild, and now pinned to Fedora 44:
 packages=ffmpeg
 ```
 
-Measured on 2026-12-25 from the served aarch64 index (revision `1798175788`),
-read through `scripts/ghcr-repo-shim.sh`:
-
-- Every source in the list above now has a latest build that needs no
-  `GLIBC_2.44` or newer and no OpenSSL 4. This includes `glycin`, `tuna-desktop`
-  and `xfwl4`.
-- `ffmpeg` 8.1.2-12.1.bfin1 is the exception: `libavutil-free` and
-  `libavfilter-free` still require `GLIBC_2.44`.
-- `openssl` 4.0.4-1.1.bfin1 and `glibc` 2.44.9000-12.bfin1 are still served. Our
-  `qt6-qtbase` 6.12.1-1.1.bfin1 binary package still requires `libcrypto.so.4`
-  and `libssl.so.4`. `gnome-user-share` 48.3-5.bfin1 is served.
+Before its publish, the served aarch64 index (revision `1798175788`, measured on
+2026-12-25 through `scripts/ghcr-repo-shim.sh`) showed every source in the list
+above with a latest build that needs no `GLIBC_2.44` or newer and no OpenSSL 4.
+`ffmpeg` 8.1.2-12.1.bfin1 was the exception: `libavutil-free` and
+`libavfilter-free` still required `GLIBC_2.44`.
 
 Rawhide's `ffmpeg` is 9.x, which changes the soname. Fedora 44's is 8.1.4, with
 the sonames we serve (`libavcodec.so.62`). `distgit_branches` in
 `manifests/hummingbird-desktops.yaml` now imports `ffmpeg` from `f44`, so it can
 be rebuilt without moving `chromaprint`, `samba` or its other consumers.
-
-Next publish: `publish-build-chain-rpms.yml` with `cells=hummingbird-aarch64` and
-`packages=samba,ffmpeg`, with the same `distribution` and `dry_run` inputs as the
-earlier named-package publishes. A person with write access must dispatch it.
 
 **`ffmpeg` needs two things fixed in its buildroot.** Fedora 44's `ffmpeg`
 BuildRequires were resolved with dnf5 against the aarch64 repositories of the
@@ -1030,12 +1066,8 @@ mock config on 2026-12-25. Two did not resolve, and everything else did:
   version. The served files are renamed and download now, so the exclusion is
   gone from both mock configs.
 
-`samba`'s own BuildRequires resolve the same way, without the Ceph ones. Neither
-build has been run here.
-
-`openssl` and `glibc` are not withdrawn yet. `glibc` cannot be until the rebuilt
-`ffmpeg` is served, and a withdrawal applies to the whole `hummingbird` target,
-of which x86_64 has not been measured.
+`samba`'s own BuildRequires resolve the same way, without the Ceph ones. Both are
+now built and served.
 
 ### Large builds, as their own later slice
 

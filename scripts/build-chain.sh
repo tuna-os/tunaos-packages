@@ -501,9 +501,18 @@ checks_run_for() {
 #          opencv needs OpenEXR 3.2 and we serve 3.4; its onnxruntime needs an
 #          older abseil-cpp than our webrtc-audio-processing (#1252). Remove
 #          an entry when Fedora's library installs beside what we serve.
+#
+#  giflib, opus, wavpack, openjph
+#         Rawhide's mingw bcond is on for Fedora. Fedora 44 cannot build those
+#         subpackages, and no Hummingbird desktop needs them (#1308). giflib,
+#         opus and openjph are also vendored with it off (#1510, #1530).
 declare -A PACKAGE_WITHOUT=(
     [samba]="vfs_cephfs vfs_ceph_rgw ceph_mutex"
     [gstreamer1-plugins-bad-free]="opencv onnx"
+    [giflib]="mingw"
+    [opus]="mingw"
+    [wavpack]="mingw"
+    [openjph]="mingw"
 )
 
 # The --without arguments for the package named $1, on one line. The backends
@@ -557,6 +566,29 @@ print(json.dumps({
     "retry": is_retry == "true",
 }))
 PYEOF
+}
+
+# Package path -> why its last attempt failed. Read from the worker's log at the
+# moment of failure, because the tier deletes its logs when it returns.
+declare -A FAILURE_REASONS=()
+
+# Remember why package $1 failed, from the output in $2. Reporting only: it must
+# never change the build's result, so every step tolerates failure.
+_note_failure_reason() {
+    [[ "${GITHUB_ACTIONS:-}" == true ]] || return 0
+    FAILURE_REASONS["$1"]="$(timeout 60 python3 "${SCRIPT_DIR}/report-failed-packages.py" \
+        --last-reasons "$2" 2>/dev/null || true)" || true
+}
+
+# One annotation per finally failed package, readable without the log (#1308).
+# The reasons arrive escaped and capped. GitHub drops annotations past ten per
+# step, and the summary takes one, so only the first eight packages get one.
+_annotate_failed_packages() {
+    [[ "${GITHUB_ACTIONS:-}" == true ]] || return 0
+    local path
+    for path in "${@:1:8}"; do
+        echo "::error title=build-chain ${path##*/}::${FAILURE_REASONS[$path]:-no reason could be read from its log}"
+    done
 }
 
 # Used by update_local_repo()'s retry path but never defined, so a
@@ -703,6 +735,7 @@ build_tier() {
                         err "Failed: ${path}"
                         _record_result "${path}" "${tier_name}" "failure" "${_dur}" "false"
                         _tier_failed+=("${path}")
+                        _note_failure_reason "${path}" "$logfile" || true
                     fi
                     unset 'pids[$i]' 'pkg_paths[$i]' 'started_at[$i]' 'last_heartbeat[$i]'
                     active=$(( active - 1 ))
@@ -790,16 +823,19 @@ build_tier() {
         _tier_failed=()
         log "  ${#retry[@]} package(s) failed but the repo grew during this tier;"
         log "  retrying them once in case they lost an intra-tier race"
-        local path _retry_start
+        local path _retry_start retry_log="${logdir}/retry.log"
         for path in "${retry[@]}"; do
             _retry_start=$(date +%s)
-            if build_package "$path" ""; then
+            # Still live in the job log; the copy is for _note_failure_reason.
+            # Only build_package's status counts (pipefail), never tee's.
+            if build_package "$path" "" 2>&1 | { tee "$retry_log" || true; }; then
                 log "  [retry] ${path} built on the second pass"
                 _record_result "${path}" "${tier_name}" "success" "$(( $(date +%s) - _retry_start ))" "true"
             else
                 err "Failed: ${path}"
                 _record_result "${path}" "${tier_name}" "failure" "$(( $(date +%s) - _retry_start ))" "true"
                 _tier_failed+=("${path}")
+                _note_failure_reason "${path}" "$retry_log" || true
             fi
         done
     fi
@@ -848,6 +884,7 @@ build_stream() {
                         err "Failed: ${path}"
                         _record_result "${path}" "stream" "failure" "${_dur}" "false"
                         _failed+=("${path}")
+                        _note_failure_reason "${path}" "$logfile" || true
                     fi
                     unset 'pids[$i]' 'pkg_paths[$i]' 'started_at[$i]' 'last_heartbeat[$i]'
                     active=$(( active - 1 ))
@@ -923,16 +960,19 @@ build_stream() {
         _failed=()
         log "  ${#retry[@]} package(s) failed but the repo grew during the stream;"
         log "  retrying them once in case they lost a dependency race"
-        local path _retry_start
+        local path _retry_start retry_log="${logdir}/retry.log"
         for path in "${retry[@]}"; do
             _retry_start=$(date +%s)
-            if build_package "$path" ""; then
+            # Still live in the job log; the copy is for _note_failure_reason.
+            # Only build_package's status counts (pipefail), never tee's.
+            if build_package "$path" "" 2>&1 | { tee "$retry_log" || true; }; then
                 log "  [retry] ${path} built on the second pass"
                 _record_result "${path}" "stream" "success" "$(( $(date +%s) - _retry_start ))" "true"
             else
                 err "Failed: ${path}"
                 _record_result "${path}" "stream" "failure" "$(( $(date +%s) - _retry_start ))" "true"
                 _failed+=("${path}")
+                _note_failure_reason "${path}" "$retry_log" || true
             fi
         done
     fi
@@ -1035,6 +1075,7 @@ main() {
             names="$(printf '%s, ' "${failed[@]}")"
             echo "::error title=build-chain::Failed packages (${#failed[@]}): ${names%, }"
         fi
+        _annotate_failed_packages "${failed[@]}" || true
         exit 1
     fi
 

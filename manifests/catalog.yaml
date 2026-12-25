@@ -459,6 +459,35 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-aurora-aarch64.yml
+  - name: aurora-audio
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-audio
+    upstream:
+      version: '4.1'
+      source: https://codeload.github.com/aurora-silicon/asahi-audio/tar.gz/7539339d63775dad4ef89108244961bd386d8e6d#/aurora-audio-7539339d63775dad4ef89108244961bd386d8e6d.tar.gz
+      spec: src/aurora/aurora-audio/aurora-audio.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-audio
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-audio
+    upstream:
+      version: '4.1'
+      source: https://codeload.github.com/aurora-silicon/asahi-audio/tar.gz/7539339d63775dad4ef89108244961bd386d8e6d#/aurora-audio-7539339d63775dad4ef89108244961bd386d8e6d.tar.gz
+      spec: src/aurora/aurora-audio/aurora-audio.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: aurora-bless
     family: aurora
     packaging:
@@ -539,6 +568,35 @@ packages:
       version: '20261221'
       source: https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/8d200571a43064aa2e970727745671205d654729#/aurora-firmware-refresh-8d200571a43064aa2e970727745671205d654729.tar.gz
       spec: src/aurora/aurora-firmware-refresh/aurora-firmware-refresh.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-speaker-upgrade
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-speaker-upgrade
+    upstream:
+      version: '0.1'
+      source: https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/2be6c1831cd503a1f8ff9d3e816c35935c02aeaa#/aurora-speaker-upgrade-2be6c1831cd503a1f8ff9d3e816c35935c02aeaa.tar.gz
+      spec: src/aurora/aurora-speaker-upgrade/aurora-speaker-upgrade.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-speaker-upgrade
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-speaker-upgrade
+    upstream:
+      version: '0.1'
+      source: https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/2be6c1831cd503a1f8ff9d3e816c35935c02aeaa#/aurora-speaker-upgrade-2be6c1831cd503a1f8ff9d3e816c35935c02aeaa.tar.gz
+      spec: src/aurora/aurora-speaker-upgrade/aurora-speaker-upgrade.spec
     targets:
       - el10
     membership: runtime
@@ -752,6 +810,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: bankstown
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/bankstown
+    upstream:
+      version: 1.1.0
+      source: https://codeload.github.com/chadmed/bankstown/tar.gz/8e6f96f06d0e51c2a1dc513cf2fdf57ab32a2a64#/bankstown-8e6f96f06d0e51c2a1dc513cf2fdf57ab32a2a64.tar.gz
+      spec: src/aurora/bankstown/bankstown.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: bankstown
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/bankstown
+    upstream:
+      version: 1.1.0
+      source: https://codeload.github.com/chadmed/bankstown/tar.gz/8e6f96f06d0e51c2a1dc513cf2fdf57ab32a2a64#/bankstown-8e6f96f06d0e51c2a1dc513cf2fdf57ab32a2a64.tar.gz
+      spec: src/aurora/bankstown/bankstown.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: bazaar
     family: queue-gnome
     packaging:
@@ -11559,6 +11646,35 @@ packages:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: pipewire
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/pipewire
+    upstream:
+      version: '%{majorversion}.%{minorversion}.%{microversion}'
+      source: https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/%{gitcommit}/pipewire-%{shortcommit}.tar.gz
+      spec: src/aurora/pipewire/pipewire.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: pipewire
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/pipewire
+    upstream:
+      version: '%{majorversion}.%{minorversion}.%{microversion}'
+      source: https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/%{gitcommit}/pipewire-%{shortcommit}.tar.gz
+      spec: src/aurora/pipewire/pipewire.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: pipewire
     family: gnome50
     packaging:
       rpm:
@@ -14074,6 +14190,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: speakerguardd-v2
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/speakerguardd-v2
+    upstream:
+      version: 1.0.0~alpha.2
+      source: https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/2be6c1831cd503a1f8ff9d3e816c35935c02aeaa#/speakerguardd-v2-2be6c1831cd503a1f8ff9d3e816c35935c02aeaa.tar.gz
+      spec: src/aurora/speakerguardd-v2/speakerguardd-v2.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: speakerguardd-v2
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/speakerguardd-v2
+    upstream:
+      version: 1.0.0~alpha.2
+      source: https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/2be6c1831cd503a1f8ff9d3e816c35935c02aeaa#/speakerguardd-v2-2be6c1831cd503a1f8ff9d3e816c35935c02aeaa.tar.gz
+      spec: src/aurora/speakerguardd-v2/speakerguardd-v2.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: speech-dispatcher
     family: hummingbird-desktops
     packaging:
