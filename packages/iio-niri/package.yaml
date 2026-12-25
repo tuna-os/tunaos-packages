@@ -1,21 +1,21 @@
 schema: 1
 name: iio-niri
-version: "2.3.1"
+version: "2.3.3"
 release: 1
 summary: Niri automatic screen rotation bridge
 description: Listens to iio-sensor-proxy and updates Niri output orientation for convertible devices.
 license: MIT
 source:
-  url: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.1.tar.gz
-  sha256: b30cb1934a9a0a8e1be3b0f89e37349b6b3f7f87d25a2a526d92dabf4a5a22b1
-  directory: iio-niri-2.3.1
+  url: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.3.tar.gz
+  sha256: e3f69e5deba4902fe9262e38bf85a73ae1f1fe56b8aaf90c05d5f375bc8277b2
+  directory: iio-niri-2.3.3
 build_system: cargo
 build:
-  # Upstream's v2.3.1 archive retains the complete dependency lock set but its
-  # root package entry still says 2.3.0.  Cargo may repair that root metadata;
+  # Upstream's v2.3.3 archive retains the complete dependency lock set but its
+  # root package entry still says 2.3.2.  Cargo may repair that root metadata;
   # all third-party dependency versions remain pinned by Cargo.lock.
   cargo_locked: false
-  cargo_lock_reason: Upstream v2.3.1 Cargo.lock has a stale root-package version.
+  cargo_lock_reason: Upstream v2.3.3 Cargo.lock has a stale root-package version.
 dependencies:
   build:
     # The capability renders the right toolchain name per target: Debian and
@@ -23,6 +23,7 @@ dependencies:
     capabilities: [rust]
     targets:
       el10: [gcc, pkgconfig, dbus-devel]
+      fedora: [gcc, pkgconfig, dbus-devel]
       eln: [gcc, pkgconfig, dbus-devel]
       alma10: [gcc, pkgconfig, dbus-devel]
       alma10-kitten: [gcc, pkgconfig, dbus-devel]
@@ -33,10 +34,29 @@ dependencies:
   runtime:
     common: [niri, iio-sensor-proxy]
 files:
-  common: [usr/bin/iio-niri]
+  common: [usr/bin/iio-niri, usr/lib/systemd/user/iio-niri.service]
+install:
+  generated_files:
+    # Upstream ships no unit in its archive. This is the one Zirconium Hawaii
+    # uses. It is installed but not enabled: only an image for a device with a
+    # rotation sensor wants it.
+    - destination: usr/lib/systemd/user/iio-niri.service
+      content: |
+        [Unit]
+        Description=Rotate Niri outputs with the device
+        PartOf=graphical-session.target
+        After=graphical-session.target
+
+        [Service]
+        ExecStart=/usr/bin/iio-niri listen
+        Restart=on-failure
+        RestartSec=1
+
+        [Install]
+        WantedBy=graphical-session.target
 verify:
-  smoke: "iio-niri --help"
+  smoke: "iio-niri --help && test -f /usr/lib/systemd/user/iio-niri.service"
 ci:
   # Alma has no published index to serve niri to the install check.
   alma_candidate: true
-targets: [el10, eln, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, eln, fedora, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]

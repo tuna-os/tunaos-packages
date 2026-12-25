@@ -1,0 +1,49 @@
+# KDE Connect for GTK desktops. Zirconium installs it as valent-git from a
+# COPR. TunaOS pins the tagged pre-release instead. NixOS has it.
+schema: 1
+name: valent
+version: "1.0.0~alpha.49"
+release: 1
+summary: Connect, control and sync devices with the KDE Connect protocol
+description: >-
+  Valent connects a phone to the desktop with the KDE Connect protocol. It
+  shares files, the clipboard, notifications, messages and media controls.
+license: GPL-3.0-or-later
+source:
+  url: https://github.com/andyholmes/valent/archive/refs/tags/v1.0.0.alpha.49.tar.gz
+  sha256: ae9aaa2fe6622dd74e32084e1bc8998e6c3347acf63620a72dc7375825daf6a0
+  directory: valent-1.0.0.alpha.49
+build_system: meson
+build:
+  # The PulseAudio plugin needs a git submodule that the archive leaves out.
+  # The PipeWire plugin does the same job on these images.
+  meson_options: [-Dplugin_pulseaudio=false, -Dintrospection=false, -Dvapi=false, -Ddocumentation=false, -Dtests=false, -Dfuzz_tests=false, -Dinstalled_tests=false]
+dependencies:
+  build:
+    targets:
+      el10: &rpm-build [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpeas-2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)"]
+      fedora: *rpm-build
+      opensuse-tumbleweed: *rpm-build
+      arch: [base-devel, meson, gettext, glib2-devel, evolution-data-server, gnutls, gstreamer, gtk4, json-glib, libadwaita, libpeas-2, libphonenumber, libpipewire, libportal, libportal-gtk4, tinysparql]
+  runtime:
+    targets:
+      el10: [hicolor-icon-theme]
+      fedora: [hicolor-icon-theme]
+      opensuse-tumbleweed: [hicolor-icon-theme]
+      arch: [evolution-data-server, glib2, gnutls, gstreamer, gtk4, hicolor-icon-theme, json-glib, libadwaita, libpeas-2, libphonenumber, libpipewire, libportal, libportal-gtk4, tinysparql]
+files:
+  common:
+    - etc/xdg/autostart/ca.andyholmes.Valent-autostart.desktop
+    - usr/bin/valent
+    - usr/include/libvalent-1
+    - usr/lib*/libvalent-1.so*
+    - usr/lib*/pkgconfig/libvalent-1.pc
+    - usr/share/applications/ca.andyholmes.Valent.desktop
+    - usr/share/dbus-1/services/ca.andyholmes.Valent.service
+    - usr/share/glib-2.0/schemas/ca.andyholmes.Valent*.gschema.xml
+    - usr/share/icons/hicolor/*/apps/ca.andyholmes.Valent*.svg
+    - usr/share/locale/*/LC_MESSAGES/valent.mo
+    - usr/share/metainfo/ca.andyholmes.Valent.metainfo.xml
+verify:
+  smoke: "VALENT_HEADLESS=1 valent --help && test -f /usr/share/applications/ca.andyholmes.Valent.desktop"
+targets: [el10, fedora, opensuse-tumbleweed, arch]

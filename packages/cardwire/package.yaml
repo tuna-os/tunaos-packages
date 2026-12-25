@@ -1,0 +1,87 @@
+# GPU switching for laptops with two graphics cards. Zirconium Hawaii ships the
+# same version, and this recipe follows its build.
+#
+# No EL10 or Alma target: cardwire 0.12.5 needs Rust 1.95 and EL10 has 1.92.
+schema: 1
+name: cardwire
+version: "0.12.5"
+release: 1
+summary: GPU manager that uses eBPF LSM hooks
+description: >-
+  Cardwire hides a discrete GPU from applications so that it can stay powered
+  off, and starts chosen applications on it on request. The package has the
+  daemon, the command-line client and the graphical client. It does not enable
+  the daemon.
+license: GPL-3.0-only
+source:
+  url: https://github.com/OpenGamingCollective/cardwire/archive/refs/tags/v0.12.5.tar.gz
+  sha256: 7a935264d022b4d19150e4442cc850f5fca82fb245c00b3a85eb0834cb217ea2
+  directory: cardwire-0.12.5
+# The eBPF part links only with a bpf-linker that has LLVM 23 (upstream issue
+# 193). The distributions still build theirs with LLVM 22, so the build uses
+# the static binary from the aya-rs release, pinned by checksum. Zirconium
+# Hawaii pins the same files. It is a build tool and is not in the package.
+# Replace it with the distribution package when that has LLVM 23.
+sources:
+  - url: https://github.com/aya-rs/bpf-linker/releases/download/v0.13.0/bpf-linker-x86_64-unknown-linux-musl.tar.zst
+    sha256: 0e9b2b30f68898177f1cb6f0ecbfa909a82479473a49a0ef66529fd088e3e410
+    filename: bpf-linker-x86_64-unknown-linux-musl.tar.zst
+    destination: .bpf-linker/x86_64
+    strip_components: 0
+  - url: https://github.com/aya-rs/bpf-linker/releases/download/v0.13.0/bpf-linker-aarch64-unknown-linux-musl.tar.zst
+    sha256: 248e25f5c6a7242b054bd8f705470abb7a5a79b2b7c07df347c5d7049b783452
+    filename: bpf-linker-aarch64-unknown-linux-musl.tar.zst
+    destination: .bpf-linker/aarch64
+    strip_components: 0
+# custom, not cargo: the cargo renderer installs one binary and this has three.
+build_system: custom
+build:
+  environment:
+    # The eBPF crate builds the core library for a BPF target (-Z build-std),
+    # which a stable compiler allows only with this switch.
+    RUSTC_BOOTSTRAP: "1"
+    LIBSQLITE3_SYS_USE_PKG_CONFIG: "1"
+  commands:
+    - export CARGO_HOME="$PWD/.cargo-home"
+    - export PATH="$PWD/.bpf-linker/$(uname -m):$PATH"
+    - cargo build --release --locked --bins
+dependencies:
+  build:
+    capabilities: [rust, c-compiler, pkg-config]
+    targets:
+      fedora: &rpm-build [rust >= 1.95, rust-src, zstd, "pkgconfig(dbus-1)", "pkgconfig(libudev)", "pkgconfig(sqlite3)", "pkgconfig(xcb)", "pkgconfig(xkbcommon)", "pkgconfig(wayland-client)"]
+      opensuse-tumbleweed: *rpm-build
+      arch: [rust-src, zstd, dbus, systemd-libs, sqlite, libxcb, libxkbcommon, wayland]
+  runtime:
+    # The daemon reads GPU names from hwdata and talks to UPower. It opens EGL
+    # and Vulkan with dlopen, and so does the graphical client with the Wayland
+    # libraries, so RPM cannot derive them.
+    targets:
+      fedora: [dbus, hwdata, upower, systemd, libglvnd-egl, vulkan-loader, libxkbcommon, libwayland-client]
+      opensuse-tumbleweed: [dbus-1, hwdata, upower, systemd, libEGL1, libvulkan1, libxkbcommon0, libwayland-client0]
+      arch: [dbus, hwdata, upower, systemd, systemd-libs, sqlite, libgcc, libglvnd, vulkan-icd-loader, libxkbcommon, libxcb, wayland]
+install:
+  commands:
+    - install -d {destdir}/usr/bin {destdir}/usr/share/icons/hicolor/scalable/apps
+    - install -m0755 target/release/cardwire target/release/cardwired target/release/cardwire-gui {destdir}/usr/bin/
+    - install -m0644 assets/icons/*.svg {destdir}/usr/share/icons/hicolor/scalable/apps/
+  files:
+    - {source: assets/cardwired.service, destination: usr/lib/systemd/system/cardwired.service}
+    - {source: assets/org.opengamingcollective.cardwire.conf, destination: usr/share/dbus-1/system.d/org.opengamingcollective.cardwire.conf}
+    - {source: assets/cardwire-gui.desktop, destination: usr/share/applications/cardwire-gui.desktop}
+    - {source: assets/org.opengamingcollective.cardwire.metainfo.xml, destination: usr/share/metainfo/org.opengamingcollective.cardwire.metainfo.xml}
+    - {source: LICENSE, destination: usr/share/licenses/cardwire/LICENSE}
+files:
+  common:
+    - usr/bin/cardwire
+    - usr/bin/cardwired
+    - usr/bin/cardwire-gui
+    - usr/lib/systemd/system/cardwired.service
+    - usr/share/dbus-1/system.d/org.opengamingcollective.cardwire.conf
+    - usr/share/applications/cardwire-gui.desktop
+    - usr/share/icons/hicolor/scalable/apps/org.opengamingcollective.cardwire.*.svg
+    - usr/share/licenses/cardwire
+    - usr/share/metainfo/org.opengamingcollective.cardwire.metainfo.xml
+verify:
+  smoke: "cardwire --version | grep -F 0.12.5 && test -x /usr/bin/cardwired && test -x /usr/bin/cardwire-gui && test -f /usr/lib/systemd/system/cardwired.service"
+targets: [fedora, opensuse-tumbleweed, arch]
