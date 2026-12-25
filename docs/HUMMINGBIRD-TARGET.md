@@ -1056,3 +1056,23 @@ for `evolution-data-server` (our `libical` is 3.0), `libbluray.so.3` for `gvfs`
 (we serve `.so.4`), `libjsoncpp.so.26` for `waybar`, and FFmpeg 9 for
 `qt6-qtmultimedia` and `qt6-qtwebengine` (we serve 8.1). The publish ratchet
 still checks the real builds.
+
+### `gstreamer1-plugins-bad-free` without OpenCV and ONNX (#1252)
+
+Measured on 2026-12-25: the served aarch64 index is still at revision
+`1798175788`, so the `samba,ffmpeg` publish has not run. GNOME, Niri, XFCE,
+COSMIC and Tuna list `gstreamer1-plugins-bad-free` as queued. A dnf5 resolution
+of its Rawhide BuildRequires against the repositories of the mock config failed
+on two Fedora 44 libraries: `opencv` needs OpenEXR 3.2 and we serve 3.4, and
+`onnxruntime` needs an older `abseil-cpp` than our `webrtc-audio-processing`.
+
+`PACKAGE_WITHOUT` in `scripts/build-chain.sh` now turns both bconds off on
+Hummingbird, so the `-opencv` subpackage and the ONNX plugin are not built.
+Neither index served them. With the bconds off, all BuildRequires resolve on
+aarch64. On x86_64 one blocker remains: the served `zvbi` still needs
+`GLIBC_2.44`. No build has been run. The resolution does not need the
+`samba,ffmpeg` publish first. Next list for this package:
+
+```text
+packages=gstreamer1-plugins-bad-free
+```
