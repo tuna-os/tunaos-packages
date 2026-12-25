@@ -997,7 +997,7 @@ than the target's.
 #### One rebuild for both leaks
 
 **The list is rebuilt, `ffmpeg` and `samba` are published, and the withdrawal is
-recorded. What is left is to publish once more and measure again.**
+served.** The measurement below closes #1541. What remains is under #1252.
 
 An earlier measurement (revision `1798166273`) found `glycin`, `tuna-desktop`
 and `xfwl4` still needing `GLIBC_2.44` or `GLIBC_2.45`, very likely from our own
@@ -1017,8 +1017,28 @@ x86_64 primary index in
 build of these three, so the entries should match nothing there. The separate
 ORAS publish image was not read.
 
-The withdrawal takes effect on the next publish. Publish then, and measure again.
-If the ratchet refuses a wave, its log names the blocker.
+The served aarch64 primary index was read again on 2026-12-25, after the publish
+that applies the withdrawal (revision `1798215268`, 9967 packages, through
+`scripts/ghcr-repo-shim.sh`):
+
+- It lists no binary from `glibc` 2.44.9000-12.bfin1, `openssl` 4.0.4-1.1.bfin1
+  or `qt6-qtbase` 6.12.1-1.1.bfin1.
+- No package requires `libcrypto.so.4` or `libssl.so.4`.
+- `ffmpeg` 8.1.4-1.1.bfin1 (as `ffmpeg-free` and its libraries) and `samba`
+  4.25.3-1.bfin1 are present.
+- Some builds still require `GLIBC_2.44` (from `libm.so.6`), and none requires
+  anything newer.
+
+| Binaries that require `GLIBC_2.44` | Builds that do | Newer or clean build served |
+|---|---|---|
+| `python3-imath` | `imath` 3.1.12-9.1.fc43 | 3.1.12-9.1.bfin1 is clean, but sorts **below** `.fc43` |
+| `libavutil-free`, `libavfilter-free` | `ffmpeg` 8.1.2-12.1.bfin1 and .fc43 | 8.1.4-1.1.bfin1 |
+| `zvbi` | 0.2.45-1.1.bfin1 and .fc43 | 0.2.46-1.1.bfin1 |
+| `cosmic-initial-setup` | 1.6.0-1.bfin1 and .fc43 | 1.12.0-1.bfin1 |
+
+**Left under #1252:** the newest `python3-imath` that we serve is the `.fc43`
+build, which needs `GLIBC_2.44`. The other old builds are superseded by a higher
+version.
 
 The full list of the first rebuild, GNOME's names first (the chain builds them in
 tier order):
