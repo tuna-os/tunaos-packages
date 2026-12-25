@@ -90,6 +90,7 @@ class Chain:
             log() {{ echo "$*"; }}
             err() {{ echo "ERROR: $*" >&2; }}
             checks_run_for() {{ return 0; }}
+            add_package_bconds() {{ :; }}
             _keep_failure_logs() {{ cp "$builddir/spectool.log" "{self.tmp}/kept.log"; }}
             WITH_CHECKS=true FORCE=true ALMA_CANDIDATE=false DIST=.el10
             BUILD_IMAGE=image SRPM_BCOND_ARGS=() SPECTOOL_ATTEMPTS=1

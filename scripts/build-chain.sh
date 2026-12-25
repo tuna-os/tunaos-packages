@@ -489,6 +489,21 @@ checks_run_for() {
     return 0
 }
 
+# bconds turned off for one package, by spec name, on Hummingbird only. The
+# caller declares its own SRPM_BCOND_ARGS and MOCK_BCOND_ARGS first, so nothing
+# leaks into the next package.
+#
+#   ffmpeg  BuildRequires chromaprint, and libchromaprint requires ffmpeg's own
+#           libavutil-free. The buildroot takes the served one, which needs
+#           GLIBC_2.44 that glibc* is excluded from providing, so ffmpeg could
+#           never be rebuilt to fix it (#1541). libavformat loses the
+#           chromaprint muxer.
+add_package_bconds() {
+    [[ "$MOCK_CONFIG" == hummingbird-* && "$1" == ffmpeg ]] || return 0
+    SRPM_BCOND_ARGS+=(--without chromaprint)
+    MOCK_BCOND_ARGS+="--without=chromaprint "
+}
+
 # --- Helpers ---
 log() { echo "==> $*"; }
 err() { echo "ERROR: $*" >&2; }

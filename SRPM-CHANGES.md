@@ -13,6 +13,11 @@ requirement that blocks withdrawing our `glibc`. The other two such sources,
 ships its binaries), are to be withdrawn together with it afterwards. The spec is
 not modified beyond the Release bump.
 
+`scripts/build-chain.sh` builds it `--without chromaprint` on Hummingbird:
+`chromaprint-devel` pulls in our served `libavutil-free`, which needs
+`GLIBC_2.44`, so the buildroot cannot use it. `libavformat` loses the chromaprint
+muxer.
+
 ## Hummingbird giflib vendored without MinGW (2026-12-23)
 
 `src/hummingbird/giflib/` is Fedora Rawhide's packaging (dist-git

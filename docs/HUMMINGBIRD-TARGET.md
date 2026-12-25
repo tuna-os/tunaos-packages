@@ -1003,6 +1003,13 @@ in the same wave. So the build order pins `ffmpeg` to the Fedora `f44` branch
 BuildRequires `pkgconfig(smbclient)` (`samba`, #1512). Drop the pin when
 `ffmpeg` and its consumers move to 9.0 together.
 
+It is built with `--without chromaprint` (`add_package_bconds` in
+`scripts/build-chain.sh`). `chromaprint-devel` pulls in `libavutil-free`, and the
+buildroot takes our served 8.1.2, which needs the `GLIBC_2.44` that `glibc*` is
+excluded from providing there. So `libavformat` has no chromaprint muxer. To
+restore it, publish this build first, then remove the bcond and rebuild with a
+higher release.
+
 ### Large builds, as their own later slice
 
 `qt6-qtwebengine` and `webkitgtk` are very large builds. Do not put them in a
