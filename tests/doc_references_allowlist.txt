@@ -5,6 +5,7 @@ INCIDENT-repo-wipe-gnome.md :: src/gnome-49/nonexistent :: intentional example o
 docs/HUMMINGBIRD-TARGET.md :: manifests/desktops/gnome.yaml :: lives in tuna-os/tunaOS, not this repository
 docs/HUMMINGBIRD-TARGET.md :: mock/mock.cfg :: lives in redhat/hummingbird/containers, not this repository
 docs/PACKAGE_FACTORY.md :: .github/green-criteria.yml :: lives in tuna-os/tunaOS, not this repository
+docs/R2-GHCR-MIGRATION.md :: .github/workflows/publish-repository.yml :: lives in the Utah repository, not this repository
 docs/XFWL4-PORTING.md :: .github/build-config.yml :: lives in tuna-os/tunaOS, not this repository
 wolfi/README.md :: wolfi/.cache/ :: local melange cache directory, gitignored
 wolfi/README.md :: wolfi/logs/ :: local build log directory, gitignored
