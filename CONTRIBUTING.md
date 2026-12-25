@@ -76,6 +76,10 @@ When you change a native spec:
 - keep the package after its build-time dependencies in the applicable
   `build-order*.yml` file;
 - place patches beside the owning spec and follow `docs/PATCH_POLICY.md`;
+- run `scripts/record-source-hashes.sh src/<family>/<package>` after a version
+  or commit bump, read the diff, and commit the `sources` file in the same pull
+  request. The build stops on a downloaded file that `sources` does not record.
+  The script needs `rpmspec`; the mock-runner image has it;
 - record manual changes to GNOME specs or sources in `SRPM-CHANGES.md` where that
   log applies; and
 - add a focused regression test for compatibility or pipeline behavior that

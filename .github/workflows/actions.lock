@@ -87,6 +87,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
+    '.github/workflows/greetd-login-gate.yml': []
     '.github/workflows/hummingbird-installability.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
@@ -203,6 +204,9 @@ workflows:
     '.github/workflows/validate-package-factory.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
+        - 'actions/upload-artifact@v7.0.2'
+    '.github/workflows/vm-boot-and-judge.yml':
+        - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/wolfi-publish.yml':
         - 'actions/checkout@v7.0.1'

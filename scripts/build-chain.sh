@@ -471,7 +471,12 @@ fi
 #          for FIPS compliance". That is the target's GLib, not fwupd, and the
 #          spec hardcodes `%global enable_tests 1`, so no bcond reaches it
 #          (#1308).
-NOCHECK_PACKAGES=(fwupd)
+#
+#   libsoup3  ntlm-test aborts for the same reason: the target's GLib makes
+#          g_hmac_new() log a warning and return NULL, and warnings are fatal
+#          under g_test. At run time libsoup handles the NULL and does not
+#          offer NTLM (#1252).
+NOCHECK_PACKAGES=(fwupd libsoup3)
 
 # Whether %check runs for the package named $1.
 checks_run_for() {

@@ -53,6 +53,11 @@ def load(path: pathlib.Path = DEFAULT_MANIFEST) -> dict[str, list[dict[str, Any]
     return targets if isinstance(targets, dict) else {}
 
 
+def _without_epoch_zero(evr: Any) -> str:
+    """rpm reads a missing epoch as 0; an index always spells it out."""
+    return str(evr).removeprefix("0:")
+
+
 def is_withdrawn(targets: dict[str, list[dict[str, Any]]], target: str,
                   name: str, evr: str) -> bool:
     """Whether this EXACT (name, evr) has a recorded withdrawal for target.
@@ -65,7 +70,8 @@ def is_withdrawn(targets: dict[str, list[dict[str, Any]]], target: str,
     for entry in targets.get(target, []):
         if not isinstance(entry, dict):
             continue
-        if entry.get("name") == name and str(entry.get("evr")) == evr:
+        if entry.get("name") == name and (
+                _without_epoch_zero(entry.get("evr")) == _without_epoch_zero(evr)):
             return True
     return False
 
@@ -78,10 +84,11 @@ def excludes_for(targets: dict[str, list[dict[str, Any]]],
     reports (a flat repo root or a nested --subdir, see publish-rpm-wave.sh);
     one trailing `*.rpm` absorbs the arch suffix, so one entry excludes a
     name-evr pair on every architecture that published it, not just the one
-    scripts/check-upstream-shadowing.py measured.
+    scripts/check-upstream-shadowing.py measured. The epoch is dropped: an
+    RPM file name does not carry one, so a glob with it matches nothing.
     """
     return sorted(
-        f"*{entry['name']}-{entry['evr']}.*.rpm"
+        f"*{entry['name']}-{str(entry['evr']).rpartition(':')[2]}.*.rpm"
         for entry in targets.get(target, [])
         if isinstance(entry, dict) and entry.get("name") and entry.get("evr")
     )

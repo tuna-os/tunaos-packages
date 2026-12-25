@@ -8,7 +8,12 @@ queues:
   eln:
     format: rpm
     implementation: tideforge-rpm
-    roots: [niri, quickshell, greetd, dms, dms-cli, dms-greeter, dgop, danksearch, iio-niri, swaylock, swayidle, brightnessctl, playerctl, papirus-icon-theme]
+    # SwayNotificationCenter is left out on purpose. DankMaterialShell already
+    # supplies the notification service, popups and notification center, and a
+    # second daemon would compete for the same D-Bus name. Version 0.12.6 also
+    # needs granite-7, which was not found in the ELN compose. Revisit this if a
+    # session without DMS is wanted.
+    roots: [niri, quickshell, greetd, dms, dms-cli, dms-greeter, dgop, danksearch, iio-niri, swaylock, swayidle, brightnessctl, playerctl, papirus-icon-theme, waybar, fuzzel]
     gates: [container-build, rpm-md-stage-install, greetd-login, niri-session-smoke]
   ubuntu:
     format: deb

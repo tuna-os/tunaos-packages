@@ -338,6 +338,9 @@ jobs:
             # alma10 -c1/-c2 have no resume off main: they would rebuild the
             # chain from tier 0 and repeat build-0's result.
             args+=(--no-unresumable-continuations)
+            # Hummingbird: the canary tier and the changed packages, not all
+            # 767 packages of the chain (#1520).
+            args+=(--changed-packages-only)
           fi
           [ -z "$REQUESTED_SELECTOR" ] || args+=(--selector "$REQUESTED_SELECTOR")
           python3 scripts/plan-package-factory.py "${args[@]}" > factory-plan.json

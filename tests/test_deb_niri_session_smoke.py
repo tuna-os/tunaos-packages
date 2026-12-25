@@ -211,3 +211,52 @@ def test_published_verify_smokes_only_a_wave_with_niri(packages, runs):
     assert result.returncode == 0, result.stderr
     smoked = "bash /scripts/deb-niri-session-smoke.sh /evidence/niri-session/smoke" in result.stdout
     assert smoked is runs
+
+
+WAVE_INSTALL = 'apt-get install -y --no-install-recommends "${package_names[@]}"\n'
+
+
+def test_dlopen_libraries_are_checked_before_any_test_tool_is_installed():
+    text = VERIFY.read_text(encoding="utf-8")
+
+    # The test tools bring libegl1, which would hide a missing dependency.
+    check = text.index("ctypes.CDLL")
+    after_wave = text.index(WAVE_INSTALL) + len(WAVE_INSTALL)
+    assert after_wave < check < text.index("libegl1", after_wave)
+    assert "apt-get install" not in text[after_wave:check]
+
+
+@pytest.mark.parametrize(
+    ("packages", "missing", "passes"),
+    [
+        ("niri dms", "", True),
+        ("dms niri", "libwayland-server.so.0", False),
+        ("niri", "libEGL.so.1", False),
+        ("xwayland-satellite dms", "libEGL.so.1", True),
+    ],
+)
+def test_a_library_the_niri_deb_does_not_bring_fails_by_name(tmp_path, packages, missing, passes):
+    text = VERIFY.read_text(encoding="utf-8")
+    start = text.index(WAVE_INSTALL) + len(WAVE_INSTALL)
+    block = text[start : text.index("\ncurl ", start)]
+    # Stand in for the dynamic loader, so the host's own libraries do not matter.
+    (tmp_path / "ctypes.py").write_text(
+        "def CDLL(name):\n"
+        f"    if name == {missing!r}:\n"
+        "        raise OSError(name + ': cannot open shared object file')\n",
+        encoding="utf-8",
+    )
+    script = f'set -euo pipefail\nread -r -a package_names <<< "{packages}"\n{block}'
+
+    result = subprocess.run(
+        ["bash", "-c", script],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": str(tmp_path)},
+    )
+
+    assert (result.returncode == 0) is passes, result.stderr
+    if not passes:
+        assert result.returncode == 1
+        assert missing in result.stderr
+        assert "the niri deb must depend on" in result.stderr

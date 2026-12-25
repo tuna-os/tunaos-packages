@@ -92,7 +92,6 @@ tiers:
         distgit: openpgm
       - path: src/hummingbird/stoken
       - path: src/hummingbird/ppp
-        distgit: ppp
 
   - name: bootstrap-08
     packages:
@@ -102,6 +101,10 @@ tiers:
         distgit: newt
       - path: src/hummingbird/tslib
         distgit: tslib
+
+  - name: bootstrap-09
+    packages:
+      - path: src/hummingbird/gnome-user-share
 
   - name: layer-00
     packages:
@@ -198,8 +201,6 @@ tiers:
       - path: src/hummingbird/ghc-pandoc
         distgit: ghc-pandoc
       - path: src/hummingbird/giflib
-      - path: src/hummingbird/glibc
-        distgit: glibc
       - path: src/hummingbird/gnome-shell-extensions
         distgit: gnome-shell-extensions
       - path: src/gnome-51/gobject-introspection
@@ -400,11 +401,7 @@ tiers:
       - path: src/hummingbird/opencore-amr
         distgit: opencore-amr
       - path: src/hummingbird/openjph
-        distgit: openjph
-      - path: src/hummingbird/openssl
-        distgit: openssl
       - path: src/hummingbird/opus
-        distgit: opus
       - path: src/hummingbird/orc
         distgit: orc
       - path: src/hummingbird/papirus-icon-theme
@@ -705,7 +702,6 @@ tiers:
       - path: src/hummingbird/libthai
         distgit: libthai
       - path: src/hummingbird/libvorbis
-        distgit: libvorbis
       - path: src/xfce-wayland/libxfce4util
       - path: src/hummingbird/libxklavier
         distgit: libxklavier
@@ -882,7 +878,8 @@ tiers:
         distgit: glib-networking
       - path: src/hummingbird/libXmu
         distgit: libXmu
-      - path: src/deps/libfprint
+      - path: src/hummingbird/libfprint
+        distgit: libfprint
       - path: src/hummingbird/libimobiledevice
         distgit: libimobiledevice
       - path: src/hummingbird/libinput

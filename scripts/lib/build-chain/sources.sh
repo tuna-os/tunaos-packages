@@ -138,6 +138,21 @@ hoist_find_lang_out_of_check() {
     fi
 }
 
+# The file name a Source/Patch value is fetched to: what follows '#/' when the
+# value has a fragment, else the last component of the URL path. This is
+# spectool's own rule.
+source_url_basename() {
+    local value="$1"
+    if [[ "$value" == *"#"* ]]; then
+        value="${value#*#}"
+        while [[ "$value" == /* ]]; do value="${value#/}"; done
+        printf '%s\n' "$value"
+    else
+        value="${value%%\?*}"
+        printf '%s\n' "${value##*/}"
+    fi
+}
+
 # Prepare a build tree (spec + patches + downloaded sources) in $builddir.
 # Does NOT build — just stages everything so a backend can pick it up.
 prepare_sources() {
@@ -285,17 +300,65 @@ prepare_sources() {
         done < <(find "$sources_cache" -maxdepth 1 -type f -print0)
     fi
 
+    verify_staged_sources "$builddir" "$(basename "$spec")" "$abs_pkg_dir"
+}
+
+# Print a staged spec's Source and Patch values, macros expanded, one per line.
+list_spec_sources() {
+    local builddir="$1"
+    local spec_basename="$2"
+    local listing
+    if command -v spectool &>/dev/null; then
+        listing="$(spectool -l "${builddir}/SPECS/${spec_basename}")" || return 1
+    else
+        listing="$(podman run --rm --pull=missing -v "${builddir}:/builddir:Z" \
+            "${BUILD_IMAGE}" spectool -l "/builddir/SPECS/${spec_basename}")" || return 1
+    fi
+    sed -nE 's/^(Source|Patch)[0-9]*: //p' <<< "$listing"
+}
+
+# Check everything in SOURCES that the spec uses against what this repository
+# committed, and complete it from the Fedora lookaside. Shared by every backend.
+#
+# A file fetched from a URL must be named in the package's `sources` file, or
+# be a file of the package directory. Anything else is whatever the host served
+# today, and would be built and signed with nothing to compare it to (#1031).
+verify_staged_sources() {
+    local builddir="$1"
+    local spec_basename="$2"
+    local abs_pkg_dir="$3"
+    local pkg_name="${spec_basename%.spec}"
+
+    # Ask the spec, not the SOURCES directory: with $RPM_SOURCES_CACHE set,
+    # SOURCES also holds other packages' archives.
+    # Each refusal goes to spectool.log too, the log a failed leg keeps.
+    local listing value
+    local spectool_log="${builddir}/spectool.log" list_errors="${builddir}/spectool-list.err"
+    listing="$(list_spec_sources "$builddir" "$spec_basename" 2> "$list_errors")" || {
+        tee -a "$spectool_log" < "$list_errors" >&2
+        err "cannot list the sources of ${pkg_name}" 2>&1 | tee -a "$spectool_log" >&2
+        return 1
+    }
+    local -A declared=() fetched=() recorded=()
+    while IFS= read -r value; do
+        [[ -n "$value" ]] || continue
+        declared["$(source_url_basename "$value")"]=1
+        [[ "$value" != *://* ]] || fetched["$(source_url_basename "$value")"]="$value"
+    done <<< "$listing"
+
     # Re-assert the dist-git files over anything spectool fetched. When
     # $RPM_SOURCES_CACHE is unset spectool downloads straight into SOURCES,
     # so the guard above never sees those writes; this makes "dist-git wins"
     # true on both paths rather than only on the cached one.
+    # --remove-destination: a staged file can be a hard link into
+    # $RPM_SOURCES_CACHE, and a plain copy would write through it.
     find "$abs_pkg_dir" -maxdepth 1 -type f \
         ! -name "*.spec" \
         ! -name "sources" \
         ! -name "changelog" \
         ! -name "rpminspect.yaml" \
         ! -name "*.md" \
-        -exec cp -f {} "${builddir}/SOURCES/" \;
+        -exec cp --remove-destination -f {} "${builddir}/SOURCES/" \;
 
     # Fetch dist-git lookaside sources. A package imported from Fedora dist-git
     # can list artifacts in its `sources` file that have no URL in the spec at
@@ -337,6 +400,10 @@ prepare_sources() {
             else
                 continue
             fi
+            # Not a source of this build: the other architecture's archive
+            # (src/deps/yq), or a line a version bump left behind.
+            [[ -n "${declared[$entry_name]:-}" ]] || continue
+            recorded["$entry_name"]=1
             # Present is not the same as correct. A `sources` entry pins an
             # exact artifact, but plenty of Rawhide specs point Source0 at a
             # moving ref -- luajit's is
@@ -390,6 +457,18 @@ prepare_sources() {
             fi
         done < "$sources_file"
     fi
+
+    local name unrecorded=0
+    for name in "${!fetched[@]}"; do
+        [[ -z "${recorded[$name]:-}" ]] || continue
+        # Compare bytes, not names: only this proves the committed file is the
+        # one that was staged.
+        ! cmp -s "${abs_pkg_dir}/${name}" "${builddir}/SOURCES/${name}" || continue
+        err "${pkg_name}: ${name} is fetched from ${fetched[$name]} but ${sources_file} has no 'SHA512 (${name}) = ...' line for it; run scripts/record-source-hashes.sh ${abs_pkg_dir}" 2>&1 \
+            | tee -a "$spectool_log" >&2
+        unrecorded=1
+    done
+    return "$unrecorded"
 }
 
 # Check if the package already exists in the local repo with the same NVR

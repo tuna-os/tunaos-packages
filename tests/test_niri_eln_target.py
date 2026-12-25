@@ -31,9 +31,9 @@ WAVE1_PREREQS = (
     "wayland-protocols",
     "cpptrace-devel",
 )
-# Header-only. ELN lacks it, and fcft (then fuzzel) can only resolve it once it
-# is published to rpm/eln, so it is a prerequisite and not a queue root.
-FUZZEL_PREREQS = ("tllist",)
+# ELN lacks both. fcft needs tllist and fuzzel needs fcft, and each resolves only
+# once it is published to rpm/eln, so they are prerequisites and not queue roots.
+FUZZEL_PREREQS = ("tllist", "fcft")
 ELN_ROOTS = (
     "niri",
     "quickshell",
@@ -49,6 +49,8 @@ ELN_ROOTS = (
     "brightnessctl",
     "playerctl",
     "papirus-icon-theme",
+    "waybar",
+    "fuzzel",
 )
 ALMA_MIRRORED_NIRI_RECIPES = ("dms", "dms-cli", "dms-greeter", "iio-niri")
 
@@ -266,3 +268,108 @@ def test_tllist_eln_spec_is_resolvable_as_devel_and_has_no_debug_package() -> No
     spec = eln_spec("tllist").splitlines()
     assert "%global debug_package %{nil}" in spec
     assert [line for line in spec if line.split() == ["Provides:", "tllist-devel"]]
+
+
+def test_fcft_eln_spec_splits_development_files() -> None:
+    """fuzzel links libfcft.so.4 at runtime and must not pull in the headers.
+    fcft.pc lists every library dependency in Requires.private, which pkgconf
+    resolves even for --cflags, so devel must require the provider of each."""
+    spec = eln_spec("fcft")
+    main = [line for line in spec_section(spec, "%files") if line.strip()]
+    devel = [line for line in spec_section(spec, "%files devel") if line.strip()]
+    assert main == ["/usr/lib64/libfcft.so.4*", "/usr/share/doc/fcft"]
+    assert devel == [
+        "/usr/include/fcft",
+        "/usr/lib64/libfcft.so",
+        "/usr/lib64/pkgconfig/fcft.pc",
+        "/usr/share/man/man3/fcft*.3*",
+    ]
+    lines = spec.splitlines()
+    package = lines[lines.index("%package devel"):lines.index("%description devel")]
+    requires = {line.split(":", 1)[1].strip() for line in package if line.startswith("Requires:")}
+    assert requires == {
+        "%{name}%{?_isa} = %{version}-%{release}",
+        "fontconfig-devel",
+        "freetype-devel",
+        "harfbuzz-devel",
+        "utf8proc-devel",
+        "pixman-devel",
+        "tllist-devel",
+    }
+    assert "BuildRequires: tllist-devel" in lines
+
+    # The smoke test runs with only the main package installed.
+    smoke = load_recipe("fcft")["verify"]["smoke"]
+    assert "libfcft.so.4" in smoke
+    assert "pkg-config" not in smoke
+
+
+@pytest.mark.parametrize(
+    ("name", "licenses"),
+    [
+        # nanosvg is Zlib and the generated Unicode tables are Unicode-3.0.
+        ("fcft", {"MIT", "Unicode-3.0", "Zlib"}),
+        # clara.hpp is BSL-1.0, rfkill.cpp and the river protocols are ISC, and
+        # the wlr-foreign-toplevel-management protocol is HPND-sell-variant.
+        ("waybar", {"MIT", "BSL-1.0", "ISC", "HPND-sell-variant"}),
+        # nanosvg is Zlib; the wlr-layer-shell and text-input-v3 protocols are
+        # HPND-sell-variant.
+        ("fuzzel", {"MIT", "Zlib", "HPND-sell-variant"}),
+    ],
+)
+def test_eln_spec_license_names_the_bundled_sources(name: str, licenses: set[str]) -> None:
+    """Code compiled into the binary counts, not only the project's LICENSE."""
+    tag = next(line for line in eln_spec(name).splitlines() if line.startswith("License:"))
+    assert set(tag.split(":", 1)[1].strip().split(" AND ")) == licenses
+
+
+def test_waybar_eln_spec_enables_niri_and_disables_unavailable_features() -> None:
+    """Fedora's %meson passes --auto-features=enabled, so a feature that is not
+    explicitly disabled fails the build when ELN has no provider for it."""
+    spec = eln_spec("waybar")
+    options = next(
+        line for line in spec_section(spec, "%build") if line.startswith("%meson ")
+    ).split()
+    assert "-Dniri=true" in options
+    for feature in ("mpd", "sndio", "jack", "cava", "gps", "wwan", "tests"):
+        assert f"-D{feature}=disabled" in options, feature
+    for feature in ("mpris", "systemd", "dbusmenu-gtk", "wireplumber", "logind"):
+        assert f"-D{feature}=enabled" in options, feature
+
+    lines = spec.splitlines()
+    assert "BuildRequires: playerctl-devel" in lines
+    # systemd.pc, which names the user unit directory, is not in systemd-devel.
+    assert "BuildRequires: systemd" in lines
+
+    files = [line.split()[-1] for line in spec_section(spec, "%files") if line.strip()]
+    assert "/etc/xdg/waybar" in files
+    assert "/usr/lib/systemd/user/waybar.service" in files
+    # DMS supplies the session's bar, so the unit is shipped but never enabled.
+    assert "systemctl" not in spec
+    assert "%systemd_user_post" not in spec
+    assert not [path for path in files if ".wants/" in path or path.endswith(".preset")]
+
+
+def test_fuzzel_eln_spec_sets_backends_and_ships_its_config() -> None:
+    """Fedora's %meson passes --auto-features=enabled, which would turn cairo
+    on. ELN has no nanosvg-devel, so the SVG backend must use the bundled copy."""
+    spec = eln_spec("fuzzel")
+    options = next(
+        line for line in spec_section(spec, "%build") if line.startswith("%meson ")
+    ).split()
+    assert {
+        "-Denable-cairo=disabled",
+        "-Dpng-backend=libpng",
+        "-Dsvg-backend=nanosvg",
+        "-Dsystem-nanosvg=disabled",
+    } <= set(options)
+
+    lines = spec.splitlines()
+    assert "BuildRequires: fcft-devel" in lines
+    assert "BuildRequires: tllist-devel" in lines
+
+    files = [line.split()[-1] for line in spec_section(spec, "%files") if line.strip()]
+    assert "/usr/bin/fuzzel" in files
+    # The directory holds fuzzel.ini.
+    assert "/etc/xdg/fuzzel" in files
+    assert "test -f /etc/xdg/fuzzel/fuzzel.ini" in load_recipe("fuzzel")["verify"]["smoke"]

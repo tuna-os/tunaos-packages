@@ -13,6 +13,50 @@ native build also defines. Rawhide's mingw-filesystem has the corrected macro.
 No image needs the MinGW packages. The build order no longer re-imports the
 package from dist-git.
 
+## GNOME 51 chain builds wayland 1.26 and accountsservice 26.27.3 (2026-12-24)
+
+With the fixes below, mutter and gnome-control-center reached `meson setup` and
+stopped on version floors EL10 does not meet: `wayland-server >= 1.26` and
+`accountsservice >= 26.27.3` (#1522). gnome-shell and gnome-initial-setup failed
+behind them. Both are imported from Fedora Rawhide into `src/deps/` and added to
+`build-order-gnome51.yml`.
+
+- `wayland`: the source signature check is removed (EL10 has no `openpgpverify`;
+  `sources` pins the archive hash).
+- `accountsservice`: `%autorelease` and `%autochangelog` are replaced by fixed
+  values. The library soname moves from `.so.0` to `.so.1`. On EL10 and EPEL 10
+  only gdm, gnome-control-center and gnome-initial-setup link `.so.0`, and this
+  chain rebuilds all three.
+- `mutter`: requires `libwayland-server >= 1.26`, because the soname does not
+  change and RPM would not otherwise upgrade it.
+
+## GNOME 51 EL10 and Alma chroots define Fedora's GNOME macros (2026-12-24)
+
+`libadwaita`, `gnome-settings-daemon` and `gnome-session` use macros from
+Fedora's `gnome-srpm-macros`, which EL10 and Alma do not ship. `rpmbuild` stopped
+in the chroot at "Unknown tag: %gnome_check_version", and seven more packages,
+mutter among them, then failed on the missing builds (#1522). The specs are
+unchanged: `mock/gnome-srpm-macros.cfg` defines the macros, and the six
+`*-ci-gnome51*` chroots include it.
+
+## GNOME 51 mutter EL10 libinput patch always in the SRPM (2026-12-23)
+
+`src/gnome-51/mutter/mutter.spec` declares `mutter-el10-libinput-1.30.patch`
+outside any conditional (#1522). The SRPM is built on Fedora, where `%{?rhel}` is
+unset, so the conditional declaration left the patch out and the EL10 rebuild
+failed. `%prep` still applies it only when `rhel` is set; Fedora-family builds
+stay unpatched.
+
+## GNOME 51 xdg-desktop-portal-gnome notification replies for Tuna (2026-12-23)
+
+`src/gnome-51/xdg-desktop-portal-gnome/` carries
+`tuna-notification-reply-with-text.patch` (#1511). When `XDG_CURRENT_DESKTOP`
+contains `Tuna`, the Notification backend reports version 2 and supports the
+`im.received` category and the `im.reply-with-text` button purpose. The portal
+then sends icons and sounds as file descriptors, which `org.gtk.Notifications`
+cannot take: the patch converts icons back to `bytes` and drops custom sounds
+and any other property that holds a descriptor. Other sessions are unchanged.
+
 ## Hummingbird libfyaml vendored for pkg_resources (2026-12-23)
 
 `src/hummingbird/libfyaml/` is Fedora Rawhide's packaging (dist-git
@@ -23,6 +67,66 @@ setuptools 82 and later no longer ship it. `python3-setuptools` would not fix
 this: the Hummingbird repo outranks Fedora's and its setuptools 83 lacks the
 module. The build order no longer re-imports the package from dist-git. The
 vendoring approach comes from PR #1290.
+
+## Hummingbird libvorbis vendored for its changelog header (2026-12-23)
+
+`src/hummingbird/libvorbis/` is Fedora Rawhide's packaging (dist-git
+`e5544dddd37f`, 1.3.7, Epoch 1) with all its patches. Rawhide's spec ends in
+`%autochangelog` without a `%changelog` line, so the generated text lands in the
+last `%files` section and rpmbuild stops with `File must begin with "/"`. The
+vendored spec has a real `%changelog` with one hand-written entry, and Release 20
+instead of `%autorelease` (Fedora 44 is at 14). The build order no longer imports
+libvorbis from dist-git (#1252).
+
+## Hummingbird openjph and opus vendored without MinGW (2026-12-24)
+
+`src/hummingbird/openjph/` (dist-git `121bb653276d`, 0.32.0, Release 2.1) and
+`src/hummingbird/opus/` (dist-git `589859eb2c16`, 1.6, Release 4.1) are Fedora
+Rawhide's packaging with the `mingw` bcond off and a real `Release` and
+`%changelog` (#1530). Rawhide turned on ucrt64 builds in both on 2026-12-21 and
+2026-12-22, and the Fedora 44 buildroot cannot build them:
+
+- Fedora 44 has no `ucrt64-libtiff`, which openjph then BuildRequires.
+- Fedora 44's `%ucrt64_pkg_name` only rewrites a `mingw-` prefix, so
+  `%mingw_debug_package` names that debug package `<name>-debuginfo`, which the
+  native build also defines. This is the giflib fault of #1510.
+
+No image needs the MinGW packages. The build order no longer re-imports either
+package from dist-git.
+
+## Hummingbird gnome-user-share vendored for its user unit directory (2026-12-24)
+
+`src/hummingbird/gnome-user-share/` is Fedora Rawhide's packaging (dist-git
+`7f6a11c`, 48.3) with its gtk-rs 0.21 patch, a real `Release` (5) and
+`%changelog`, and one build change: `%meson` gets
+`-Dsystemduserunitdir=%{_userunitdir}` (#1252). Meson looks that directory up in
+`systemd.pc`. The Hummingbird buildroot has `systemd-devel` and
+`systemd-rpm-macros` but not that file, so the unit was installed in
+`/usr/lib64/systemd/user` and `%files` did not find it. The build order does not
+import the package from dist-git. The EL10 spec in `src/deps` is unchanged.
+
+## Hummingbird ppp held at 2.5.1 (2026-12-23)
+
+`src/hummingbird/ppp/` is Fedora 44's packaging (dist-git branch `f44`,
+`5d32470dc586`, 2.5.1, Release 7) with its patches and auxiliary sources. Three
+things differ in the spec: added comments, the ATM change described below, and
+the `License:` ids, which now use their canonical SPDX case (`BSD-3-Clause`, not
+`bsd-3-clause`). rpmlint matches ids case-sensitively, and
+`scripts/lint-generated-rpm.sh` treats its `invalid-license` finding as fatal. The
+licences themselves are the same.
+Hummingbird's `NetworkManager-ppp` requires exactly `ppp = 2.5.1`, so Rawhide's
+2.5.5 does not satisfy it. The version must follow whatever `NetworkManager-ppp`
+requires. The published 2.5.5-1.1.bfin1 is withdrawn in
+`manifests/withdrawn-packages.yaml`, and the build order no longer imports ppp
+from dist-git (#1252).
+
+Release 8 (2026-12-24) builds the `pppoatm` plugin with ppp's bundled ATM code,
+which Fedora's spec does only on RHEL. `BuildRequires: linux-atm-libs-devel` is
+gone, `Provides: bundled(linux-atm) = 2.4.1` is unconditional, and `%configure`
+gets `--without-atm`. Only Fedora 44's `linux-atm-libs` provides `libatm.so.1`,
+and no Hummingbird image enables that repository, so the installability gate
+refused publish run 51490869850. The Release is raised because a libatm-linked
+2.5.1-7 was already built and staged.
 
 ## Hummingbird stoken port to nettle 4.0 (2026-12-23)
 
@@ -61,6 +165,19 @@ Both digests match `packaging/tiny-dfr/package.yaml`. The package is now in the
 `pkgconfig(cairo-gobject)`, which `cairo-sys-rs` probes and no other EL10 devel
 package pulls in. It also undefines `_debugsource_packages`: the cargo release
 build records no source paths, and rpmbuild rejects the empty file list.
+
+## Every fetched source has a recorded hash (2026-12-23)
+
+The `sources` files of 116 package directories were added or corrected, so that each
+names the archives its spec fetches (#1031). No spec changed.
+`scripts/record-source-hashes.sh` wrote them. It compared each value with the Fedora
+lookaside and with the `.sha256sum` file on `download.gnome.org`, where those exist.
+The 116 include the 35 Fedora 44 directories in `src/pantheon/` and
+`src/asahi/apple-isp-kmod`; those archives also match the SHA-256 that each spec pins.
+`scripts/build-chain.sh` now stops a package whose download is not recorded,
+and the kept `spectool.log` names the package and the file.
+`src/deps/yq` records the archives of both architectures. `src/hummingbird/dms-greeter`
+had a SHA-256 line, which the build did not read; it is now SHA-512 of the same file.
 
 ## Hummingbird malcontent bootstrap pass in bootstrap-06 (2026-12-20)
 

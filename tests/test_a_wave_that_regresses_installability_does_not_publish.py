@@ -28,6 +28,7 @@ import importlib.util
 import json
 import pathlib
 
+import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -322,6 +323,133 @@ def test_a_name_no_longer_leaking_comes_back_into_the_skip_list():
     assert "gtk4-4.22.1-1.bfin1" in lister.nvrs(SERVED, {"libavutil-free"})
 
 
+LIBOPING = """<metadata>
+<package type="rpm"><name>liboping</name>
+<version epoch="0" ver="1.10.0" rel="38.1.bfin1"/>
+<format><rpm:sourcerpm>liboping-1.10.0-38.1.bfin1.src.rpm</rpm:sourcerpm>
+<rpm:provides><rpm:entry name="liboping.so.0()(64bit)"/></rpm:provides>
+<rpm:requires><rpm:entry name="libperl.so.5.42()(64bit)"/></rpm:requires></format>
+</package>
+<package type="rpm"><name>liboping-devel</name>
+<version epoch="0" ver="1.10.0" rel="38.1.bfin1"/>
+<format><rpm:sourcerpm>liboping-1.10.0-38.1.bfin1.src.rpm</rpm:sourcerpm></format>
+</package>
+<package type="rpm"><name>perl-compat</name>
+<version epoch="0" ver="5.42.2" rel="1.bfin1"/>
+<format><rpm:sourcerpm>perl-compat-5.42.2-1.bfin1.src.rpm</rpm:sourcerpm>
+<rpm:provides><rpm:entry name="libperl.so.5.42()(64bit)"/></rpm:provides></format>
+</package>
+</metadata>
+"""
+
+
+def test_a_build_that_needs_a_retired_soname_does_not_count_as_built():
+    """The base still indexes an old perl-libs with libperl.so.5.42, so the
+    checker finds the soname and never names liboping (#1514)."""
+    assert lister.nvrs(LIBOPING, set(), {"libperl.so.5.42"}) == [
+        "perl-compat-5.42.2-1.bfin1"], "requiring it counts, providing it does not"
+
+
+def test_a_build_rebuilt_against_the_new_soname_counts_as_built():
+    rebuilt = LIBOPING.replace("libperl.so.5.42", "libperl.so.5.44")
+    assert "liboping-1.10.0-38.1.bfin1" in lister.nvrs(
+        rebuilt, set(), {"libperl.so.5.42"})
+
+
+def test_the_retired_soname_option_reaches_the_list(monkeypatch, capsys):
+    monkeypatch.setattr(
+        lister, "fetch", lambda url: b'href="repodata/x-primary.xml"'
+        if url.endswith("repomd.xml") else LIBOPING.encode())
+    lister.main(["https://example.test/", "--except-requires", "libperl.so.5.42"])
+    assert capsys.readouterr().out == "perl-compat-5.42.2-1.bfin1\n"
+
+
+def test_an_old_soname_build_does_not_withhold_the_rebuild():
+    """The same for a soname: the superseded xorg-x11-server that needs
+    libcrypto.so.4 stays indexed beside its rebuild (#1252). The build that
+    needs it is withheld whole; the rebuild of the same names is not."""
+    def build(release: str, soname: str) -> str:
+        return "".join(
+            f'''<package type="rpm"><name>{name}</name>
+<version epoch="0" ver="21.1.26" rel="{release}"/>
+<format><rpm:sourcerpm>xorg-x11-server-21.1.26-{release}.src.rpm</rpm:sourcerpm>
+<rpm:requires><rpm:entry name="{needs}"/></rpm:requires></format>
+</package>''' for name, needs in (
+                ("xorg-x11-server-Xorg", f"{soname}()(64bit)"),
+                ("xorg-x11-server-common", "pixman")))
+
+    index = build("1.1.bfin1", "libcrypto.so.4") + build("2.1.bfin1", "libcrypto.so.3")
+    assert lister.nvrs(index, set(), {"libcrypto.so.4"}) == [
+        "xorg-x11-server-Xorg-21.1.26-2.1.bfin1",
+        "xorg-x11-server-common-21.1.26-2.1.bfin1"]
+
+
+def glibc_index(*requires: str) -> str:
+    """A two-binary zvbi build whose main package needs `requires`, beside the
+    glibc that provides GLIBC_2.45."""
+    entries = "".join(f'<rpm:entry name="{name}"/>' for name in requires)
+    return f"""<metadata>
+<package type="rpm"><name>zvbi-devel</name>
+<version epoch="0" ver="0.2.44" rel="4.1.bfin1"/>
+<format><rpm:sourcerpm>zvbi-0.2.44-4.1.bfin1.src.rpm</rpm:sourcerpm></format>
+</package>
+<package type="rpm"><name>zvbi</name>
+<version epoch="0" ver="0.2.44" rel="4.1.bfin1"/>
+<format><rpm:sourcerpm>zvbi-0.2.44-4.1.bfin1.src.rpm</rpm:sourcerpm>
+<rpm:requires>{entries}</rpm:requires></format>
+</package>
+<package type="rpm"><name>glibc</name>
+<version epoch="0" ver="2.44.9000" rel="12.bfin1"/>
+<format><rpm:sourcerpm>glibc-2.44.9000-12.bfin1.src.rpm</rpm:sourcerpm>
+<rpm:provides><rpm:entry name="libc.so.6(GLIBC_2.45)(64bit)"/></rpm:provides></format>
+</package>
+</metadata>
+"""
+
+
+GLIBC = "glibc-2.44.9000-12.bfin1"
+ZVBI = ["zvbi-devel-0.2.44-4.1.bfin1", "zvbi-0.2.44-4.1.bfin1"]
+
+
+@pytest.mark.parametrize("requires,served", [
+    (["libc.so.6(GLIBC_2.45)(64bit)"], [GLIBC]),
+    (["libc.so.6(GLIBC_2.17)(64bit)", "libm.so.6(GLIBC_2.44)(64bit)"], [GLIBC]),
+    (["libc.so.6(GLIBC_2.43)(64bit)"], [*ZVBI, GLIBC]),
+    # 2.5 is older than 2.43: the parts are numbers, not a decimal fraction.
+    (["libc.so.6(GLIBC_2.5)(64bit)", "libc.so.6(GLIBC_2.2.5)(64bit)"],
+     [*ZVBI, GLIBC]),
+    (["libc.so.6(GLIBC_PRIVATE)(64bit)", "libc.so.6(GLIBC_ABI_DT_RELR)(64bit)",
+      "libstdc++.so.6(GLIBCXX_3.4.35)(64bit)"], [*ZVBI, GLIBC]),
+], ids=["2.45", "2.44-beside-2.17", "2.43", "2.5", "non-numeric"])
+def test_a_build_that_needs_a_newer_glibc_does_not_count_as_built(
+        monkeypatch, capsys, requires, served):
+    """Our own served glibc provides GLIBC_2.45, so the checker names none of
+    these (#1252). The 2.43 row is also the state after the rebuild: the same
+    NVR counts as built again."""
+    monkeypatch.setattr(
+        lister, "fetch", lambda url: b'href="repodata/x-primary.xml"'
+        if url.endswith("repomd.xml") else glibc_index(*requires).encode())
+    lister.main(["https://example.test/", "--except-glibc-newer-than", "2.43"])
+    assert capsys.readouterr().out.splitlines() == served
+
+
+def test_an_old_leaked_build_does_not_withhold_the_rebuild():
+    """The index keeps superseded builds: zvbi 0.2.45-1.1.fc43 is still served
+    beside 0.2.46. Withholding by name would rebuild zvbi in every wave."""
+    leaked = glibc_index("libc.so.6(GLIBC_2.45)(64bit)")
+    rebuilt = glibc_index("libc.so.6(GLIBC_2.43)(64bit)").replace(
+        "4.1.bfin1", "5.1.bfin1")
+    assert lister.nvrs(leaked + rebuilt, set(), glibc_limit=(2, 43)) == [
+        GLIBC, "zvbi-devel-0.2.44-5.1.bfin1", "zvbi-0.2.44-5.1.bfin1"]
+
+
+def test_a_malformed_glibc_version_is_refused(capsys):
+    """Read as "no limit", a typo would skip every leaked package."""
+    with pytest.raises(SystemExit):
+        lister.main(["https://example.test/", "--except-glibc-newer-than", "2.x"])
+    assert "not a glibc version" in capsys.readouterr().err
+
+
 def test_both_chain_callers_withhold_what_the_checker_names():
     for path, target_expr in (
         (WORKFLOW, '"$TARGET" == hummingbird'),
@@ -339,3 +467,13 @@ def test_both_chain_callers_withhold_what_the_checker_names():
         assert "--print-rebuild-names" in run and "--except-names" in run, (
             f"{path.name}: a served package the target cannot install must "
             "not count as built, or the leak outlives every wave")
+        assert "--except-requires libperl.so.5.42" in run, (
+            f"{path.name}: liboping's rebuild gets the NVR already served, so "
+            "without this every wave skips it (#1514)")
+        assert "except+=(--except-glibc-newer-than 2.43)" in run, (
+            f"{path.name}: our served glibc satisfies the builds that need "
+            "GLIBC_2.44, so the checker does not name them (#1252)")
+        for soname in ("libcrypto.so.4", "libssl.so.4"):
+            assert f"except+=(--except-requires {soname})" in run, (
+                f"{path.name}: our served openssl satisfies the builds that need "
+                f"{soname}, so the checker does not name them (#1252)")
