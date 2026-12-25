@@ -793,6 +793,9 @@ def consumed_indexes(measurement: dict | None, arch: str, cache: pathlib.Path) -
             **provenance,
             "binary_packages": len(index["packages"]),
             "serves": spec.get("serves"),
+            # Provenance for the installability check; index_serves() ignores it.
+            **({"installability_serves": spec["installability_serves"]}
+               if "installability_serves" in spec else {}),
             "_have": set(index["provides"]) | set(index["packages"]),
             "_have_evr": {
                 capability: set(evrs)

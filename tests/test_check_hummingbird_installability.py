@@ -362,3 +362,47 @@ def test_the_annotation_covers_each_desktop_and_a_lost_one_without_a_new_name():
     assert chk.regression_annotation(verdict, "x86_64") == (
         "::error title=hummingbird-installability::New blockers on x86_64: "
         "kde: no longer resolvable; xfce: 100%25(), b")
+
+
+# --- installability_serves (#1579) -----------------------------------------
+
+def test_the_default_run_counts_utah_for_every_desktop_whose_image_enables_it(
+        monkeypatch, tmp_path, capsys):
+    """Through the real manifest, loader and index metadata: no --consumed-index."""
+    utah = index({"alsa-firmware": {}})
+
+    def fake_primary_of(url, cache, arch="x86_64"):
+        blob = b"utah" if "utah-packages" in url else b""
+        return blob, {"baseurl": url, "revision": "test", "primary_sha256": "0" * 64}
+
+    monkeypatch.setattr(chk.gap, "primary_of", fake_primary_of)
+    monkeypatch.setattr(chk.gap, "parse_primary",
+                        lambda blob: utah if blob == b"utah" else index({}))
+    catalog = tmp_path / "catalog.yaml"
+    catalog.write_text(yaml.safe_dump({
+        "desktops": {name: {"required_packages": ["alsa-firmware"]}
+                     for name in ("gnome", "tuna", "cosmic", "kde")},
+        "retained_packages": ["alsa-firmware"],
+    }))
+
+    assert chk.main(["--catalog", str(catalog), "--json",
+                     "--cache", str(tmp_path / "cache")]) == 0
+
+    report = json.loads(capsys.readouterr().out)["desktops"]
+    for name in ("gnome", "tuna", "cosmic"):
+        assert report[name]["resolvable"], name
+    for name in ("kde", chk.RETAINED_SET):
+        assert report[name]["roots_absent"] == ["alsa-firmware"], name
+
+
+def test_the_installability_scope_does_not_widen_the_build_orders_view(tmp_path):
+    contract = chk.factory_contract.load_contract(
+        ROOT / "manifests" / "package-factory.yaml")
+    utah = contract.target("hummingbird").verification.consumed_index("utah-packages")
+
+    entry = {**utah.as_dict(), "_have": {"alsa-firmware"}, "_have_evr": {}}
+
+    assert entry["serves"] == ["gnome"]
+    for desktop in ("tuna", "cosmic", None):
+        have, _ = chk.gap.desktop_available(set(), {}, [entry], desktop)
+        assert have == set(), desktop
