@@ -1210,10 +1210,15 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
     # `distgit_branches:` pins an import to a branch other than --branch.
     branches = catalog.get("distgit_branches") or {}
 
+    # `build_with:` names what a canary must build along with a package.
+    build_with = catalog.get("build_with") or {}
+
     def distgit_lines(name):
         lines = [f"        distgit: {name}"]
         if name in branches:
             lines.append(f"        distgit_branch: {branches[name]}")
+        if name in build_with:
+            lines.append(f"        build_with: [{', '.join(build_with[name])}]")
         return lines
 
     def locate(name):

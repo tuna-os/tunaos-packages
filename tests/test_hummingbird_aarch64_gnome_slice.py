@@ -204,10 +204,12 @@ SHIPPED_BY_HUMMINGBIRD = {"qt6-qtbase"}
 def test_the_rebuild_list_resolves_and_covers_both_leaks(tmp_path):
     lists = documented_lists("One rebuild for both leaks")
     # One dispatch. Rawhide's ffmpeg 9.0 changes every soname, so it waits.
-    assert len(lists) == 2 and lists[1] == "ffmpeg"
+    # ffmpeg goes with the two packages its BuildRequires need (#1541).
+    assert len(lists) == 2 and lists[1] == "libcdio-paranoia,samba,ffmpeg"
     assert lists[0].startswith("imath,zvbi,glycin,pipewire,"), "GNOME first"
     named = [name for packages in lists for name in packages.split(",")]
     assert len(named) == len(set(named))
-    assert set(named) == (GLIBC_LEAKED | OPENSSL_LEAKED) - SHIPPED_BY_HUMMINGBIRD
+    leaked = (GLIBC_LEAKED | OPENSSL_LEAKED) - SHIPPED_BY_HUMMINGBIRD
+    assert set(named) == leaked | {"libcdio-paranoia", "samba"}
     for packages in lists:
         resolve(packages, tmp_path)

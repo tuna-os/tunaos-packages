@@ -967,7 +967,8 @@ installability ratchet fails for `tuna` and `xfce` without `glibc`, because our
 `ffmpeg` 8.1.2 `libavutil-free` and `libavfilter-free` need `GLIBC_2.44`. The
 remaining steps, in this order:
 
-1. Publish `packages=ffmpeg`, built from `f44` (see "Held back" below).
+1. Publish `packages=libcdio-paranoia,samba,ffmpeg`, with `ffmpeg` built from
+   `f44` (see "Held back" below). The chain builds them in that order.
 2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1, `glibc`
    2.44.9000-12.bfin1 and `qt6-qtbase` 6.12.1-1.1.bfin1. The last one needs
    `libcrypto.so.4`, so it goes with `openssl`; Hummingbird ships those
@@ -991,24 +992,32 @@ so it supplies nothing on aarch64.
 Held back from the first rebuild, and published on its own:
 
 ```text
-packages=ffmpeg
+packages=libcdio-paranoia,samba,ffmpeg
 ```
+
+`ffmpeg`'s BuildRequires do not install without the first two (dnf5 resolution
+against the served indexes, 2026-12-25):
+
+- `pkgconfig(libcdio_paranoia)`: the aarch64 prefix serves `libcdio` 2.4.0
+  (`libcdio.so.21`), but both mock configs exclude our `libcdio-paranoia*`, and
+  Fedora's needs `.so.19`. A copy built in the same run comes from
+  `[local-build]`, which the exclude does not cover. Its served files no longer
+  carry `+`, but the exclude cannot simply go: the x86_64 seed serves a
+  `libcdio-paranoia` that needs `.so.21` and no `libcdio` that provides it.
+- `pkgconfig(smbclient)`: our `samba` is not served, and Fedora's needs ICU 77
+  where the other BuildRequires need ICU 78. Ours is built without Ceph against
+  ICU 78 (#1512).
+
+The build order records this as `build_with:` on `ffmpeg`, so the pull request
+canary builds both first. Remove it once both can be installed.
 
 Rawhide's `ffmpeg` is 9.0.3 (`libavcodec.so.63`) and we serve 8.1.2
 (`libavcodec.so.62`). That is a soname change, and the served `chromaprint`,
 `kf6-kfilemetadata`, `kpipewire`, `libheif` and `libvncserver` would have to move
 in the same wave. So the build order pins `ffmpeg` to the Fedora `f44` branch
 (`distgit_branch: f44`, declared as `distgit_branches:` in the roots manifest).
-`f44` was at 8.1.4 on 2026-12-25, with the same sonames as 8.1.2. It
-BuildRequires `pkgconfig(smbclient)` (`samba`, #1512). Drop the pin when
-`ffmpeg` and its consumers move to 9.0 together.
-
-It is built with `--without chromaprint` (`add_package_bconds` in
-`scripts/build-chain.sh`). `chromaprint-devel` pulls in `libavutil-free`, and the
-buildroot takes our served 8.1.2, which needs the `GLIBC_2.44` that `glibc*` is
-excluded from providing there. So `libavformat` has no chromaprint muxer. To
-restore it, publish this build first, then remove the bcond and rebuild with a
-higher release.
+`f44` was at 8.1.4 on 2026-12-25, with the same sonames as 8.1.2. Drop the pin
+when `ffmpeg` and its consumers move to 9.0 together.
 
 ### Large builds, as their own later slice
 

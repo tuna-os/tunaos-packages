@@ -67,6 +67,11 @@ membership: runtime
 # ffmpeg: Rawhide is 9.0 with new sonames; f44 keeps the served 8.1 sonames
 # (#1541).
 distgit_branches: {ffmpeg: f44}
+# Packages a pull-request canary must build along with one, because the
+# buildroot can install neither from a served repository (#1541). Written as
+# `build_with:` on the entry. ffmpeg: no served libsmbclient, and the served
+# libcdio-paranoia is excluded. Remove once both can be installed.
+build_with: {ffmpeg: [libcdio-paranoia, samba]}
 # Packages outside every current desktop closure that this prefix still
 # serves as supported output. They are measured through their full runtime
 # closure and kept in the generated build order until the served artifacts

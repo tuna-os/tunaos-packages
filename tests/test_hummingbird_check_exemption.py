@@ -61,7 +61,6 @@ log() {{ :; }}; err() {{ echo "$*" >&2; }}
 find_spec() {{ echo "$1/$(basename "$1").spec"; }}
 prepare_sources() {{ mkdir -p "$1/SRPMS"; }}
 record_buildroot_manifest() {{ :; }}
-add_package_bconds() {{ :; }}
 {exemption_block()}
 source {ROOT}/scripts/lib/build-chain/{backend}.sh
 build_package_{backend} src/hummingbird/{package} ""

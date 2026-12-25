@@ -13,10 +13,10 @@ requirement that blocks withdrawing our `glibc`. The other two such sources,
 ships its binaries), are to be withdrawn together with it afterwards. The spec is
 not modified beyond the Release bump.
 
-`scripts/build-chain.sh` builds it `--without chromaprint` on Hummingbird:
-`chromaprint-devel` pulls in our served `libavutil-free`, which needs
-`GLIBC_2.44`, so the buildroot cannot use it. `libavformat` loses the chromaprint
-muxer.
+The `ffmpeg` entry also carries `build_with: [libcdio-paranoia, samba]`: its
+BuildRequires do not install from the served repositories, so the pull request
+canary builds both first and the publish names all three. Neither spec is
+changed.
 
 ## Hummingbird giflib vendored without MinGW (2026-12-23)
 

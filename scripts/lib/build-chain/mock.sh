@@ -5,7 +5,7 @@
 # Contract supplied by the orchestrator:
 #   globals: BUILD_IMAGE, DIST, FORCE, LOCAL_REPO, MOCK_CONFIG, REPO_ROOT,
 #            SCRIPT_DIR, SRPM_BCOND_ARGS, MOCK_BCOND_ARGS
-#   functions: _keep_failure_logs, add_package_bconds, check_package_exists, checks_run_for, find_spec, prepare_sources,
+#   functions: _keep_failure_logs, check_package_exists, checks_run_for, find_spec, prepare_sources,
 #              record_buildroot_manifest
 
 # Install the key the [tunaos-*] repos name where host mock looks for it.
@@ -33,9 +33,6 @@ build_package_mock() {
     spec="$(find_spec "$pkg_dir" "$spec_override")"
     pkg_name="$(basename "$spec" .spec)"
     abs_pkg_dir="${REPO_ROOT}/${pkg_dir}"
-    local -a SRPM_BCOND_ARGS=("${SRPM_BCOND_ARGS[@]}")
-    local MOCK_BCOND_ARGS="${MOCK_BCOND_ARGS-}"
-    add_package_bconds "$pkg_name"
 
     if ! $FORCE && check_package_exists "$pkg_name" "$spec"; then
         return 0

@@ -707,6 +707,25 @@ def package_bounded_cells(
             result[cell["id"]] = extended_canary(root, cell, changed, added_tiers) or cell
             continue
         wanted = sources | (entries & listed)
+
+        # The same name that resolve-named-packages.py gives an entry.
+        def name_of(package: dict[str, Any]) -> str:
+            return str(package.get("distgit") or package["path"].rsplit("/", 1)[-1])
+
+        # `build_with:` names what no served repository provides yet, so the
+        # canary has to build it in the same run (#1541).
+        every = [package for tier in tiers for package in tier["packages"]]
+        by_name = {name_of(package): package["path"].rstrip("/") for package in every}
+        needed = {
+            name
+            for package in every
+            if package["path"].rstrip("/") in wanted
+            for name in package.get("build_with") or []
+        }
+        if unknown := sorted(needed - by_name.keys()):
+            raise ValueError(
+                f"{cell['id']}: build_with names no entry of {manifest}: {', '.join(unknown)}")
+        wanted |= {by_name[name] for name in needed}
         plan = []
         for tier in tiers:
             packages = [
@@ -716,10 +735,6 @@ def package_bounded_cells(
             ]
             if packages:
                 plan.append({"name": tier["name"], "packages": packages})
-
-        # The same name that resolve-named-packages.py gives an entry.
-        def name_of(package: dict[str, Any]) -> str:
-            return str(package.get("distgit") or package["path"].rsplit("/", 1)[-1])
 
         candidate = dict(cell)
         candidate["id"] += "-canary"
