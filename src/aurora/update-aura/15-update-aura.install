@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+[ "$(uname -m)" = aarch64 ] || exit 0
+
+# Systems that came from Fedora Asahi Remix still say kernel-16k-core here.
+# Fedora's 20-grub.install, which runs after this hook, then makes a new kernel
+# the default only if its version contains "16k", so GRUB would stay on the
+# current kernel for good. Every other setting is the owner's.
+settings=/etc/sysconfig/kernel
+case "$1:$2" in
+    add:*aurora*)
+        if [ -f "$settings" ] && grep -qE '^DEFAULTKERNEL="?kernel-16k-core"?[[:space:]]*$' "$settings"; then
+            if sed -i --follow-symlinks -E 's/^DEFAULTKERNEL="?kernel-16k-core"?[[:space:]]*$/DEFAULTKERNEL=kernel-aurora-core/' "$settings"; then
+                echo "update-aura: new Aurora kernels become the GRUB default from now on (DEFAULTKERNEL in $settings)" >&2
+            else
+                echo "update-aura: cannot change DEFAULTKERNEL in $settings; GRUB may keep starting the current kernel" >&2
+            fi
+        fi
+        ;;
+esac
+
+case "$1" in
+    add|remove)
+        export AURORA_KERNEL_ACTION="$1" AURORA_KERNEL_VERSION="$2"
+        exec /usr/sbin/update-aura
+        ;;
+esac
+exit 0
