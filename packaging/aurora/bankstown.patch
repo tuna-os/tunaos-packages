@@ -1,0 +1,8 @@
+--- a/bankstown.spec
++++ b/bankstown.spec
+@@ -1,3 +1,5 @@
++# EL10: the release profile leaves no DWARF, so debugsource would be empty.
++%global debug_package %{nil}
+ %global commit 8e6f96f06d0e51c2a1dc513cf2fdf57ab32a2a64
+ Name: bankstown
+ Version: 1.1.0

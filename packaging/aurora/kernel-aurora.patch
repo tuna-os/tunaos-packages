@@ -10,19 +10,7 @@
  ExclusiveArch: aarch64
  BuildRequires: make gcc gcc-c++ clang llvm lld rust rust-src rustfmt cargo bindgen-cli ccache
  BuildRequires: bc bison flex dtc kmod openssl openssl-devel elfutils-libelf-devel dwarves cpio perl python3 patch
-@@ -46,7 +49,10 @@
- Summary: Aurora kernel image and device trees
- Requires: coreutils kmod dracut grubby
- # A kernel-only upgrade must also restore the legacy speaker graphs.
--Requires: aurora-audio >= 4.1-12
-+# EL10: conditional, because tunaOS does not build aurora-audio yet (it needs
-+# Aurora's PipeWire). Without a speaker daemon the kernel holds the speakers at
-+# their floor.
-+Requires: (aurora-audio >= 4.1-12 if aurora-audio)
- Requires: (aurora-platform-core >= 44-23 if aurora-platform-core)
- # 20261107-6 counts a kernel without a dtb-abi marker as generation 1. An older
- # update-m1n1 refuses it, and kernel-install then stops before this kernel's
-@@ -131,7 +137,7 @@
+@@ -131,7 +134,7 @@
  export RUST_LIB_SRC=/usr/lib/rustlib/src/rust/library
  echo "Kernel build parallelism: %{?_smp_mflags} (smp_build_ncpus=%{?_smp_build_ncpus}, nproc=$(nproc))"
  # Build the pinned, corrected generator. It independently compiles its fixtures.
@@ -31,7 +19,7 @@
  export BINDGEN="$PWD/private-bindgen/rust-bindgen-0.73.2/target/release/bindgen"
  # When CCACHE_DIR is set, use single-word ccache symlinks so rust/Makefile's
  # -Clinker=$(HOSTCC) does not split a multi-word "ccache clang" command.
-@@ -182,6 +188,8 @@
+@@ -182,6 +185,8 @@
  sed -i 's@%{buildroot}@@' modules.files
  find %{buildroot}/usr/lib/modules/%{krel} -maxdepth 1 -type f ! -name vmlinuz ! -name config ! -name System.map ! -name dtb-abi >> metadata.files
  sed -i 's@%{buildroot}@@' metadata.files

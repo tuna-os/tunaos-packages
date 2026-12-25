@@ -43,3 +43,14 @@ packages:
   aurora-firmware-refresh: {}
   alsa-ucm-conf-aurora: {}
   mesa-aurora: {}
+  # The audio stack. pipewire is Aurora's fork: it alone provides
+  # pipewire-speaker-graph, which speakerguardd-v2 requires.
+  pipewire: {}
+  bankstown:
+    cargo_locks:
+      - bankstown:Cargo.lock
+  speakerguardd-v2:
+    cargo_locks:
+      - speakerguardd-v2:Cargo.lock
+  aurora-speaker-upgrade: {}
+  aurora-audio: {}
