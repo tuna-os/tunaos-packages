@@ -91,21 +91,50 @@ def test_verify_rejects_a_changed_file(tree, monkeypatch):
         mirror.verify(tree, "tuna-os/tunaos-repo/x", "sha256:top")
 
 
-def test_push_splits_parts_and_tags_one_index(tree, monkeypatch):
+def fake_oras(monkeypatch, part_out=None, index_out=None):
+    """An oras whose `resolve` still answers with the tag's previous digest."""
     calls = []
 
     def fake_run(*args, cwd=None):
         calls.append(args)
-        return "sha256:" + str(len(calls)) + "\n" if args[1] == "resolve" else ""
+        if args[1] == "resolve":
+            return sha(b"stale") + "\n"
+        if args[1] == "push":
+            part = next(a for a in args if a.startswith("ghcr.io/"))
+            return sha(part.encode()) if part_out is None else part_out
+        if index_out is not None:
+            return index_out
+        return f"Packed    0123 index\nPushed    [registry] {args[4]}\nDigest: {sha(b'index')}\n"
     monkeypatch.setattr(mirror, "run", fake_run)
     monkeypatch.setattr(mirror, "FILES_PER_MANIFEST", 1)
+    return calls
+
+
+def test_push_indexes_the_digests_it_pushed_not_what_the_tag_resolves_to(tree, monkeypatch):
+    calls = fake_oras(monkeypatch)
     digest = mirror.push(tree, "tuna-os/tunaos-repo/x", "current")
-    pushes = [c for c in calls if c[1] == "push"]
-    assert [p[4] for p in pushes] == ["ghcr.io/tuna-os/tunaos-repo/x:current-part-0",
-                                      "ghcr.io/tuna-os/tunaos-repo/x:current-part-1"]
+    parts = ["ghcr.io/tuna-os/tunaos-repo/x:current-part-0",
+             "ghcr.io/tuna-os/tunaos-repo/x:current-part-1"]
+    assert [a for c in calls if c[1] == "push" for a in c if a.startswith("ghcr.io/")] == parts
     index = [c for c in calls if c[1:4] == ("manifest", "index", "create")]
-    assert index and index[0][4] == "ghcr.io/tuna-os/tunaos-repo/x:current"
-    assert digest == "sha256:" + str(len(calls))
+    assert index == [("oras", "manifest", "index", "create", "ghcr.io/tuna-os/tunaos-repo/x:current",
+                      *(sha(p.encode()) for p in parts))]
+    assert digest == sha(b"index")
+
+
+@pytest.mark.parametrize("out", ["", "sha256:abc", "Error: nope"])
+def test_push_stops_without_a_part_digest(tree, monkeypatch, out):
+    calls = fake_oras(monkeypatch, part_out=out)
+    with pytest.raises(SystemExit):
+        mirror.push(tree, "tuna-os/tunaos-repo/x", "current")
+    assert not any(c[1] == "manifest" for c in calls)
+
+
+@pytest.mark.parametrize("out", ["", "Digest: sha256:abc\n", f"Fetched   {sha(b'p')} p\n"])
+def test_push_stops_without_an_index_digest(tree, monkeypatch, out):
+    fake_oras(monkeypatch, index_out=out)
+    with pytest.raises(SystemExit):
+        mirror.push(tree, "tuna-os/tunaos-repo/x", "current")
 
 
 def test_pull_refuses_a_folder_that_already_holds_files(tree):
