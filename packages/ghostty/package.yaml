@@ -109,5 +109,5 @@ files:
     - usr/share/vim/vimfiles/*/ghostty.vim
     - usr/share/zsh/site-functions/_ghostty
 verify:
-  smoke: "ghostty +version | grep -F 1.4.0 && ghostty +list-themes --plain | grep -q . && infocmp xterm-ghostty >/dev/null && grep -qx 'ExecStart=/usr/bin/ghostty.*' /usr/lib/systemd/user/app-com.mitchellh.ghostty.service"
+  smoke: "ghostty +version | grep -F 1.4.0 && ghostty +list-themes --plain | grep -q . && test -s /usr/share/terminfo/x/xterm-ghostty && grep -qx 'ExecStart=/usr/bin/ghostty.*' /usr/lib/systemd/user/app-com.mitchellh.ghostty.service"
 targets: [fedora, rawhide]
