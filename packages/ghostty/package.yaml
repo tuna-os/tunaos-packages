@@ -50,6 +50,18 @@ build:
     # empty one (upstream PACKAGING-LIBGHOSTTY.md).
     - mkdir .zig/packages
     - for archive in .zig/fetched/p/*.tar.gz; do tar -xzf "$archive" -C .zig/packages; done
+    # `zig fetch` 0.17.1 hashes a package without the top directory of its
+    # tarball, but keeps that directory in the archive. --system then finds no
+    # build.zig ("no module named 'translate_c'"), so move the files up.
+    - |-
+      for package in .zig/packages/*; do
+        top="$(ls -A "$package")"
+        if [ "$(printf '%s\n' "$top" | wc -l)" = 1 ] && [ -d "$package/$top" ]; then
+          mv "$package/$top" "$package.top"
+          rmdir "$package"
+          mv "$package.top" "$package"
+        fi
+      done
     - export ZIG_GLOBAL_CACHE_DIR="$PWD/.zig/cache"
     - >-
       DESTDIR="$PWD/stage" zig build --prefix /usr
