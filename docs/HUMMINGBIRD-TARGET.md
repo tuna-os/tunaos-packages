@@ -1155,3 +1155,39 @@ not need the `samba,ffmpeg` publish first. Next list for this package:
 ```text
 packages=gstreamer1-plugins-bad-free
 ```
+
+### aarch64 after run 51813238099 (#1252)
+
+Measured on 2026-12-25 with
+`scripts/check-hummingbird-installability.py --arch aarch64`, read through
+`scripts/ghcr-repo-shim.sh`. Served aarch64 index revision `1798225361`, target
+revision `1798136787`.
+
+| Desktop | Result |
+|---|---|
+| gnome | Resolvable: 60 roots, 0 unresolved. The retained set is resolvable too. |
+| kde | Not resolvable. Queued: `kf6-kguiaddons`, `kf6-kcoreaddons`, `kf6-kwidgetsaddons`, `qca`, `kf6-knotifications`, `kf6-kstatusnotifieritem`, `kf6-kjobwidgets`, `qt6-qtmultimedia`, `qt6-qtwebengine`, `kf6-kxmlgui`, `plasma-workspace`, `plasma-desktop`. Unmapped: `libQt6WebEngineQuick.so.6(Qt_6.11_PRIVATE_API)`, needed by `qt6-qtwebview`. |
+| cosmic | Queued: `cosmic-comp` (1.4.0 is served but does not satisfy `cosmic-session`). |
+| niri | Queued: `kf6-kguiaddons`, `vdirsyncer`, `kf6-kwidgetsaddons`, `qt6-qtmultimedia`. |
+| xfce | Queued: `xfce4-settings`, `xfdesktop`, `xfce4-power-manager`. |
+| tuna | Queued: `brltty` (`orca` needs `python3-brlapi`). |
+
+- cosmic also listed `mcstrans` as a missing source. That was a checker artifact:
+  for `selinux-policy-any` it chose `selinux-policy-mls`, the shortest name, which
+  pulls in `setransd`. It now chooses `selinux-policy-targeted`.
+- The served `libxfce4util` 4.21.0, `libxfce4ui` 4.21.9, `libxfce4windowing`
+  4.20.7 and `xfce4-session` 4.21.2 are newer than the minimums in the older
+  table, so those prerequisites need not be listed again.
+
+Next small publish, without the Qt and KDE builds. This measurement confirms no
+build in the list:
+
+```text
+packages=cosmic-comp,brltty,xfce4-settings,xfdesktop,xfce4-power-manager
+```
+
+Still to be verified, and left out of that list: `vdirsyncer`. It was recorded
+above as blocked because `python3-pkg-resources` needs setuptools 80 while the
+target has 83, and nothing in the repository shows that this was addressed.
+
+The KDE and KF6 builds follow as their own slice, with `qt6-qtwebengine` last.
