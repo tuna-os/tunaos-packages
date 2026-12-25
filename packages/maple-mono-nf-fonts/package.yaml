@@ -25,6 +25,7 @@ dependencies:
       alma10: [unzip]
       alma10-kitten: [unzip]
       fedora: [unzip]
+      rawhide: [unzip]
       opensuse-tumbleweed: [unzip]
 files:
   common:
@@ -51,4 +52,4 @@ install:
     - {source: LICENSE.txt, destination: usr/share/licenses/maple-mono-nf-fonts/LICENSE.txt}
 verify:
   smoke: "test $(ls /usr/share/fonts/maple-mono-nf/*.ttf | wc -l) -eq 16"
-targets: [el10, fedora, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, fedora, rawhide, opensuse-tumbleweed, arch, alma10, alma10-kitten]

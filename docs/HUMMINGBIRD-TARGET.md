@@ -951,7 +951,7 @@ packages=gnome-user-share
 same simulation:
 
 - `gnome-control-center`: needs `samba` to build and to run, so it follows that.
-- `gnome-initial-setup`: not in the build order yet. `gdm-devel` pulls in
+- `gnome-initial-setup`: not in the build order then (added later, below). `gdm-devel` pulls in
   `gdm`, `gnome-session`, `gnome-shell` and then `gnome-control-center`, so it can
   only be built once `gnome-control-center` is served.
 - `nautilus`: needs `samba` (through `localsearch` and FFmpeg), and a `glycin`
@@ -1096,6 +1096,25 @@ mock config on 2026-12-25. Two did not resolve, and everything else did:
 
 `samba`'s own BuildRequires resolve the same way, without the Ceph ones. Both are
 now built and served.
+
+### `gnome-initial-setup`, the last GNOME source in the order
+
+Measured on 2026-12-25 against the served aarch64 index (revision `1798215268`),
+`gnome-control-center` and `gnome-user-share` are served. GNOME lists
+`gstreamer1-plugins-bad-free`, `libreport` and `nautilus` as queued, and
+`gnome-initial-setup` as the one source the build order lacked.
+
+It is now in `local-00`, through `after_layers:` in
+`manifests/hummingbird-desktops.yaml`. No measurement lists it, because
+utah-packages ships it for x86_64, and no bootstrap tier can hold it, because it
+needs `gdm-devel`. It also needs `malcontent-ui-devel`, which the served aarch64
+`malcontent` (the `-Dui=disabled` bootstrap) does not have. `build_with` makes a
+pull request build the full `malcontent` first. A named publish does not read
+`build_with`, so name both:
+
+```text
+packages=malcontent,gnome-initial-setup
+```
 
 ### Large builds, as their own later slice
 

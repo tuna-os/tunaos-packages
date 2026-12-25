@@ -114,6 +114,14 @@ def build_plan(build_order: dict, catalog: dict, report: dict) -> dict:
         for name in source_names(definition) & order_names:
             consumers[name].add(owner)
 
+    # `after_layers:` entries are in no measured closure. The desktops that
+    # name one as a root own it.
+    for directory in catalog.get("after_layers") or []:
+        name = pathlib.PurePosixPath(directory).name
+        for desktop, definition in catalog["desktops"].items():
+            if name in order_names and name in roots_of(definition):
+                consumers[name].add("overlay" if desktop == "bluefin" else desktop)
+
     missing_entries = sorted(set(consumers) - order_names)
     if missing_entries:
         raise ValueError(

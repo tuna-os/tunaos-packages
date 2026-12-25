@@ -31,6 +31,7 @@
 # `local-00`, when present, is the desktops' own `local:` spec
 # directories that Fedora does not carry (tuna-desktop); it comes
 # after every layer, so all of their dependencies are built first.
+# The roots manifest's `after_layers:` directories close it too.
 #
 # `bootstrap: true` marks a member of a BuildRequires cycle — see
 # docs/hummingbird-desktop-gap.json .buildrequires_cycles.  Those
@@ -1645,3 +1646,5 @@ tiers:
       - path: src/xfce-wayland/xfce4-power-manager
       - path: src/xfce-wayland/xfce4-appfinder
       - path: src/hummingbird/tuna-desktop
+      - path: src/gnome-51/gnome-initial-setup
+        build_with: [malcontent]

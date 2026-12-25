@@ -10,6 +10,7 @@ import os
 import pathlib
 import re
 import subprocess
+import sys
 import tarfile
 
 import yaml
@@ -28,6 +29,8 @@ def _load(name: str, filename: str):
 
 oci = _load("oci_repository", "oci_repository.py")
 chk = _load("check_hummingbird_installability", "check-hummingbird-installability.py")
+sys.path.insert(0, str(ROOT / "scripts"))
+import gap_engine  # noqa: E402
 
 
 def _repodata(base: pathlib.Path, pkg_name: str, arch: str) -> pathlib.Path:
@@ -298,3 +301,41 @@ def test_bootstrap_skip_guard_skips_when_a_higher_release_is_served(tmp_path) ->
     assert run([]) == 1
     # Guard only applies to -bootstrap specs.
     assert run(["malcontent-0.14.0-4.bfin1"], pkg="malcontent") == 1
+
+
+def test_gnome_initial_setup_is_built_after_the_full_malcontent() -> None:
+    """A GNOME root the x86_64 measurement cannot list (utah-packages ships it
+    there, not on aarch64, #1252). It needs gdm-devel and malcontent-ui, so it
+    closes the order, and build_with names the full malcontent because the
+    served aarch64 build is the -Dui=disabled bootstrap."""
+    order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text())
+    path = "src/gnome-51/gnome-initial-setup"
+    assert _tiers_of(path) == ["local-00"]
+    entry = next(p for t in order["tiers"] for p in t["packages"] if p["path"] == path)
+    assert entry.get("build_with") == ["malcontent"]
+    names = [t["name"] for t in order["tiers"]]
+    assert names.index("local-00") > names.index(_tiers_of("src/deps/malcontent")[0])
+
+
+def test_regenerating_keeps_the_after_layers_packages(tmp_path) -> None:
+    spec_dir = tmp_path / "src/deps/late"
+    spec_dir.mkdir(parents=True)
+    (spec_dir / "late.spec").write_text("")
+    catalog = {
+        "source_paths": ["src/deps"], "distgit_prefix": "src/hummingbird",
+        "desktops": {}, "bootstrap": [],
+        "after_layers": ["src/deps/late"], "build_with": {"late": ["early"]},
+        "target": {"id": "hummingbird-20251124-x86_64", "r2_path": "hummingbird/x"},
+    }
+    report = {"measured_at": "now", "target_index": {"primary_sha256": "a"},
+              "reference_index": {"primary_sha256": "b"}}
+    out = tmp_path / "order.yml"
+    gap_engine.emit_build_order(out, catalog, [["early"]], [], report, tmp_path)
+    tiers = yaml.safe_load(out.read_text())["tiers"]
+    assert [t["name"] for t in tiers] == ["layer-00", "local-00"]
+    assert tiers[-1]["packages"] == [{"path": "src/deps/late", "build_with": ["early"]}]
+
+    # Once the measurement lists it, its layer wins and it is not built twice.
+    gap_engine.emit_build_order(out, catalog, [["early"], ["late"]], [], report, tmp_path)
+    tiers = yaml.safe_load(out.read_text())["tiers"]
+    assert [t["name"] for t in tiers] == ["layer-00", "layer-01"]
