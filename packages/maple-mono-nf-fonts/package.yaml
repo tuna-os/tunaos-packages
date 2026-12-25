@@ -1,0 +1,54 @@
+# The terminal font of Zirconium's foot configuration ("Maple Mono NF").
+# NixOS has it as maple-mono.NF.
+schema: 1
+name: maple-mono-nf-fonts
+version: "7.9"
+release: 1
+summary: Maple Mono monospace font with Nerd Font icons
+description: >-
+  Maple Mono NF, a rounded monospace font with ligatures and the Nerd Font
+  icons. The TunaOS Niri session uses it in the terminal.
+license: OFL-1.1
+# Upstream's release archive, the same file Zirconium Hawaii pins. The archive
+# has no top directory. Building the fonts from source would need upstream's
+# FontTools pipeline and a Nerd Fonts patcher that it downloads.
+source:
+  url: https://github.com/subframe7536/maple-font/releases/download/v7.9/MapleMono-NF.zip
+  sha256: 59098b87c895d871635d37680e88000ae2b2b25b55428195b228ec589e35fb89
+  directory: "."
+build_system: data
+dependencies:
+  build:
+    # %setup unpacks a zip archive with unzip. makepkg uses bsdtar.
+    targets:
+      el10: [unzip]
+      alma10: [unzip]
+      alma10-kitten: [unzip]
+      fedora: [unzip]
+      opensuse-tumbleweed: [unzip]
+files:
+  common:
+    - usr/share/fonts/maple-mono-nf
+    - usr/share/licenses/maple-mono-nf-fonts
+install:
+  files:
+    - {source: MapleMono-NF-Thin.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-Thin.ttf}
+    - {source: MapleMono-NF-ThinItalic.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-ThinItalic.ttf}
+    - {source: MapleMono-NF-ExtraLight.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-ExtraLight.ttf}
+    - {source: MapleMono-NF-ExtraLightItalic.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-ExtraLightItalic.ttf}
+    - {source: MapleMono-NF-Light.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-Light.ttf}
+    - {source: MapleMono-NF-LightItalic.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-LightItalic.ttf}
+    - {source: MapleMono-NF-Regular.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-Regular.ttf}
+    - {source: MapleMono-NF-Italic.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-Italic.ttf}
+    - {source: MapleMono-NF-Medium.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-Medium.ttf}
+    - {source: MapleMono-NF-MediumItalic.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-MediumItalic.ttf}
+    - {source: MapleMono-NF-SemiBold.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-SemiBold.ttf}
+    - {source: MapleMono-NF-SemiBoldItalic.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-SemiBoldItalic.ttf}
+    - {source: MapleMono-NF-Bold.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-Bold.ttf}
+    - {source: MapleMono-NF-BoldItalic.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-BoldItalic.ttf}
+    - {source: MapleMono-NF-ExtraBold.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-ExtraBold.ttf}
+    - {source: MapleMono-NF-ExtraBoldItalic.ttf, destination: usr/share/fonts/maple-mono-nf/MapleMono-NF-ExtraBoldItalic.ttf}
+    - {source: LICENSE.txt, destination: usr/share/licenses/maple-mono-nf-fonts/LICENSE.txt}
+verify:
+  smoke: "test $(ls /usr/share/fonts/maple-mono-nf/*.ttf | wc -l) -eq 16"
+targets: [el10, fedora, opensuse-tumbleweed, arch, alma10, alma10-kitten]

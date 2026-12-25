@@ -1025,6 +1025,24 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: cardwire
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/cardwire
+      pkg.tar.zst:
+        tideforge: packages/cardwire
+    upstream:
+      version: 0.12.5
+      source: https://github.com/OpenGamingCollective/cardwire/archive/refs/tags/v0.12.5.tar.gz
+      sha256: 7a935264d022b4d19150e4442cc850f5fca82fb245c00b3a85eb0834cb217ea2
+    targets:
+      - arch
+      - fedora
+      - opensuse-tumbleweed
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: cava
     family: hummingbird-desktops
     packaging:
@@ -5550,9 +5568,9 @@ packages:
         implementation: native-spec
         tideforge: packages/iio-niri
     upstream:
-      version: 2.3.1
-      source: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.1.tar.gz
-      sha256: b30cb1934a9a0a8e1be3b0f89e37349b6b3f7f87d25a2a526d92dabf4a5a22b1
+      version: 2.3.3
+      source: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.3.tar.gz
+      sha256: e3f69e5deba4902fe9262e38bf85a73ae1f1fe56b8aaf90c05d5f375bc8277b2
     targets:
       - el10
       - eln
@@ -5569,9 +5587,9 @@ packages:
       pkg.tar.zst:
         tideforge: packages/iio-niri
     upstream:
-      version: 2.3.1
-      source: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.1.tar.gz
-      sha256: b30cb1934a9a0a8e1be3b0f89e37349b6b3f7f87d25a2a526d92dabf4a5a22b1
+      version: 2.3.3
+      source: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.3.tar.gz
+      sha256: e3f69e5deba4902fe9262e38bf85a73ae1f1fe56b8aaf90c05d5f375bc8277b2
     targets:
       - alma10
       - alma10-kitten
@@ -5579,6 +5597,7 @@ packages:
       - debian
       - el10
       - eln
+      - fedora
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -10313,6 +10332,27 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: maple-mono-nf-fonts
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/maple-mono-nf-fonts
+      pkg.tar.zst:
+        tideforge: packages/maple-mono-nf-fonts
+    upstream:
+      version: '7.9'
+      source: https://github.com/subframe7536/maple-font/releases/download/v7.9/MapleMono-NF.zip
+      sha256: 59098b87c895d871635d37680e88000ae2b2b25b55428195b228ec589e35fb89
+    targets:
+      - alma10
+      - alma10-kitten
+      - arch
+      - el10
+      - fedora
+      - opensuse-tumbleweed
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: maya-calendar
     family: tideforge
     packaging:
@@ -13822,6 +13862,24 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: satty
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/satty
+    upstream:
+      version: 0.23.1
+      source: https://github.com/gabm/Satty/archive/refs/tags/v0.23.1.tar.gz
+      sha256: 41c7b3848f7472edb10b1e81209ec2f3cba488698ceefd12e9a89fdb85f984dc
+    targets:
+      - alma10
+      - alma10-kitten
+      - el10
+      - fedora
+      - opensuse-tumbleweed
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: satyr
     family: hummingbird-desktops
     packaging:
@@ -15683,6 +15741,27 @@ packages:
       sha256: 5ad7cbbfcc0de61b403d6797c9ef60455bfbebd8e162aec33b5b0b097adfb9d5
     targets:
       - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: valent
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/valent
+      pkg.tar.zst:
+        tideforge: packages/valent
+    upstream:
+      version: 1.0.0~alpha.49
+      source: https://github.com/andyholmes/valent/archive/refs/tags/v1.0.0.alpha.49.tar.gz
+      sha256: ae9aaa2fe6622dd74e32084e1bc8998e6c3347acf63620a72dc7375825daf6a0
+    targets:
+      - alma10
+      - alma10-kitten
+      - arch
+      - el10
+      - fedora
+      - opensuse-tumbleweed
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml

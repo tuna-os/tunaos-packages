@@ -1,0 +1,64 @@
+# Screenshot annotation for the TunaOS Niri images. Zirconium Hawaii ships the
+# same version. Arch and NixOS have it in their own repositories, so there is
+# no arch target.
+schema: 1
+name: satty
+version: "0.23.1"
+release: 1
+summary: Screenshot annotation tool
+description: >-
+  Satty opens a screenshot, lets the user crop it and draw arrows, boxes, text
+  and blur on it, and then copies or saves the result. Used by the TunaOS Niri
+  session.
+license: MPL-2.0
+source:
+  url: https://github.com/gabm/Satty/archive/refs/tags/v0.23.1.tar.gz
+  sha256: 41c7b3848f7472edb10b1e81209ec2f3cba488698ceefd12e9a89fdb85f984dc
+  directory: Satty-0.23.1
+build_system: cargo
+build:
+  # With this feature build.rs writes the completions and the manual page to
+  # the source tree. Without it they stay in Cargo's hashed output directory.
+  cargo_features: [ci-release]
+dependencies:
+  build:
+    capabilities: [rust, c-compiler, pkg-config]
+    targets:
+      # The same pkg-config names resolve on all of these. relm4 0.11 uses
+      # gtk4-rs 0.11, which needs Rust 1.92.
+      el10: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+      alma10: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+      alma10-kitten: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+      fedora: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+      opensuse-tumbleweed: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+  runtime:
+    # RPM derives the linked libraries. Satty opens libepoxy with dlopen, so
+    # that one is named here.
+    targets:
+      el10: [hicolor-icon-theme, libepoxy]
+      alma10: [hicolor-icon-theme, libepoxy]
+      alma10-kitten: [hicolor-icon-theme, libepoxy]
+      fedora: [hicolor-icon-theme, libepoxy]
+      opensuse-tumbleweed: [hicolor-icon-theme, libepoxy0]
+files:
+  common:
+    - usr/bin/satty
+    - usr/share/applications/satty.desktop
+    - usr/share/icons/hicolor/scalable/apps/satty.svg
+    - usr/share/licenses/satty
+    - usr/share/man/man1/satty.1*
+    - usr/share/bash-completion/completions/satty
+    - usr/share/fish/vendor_completions.d/satty.fish
+    - usr/share/zsh/site-functions/_satty
+install:
+  files:
+    - {source: satty.desktop, destination: usr/share/applications/satty.desktop}
+    - {source: assets/satty.svg, destination: usr/share/icons/hicolor/scalable/apps/satty.svg}
+    - {source: LICENSE, destination: usr/share/licenses/satty/LICENSE}
+    - {source: man/satty.1, destination: usr/share/man/man1/satty.1}
+    - {source: completions/satty.bash, destination: usr/share/bash-completion/completions/satty}
+    - {source: completions/satty.fish, destination: usr/share/fish/vendor_completions.d/satty.fish}
+    - {source: completions/_satty, destination: usr/share/zsh/site-functions/_satty}
+verify:
+  smoke: "satty --version | grep -F 0.23.1 && test -f /usr/share/applications/satty.desktop"
+targets: [el10, fedora, opensuse-tumbleweed, alma10, alma10-kitten]
