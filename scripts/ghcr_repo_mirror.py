@@ -63,6 +63,12 @@ def run(*args: str, cwd: Path | None = None) -> str:
     return subprocess.run(args, cwd=cwd, check=True, text=True, stdout=subprocess.PIPE).stdout
 
 
+def pushed_digest(text: str, what: str) -> str:
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", text):
+        raise SystemExit(f"{what}: oras reported no sha256 digest for what it pushed")
+    return text
+
+
 def push(root: Path, repository: str, tag: str) -> str:
     files = tree_files(root)
     names = list(files)
@@ -72,10 +78,15 @@ def push(root: Path, repository: str, tag: str) -> str:
         chunk = names[start:start + FILES_PER_MANIFEST]
         part = f"ghcr.io/{repository}:{tag}-part-{index}"
         # oras reads a link's target bytes and names the layer by the link.
-        run("oras", "push", "--artifact-type", ARTIFACT_TYPE, part, *chunk, cwd=root)
-        parts.append(run("oras", "resolve", part).strip())
-    run("oras", "manifest", "index", "create", f"ghcr.io/{repository}:{tag}", *parts)
-    return run("oras", "resolve", f"ghcr.io/{repository}:{tag}").strip()
+        # Digests come from the pushes themselves: GHCR can answer a resolve
+        # of an existing tag with its previous digest just after a write.
+        out = run("oras", "push", "--artifact-type", ARTIFACT_TYPE,
+                  "--format", "go-template={{.digest}}", part, *chunk, cwd=root)
+        parts.append(pushed_digest(out.strip(), part))
+    reference = f"ghcr.io/{repository}:{tag}"
+    out = run("oras", "manifest", "index", "create", reference, *parts)
+    line = re.search(r"^Digest: (\S+)$", out, re.MULTILINE)
+    return pushed_digest(line.group(1) if line else "", reference)
 
 
 def remote_files(repository: str, digest: str) -> dict[str, str]:
