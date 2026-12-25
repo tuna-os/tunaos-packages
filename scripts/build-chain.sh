@@ -496,6 +496,11 @@ checks_run_for() {
 #          and libcephfs2 need libicuuc.so.77, but samba's libicu-devel is
 #          Hummingbird's ICU 78, so builddep cannot resolve (#1308). Remove the
 #          entry when Fedora's Ceph and Hummingbird agree on an ICU.
+#   gstreamer1-plugins-bad-free
+#          the spec turns its OpenCV and ONNX plugins on for Fedora. Fedora 44's
+#          opencv needs OpenEXR 3.2 and we serve 3.4; its onnxruntime needs an
+#          older abseil-cpp than our webrtc-audio-processing (#1252). Remove
+#          an entry when Fedora's library installs beside what we serve.
 #
 #  giflib, opus, wavpack, openjph
 #         Rawhide's mingw bcond is on for Fedora. Fedora 44 cannot build those
@@ -503,6 +508,7 @@ checks_run_for() {
 #         opus and openjph are also vendored with it off (#1510, #1530).
 declare -A PACKAGE_WITHOUT=(
     [samba]="vfs_cephfs vfs_ceph_rgw ceph_mutex"
+    [gstreamer1-plugins-bad-free]="opencv onnx"
     [giflib]="mingw"
     [opus]="mingw"
     [wavpack]="mingw"

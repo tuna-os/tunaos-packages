@@ -89,6 +89,23 @@ def test_only_samba_on_hummingbird_drops_ceph(tmp_path, backend, package, config
 
 
 @pytest.mark.parametrize("backend", ["podman", "mock"])
+@pytest.mark.parametrize(("config", "expected"), [
+    ("hummingbird-ci", ["opencv", "onnx"]),
+    ("hummingbird-ci-aarch64", ["opencv", "onnx"]),
+    ("fedora-44-ci", []),
+    ("centos-stream-10-ci", []),
+])
+def test_gstreamer_bad_drops_opencv_and_onnx_on_hummingbird(tmp_path, backend, config, expected):
+    """Fedora 44's opencv and onnxruntime cannot install beside what we serve (#1252).
+
+    opencv needs OpenEXR 3.2 and we serve 3.4. onnxruntime needs an older
+    abseil-cpp than our webrtc-audio-processing.
+    """
+    flags = without_flags(tmp_path, backend, "gstreamer1-plugins-bad-free", config)
+    assert flags == {"srpm": expected, "mock": expected}
+
+
+@pytest.mark.parametrize("backend", ["podman", "mock"])
 @pytest.mark.parametrize("package", ["giflib", "opus", "wavpack", "openjph"])
 @pytest.mark.parametrize(("config", "expected"), [
     ("hummingbird-ci", ["mingw"]),
