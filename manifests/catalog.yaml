@@ -15964,6 +15964,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: xdg-desktop-portal-gnome
+    family: tideforge
+    packaging:
+      pkg.tar.zst:
+        tideforge: packages/xdg-desktop-portal-gnome
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/xdg-desktop-portal-gnome/51/xdg-desktop-portal-gnome-51.0.tar.xz
+      sha256: ec228b305091b649c16c690e102aa1d66fc10e9834888d51e411913c82c1430d
+    targets:
+      - arch
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: xdg-desktop-portal-gtk
     family: hummingbird-desktops
     packaging:

@@ -57,6 +57,13 @@ then sends icons and sounds as file descriptors, which `org.gtk.Notifications`
 cannot take: the patch converts icons back to `bytes` and drops custom sounds
 and any other property that holds a descriptor. Other sessions are unchanged.
 
+## Arch xdg-desktop-portal-gnome notification replies for Tuna (2026-12-25)
+
+`packages/xdg-desktop-portal-gnome/` is Arch's 51.0-2 package plus the same patch
+as the GNOME 51 RPM (#1548), for Marlin on x86_64 and aarch64, at pkgrel 2.1.
+It builds from the release archive instead of Arch's two Git checkouts. A newer
+Arch pkgver or pkgrel replaces it, so the recipe must then be rebased.
+
 ## Hummingbird libfyaml vendored for pkg_resources (2026-12-23)
 
 `src/hummingbird/libfyaml/` is Fedora Rawhide's packaging (dist-git

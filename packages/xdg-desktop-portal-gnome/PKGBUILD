@@ -1,0 +1,66 @@
+# TunaOS native recipe, based on Arch b6dcd061bf763c01b2cf4867f6662502c5a83d22 (51.0-2).
+# The release archive (it bundles libgxdp) replaces the two Git checkouts.
+# Downstream only: the Tuna inline-reply patch (#1511, #1548).
+# Maintainer: Fabian Bornschein <fabiscafe@archlinux.org>
+# Maintainer: Jan Alexander Steffens (heftig) <heftig@archlinux.org>
+
+pkgname=xdg-desktop-portal-gnome
+pkgver=51.0
+pkgrel=2.1
+pkgdesc="Backend implementation for xdg-desktop-portal for the GNOME desktop environment"
+url="https://gitlab.gnome.org/GNOME/xdg-desktop-portal-gnome"
+arch=(x86_64 aarch64)
+license=(LGPL-2.1-or-later)
+depends=(
+  cairo
+  dconf
+  fontconfig
+  gdk-pixbuf2
+  glib2
+  glibc
+  gnome-desktop-4
+  graphene
+  gtk4
+  libadwaita
+  libgcc
+  libx11
+  nautilus
+  wayland
+  xdg-desktop-portal
+  xdg-desktop-portal-gtk
+)
+makedepends=(
+  glib2-devel
+  meson
+)
+optdepends=('papers: Print previews')
+provides=(xdg-desktop-portal-impl)
+groups=(gnome)
+source=(
+  "https://download.gnome.org/sources/xdg-desktop-portal-gnome/51/xdg-desktop-portal-gnome-$pkgver.tar.xz"
+  tuna-notification-reply-with-text.patch
+)
+sha256sums=('ec228b305091b649c16c690e102aa1d66fc10e9834888d51e411913c82c1430d'
+            '6e46a1d3f01d0ea4f3da9b172c33ed98352e28b6d374b6975608687e490b71af')
+
+prepare() {
+  cd "xdg-desktop-portal-gnome-$pkgver"
+
+  # Keep im.reply-with-text buttons on Tuna Desktop; GNOME is unchanged
+  patch -Np1 < ../tuna-notification-reply-with-text.patch
+}
+
+build() {
+  arch-meson "xdg-desktop-portal-gnome-$pkgver" build
+  meson compile -C build
+}
+
+check() {
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  meson install -C build --no-rebuild --destdir "$pkgdir"
+}
+
+# vim:set sw=2 sts=-1 et:
