@@ -62,6 +62,11 @@ never_build: [glibc, openssl]
 # ships. Decided with the fixed fold of #289; the 1248-package order this
 # replaced was an artifact of the fold bug, neither closure.
 membership: runtime
+# Dist-git branch per source package, where Rawhide's packaging cannot be used.
+# The generator writes it as `distgit_branch:` on the build-order entry.
+# ffmpeg: Rawhide is 9.0 with new sonames; f44 keeps the served 8.1 sonames
+# (#1541).
+distgit_branches: {ffmpeg: f44}
 # Packages outside every current desktop closure that this prefix still
 # serves as supported output. They are measured through their full runtime
 # closure and kept in the generated build order until the served artifacts

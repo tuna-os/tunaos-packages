@@ -957,29 +957,22 @@ than the target's.
 
 #### One rebuild for both leaks
 
-**Most of the list is rebuilt. Three sources are not clean yet.** Measured on
-2026-12-25 from the served aarch64 index (revision `1798166273`), read through
-`scripts/ghcr-repo-shim.sh`:
+**The list is rebuilt. `ffmpeg` is left.** The three sources that were not clean
+on revision `1798166273` (`glycin`, `tuna-desktop` and `xfwl4`, which had taken our
+own `glibc` 2.44.9000-12.bfin1) are served clean in the aarch64 index revision
+`1798175788`. Both mock configs now exclude `glibc*` from `[tunaos-hummingbird]`.
 
-- Almost every source in the list below is rebuilt and clean.
-- `glycin` 2.0.8-116.bfin1, `tuna-desktop` 1.0.0~beta.4-1.bfin1 and `xfwl4`
-  4.21.0-1.bfin1 still require `GLIBC_2.44` or `GLIBC_2.45`. Run `51703682467`
-  built all three on 2026-12-25, after `never_build` held `glibc`.
-- Hummingbird's aarch64 index tops out at `glibc` 2.43. The only served provider
-  of `GLIBC_2.45` found is our own `glibc` 2.44.9000-12.bfin1. So those builds
-  very likely took it, although repository priority should have hidden it. No
-  `root.log` was read, so how it got into the buildroot is not confirmed.
+`openssl` and `glibc` cannot be withdrawn yet. On that revision the
+installability ratchet fails for `tuna` and `xfce` without `glibc`, because our
+`ffmpeg` 8.1.2 `libavutil-free` and `libavfilter-free` need `GLIBC_2.44`. The
+remaining steps, in this order:
 
-Both mock configs now exclude `glibc*` from `[tunaos-hummingbird]`. The remaining
-steps, in this order:
-
-1. Publish the three sources in one run of `publish-build-chain-rpms.yml`, with
-   `cells=hummingbird-aarch64` and `packages=glycin,tuna-desktop,xfwl4`. If a
-   build then fails to resolve, its log names what asked for the newer `glibc`.
-2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1 and `glibc`
-   2.44.9000-12.bfin1. Before the rebuilds are served, a withdrawal would make the
-   installability ratchet refuse the wave.
-3. Then measure again.
+1. Publish `packages=ffmpeg`, built from `f44` (see "Held back" below).
+2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1, `glibc`
+   2.44.9000-12.bfin1 and `qt6-qtbase` 6.12.1-1.1.bfin1. The last one needs
+   `libcrypto.so.4`, so it goes with `openssl`; Hummingbird ships those
+   binaries. Check the list against the installability ratchet.
+3. Publish once more and measure again.
 
 The full list of the first rebuild, GNOME's names first (the chain builds them in
 tier order):
@@ -995,17 +988,20 @@ packages that we serve from it (debug packages aside), at 6.12.1, so it needs no
 rebuild. That index ships none of the listed sources. utah publishes x86_64 only,
 so it supplies nothing on aarch64.
 
-Held back, although it resolves:
+Held back from the first rebuild, and published on its own:
 
 ```text
 packages=ffmpeg
 ```
 
 Rawhide's `ffmpeg` is 9.0.3 (`libavcodec.so.63`) and we serve 8.1.2
-(`libavcodec.so.62`), so this is a soname change and not only a rebuild. The served
-`chromaprint`, `kf6-kfilemetadata`, `kpipewire`, `libheif` and `libvncserver` need
-the old soname and have to move in the same wave. It also needs `samba` (#1512) for
-`libsmbclient`.
+(`libavcodec.so.62`). That is a soname change, and the served `chromaprint`,
+`kf6-kfilemetadata`, `kpipewire`, `libheif` and `libvncserver` would have to move
+in the same wave. So the build order pins `ffmpeg` to the Fedora `f44` branch
+(`distgit_branch: f44`, declared as `distgit_branches:` in the roots manifest).
+`f44` was at 8.1.4 on 2026-12-25, with the same sonames as 8.1.2. It
+BuildRequires `pkgconfig(smbclient)` (`samba`, #1512). Drop the pin when
+`ffmpeg` and its consumers move to 9.0 together.
 
 ### Large builds, as their own later slice
 

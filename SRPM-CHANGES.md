@@ -2,6 +2,17 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird ffmpeg imported from Fedora 44 (2026-12-25)
+
+`ffmpeg` in `build-order-hummingbird-desktops.yml` carries `distgit_branch: f44`,
+so `scripts/import-fedora-distgit.py` takes it from `f44` and everything else from
+Rawhide (#1541). Rawhide is at 9.0.3, a soname change; `f44` was at 8.1.4, with
+the sonames of the served 8.1.2. The rebuild removes the `GLIBC_2.44`
+requirement that blocks withdrawing our `glibc`. The other two such sources,
+`openssl` and `qt6-qtbase` 6.12.1-1.1.bfin1 (needs `libcrypto.so.4`; Hummingbird
+ships its binaries), are to be withdrawn together with it afterwards. The spec is
+not modified beyond the Release bump.
+
 ## Hummingbird giflib vendored without MinGW (2026-12-23)
 
 `src/hummingbird/giflib/` is Fedora Rawhide's packaging (dist-git
