@@ -124,6 +124,7 @@ contains `Tuna`, the Notification backend reports version 2 and supports the
 then sends icons and sounds as file descriptors, which `org.gtk.Notifications`
 cannot take: the patch converts icons back to `bytes` and drops custom sounds
 and any other property that holds a descriptor. Other sessions are unchanged.
+The release is bumped from `%autorelease` to 2 so the patched build has a new NVR (#1547).
 
 ## Arch xdg-desktop-portal-gnome notification replies for Tuna (2026-12-25)
 

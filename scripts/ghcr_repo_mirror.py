@@ -7,7 +7,8 @@ the prefix, and the layer digest is the SHA-256 of the file's bytes. One tag is
 an OCI index of part manifests, so a tree can hold more files than one
 manifest allows.
 
-  push    upload the tree under <repository>:<tag>, print the index digest
+  push    upload the tree, verify the new index, only then point
+          <repository>:<tag> at it, and print the index digest
   verify  check that <repository>@<digest> holds exactly the tree's files
   pull    download <repository>:<tag> into an empty folder and verify it,
           then drop the files an --exclude pattern names
@@ -19,6 +20,7 @@ manifest allows.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -83,10 +85,16 @@ def push(root: Path, repository: str, tag: str) -> str:
         out = run("oras", "push", "--artifact-type", ARTIFACT_TYPE,
                   "--format", "go-template={{.digest}}", part, *chunk, cwd=root)
         parts.append(pushed_digest(out.strip(), part))
-    reference = f"ghcr.io/{repository}:{tag}"
+    # No tag yet: clients read <tag>, so it moves only once the index is good.
+    reference = f"ghcr.io/{repository}"
     out = run("oras", "manifest", "index", "create", reference, *parts)
     line = re.search(r"^Digest: (\S+)$", out, re.MULTILINE)
-    return pushed_digest(line.group(1) if line else "", reference)
+    digest = pushed_digest(line.group(1) if line else "", reference)
+    # The caller reads the digest, and nothing else, from stdout.
+    with contextlib.redirect_stdout(sys.stderr):
+        verify(root, repository, digest)
+    run("oras", "tag", f"{reference}@{digest}", tag)
+    return digest
 
 
 def remote_files(repository: str, digest: str) -> dict[str, str]:

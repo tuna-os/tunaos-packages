@@ -1,0 +1,31 @@
+--- a/pipewire.spec
++++ b/pipewire.spec
+@@ -38,7 +38,8 @@
+ %if 0%{?rhel}
+ %bcond_with jackserver_plugin
+ %bcond_with libmysofa
+-%bcond_with lv2
++# EL10: aurora-audio and speakerguardd-v2 need the LV2 filter-chain module.
++%bcond_without lv2
+ %bcond_with roc
+ %bcond_with ffado
+ %bcond_with onnx
+@@ -175,7 +176,8 @@
+ BuildRequires:  pkgconfig(gstreamer-net-1.0) >= 1.10.0
+ BuildRequires:  pkgconfig(gstreamer-allocators-1.0) >= 1.10.0
+ # libldac is not built on x390x, see rhbz#1677491
+-%ifnarch s390x
++# EL10: there is no libldac.
++%if ! 0%{?rhel}
+ BuildRequires:  pkgconfig(ldacBT-enc)
+ BuildRequires:  pkgconfig(ldacBT-abr)
+ %endif
+@@ -552,7 +554,7 @@
+     -D volume=disabled -D bluez5-codec-aptx=disabled 		  		\
+     -D bluez5-codec-lc3plus=disabled -D bluez5-codec-lc3=enabled		\
+     -D bluez5-codec-ldac-dec=disabled 						\
+-%ifarch s390x
++%if 0%{?rhel}
+     -D bluez5-codec-ldac=disabled						\
+ %endif
+     -D session-managers=[] 							\

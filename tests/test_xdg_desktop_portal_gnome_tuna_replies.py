@@ -153,6 +153,15 @@ def test_the_spec_applies_the_patch():
     assert PATCH.is_file()
 
 
+def test_the_release_is_bumped_past_the_unpatched_build():
+    # The build chain skips an NVR the repository already serves, and an
+    # installed 51.0-1 does not upgrade to a rebuild with the same release.
+    spec = (PACKAGE / "xdg-desktop-portal-gnome.spec").read_text(encoding="utf-8")
+    release = re.search(r"^Release:\s*(\S+)$", spec, re.MULTILINE).group(1)
+    number = re.fullmatch(r"(\d+)%\{\?dist\}", release)
+    assert number and int(number.group(1)) >= 2, release
+
+
 def _gio_flags() -> list[str] | None:
     if not shutil.which("gcc") or not shutil.which("pkg-config"):
         return None
