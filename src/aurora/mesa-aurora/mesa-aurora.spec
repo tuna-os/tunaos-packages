@@ -222,7 +222,8 @@ fi
 # RPM phases use separate shells. meson test rebuilds the always-stale Git
 # header, so retain the archive identity here as well as in the build phase.
 export MESA_GIT_SHA1_OVERRIDE=%{commit}
-meson test -C build --print-errorlogs --num-processes 4
+# EL10 runners are small: hk_pack ran past meson's 30 s default.
+meson test -C build --print-errorlogs --num-processes 4 --timeout-multiplier 3
 
 %install
 DESTDIR=%{buildroot} meson install -C build --no-rebuild
