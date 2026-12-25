@@ -16,3 +16,6 @@ xfce/10-stream-x86_64: >-
 asahi/10-stream-aarch64: >-
   Cannot be shown signed: GHCR answers 403 for the artifact this prefix routes
   to (checked through scripts/ghcr-repo-shim.sh, 2026-12-22).
+aurora/10-stream-aarch64: >-
+  Never published: routed, but no publisher run has created its index yet
+  (2026-12-24). Delete this entry after the first signed publish.

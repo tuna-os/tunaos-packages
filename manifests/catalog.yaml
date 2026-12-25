@@ -255,6 +255,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: alsa-ucm-conf-aurora
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/alsa-ucm-conf-aurora
+    upstream:
+      version: '10'
+      source: https://codeload.github.com/aurora-silicon/alsa-ucm-conf-asahi/tar.gz/b1584eef19460f94f270f11e1302ca99cadba7e8#/alsa-ucm-conf-aurora-b1584eef19460f94f270f11e1302ca99cadba7e8.tar.gz
+      spec: src/aurora/alsa-ucm-conf-aurora/alsa-ucm-conf-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: alsa-ucm-conf-aurora
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/alsa-ucm-conf-aurora
+    upstream:
+      version: '10'
+      source: https://codeload.github.com/aurora-silicon/alsa-ucm-conf-asahi/tar.gz/b1584eef19460f94f270f11e1302ca99cadba7e8#/alsa-ucm-conf-aurora-b1584eef19460f94f270f11e1302ca99cadba7e8.tar.gz
+      spec: src/aurora/alsa-ucm-conf-aurora/alsa-ucm-conf-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: anaconda
     family: hummingbird-desktops
     packaging:
@@ -401,6 +430,205 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: aura
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aura
+    upstream:
+      version: 1.0.0~b23.2
+      source: https://codeload.github.com/aurora-silicon/aura/tar.gz/c4de841f0bb7688824ddddbe892be85ed1edf91e#/aura-c4de841f0bb7688824ddddbe892be85ed1edf91e.tar.gz
+      spec: src/aurora/aura/aura.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aura
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aura
+    upstream:
+      version: 1.0.0~b23.2
+      source: https://codeload.github.com/aurora-silicon/aura/tar.gz/c4de841f0bb7688824ddddbe892be85ed1edf91e#/aura-c4de841f0bb7688824ddddbe892be85ed1edf91e.tar.gz
+      spec: src/aurora/aura/aura.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-bless
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-bless
+    upstream:
+      version: 0.4.4
+      source: https://codeload.github.com/aurora-silicon/aurora-bless/tar.gz/d395240bc16a6ca38567036e0f5ad2829763c6e8#/aurora-bless-d395240bc16a6ca38567036e0f5ad2829763c6e8.tar.gz
+      spec: src/aurora/aurora-bless/aurora-bless.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-bless
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-bless
+    upstream:
+      version: 0.4.4
+      source: https://codeload.github.com/aurora-silicon/aurora-bless/tar.gz/d395240bc16a6ca38567036e0f5ad2829763c6e8#/aurora-bless-d395240bc16a6ca38567036e0f5ad2829763c6e8.tar.gz
+      spec: src/aurora/aurora-bless/aurora-bless.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-firmware
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-firmware
+    upstream:
+      version: '44'
+      spec: src/aurora/aurora-firmware/aurora-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-firmware
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-firmware
+    upstream:
+      version: '44'
+      spec: src/aurora/aurora-firmware/aurora-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-firmware-refresh
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-firmware-refresh
+    upstream:
+      version: '20261221'
+      source: https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/8d200571a43064aa2e970727745671205d654729#/aurora-firmware-refresh-8d200571a43064aa2e970727745671205d654729.tar.gz
+      spec: src/aurora/aurora-firmware-refresh/aurora-firmware-refresh.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-firmware-refresh
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-firmware-refresh
+    upstream:
+      version: '20261221'
+      source: https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/8d200571a43064aa2e970727745671205d654729#/aurora-firmware-refresh-8d200571a43064aa2e970727745671205d654729.tar.gz
+      spec: src/aurora/aurora-firmware-refresh/aurora-firmware-refresh.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-stub-tools
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-stub-tools
+    upstream:
+      version: 0.1.0
+      source: https://codeload.github.com/aurora-silicon/apfs/tar.gz/16766a1fcda88c2c4d97c142f5379a317069de98#/aurora-stub-tools-16766a1fcda88c2c4d97c142f5379a317069de98.tar.gz
+      spec: src/aurora/aurora-stub-tools/aurora-stub-tools.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-stub-tools
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-stub-tools
+    upstream:
+      version: 0.1.0
+      source: https://codeload.github.com/aurora-silicon/apfs/tar.gz/16766a1fcda88c2c4d97c142f5379a317069de98#/aurora-stub-tools-16766a1fcda88c2c4d97c142f5379a317069de98.tar.gz
+      spec: src/aurora/aurora-stub-tools/aurora-stub-tools.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-vendor-firmware
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-vendor-firmware
+    upstream:
+      version: '20261207'
+      spec: src/aurora/aurora-vendor-firmware/aurora-vendor-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-vendor-firmware
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-vendor-firmware
+    upstream:
+      version: '20261207'
+      spec: src/aurora/aurora-vendor-firmware/aurora-vendor-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-wifi-firmware
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-wifi-firmware
+    upstream:
+      version: '0.3'
+      source: https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/8d200571a43064aa2e970727745671205d654729#/aurora-wifi-firmware-8d200571a43064aa2e970727745671205d654729.tar.gz
+      spec: src/aurora/aurora-wifi-firmware/aurora-wifi-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-wifi-firmware
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-wifi-firmware
+    upstream:
+      version: '0.3'
+      source: https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/8d200571a43064aa2e970727745671205d654729#/aurora-wifi-firmware-8d200571a43064aa2e970727745671205d654729.tar.gz
+      spec: src/aurora/aurora-wifi-firmware/aurora-wifi-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: aurorae
     family: hummingbird-desktops
     packaging:
@@ -482,6 +710,35 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: avd-fw
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/avd-fw
+    upstream:
+      version: '0.1'
+      source: https://codeload.github.com/aurora-silicon/avd-fw/tar.gz/23240ad07345073ae6e12a0323a23418e0664fe2#/avd-fw-23240ad07345073ae6e12a0323a23418e0664fe2.tar.gz
+      spec: src/aurora/avd-fw/avd-fw.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: avd-fw
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/avd-fw
+    upstream:
+      version: '0.1'
+      source: https://codeload.github.com/aurora-silicon/avd-fw/tar.gz/23240ad07345073ae6e12a0323a23418e0664fe2#/avd-fw-23240ad07345073ae6e12a0323a23418e0664fe2.tar.gz
+      spec: src/aurora/avd-fw/avd-fw.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: baloo-widgets
     family: hummingbird-desktops
     packaging:
@@ -6040,6 +6297,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: kernel-aurora
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/kernel-aurora
+    upstream:
+      version: 7.3.0
+      source: https://codeload.github.com/aurora-silicon/linux/tar.gz/ecd83d78d58a70bf88fe002b3defbcd6675d9f55#/kernel-aurora-ecd83d78d58a70bf88fe002b3defbcd6675d9f55.tar.gz
+      spec: src/aurora/kernel-aurora/kernel-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: kernel-aurora
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/kernel-aurora
+    upstream:
+      version: 7.3.0
+      source: https://codeload.github.com/aurora-silicon/linux/tar.gz/ecd83d78d58a70bf88fe002b3defbcd6675d9f55#/kernel-aurora-ecd83d78d58a70bf88fe002b3defbcd6675d9f55.tar.gz
+      spec: src/aurora/kernel-aurora/kernel-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: kf5
     family: hummingbird-desktops
     packaging:
@@ -9980,6 +10266,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: mesa-aurora
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/mesa-aurora
+    upstream:
+      version: 27.0.0
+      source: https://codeload.github.com/aurora-silicon/mesa/tar.gz/6e98bc6c8765cdc25fcf0a51d140827123203449#/mesa-aurora-6e98bc6c8765cdc25fcf0a51d140827123203449.tar.gz
+      spec: src/aurora/mesa-aurora/mesa-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: mesa-aurora
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/mesa-aurora
+    upstream:
+      version: 27.0.0
+      source: https://codeload.github.com/aurora-silicon/mesa/tar.gz/6e98bc6c8765cdc25fcf0a51d140827123203449#/mesa-aurora-6e98bc6c8765cdc25fcf0a51d140827123203449.tar.gz
+      spec: src/aurora/mesa-aurora/mesa-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: mesa-demos
     family: hummingbird-desktops
     packaging:
@@ -13785,6 +14100,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: spirv-llvm-translator
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora-deps/spirv-llvm-translator
+    upstream:
+      version: 23.1.4
+      source: https://codeload.github.com/KhronosGroup/SPIRV-LLVM-Translator/tar.gz/refs/tags/v%{version}#/%{name}-%{version}.tar.gz
+      spec: src/aurora-deps/spirv-llvm-translator/spirv-llvm-translator.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: spirv-llvm-translator
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora-deps/spirv-llvm-translator
+    upstream:
+      version: 23.1.4
+      source: https://codeload.github.com/KhronosGroup/SPIRV-LLVM-Translator/tar.gz/refs/tags/v%{version}#/%{name}-%{version}.tar.gz
+      spec: src/aurora-deps/spirv-llvm-translator/spirv-llvm-translator.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: spirv-tools
     family: hummingbird-desktops
     packaging:
@@ -14972,6 +15316,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: uboot-aurora
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/uboot-aurora
+    upstream:
+      version: '2026.07'
+      source: https://codeload.github.com/aurora-silicon/u-boot/tar.gz/e4210140203277a7bed9546da5e958fd53d15e81#/uboot-aurora-e4210140203277a7bed9546da5e958fd53d15e81.tar.gz
+      spec: src/aurora/uboot-aurora/uboot-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: uboot-aurora
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/uboot-aurora
+    upstream:
+      version: '2026.07'
+      source: https://codeload.github.com/aurora-silicon/u-boot/tar.gz/e4210140203277a7bed9546da5e958fd53d15e81#/uboot-aurora-e4210140203277a7bed9546da5e958fd53d15e81.tar.gz
+      spec: src/aurora/uboot-aurora/uboot-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: uchardet
     family: hummingbird-desktops
     packaging:
@@ -15045,6 +15418,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: update-aura
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/update-aura
+    upstream:
+      version: '20261124'
+      source: update-aura
+      spec: src/aurora/update-aura/update-aura.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: update-aura
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/update-aura
+    upstream:
+      version: '20261124'
+      source: update-aura
+      spec: src/aurora/update-aura/update-aura.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: update-m1n1-hook
     family: asahi
     packaging:
@@ -15350,6 +15752,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: wayland-protocols
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora-deps/wayland-protocols
+    upstream:
+      version: '1.50'
+      source: https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/%{version}/downloads/%{name}-%{version}.tar.xz
+      spec: src/aurora-deps/wayland-protocols/wayland-protocols.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: wayland-protocols
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora-deps/wayland-protocols
+    upstream:
+      version: '1.50'
+      source: https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/%{version}/downloads/%{name}-%{version}.tar.xz
+      spec: src/aurora-deps/wayland-protocols/wayland-protocols.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: wayland-protocols
     family: gnome50
     packaging:

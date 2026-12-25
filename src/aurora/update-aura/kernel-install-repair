@@ -1,0 +1,198 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Finish installing Aurora kernels whose kernel-install run stopped early, and
+# give the boot entries of the image's kernels this Mac's machine ID.
+#
+# Before 20261107-6 the Stage 2 updater refused a boot entry whose kernel was
+# gone and every kernel from before the DT ABI marker. 15-update-m1n1.install
+# then failed, kernel-install stopped before the initramfs and the boot entry,
+# and the Mac kept booting the older kernel. Run kernel-install again for each
+# kernel-aurora-core newer than every one that has a boot entry. Inside the
+# transaction, the kernels it installs are left to their own %posttrans; a run
+# after it finishes those too, because theirs has already run or never will.
+#
+# The kernel in an image is installed during the image build, so its boot entry
+# is named after the builder's machine ID. This Mac gets its own ID on first
+# boot. GRUB sorts entries by name, which then puts the image's kernel before
+# newer ones, and kernel-install does not remove an entry with another ID.
+set -u
+entries=${AURORA_BLS_ENTRIES:-/boot/loader/entries}
+entries=${entries%/}
+# Due until a run finishes: %posttrans creates it, and the unit runs at boot while it stays.
+marker=${AURORA_REPAIR_MARKER:-/var/lib/update-aura/repair-pending}
+
+# --after-transaction: started through systemd by update-aura's %posttrans.
+# A libdnf5 post_transaction action isn't used because dnf5-plugin-actions is
+# not installed by default on Aurora/Fedora systems and direct rpm or offline
+# upgrade transactions bypass dnf plugins. The active rpm transaction holds
+# its fcntl lock until it ends, so wait for that lock: an rpm query succeeds
+# during a transaction, and a plain flock does not see an fcntl lock.
+# Report failure to systemd but keep an inline RPM scriptlet nonfatal.
+failure_status=0
+rpm_lock=${AURORA_RPM_LOCK:-$(rpm --eval '%{_rpmlock_path}' 2>/dev/null)}
+case "$rpm_lock" in /*) ;; *) rpm_lock=/usr/lib/sysimage/rpm/.rpm.lock ;; esac
+no_transaction() {
+    rpm -q --quiet rpm 2>/dev/null &&
+        { [ ! -e "$rpm_lock" ] || flock --fcntl -n "$rpm_lock" true 2>/dev/null; }
+}
+if [ "${1:-}" = --after-transaction ]; then
+    failure_status=1
+    limit=${AURORA_RPM_WAIT_SECONDS:-900}
+    step=${AURORA_RPM_WAIT_STEP:-2}
+    waited=0
+    until no_transaction; do
+        if [ "$waited" -ge "$limit" ]; then
+            echo "update-aura: the rpm database stayed locked for $limit s; no kernel was repaired" >&2
+            exit 1
+        fi
+        sleep "$step"
+        waited=$((waited + step))
+    done
+fi
+modules=${AURORA_MODULES_DIR:-/usr/lib/modules}
+
+# Still locked (run inside a transaction): the marker keeps the repair due.
+rpm -q --quiet rpm 2>/dev/null || exit 0
+rpm -q kernel-aurora-core >/dev/null 2>&1 || { rm -f -- "$marker"; exit 0; }
+own=
+[ "${1:-}" = --after-transaction ] ||
+    own=$(rpm -q --qf '%{INSTALLTID}\n' update-aura 2>/dev/null | sort -n | tail -n 1)
+# The directory of its vmlinuz names a kernel, not the package version: the
+# kernel that is built once for every distribution is 7.4.0-aurora1 in each.
+kernels=$(rpm -q --qf '[%{=INSTALLTID} %{FILENAMES}\n]' kernel-aurora-core |
+    while read -r tid path; do
+        case "$path" in /usr/lib/modules/*/vmlinuz) path=${path%/vmlinuz}; echo "$tid ${path##*/}" ;; esac
+    done | sort -k2,2V)
+
+is_machine_id() {
+    case "$1" in *[!0-9a-f]*) return 1 ;; esac
+    [ "${#1}" -eq 32 ]
+}
+
+# Point GRUB's saved default and one-shot entry from entry $1 to entry $2.
+move_grub_choice() {
+    choices=$(grub2-editenv - list 2>/dev/null) || return 1
+    printf '%s\n' "$choices" | { status=0; while IFS='=' read -r key value; do
+        case "$key" in saved_entry|next_entry) ;; *) continue ;; esac
+        [ "$value" = "$1" ] || continue
+        grub2-editenv - set "$key=$2" || status=1
+    done; exit "$status"; }
+}
+
+# <other machine ID>-<kernel>.conf becomes <this Mac's>-<kernel>.conf, unless
+# that exists. The new name is on disk before GRUB's choice names it, and that
+# before the old one goes. A second run finishes one that was interrupted.
+rename_failed=
+machine_id=
+{ read -r machine_id < "${AURORA_MACHINE_ID:-/etc/machine-id}"; } 2>/dev/null || :
+if is_machine_id "$machine_id"; then
+    for krel in $(printf '%s\n' "$kernels" | cut -d' ' -f2); do
+        for old in "$entries"/*-"$krel.conf"; do
+            [ -f "$old" ] && [ ! -L "$old" ] || continue
+            id=${old##*/}
+            id=${id%-"$krel.conf"}
+            new="$entries/$machine_id-$krel.conf"
+            is_machine_id "$id" && [ "$id" != "$machine_id" ] || continue
+            if [ -e "$new" ] || [ -L "$new" ]; then
+                [ ! -L "$new" ] && [ "$old" -ef "$new" ] || continue
+            fi
+            if { [ -e "$new" ] || ln "$old" "$new"; } && sync &&
+                move_grub_choice "$id-$krel" "$machine_id-$krel" && sync && rm -f -- "$old"; then
+                echo "update-aura: the boot entry for kernel $krel now has this Mac's machine ID" >&2
+            else
+                echo "update-aura: could not rename the boot entry for kernel $krel; keeping repair pending" >&2
+                rename_failed=yes
+            fi
+        done
+    done
+fi
+
+# BLS separates a key from its value with any run of spaces or tabs: the
+# stock entries Fedora writes use several ("version    7.3.0-53..."). read
+# splits on that run, so this needs nothing beyond the shell; an unreadable or
+# dangling entry is skipped rather than ending the scan.
+# With check-initrd, require the stock image path in the same entry.
+has_entry() {
+    for conf in "$entries"/*.conf; do
+        [ -f "$conf" ] && [ -r "$conf" ] || continue
+        matches=
+        stock_initrd=
+        while read -r key value rest || [ -n "${key:-}" ]; do
+            case "$key $value" in
+                "version $1") [ -n "$rest" ] || matches=yes ;;
+                "initrd /initramfs-$1.img"|"initrd /boot/initramfs-$1.img") stock_initrd=yes ;;
+            esac
+            if [ -n "$matches" ] && { [ "${2:-}" != check-initrd ] || [ -n "$stock_initrd" ]; }; then
+                return 0
+            fi
+            key=
+        done < "$conf"
+    done
+    return 1
+}
+
+newest_entry=
+newest_installed=
+for krel in $(printf '%s\n' "$kernels" | cut -d' ' -f2); do
+    newest_installed=$krel
+    if has_entry "$krel"; then newest_entry=$krel; fi
+done
+
+# Oldest first: each add makes its kernel the default, so the newest wins.
+printf '%s\n' "$kernels" | { status=0; while read -r tid krel; do
+    [ -n "$krel" ] && [ "$tid" != "$own" ] || continue
+    if [ ! -f "$modules/$krel/vmlinuz" ] || has_entry "$krel"; then continue; fi
+    if [ -n "$newest_entry" ] &&
+        [ "$(printf '%s\n%s\n' "$newest_entry" "$krel" | sort -V | tail -n 1)" = "$newest_entry" ]; then
+        continue
+    fi
+    # Re-check right before adding: earlier dracut runs take minutes and a
+    # concurrent dnf run may have removed this kernel or re-locked rpm.
+    if [ "${1:-}" = --after-transaction ] && ! no_transaction; then
+        echo "update-aura: another rpm transaction started before kernel-install add $krel; keeping repair pending" >&2
+        status=1
+        continue
+    fi
+    if ! rpm -q --quiet --whatprovides "/usr/lib/modules/$krel/vmlinuz" 2>/dev/null; then
+        if ! rpm -q --quiet rpm 2>/dev/null; then
+            echo "update-aura: rpm database locked before kernel-install add $krel; keeping repair pending" >&2
+            status=1
+        fi
+        continue
+    fi
+    if [ ! -f "$modules/$krel/vmlinuz" ] || has_entry "$krel"; then
+        continue
+    fi
+    # No entry does not imply an empty destination. When replacing an
+    # image dracut writes a second full copy to .tmp before renaming it.
+    # Preserve both paths and stop before an add can change the default.
+    image="${entries%/loader/entries}/initramfs-$krel.img"
+    for path in "$image" "$image.tmp"; do
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            echo "update-aura: $path exists without a boot entry for $krel. Keeping repair pending." >&2
+            echo "Check the saved boot selection, image ownership and /boot space before retrying." >&2
+            exit 1
+        fi
+    done
+    echo "update-aura: kernel $krel has no boot entry; finishing its kernel-install" >&2
+    kernel-install add "$krel" "$modules/$krel/vmlinuz" ||
+        { echo "update-aura: kernel-install add $krel failed" >&2; status=1; }
+done; exit "$status"; } || exit "$failure_status"
+
+# 20-grub writes the entry before 50-dracut builds its image. A retry
+# must not clear the marker on that partial result or call kernel-install
+# again over an existing entry, which can change the saved default.
+image="${entries%/loader/entries}/initramfs-$newest_installed.img"
+# A first dracut build can be interrupted copying the final image. cpio
+# can read the trailer before the decompressor reports a truncated footer,
+# so propagate failures from both sides of lsinitrd's pipeline.
+if [ -n "$newest_installed" ] && has_entry "$newest_installed" check-initrd &&
+    { [ ! -f "$image" ] || [ ! -s "$image" ] ||
+      ! env SHELLOPTS=pipefail lsinitrd -m "$image" >/dev/null; }; then
+    echo "update-aura: $image is missing, empty or unreadable. Keeping repair pending." >&2
+    echo "Check /boot space and the saved boot selection before retrying kernel-install add $newest_installed $modules/$newest_installed/vmlinuz" >&2
+    exit "$failure_status"
+fi
+[ -z "$rename_failed" ] || exit "$failure_status"
+rm -f -- "$marker"
+exit 0
