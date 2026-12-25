@@ -24,6 +24,7 @@ dependencies:
     targets:
       el10: [gcc, pkgconfig, dbus-devel]
       fedora: [gcc, pkgconfig, dbus-devel]
+      rawhide: [gcc, pkgconfig, dbus-devel]
       eln: [gcc, pkgconfig, dbus-devel]
       alma10: [gcc, pkgconfig, dbus-devel]
       alma10-kitten: [gcc, pkgconfig, dbus-devel]
@@ -59,4 +60,4 @@ verify:
 ci:
   # Alma has no published index to serve niri to the install check.
   alma_candidate: true
-targets: [el10, eln, fedora, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, eln, fedora, rawhide, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]

@@ -1,0 +1,91 @@
+# The default terminal of the TunaOS Niri images. Arch, openSUSE Tumbleweed and
+# NixOS have Ghostty in their own repositories. Fedora does not.
+#
+# No EL10 or Alma target: Ghostty 1.4 needs GTK 4.18 and libadwaita 1.7, and
+# EL10 has 4.16 and 1.6. Ghostty 1.3.1 would build there, but 1.4.0 fixes
+# security problems in it (GHSA-mhff-mv4q-fp63 and others) and upstream has no
+# 1.3 release with the fixes.
+schema: 1
+name: ghostty
+version: "1.4.0"
+release: 1
+summary: Fast, native terminal emulator
+description: >-
+  Ghostty is a terminal emulator with a GTK interface that draws with the GPU.
+  It needs OpenGL 4.3. Default terminal of the TunaOS Niri session.
+# Ghostty is MIT. The binary also contains the JetBrains Mono font (OFL-1.1) and
+# the Nerd Fonts symbols (MIT).
+license: MIT AND OFL-1.1
+source:
+  url: https://github.com/ghostty-org/ghostty/archive/refs/tags/v1.4.0.tar.gz
+  sha256: 2e2a2516f9bea89a4991ad7c9401b77682eed366387a5b1d7c629472b5d11a43
+  directory: ghostty-1.4.0
+# Ghostty 1.4 builds only with Zig 0.17, and Fedora 44 has 0.16. These are the
+# Zig project's own builds, which it publishes on PyPI. A build tool: nothing of
+# it is in the package. A wheel is a zip archive, so the build unpacks it.
+sources:
+  - url: https://files.pythonhosted.org/packages/59/e3/2a34676370a11c36b7cd04ffb2439c1089c0530cf4b01408c77cf7f8d9c3/ziglang-0.17.1-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.musllinux_1_1_x86_64.whl
+    sha256: ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54
+    filename: ziglang-0.17.1-x86_64.whl
+    destination: .zig/x86_64.whl
+    extract: false
+  - url: https://files.pythonhosted.org/packages/91/72/bb7c4f098ba3e535fa2ebefd9f26327ba63fb0672562959255cb5dd37aff/ziglang-0.17.1-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.musllinux_1_1_aarch64.whl
+    sha256: b7c5f02fccd40f89b999ee16a1f5ddced56e6182370f8affe494bcf8a28cf07e
+    filename: ziglang-0.17.1-aarch64.whl
+    destination: .zig/aarch64.whl
+    extract: false
+build_system: custom
+build:
+  commands:
+    - python3 -m zipfile -e ".zig/$(uname -m).whl" .zig/unpacked
+    - chmod 0755 .zig/unpacked/ziglang/zig
+    - export PATH="$PWD/.zig/unpacked/ziglang:$PATH"
+    - export ZIG_GLOBAL_CACHE_DIR="$PWD/.zig-cache-global"
+    # The two steps of upstream's PACKAGING.md. The first one downloads the Zig
+    # packages that build.zig.zon.txt names. build.zig.zon has the hash of each,
+    # and the second step reads only that directory (--system).
+    - ./nix/build-support/fetch-zig-cache.sh
+    - >-
+      DESTDIR="$PWD/stage" zig build --prefix /usr
+      --system "$ZIG_GLOBAL_CACHE_DIR/p" -Doptimize=ReleaseFast -Dcpu=baseline
+      -Dversion-string=1.4.0 -Dinstalled-exe-path=/usr/bin/ghostty
+      -Demit-docs=false
+dependencies:
+  build:
+    targets:
+      fedora: [gcc, python3, pkgconf-pkg-config, blueprint-compiler, gettext, libxml2, ncurses, wayland-protocols-devel, "pkgconfig(gtk4) >= 4.18", "pkgconfig(libadwaita-1) >= 1.7", "pkgconfig(gtk4-layer-shell-0)", "pkgconfig(egl)", "pkgconfig(fontconfig)", "pkgconfig(freetype2)", "pkgconfig(harfbuzz)", "pkgconfig(libpng)", "pkgconfig(oniguruma)", "pkgconfig(pixman-1)", "pkgconfig(wayland-client)", "pkgconfig(x11)", "pkgconfig(zlib)", "pkgconfig(bzip2)"]
+      rawhide: [gcc, python3, pkgconf-pkg-config, blueprint-compiler, gettext, libxml2, ncurses, wayland-protocols-devel, "pkgconfig(gtk4) >= 4.18", "pkgconfig(libadwaita-1) >= 1.7", "pkgconfig(gtk4-layer-shell-0)", "pkgconfig(egl)", "pkgconfig(fontconfig)", "pkgconfig(freetype2)", "pkgconfig(harfbuzz)", "pkgconfig(libpng)", "pkgconfig(oniguruma)", "pkgconfig(pixman-1)", "pkgconfig(wayland-client)", "pkgconfig(x11)", "pkgconfig(zlib)", "pkgconfig(bzip2)"]
+  runtime:
+    targets:
+      fedora: [hicolor-icon-theme]
+      rawhide: [hicolor-icon-theme]
+install:
+  commands:
+    - cp -a stage/. {destdir}/
+    - install -Dm0644 LICENSE {destdir}/usr/share/licenses/ghostty/LICENSE
+    # ncurses-term owns the second name of the terminfo entry, "ghostty".
+    # Programs see TERM=xterm-ghostty.
+    - rm -rf {destdir}/usr/share/terminfo/g
+files:
+  common:
+    - usr/bin/ghostty
+    - usr/lib/systemd/user/app-com.mitchellh.ghostty.service
+    - usr/share/applications/com.mitchellh.ghostty.desktop
+    - usr/share/bash-completion/completions/ghostty.bash
+    - usr/share/bat/syntaxes/ghostty.sublime-syntax
+    - usr/share/dbus-1/services/com.mitchellh.ghostty.service
+    - usr/share/fish/vendor_completions.d/ghostty.fish
+    - usr/share/ghostty
+    - usr/share/icons/hicolor/*/apps/com.mitchellh.ghostty.png
+    - usr/share/kio/servicemenus/com.mitchellh.ghostty.desktop
+    - usr/share/licenses/ghostty
+    - usr/share/locale/*/LC_MESSAGES/com.mitchellh.ghostty.mo
+    - usr/share/metainfo/com.mitchellh.ghostty.metainfo.xml
+    - usr/share/nautilus-python/extensions/ghostty.py
+    - usr/share/nvim/site/*/ghostty.vim
+    - usr/share/terminfo/x/xterm-ghostty
+    - usr/share/vim/vimfiles/*/ghostty.vim
+    - usr/share/zsh/site-functions/_ghostty
+verify:
+  smoke: "ghostty +version | grep -F 1.4.0 && ghostty +list-themes --plain | grep -q . && infocmp xterm-ghostty >/dev/null && grep -qx 'ExecStart=/usr/bin/ghostty.*' /usr/lib/systemd/user/app-com.mitchellh.ghostty.service"
+targets: [fedora, rawhide]

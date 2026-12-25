@@ -30,6 +30,7 @@ dependencies:
       alma10: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
       alma10-kitten: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
       fedora: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+      rawhide: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
       opensuse-tumbleweed: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
   runtime:
     # RPM derives the linked libraries. Satty opens libepoxy with dlopen, so
@@ -39,6 +40,7 @@ dependencies:
       alma10: [hicolor-icon-theme, libepoxy]
       alma10-kitten: [hicolor-icon-theme, libepoxy]
       fedora: [hicolor-icon-theme, libepoxy]
+      rawhide: [hicolor-icon-theme, libepoxy]
       opensuse-tumbleweed: [hicolor-icon-theme, libepoxy0]
 files:
   common:
@@ -61,4 +63,4 @@ install:
     - {source: completions/_satty, destination: usr/share/zsh/site-functions/_satty}
 verify:
   smoke: "satty --version | grep -F 0.23.1 && test -f /usr/share/applications/satty.desktop"
-targets: [el10, fedora, opensuse-tumbleweed, alma10, alma10-kitten]
+targets: [el10, fedora, rawhide, opensuse-tumbleweed, alma10, alma10-kitten]

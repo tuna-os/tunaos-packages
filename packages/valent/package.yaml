@@ -46,6 +46,9 @@ build:
     fedora:
       commands:
         - set -- --libdir=lib64
+    rawhide:
+      commands:
+        - set -- --libdir=lib64
     opensuse-tumbleweed:
       commands:
         # Tumbleweed does not export its compiler flags outside %meson.
@@ -70,6 +73,7 @@ dependencies:
       alma10: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)"]
       alma10-kitten: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)"]
       fedora: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)", "pkgconfig(glycin-2)", "pkgconfig(libpeas-2)"]
+      rawhide: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)", "pkgconfig(glycin-2)", "pkgconfig(libpeas-2)"]
       opensuse-tumbleweed: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)", "pkgconfig(glycin-2)", "pkgconfig(libpeas-2)"]
       arch: [base-devel, meson, gettext, desktop-file-utils, glib2-devel, evolution-data-server, glycin, gnutls, gstreamer, gtk4, json-glib, libadwaita, libpeas-2, libphonenumber, libpipewire, libportal, libportal-gtk4, tinysparql]
   runtime:
@@ -78,6 +82,7 @@ dependencies:
       alma10: [hicolor-icon-theme]
       alma10-kitten: [hicolor-icon-theme]
       fedora: [hicolor-icon-theme]
+      rawhide: [hicolor-icon-theme]
       opensuse-tumbleweed: [hicolor-icon-theme]
       arch: [evolution-data-server, glib2, glycin, gnutls, gstreamer, gtk4, hicolor-icon-theme, json-glib, libadwaita, libpeas-2, libphonenumber, libpipewire, libportal, libportal-gtk4, tinysparql]
 install:
@@ -97,4 +102,4 @@ files:
     - usr/share/metainfo/ca.andyholmes.Valent.metainfo.xml
 verify:
   smoke: "VALENT_HEADLESS=1 valent --help && test -f /usr/share/applications/ca.andyholmes.Valent.desktop && ! ls /usr/lib*/pkgconfig/libvalent-1.pc 2>/dev/null"
-targets: [el10, fedora, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, fedora, rawhide, opensuse-tumbleweed, arch, alma10, alma10-kitten]

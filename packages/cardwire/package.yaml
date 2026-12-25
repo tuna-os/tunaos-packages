@@ -55,6 +55,7 @@ dependencies:
     capabilities: [rust, c-compiler, pkg-config]
     targets:
       fedora: [rust >= 1.95, rust-src, zstd, "pkgconfig(dbus-1)", "pkgconfig(libudev)", "pkgconfig(sqlite3)", "pkgconfig(xcb)", "pkgconfig(xkbcommon)", "pkgconfig(wayland-client)"]
+      rawhide: [rust >= 1.95, rust-src, zstd, "pkgconfig(dbus-1)", "pkgconfig(libudev)", "pkgconfig(sqlite3)", "pkgconfig(xcb)", "pkgconfig(xkbcommon)", "pkgconfig(wayland-client)"]
       opensuse-tumbleweed: [rust >= 1.95, rust-src, zstd, "pkgconfig(dbus-1)", "pkgconfig(libudev)", "pkgconfig(sqlite3)", "pkgconfig(xcb)", "pkgconfig(xkbcommon)", "pkgconfig(wayland-client)"]
       arch: [rust-src, zstd, dbus, systemd-libs, sqlite, libxcb, libxkbcommon, wayland]
   runtime:
@@ -63,6 +64,7 @@ dependencies:
     # libraries, so RPM cannot derive them.
     targets:
       fedora: [dbus, hwdata, upower, systemd, libglvnd-egl, vulkan-loader, libxkbcommon, libwayland-client]
+      rawhide: [dbus, hwdata, upower, systemd, libglvnd-egl, vulkan-loader, libxkbcommon, libwayland-client]
       opensuse-tumbleweed: [dbus-1, hwdata, upower, systemd, libglvnd, libvulkan1, libxkbcommon0, libwayland-client0]
       arch: [dbus, hwdata, upower, systemd, systemd-libs, sqlite, libgcc, libglvnd, vulkan-icd-loader, libxkbcommon, libxcb, wayland]
 install:
@@ -89,4 +91,4 @@ files:
     - usr/share/metainfo/org.opengamingcollective.cardwire.metainfo.xml
 verify:
   smoke: "cardwire --version | grep -F 0.12.5 && test -x /usr/bin/cardwired && test -x /usr/bin/cardwire-gui && test -f /usr/lib/systemd/system/cardwired.service"
-targets: [fedora, opensuse-tumbleweed, arch]
+targets: [fedora, rawhide, opensuse-tumbleweed, arch]
