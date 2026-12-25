@@ -105,3 +105,14 @@ def test_both_arches_agree():
 def test_the_served_libcdio_paranoia_is_visible(config, name):
     hidden = [p for p in excludes(config) if fnmatch.fnmatch(name, p)]
     assert not hidden, f"{config}: {hidden} hides our {name}"
+
+
+@pytest.mark.parametrize("config", CONFIGS)
+@pytest.mark.parametrize("name", ["xmlrpc-c", "xmlrpc-c-devel", "xmlrpc-c-client",
+                                  "xmlrpc-c-client++"])
+def test_the_xmlrpc_c_family_leaves_together(config, name):
+    """'*+*' drops only xmlrpc-c-client++, which our xmlrpc-c-devel requires, so
+    libreport could not resolve in publish run 51335185694 (#1308)."""
+    assert any(fnmatch.fnmatch(name, p) for p in excludes(config)), (
+        f"{config}: {name!r} comes from [tunaos-hummingbird] while part of its "
+        "family is excluded there")

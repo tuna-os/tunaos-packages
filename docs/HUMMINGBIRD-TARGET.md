@@ -703,6 +703,19 @@ published index and the check was run again, as in the section above. "Added"
 and "held back" name every difference from what the option printed. No list has
 been built and published yet; the first aarch64 attempt is described below.
 
+Some XFCE specs need newer libraries than Fedora 44 serves (`libxfce4util`
+4.20.1, `libxfce4ui` 4.20.2, `libxfce4windowing` 4.20.4). Until ours are served,
+add these to every list below:
+
+| List names | Add |
+|---|---|
+| `xfdesktop` | `libxfce4util,libxfce4ui,libxfce4windowing,xfce4-session` |
+| `xfce4-settings` or `xfce4-power-manager` | `libxfce4ui` |
+
+Package factory run 51737573688 failed on `xfce4-session-devel >= 4.21.2`. A
+later run built `xfce4-session` without the newer `libxfce4util` and failed in
+its `meson.build`. None of these has been built for Hummingbird yet.
+
 ### x86_64 (image `sha256:bed45770…`, 2026-12-23)
 
 First slice, per desktop:
@@ -808,6 +821,32 @@ packages=openpgm,mesa-demos,newt,tslib,libvorbis,samba,libsoup3,fwupd,libadwaita
 
 A failed wave now names its failed packages, and the ratchet its new blockers, in
 the job's annotations.
+
+#### After run 51335185694: why seven packages failed
+
+This aarch64 wave was refused for the same missing `libsmbclient.so.0`: `samba`
+did not build, and `gnome-control-center` needs it. The fixes below are
+**simulated only**: BuildRequires resolve in dnf5 against the live indexes of
+2026-12-23, and nothing has been built with them.
+
+| Failed package | Cause | Change |
+|---|---|---|
+| `samba` | The spec enables its Ceph modules on Fedora. Fedora 44's `librgw2` and `libcephfs2` need ICU 77; the target has ICU 78. The 404 downloads in its log are not the cause. | `PACKAGE_WITHOUT` in `scripts/build-chain.sh` turns the three Ceph bconds off, for `samba` under the Hummingbird mock configs only. Resolves on both architectures. |
+| `libreport` | Our `xmlrpc-c-devel` needs `xmlrpc-c-client++`, which the `*+*` exclude hides. | `xmlrpc-c*` is excluded from `[tunaos-hummingbird]`, so Fedora 44's set is used. Resolves on aarch64. |
+| `xfce4-settings`, `xfce4-power-manager` | Fedora has no package named `wlr-protocols`. | They ask for `pkgconfig(wlr-protocols)`. Resolves on aarch64. |
+| `xfdesktop` | Fedora has no package named `thunar-devel`. | It asks for `pkgconfig(thunarx-3)`. Resolves on aarch64. |
+| `libvorbis`, `libsoup3` | **Undiagnosed.** Their main BuildRequires resolve in the simulation, so it is something else. | None. |
+
+Each of the first eight failed packages now gets its own annotation with the last
+error lines of its log, so the next run should say why `libvorbis` and `libsoup3`
+fail. The next aarch64 list stays as it is above.
+
+The pull request's Package factory run 51376477972 then failed `giflib`, `opus`
+and `wavpack` on a duplicate `debuginfo` package, and `openjph` on the missing
+`ucrt64-libtiff`. All four come from Rawhide's MinGW subpackages, so
+`PACKAGE_WITHOUT` also turns `mingw` off for them. `giflib`, `opus` and `openjph`
+have since been vendored with it off, so only `wavpack` depends on the entry.
+No spec changed for this, and nothing has been built with it yet.
 
 #### After run 51370057976: the next aarch64 GNOME list
 
