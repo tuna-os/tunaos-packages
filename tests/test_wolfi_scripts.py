@@ -428,3 +428,21 @@ def test_wolfi_publish_check_fails_when_order_fails(tmp_path):
     res = _run_publish_check(tmp_path, ['foo-1.1-r2.apk', 'foo-dev-1.1-r2.apk'], recipe_name='other')
     assert res.returncode != 0
     assert 'must match the file name' in res.stderr
+
+
+def test_tuna_desktop_ships_the_greeter():
+    # The tuna-greeter hook needs these from the wolffish tuna flavor's package (#1575).
+    doc = yaml.safe_load((ROOT / 'recipes/tuna-desktop.yaml').read_text())
+    steps = {s.get('name'): s.get('runs', '') for s in doc['pipeline']}
+    for crate in ('tuna-x11-frames', 'tuna-greeter'):
+        assert f'-p {crate}' in steps['build']
+    test_runs = '\n'.join(s['runs'] for s in doc['test']['pipeline'])
+    for path in ('usr/lib/systemd/user/tuna-greeter.service',
+                 'usr/share/tuna-desktop/greeter/gnome-login.session.conf'):
+        assert path in steps['install']
+        assert f'test -f /{path}' in test_runs
+    for binary in ('tuna-x11-frames', 'tuna-greeter'):
+        assert binary in steps['install'].split('; do')[0].split()
+        assert binary in test_runs.split('; do')[0].split()
+    # The test block checks the version the recipe builds.
+    assert f"grep -F {doc['vars']['tag'].removeprefix('v')}" in test_runs
