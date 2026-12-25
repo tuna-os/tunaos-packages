@@ -18,10 +18,10 @@ source:
   sha256: 7a935264d022b4d19150e4442cc850f5fca82fb245c00b3a85eb0834cb217ea2
   directory: cardwire-0.12.5
 # The eBPF part links only with a bpf-linker that has LLVM 23 (upstream issue
-# 193). The distributions still build theirs with LLVM 22, so the build uses
-# the static binary from the aya-rs release, pinned by checksum. Zirconium
-# Hawaii pins the same files. It is a build tool and is not in the package.
-# Replace it with the distribution package when that has LLVM 23.
+# 193), which not every target's distribution has. The build uses the static
+# binary from the aya-rs release, pinned by checksum. Zirconium Hawaii pins the
+# same files. It is a build tool and is not in the package. Replace it with the
+# distribution package when every target has one with LLVM 23.
 sources:
   - url: https://github.com/aya-rs/bpf-linker/releases/download/v0.13.0/bpf-linker-x86_64-unknown-linux-musl.tar.zst
     sha256: 0e9b2b30f68898177f1cb6f0ecbfa909a82479473a49a0ef66529fd088e3e410
@@ -41,6 +41,11 @@ build:
     # which a stable compiler allows only with this switch.
     RUSTC_BOOTSTRAP: "1"
     LIBSQLITE3_SYS_USE_PKG_CONFIG: "1"
+  # Some distribution compilers link this target with clang by default, which
+  # does not accept bpf-linker's arguments.
+  cargo_config: |
+    [target.bpfel-unknown-none]
+    linker = "bpf-linker"
   commands:
     - export CARGO_HOME="$PWD/.cargo-home"
     - export PATH="$PWD/.bpf-linker/$(uname -m):$PATH"
@@ -49,8 +54,8 @@ dependencies:
   build:
     capabilities: [rust, c-compiler, pkg-config]
     targets:
-      fedora: &rpm-build [rust >= 1.95, rust-src, zstd, "pkgconfig(dbus-1)", "pkgconfig(libudev)", "pkgconfig(sqlite3)", "pkgconfig(xcb)", "pkgconfig(xkbcommon)", "pkgconfig(wayland-client)"]
-      opensuse-tumbleweed: *rpm-build
+      fedora: [rust >= 1.95, rust-src, zstd, "pkgconfig(dbus-1)", "pkgconfig(libudev)", "pkgconfig(sqlite3)", "pkgconfig(xcb)", "pkgconfig(xkbcommon)", "pkgconfig(wayland-client)"]
+      opensuse-tumbleweed: [rust >= 1.95, rust-src, zstd, "pkgconfig(dbus-1)", "pkgconfig(libudev)", "pkgconfig(sqlite3)", "pkgconfig(xcb)", "pkgconfig(xkbcommon)", "pkgconfig(wayland-client)"]
       arch: [rust-src, zstd, dbus, systemd-libs, sqlite, libxcb, libxkbcommon, wayland]
   runtime:
     # The daemon reads GPU names from hwdata and talks to UPower. It opens EGL

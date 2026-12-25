@@ -26,19 +26,19 @@ dependencies:
     targets:
       # The same pkg-config names resolve on all of these. relm4 0.11 uses
       # gtk4-rs 0.11, which needs Rust 1.92.
-      el10: &rpm-build [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
-      alma10: *rpm-build
-      alma10-kitten: *rpm-build
-      fedora: *rpm-build
-      opensuse-tumbleweed: *rpm-build
+      el10: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+      alma10: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+      alma10-kitten: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+      fedora: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
+      opensuse-tumbleweed: [rust >= 1.92, "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(fontconfig)"]
   runtime:
     # RPM derives the linked libraries. Satty opens libepoxy with dlopen, so
     # that one is named here.
     targets:
-      el10: &rpm-runtime [hicolor-icon-theme, libepoxy]
-      alma10: *rpm-runtime
-      alma10-kitten: *rpm-runtime
-      fedora: *rpm-runtime
+      el10: [hicolor-icon-theme, libepoxy]
+      alma10: [hicolor-icon-theme, libepoxy]
+      alma10-kitten: [hicolor-icon-theme, libepoxy]
+      fedora: [hicolor-icon-theme, libepoxy]
       opensuse-tumbleweed: [hicolor-icon-theme, libepoxy0]
 files:
   common:

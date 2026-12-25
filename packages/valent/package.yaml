@@ -13,31 +13,82 @@ source:
   url: https://github.com/andyholmes/valent/archive/refs/tags/v1.0.0.alpha.49.tar.gz
   sha256: ae9aaa2fe6622dd74e32084e1bc8998e6c3347acf63620a72dc7375825daf6a0
   directory: valent-1.0.0.alpha.49
-build_system: meson
+sources:
+  # EL10 has only libpeas 1. Valent needs libpeas 2 and nothing else on these
+  # images does, so the EL10 builds link a static copy into libvalent instead of
+  # adding a system library. 2.0.7 is the last release that accepts EL10's
+  # GLib 2.80.
+  - url: https://github.com/GNOME/libpeas/archive/refs/tags/2.0.7.tar.gz
+    sha256: ddee3751a0dabbe120cc080b4559c43e9ea0531f3f41ecb0edc7bd80007577af
+    filename: libpeas-2.0.7.tar.gz
+    destination: subprojects/libpeas
+    targets: [el10, alma10, alma10-kitten]
+# custom, not meson: the install must skip the libpeas subproject and drop the
+# development files. With libvalent-1.pc in the package, RPM makes it require
+# the -devel packages of GTK and Evolution Data Server.
+build_system: custom
 build:
-  # The PulseAudio plugin needs a git submodule that the archive leaves out.
-  # The PipeWire plugin does the same job on these images.
-  meson_options: [-Dplugin_pulseaudio=false, -Dintrospection=false, -Dvapi=false, -Ddocumentation=false, -Dtests=false, -Dfuzz_tests=false, -Dinstalled_tests=false]
+  # Each entry sets the target's own Meson arguments as "$@" for the command
+  # below.
+  targets:
+    el10:
+      commands:
+        - printf '%s\n' '[wrap-file]' 'directory = libpeas' '[provide]' 'libpeas-2 = libpeas_dep' > subprojects/libpeas.wrap
+        - set -- --libdir=lib64 -Dlibpeas:default_library=static -Dlibpeas:introspection=false -Dlibpeas:gjs=false -Dlibpeas:lua51=false -Dlibpeas:python3=false
+    alma10:
+      commands:
+        - printf '%s\n' '[wrap-file]' 'directory = libpeas' '[provide]' 'libpeas-2 = libpeas_dep' > subprojects/libpeas.wrap
+        - set -- --libdir=lib64 -Dlibpeas:default_library=static -Dlibpeas:introspection=false -Dlibpeas:gjs=false -Dlibpeas:lua51=false -Dlibpeas:python3=false
+    alma10-kitten:
+      commands:
+        - printf '%s\n' '[wrap-file]' 'directory = libpeas' '[provide]' 'libpeas-2 = libpeas_dep' > subprojects/libpeas.wrap
+        - set -- --libdir=lib64 -Dlibpeas:default_library=static -Dlibpeas:introspection=false -Dlibpeas:gjs=false -Dlibpeas:lua51=false -Dlibpeas:python3=false
+    fedora:
+      commands:
+        - set -- --libdir=lib64
+    opensuse-tumbleweed:
+      commands:
+        # Tumbleweed does not export its compiler flags outside %meson.
+        - set -- --libdir=lib64 "-Dc_args=$RPM_OPT_FLAGS" "-Dcpp_args=$RPM_OPT_FLAGS"
+    arch:
+      commands:
+        - set -- --libdir=lib
+  commands:
+    # The PulseAudio plugin needs a git submodule that the archive leaves out.
+    # The PipeWire plugin does the same job on these images. Upstream builds
+    # with -Werror, which fails on EL10: that build has no glycin.
+    - >-
+      meson setup build --prefix=/usr --buildtype=plain --wrap-mode=nodownload
+      -Dwerror=false -Dplugin_pulseaudio=false -Dintrospection=false
+      -Dvapi=false -Ddocumentation=false -Dtests=false -Dfuzz_tests=false
+      -Dinstalled_tests=false "$@"
+    - meson compile -C build
 dependencies:
   build:
     targets:
-      el10: &rpm-build [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpeas-2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)"]
-      fedora: *rpm-build
-      opensuse-tumbleweed: *rpm-build
-      arch: [base-devel, meson, gettext, glib2-devel, evolution-data-server, gnutls, gstreamer, gtk4, json-glib, libadwaita, libpeas-2, libphonenumber, libpipewire, libportal, libportal-gtk4, tinysparql]
+      el10: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)"]
+      alma10: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)"]
+      alma10-kitten: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)"]
+      fedora: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)", "pkgconfig(glycin-2)", "pkgconfig(libpeas-2)"]
+      opensuse-tumbleweed: [gcc, gcc-c++, meson, gettext, pkgconf-pkg-config, desktop-file-utils, libphonenumber-devel, "pkgconfig(gio-2.0) >= 2.80", "pkgconfig(gnutls)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gtk4) >= 4.15.2", "pkgconfig(json-glib-1.0)", "pkgconfig(libadwaita-1) >= 1.6", "pkgconfig(libebook-1.2)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libportal)", "pkgconfig(libportal-gtk4)", "pkgconfig(tracker-sparql-3.0)", "pkgconfig(glycin-2)", "pkgconfig(libpeas-2)"]
+      arch: [base-devel, meson, gettext, desktop-file-utils, glib2-devel, evolution-data-server, glycin, gnutls, gstreamer, gtk4, json-glib, libadwaita, libpeas-2, libphonenumber, libpipewire, libportal, libportal-gtk4, tinysparql]
   runtime:
     targets:
       el10: [hicolor-icon-theme]
+      alma10: [hicolor-icon-theme]
+      alma10-kitten: [hicolor-icon-theme]
       fedora: [hicolor-icon-theme]
       opensuse-tumbleweed: [hicolor-icon-theme]
-      arch: [evolution-data-server, glib2, gnutls, gstreamer, gtk4, hicolor-icon-theme, json-glib, libadwaita, libpeas-2, libphonenumber, libpipewire, libportal, libportal-gtk4, tinysparql]
+      arch: [evolution-data-server, glib2, glycin, gnutls, gstreamer, gtk4, hicolor-icon-theme, json-glib, libadwaita, libpeas-2, libphonenumber, libpipewire, libportal, libportal-gtk4, tinysparql]
+install:
+  commands:
+    - DESTDIR={destdir} meson install -C build --no-rebuild --skip-subprojects
+    - rm -r {destdir}/usr/include {destdir}/usr/lib*/pkgconfig {destdir}/usr/lib*/libvalent-1.so
 files:
   common:
     - etc/xdg/autostart/ca.andyholmes.Valent-autostart.desktop
     - usr/bin/valent
-    - usr/include/libvalent-1
-    - usr/lib*/libvalent-1.so*
-    - usr/lib*/pkgconfig/libvalent-1.pc
+    - usr/lib*/libvalent-1.so.*
     - usr/share/applications/ca.andyholmes.Valent.desktop
     - usr/share/dbus-1/services/ca.andyholmes.Valent.service
     - usr/share/glib-2.0/schemas/ca.andyholmes.Valent*.gschema.xml
@@ -45,5 +96,5 @@ files:
     - usr/share/locale/*/LC_MESSAGES/valent.mo
     - usr/share/metainfo/ca.andyholmes.Valent.metainfo.xml
 verify:
-  smoke: "VALENT_HEADLESS=1 valent --help && test -f /usr/share/applications/ca.andyholmes.Valent.desktop"
-targets: [el10, fedora, opensuse-tumbleweed, arch]
+  smoke: "VALENT_HEADLESS=1 valent --help && test -f /usr/share/applications/ca.andyholmes.Valent.desktop && ! ls /usr/lib*/pkgconfig/libvalent-1.pc 2>/dev/null"
+targets: [el10, fedora, opensuse-tumbleweed, arch, alma10, alma10-kitten]

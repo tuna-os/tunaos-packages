@@ -15756,6 +15756,8 @@ packages:
       source: https://github.com/andyholmes/valent/archive/refs/tags/v1.0.0.alpha.49.tar.gz
       sha256: ae9aaa2fe6622dd74e32084e1bc8998e6c3347acf63620a72dc7375825daf6a0
     targets:
+      - alma10
+      - alma10-kitten
       - arch
       - el10
       - fedora
