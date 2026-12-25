@@ -363,9 +363,16 @@ def choose_provider(capability: str, candidates: set[str]) -> str:
     An exact package-name match wins; otherwise the shortest name wins, ties
     broken alphabetically.  Recorded here rather than left implicit because the
     choice changes which source packages land in the build order.
+
+    Among SELinux policy variants the targeted one wins: the shortest name,
+    selinux-policy-mls, drags setransd into the closure (#1252).
     """
     if capability in candidates:
         return capability
+    if "selinux-policy-targeted" in candidates and all(
+        name.startswith("selinux-policy-") for name in candidates
+    ):
+        return "selinux-policy-targeted"
     return sorted(candidates, key=lambda name: (len(name), name))[0]
 
 
