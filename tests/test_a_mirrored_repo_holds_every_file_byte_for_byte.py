@@ -91,21 +91,68 @@ def test_verify_rejects_a_changed_file(tree, monkeypatch):
         mirror.verify(tree, "tuna-os/tunaos-repo/x", "sha256:top")
 
 
-def test_push_splits_parts_and_tags_one_index(tree, monkeypatch):
-    calls = []
+class FakeRegistry:
+    """Content by digest, and tags that keep answering with their old manifest."""
 
-    def fake_run(*args, cwd=None):
-        calls.append(args)
-        return "sha256:" + str(len(calls)) + "\n" if args[1] == "resolve" else ""
-    monkeypatch.setattr(mirror, "run", fake_run)
+    def __init__(self, drop=()):
+        self.content, self.tags, self.calls, self.drop = {}, {}, [], drop
+
+    def store(self, manifest):
+        digest = sha(json.dumps(manifest).encode())
+        self.content[digest] = manifest
+        return f"Pushed [registry] x\nDigest: {digest}\n"
+
+    def run(self, *args, cwd=None):
+        self.calls.append(args)
+        if args[1] == "push":
+            return self.store({"layers": [
+                {"digest": sha((cwd / name).read_bytes()), "annotations": {mirror.TITLE: name}}
+                for name in args[5:] if name not in self.drop]})
+        if args[1:4] == ("manifest", "index", "create"):
+            return self.store({"manifests": [{"digest": d} for d in args[5:]]})
+        if args[1:3] == ("manifest", "fetch"):
+            return json.dumps(self.content[args[-1].split("@", 1)[1]])
+        if args[1] == "tag":
+            self.tags[args[3]] = args[2].split("@", 1)[1]
+            return ""
+        if args[1] == "resolve":
+            return "sha256:stale\n"
+        raise AssertionError(args)
+
+
+def test_push_splits_parts_and_tags_one_index(tree, monkeypatch, capsys):
+    registry = FakeRegistry()
+    monkeypatch.setattr(mirror, "run", registry.run)
     monkeypatch.setattr(mirror, "FILES_PER_MANIFEST", 1)
     digest = mirror.push(tree, "tuna-os/tunaos-repo/x", "current")
-    pushes = [c for c in calls if c[1] == "push"]
-    assert [p[4] for p in pushes] == ["ghcr.io/tuna-os/tunaos-repo/x:current-part-0",
-                                      "ghcr.io/tuna-os/tunaos-repo/x:current-part-1"]
-    index = [c for c in calls if c[1:4] == ("manifest", "index", "create")]
-    assert index and index[0][4] == "ghcr.io/tuna-os/tunaos-repo/x:current"
-    assert digest == "sha256:" + str(len(calls))
+    assert [c[4] for c in registry.calls if c[1] == "push"] == [
+        "ghcr.io/tuna-os/tunaos-repo/x:current-part-0",
+        "ghcr.io/tuna-os/tunaos-repo/x:current-part-1"]
+    assert registry.tags == {"current": digest}
+    # The workflows read the digest from stdout.
+    assert capsys.readouterr().out == ""
+
+
+def test_push_never_builds_the_index_from_a_tag_lookup(tree, monkeypatch):
+    """GHCR can answer a tag with the manifest it had before the push."""
+    registry = FakeRegistry()
+    monkeypatch.setattr(mirror, "run", registry.run)
+    digest = mirror.push(tree, "tuna-os/tunaos-repo/x", "current")
+    assert "sha256:stale" not in json.dumps(registry.content[digest])
+
+
+def test_an_incomplete_push_leaves_the_tag_alone(tree, monkeypatch):
+    registry = FakeRegistry(drop={"a-1.0-1.el10.x86_64.rpm"})
+    monkeypatch.setattr(mirror, "run", registry.run)
+    with pytest.raises(SystemExit):
+        mirror.push(tree, "tuna-os/tunaos-repo/x", "current")
+    assert registry.tags == {}
+
+
+@pytest.mark.parametrize("output", ["", "Digest: sha256:short\n"])
+def test_a_push_without_a_digest_stops(output):
+    with pytest.raises(SystemExit):
+        mirror.pushed_digest(output)
 
 
 def test_pull_refuses_a_folder_that_already_holds_files(tree):

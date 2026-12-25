@@ -19,6 +19,7 @@ manifest allows.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -63,6 +64,19 @@ def run(*args: str, cwd: Path | None = None) -> str:
     return subprocess.run(args, cwd=cwd, check=True, text=True, stdout=subprocess.PIPE).stdout
 
 
+def pushed_digest(output: str) -> str:
+    """The digest oras printed for what it just pushed.
+
+    Asking GHCR for the tag instead can return the manifest it had before: on
+    2026-12-25 an index was built from a part three hours old, and listed nine
+    packages it did not hold.
+    """
+    found = re.findall(r"^Digest: (sha256:[0-9a-f]{64})$", output, re.M)
+    if len(found) != 1:
+        raise SystemExit(f"oras did not print one digest:\n{output[-500:]}")
+    return found[0]
+
+
 def push(root: Path, repository: str, tag: str) -> str:
     files = tree_files(root)
     names = list(files)
@@ -72,10 +86,16 @@ def push(root: Path, repository: str, tag: str) -> str:
         chunk = names[start:start + FILES_PER_MANIFEST]
         part = f"ghcr.io/{repository}:{tag}-part-{index}"
         # oras reads a link's target bytes and names the layer by the link.
-        run("oras", "push", "--artifact-type", ARTIFACT_TYPE, part, *chunk, cwd=root)
-        parts.append(run("oras", "resolve", part).strip())
-    run("oras", "manifest", "index", "create", f"ghcr.io/{repository}:{tag}", *parts)
-    return run("oras", "resolve", f"ghcr.io/{repository}:{tag}").strip()
+        parts.append(pushed_digest(
+            run("oras", "push", "--artifact-type", ARTIFACT_TYPE, part, *chunk, cwd=root)))
+    # The index gets its tag only once it is known to hold the whole tree, so a
+    # bad push leaves clients on the previous one. stdout is the digest alone.
+    digest = pushed_digest(
+        run("oras", "manifest", "index", "create", f"ghcr.io/{repository}", *parts))
+    with contextlib.redirect_stdout(sys.stderr):
+        verify(root, repository, digest)
+    run("oras", "tag", f"ghcr.io/{repository}@{digest}", tag)
+    return digest
 
 
 def remote_files(repository: str, digest: str) -> dict[str, str]:
