@@ -10,7 +10,7 @@ Source1: module-setup.sh
 Source3: 99-aurora-speaker-irq.conf
 Source4: aurora-speaker-stack
 Source5: aurora-speaker-stack.8
-Source6: README.md
+Source6: README.md.src
 Source7: gen-legacy-speakers.py
 Source8: 0002-legacy-speakers-restore-plan-a-boards.patch
 Source9: 65-pulse-hide-hidden-nodes.conf

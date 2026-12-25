@@ -16,12 +16,15 @@ URL: https://github.com/aurora-silicon/speakerguardd
 Source0: https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/2be6c1831cd503a1f8ff9d3e816c35935c02aeaa#/speakerguardd-v2-2be6c1831cd503a1f8ff9d3e816c35935c02aeaa.tar.gz
 Source2: speakerguardd.fc
 Source3: 50-speakerguardd-v2.preset
-Source4: README.md
+Source4: README.md.src
 ExclusiveArch: aarch64
 BuildRequires: rust >= 1.85
 BuildRequires: cargo
 BuildRequires: systemd-rpm-macros
 BuildRequires: selinux-policy-devel make bzip2
+# EL10: %%{?selinux_requires} adds this only once the SELinux macros are
+# installed, which is after the build dependencies are resolved.
+BuildRequires: pkgconfig(systemd)
 Requires: (%{name}-selinux = %{version}-%{release} if selinux-policy-%{selinuxtype})
 Requires: pipewire-module-filter-chain-lv2
 # Aurora's PipeWire build: it applies the volume once, on the voicing

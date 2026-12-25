@@ -126,6 +126,11 @@ def import_package(name: str, options: dict, checkout: Path, cache: Path) -> Non
             file_name = file_name.rsplit("/", 1)[-1]
         entry = archives.get(file_name)
         if entry is None:
+            # build-chain.sh leaves *.md out of SOURCES, so a recipe's own
+            # README listed as a Source needs another name.
+            if file_name.endswith(".md") and (target / file_name).is_file():
+                (target / file_name).rename(target / f"{file_name}.src")
+                return f"{match[1]}{file_name}.src"
             return match[0]
         fetched[file_name] = fetch(cache, file_name, entry["url"], entry["sha256"])
         return f"{match[1]}{entry['url']}#/{file_name}"

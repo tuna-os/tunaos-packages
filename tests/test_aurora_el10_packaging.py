@@ -84,3 +84,14 @@ def test_the_cell_publishes_to_a_routed_prefix_it_owns() -> None:
     assert [c["id"] for c in cells if c.get("r2_path") == mine["r2_path"]] == [mine["id"]]
     routes = (ROOT / "workers" / "wrangler.toml").read_text()
     assert f'"{mine["r2_path"]}/": "tuna-os/tunaos-repo/aurora-10-stream-aarch64:current"' in routes
+
+
+@pytest.mark.parametrize("name", sorted(UPSTREAM["packages"]))
+def test_every_local_source_reaches_the_build(name: str) -> None:
+    """build-chain.sh does not copy *.md, specs, `sources` or `changelog` to SOURCES."""
+    directory = ROOT / "src" / "aurora" / name
+    for value in re.findall(r"^(?:Source|Patch)\d*:\s*([^\s:]+)$", spec_text(name), re.M):
+        if "%" in value:
+            continue
+        assert not value.endswith(".md"), value
+        assert (directory / value).is_file(), value
