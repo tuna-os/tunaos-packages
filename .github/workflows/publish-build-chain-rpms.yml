@@ -32,15 +32,19 @@ on:
         default: false
         type: boolean
       distribution:
+        # oras: publish to the ORAS channel, then merge the same wave into the
+        # GHCR route consumers read. served-mirror: merge an earlier oras run's
+        # wave into that route without building.
         description: "Publication transport (ORAS requires explicit seed map and operator enablement)"
         required: false
         default: r2
         type: choice
-        options: [r2, oras, oras-bootstrap]
+        options: [r2, oras, oras-bootstrap, served-mirror]
       bootstrap_run:
-        # oras-bootstrap only: the run whose publish-rpm-<cell> artifact is the
-        # staged wave the one-time seed carries (scripts/bootstrap-oras-rpm-seed.sh).
-        description: "oras-bootstrap only: run ID whose built RPMs the seed carries"
+        # The run whose publish-rpm-<cell> artifact is the staged wave: what the
+        # one-time seed carries (scripts/bootstrap-oras-rpm-seed.sh), or what
+        # served-mirror merges into the GHCR route.
+        description: "oras-bootstrap and served-mirror only: run ID whose built RPMs are used"
         required: false
         default: ""
         type: string
@@ -166,6 +170,7 @@ jobs:
           ORAS_ENABLED: ${{ vars.ORAS_PRODUCTION_ENABLED }}
           ORAS_CELLS: ${{ vars.ORAS_PRODUCTION_CELLS }}
           ORAS_SEEDS: ${{ inputs.oras_seeds }}
+          BOOTSTRAP_RUN: ${{ inputs.bootstrap_run }}
         run: |
           set -euo pipefail
           python3 scripts/validate-oras-admission.py
@@ -174,8 +179,9 @@ jobs:
 
   build:
     needs: plan
-    # The bootstrap builds nothing; it seeds from a finished run's artifact.
-    if: ${{ inputs.distribution != 'oras-bootstrap' }}
+    # The bootstrap and served-mirror build nothing; each takes a finished
+    # run's artifact.
+    if: ${{ inputs.distribution != 'oras-bootstrap' && inputs.distribution != 'served-mirror' }}
     permissions:
       contents: read
       packages: write
@@ -602,8 +608,46 @@ jobs:
           BUILD_CHAIN_ORAS_PUSH: "1"
           MATRIX_ID: ${{ matrix.id }}
         run: python3 scripts/oras-stage-artifacts.py push ".factory/${MATRIX_ID}/artifacts" --cell "${MATRIX_ID}"
+
+  # served-mirror: copy an earlier run's wave into this run, so `publish` and
+  # `verify` read it exactly as they read a fresh build. Only this job may read
+  # another run.
+  mirror-source:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'served-mirror' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require a source run that ORAS-published this cell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.bootstrap_run }}
+          CELL: ${{ matrix.id }}
+        run: python3 scripts/check-served-mirror-source.py
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: publish-rpm-${{ matrix.id }}
+          path: staged
+          run-id: ${{ inputs.bootstrap_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          retention-days: 30
+          name: publish-rpm-${{ matrix.id }}
+          path: staged/*.rpm
+          if-no-files-found: error
+
   publish:
-    needs: [plan, build]
+    needs: [plan, build, publish-oras, mirror-source]
     permissions:
       contents: read
       # packages: write for the OCI publish of the family index below (it was
@@ -615,7 +659,15 @@ jobs:
     # red: one failed package must not hold the other built packages hostage,
     # or the chain can never accumulate across legs (#544). cancelled() still
     # aborts -- a torn-down run must not race a fresh one for the prefix.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.distribution == 'r2' && github.ref == 'refs/heads/main' }}
+    #
+    # publish-oras writes the ORAS channel, not the GHCR route consumers read,
+    # so its wave is merged into the route here too, and only once it succeeded
+    # (#1547).
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main'
+      && (inputs.distribution == 'r2'
+      || (inputs.distribution == 'oras' && needs.publish-oras.result == 'success')
+      || (inputs.distribution == 'served-mirror' && needs.mirror-source.result == 'success')) }}
     runs-on: ubuntu-latest
     # Run 51010366112 (hummingbird-aarch64, about 23 GB) had used about 50
     # minutes when its OCI image upload failed.
@@ -727,7 +779,7 @@ jobs:
       # staging area into it publishes packages the dispatch did not name
       # (#1252, run 50663660639).
       - name: Pull this cell's RPMs staged in ORAS
-        if: ${{ inputs.tiers == '' && inputs.packages == '' }}
+        if: ${{ inputs.tiers == '' && inputs.packages == '' && inputs.distribution == 'r2' }}
         run: |
           set -euo pipefail
           dist=$(bash scripts/build-chain.sh --manifest "${MATRIX_MANIFEST}" --print-dist)
@@ -843,9 +895,11 @@ jobs:
       # RPMs and the repodata createrepo_c just wrote, nothing else, so the
       # two are the same index by two names. FROM scratch: this is data, not
       # a runnable image.
+      # r2 only: this image's tag is the ORAS channel of an admitted cell, and
+      # the route's tree must never replace the ORAS tree.
       - name: Publish the family index as an OCI image
         id: oci
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && inputs.distribution == 'r2' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DOCKER_CONFIG: ${{ runner.temp }}/.docker
@@ -893,7 +947,7 @@ jobs:
             echo "The same index is served at https://repo.tunaos.org/${R2_PATH}/ for installed systems."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Sign the published image
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && inputs.distribution == 'r2' }}
         env:
           COSIGN_YES: "true"
           DOCKER_CONFIG: ${{ runner.temp }}/.docker
@@ -932,8 +986,12 @@ jobs:
   # r2_path. A family whose read path diverges must gain an explicit key
   # rather than being quietly mis-verified against a URL that 404s.
   verify:
-    needs: [plan, publish]
-    if: ${{ !inputs.dry_run && inputs.distribution == 'r2' }}
+    needs: [plan, build, publish]
+    # !cancelled(): the implicit success() is false whenever an ancestor was
+    # skipped, and every transport skips one. An r2 run still needs a green build.
+    if: >-
+      ${{ !cancelled() && !inputs.dry_run && needs.publish.result == 'success'
+      && (inputs.distribution != 'r2' || needs.build.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
