@@ -957,22 +957,38 @@ than the target's.
 
 #### One rebuild for both leaks
 
-**No rebuild has been published yet.** The remaining steps, in this order:
+**Most of the list is rebuilt. Three sources are not clean yet.** Measured on
+2026-12-25 from the served aarch64 index (revision `1798166273`), read through
+`scripts/ghcr-repo-shim.sh`:
 
-1. Publish the list below in one run of `publish-build-chain-rpms.yml`, with
-   `cells=hummingbird-aarch64`. GNOME's names come first. The chain builds them in
-   tier order.
+- Almost every source in the list below is rebuilt and clean.
+- `glycin` 2.0.8-116.bfin1, `tuna-desktop` 1.0.0~beta.4-1.bfin1 and `xfwl4`
+  4.21.0-1.bfin1 still require `GLIBC_2.44` or `GLIBC_2.45`. Run `51703682467`
+  built all three on 2026-12-25, after `never_build` held `glibc`.
+- Hummingbird's aarch64 index tops out at `glibc` 2.43. The only served provider
+  of `GLIBC_2.45` found is our own `glibc` 2.44.9000-12.bfin1. So those builds
+  very likely took it, although repository priority should have hidden it. No
+  `root.log` was read, so how it got into the buildroot is not confirmed.
+
+Both mock configs now exclude `glibc*` from `[tunaos-hummingbird]`. The remaining
+steps, in this order:
+
+1. Publish the three sources in one run of `publish-build-chain-rpms.yml`, with
+   `cells=hummingbird-aarch64` and `packages=glycin,tuna-desktop,xfwl4`. If a
+   build then fails to resolve, its log names what asked for the newer `glibc`.
 2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1 and `glibc`
    2.44.9000-12.bfin1. Before the rebuilds are served, a withdrawal would make the
    installability ratchet refuse the wave.
 3. Then measure again.
 
+The full list of the first rebuild, GNOME's names first (the chain builds them in
+tier order):
+
 ```text
 packages=imath,zvbi,glycin,pipewire,xorg-x11-server-Xwayland,xorg-x11-server,rpm-ostree,cxx-rust-cssparser,pandoc-cli,tuna-desktop,xfwl4,xwayland-satellite,cosmic-app-library,cosmic-applets,cosmic-files,cosmic-greeter,cosmic-idle,cosmic-initial-setup,cosmic-launcher,cosmic-notifications,cosmic-osd,cosmic-osk,cosmic-panel,cosmic-screenshot,cosmic-session,cosmic-settings,cosmic-settings-daemon,cosmic-term,cosmic-workspaces,pop-launcher,xdg-desktop-portal-cosmic
 ```
 
-No build has confirmed this list. If the ratchet refuses the wave, its log names
-the blocker.
+If the ratchet refuses a wave, its log names the blocker.
 
 `qt6-qtbase` is not in the list. Hummingbird's aarch64 index ships all 11 binary
 packages that we serve from it (debug packages aside), at 6.12.1, so it needs no
