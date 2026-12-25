@@ -108,12 +108,11 @@ def test_the_digest_is_what_consumers_are_told_to_pin(steps):
 
 
 def test_a_dry_run_publishes_nothing_in_either_channel(steps):
-    for name in (
-        "Publish the family index as an OCI image",
-        "Install cosign",
-        "Sign the published image",
-    ):
-        assert _step(steps, name).get("if") == "${{ !inputs.dry_run }}", f"{name} runs on a dry run"
+    assert _step(steps, "Install cosign").get("if") == "${{ !inputs.dry_run }}"
+    # The image is r2 only: its tag is the ORAS channel of an admitted cell.
+    for name in ("Publish the family index as an OCI image", "Sign the published image"):
+        assert _step(steps, name).get("if") == (
+            "${{ !inputs.dry_run && inputs.distribution == 'r2' }}"), f"{name} runs on a dry run"
     # The live origin is GHCR (docs/R2-GHCR-MIGRATION.md); its writer still
     # needs a real run.
     assert _step(steps, "Push the repo to GHCR").get("if") == "${{ !inputs.dry_run }}"

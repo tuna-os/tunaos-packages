@@ -36,9 +36,11 @@ def test_workflow_separates_legacy_and_opt_in_paths():
     assert doc['concurrency']['cancel-in-progress'] is False
     assert "|| 'publish-rpms'" in doc['concurrency']['group']
     assert 'publish-rpms-dry-run-' in doc['concurrency']['group']
-    # R2 only on an explicit r2 dispatch; neither ORAS transport reaches it.
-    assert "inputs.distribution == 'r2'" in doc['jobs']['publish']['if']
-    assert "inputs.distribution == 'r2'" in doc['jobs']['verify']['if']
+    # An ORAS wave reaches the served route only after publish-oras succeeded;
+    # the bootstrap never does (test_served_mirror_publication.py).
+    publish = doc['jobs']['publish']['if']
+    assert "inputs.distribution == 'oras' && needs.publish-oras.result == 'success'" in publish
+    assert 'oras-bootstrap' not in publish
     production = doc['jobs']['publish-oras']
     assert "inputs.distribution == 'oras'" in production['if']
     assert 'secrets.R2' not in str(production) and 'rclone' not in str(production)

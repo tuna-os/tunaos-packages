@@ -234,8 +234,8 @@ Official transport and installation references:
 
 **Activation status:** the Hummingbird x86_64 cell has been live on the `oras`
 branch since 2026-12-03 (bootstrap run 47110209458). The owner confirmed this
-is intended. All other cells remain on R2 and need separate authorization, as
-does any deletion of retained R2 objects.
+is intended. All other cells use `distribution: r2` and need separate
+authorization, as does any deletion of retained R2 objects.
 
 `publish-build-chain-rpms.yml` keeps `distribution: r2` as its default.
 The `oras` branch needs all these operator choices after review:
@@ -247,9 +247,28 @@ The `oras` branch needs all these operator choices after review:
   No empty seed or tag bootstrap exists.
 - Use main, retain target admission and hold the shared `publish-rpms` lock.
   A dry run cannot promote a repository. For admitted cells, the planner rejects
-  publication from R2. Thus an old tree from R2 cannot overwrite their newer state.
+  publication with `distribution: r2`, so no run can skip the ORAS channel.
 
-The publication job receives no R2 credentials and never calls R2.
+### The served route also gets the ORAS wave
+
+`publish-oras` writes `ghcr.io/tuna-os/tunaos-packages:<cell>`. Image builds and
+installed systems do not read that tag. They read the `GHCR_ROUTES` artifact of
+the cell's prefix (see "Serve repo.tunaos.org from GHCR"). Thus, after
+`publish-oras` succeeds, the same run also runs `publish` and `verify`. They
+pull the served tree, merge the wave into it additively, sign, push and verify.
+They never replace the served tree with the ORAS tree. They also do not write
+the family image, because its tag is the ORAS channel. A failed or cancelled
+`publish-oras` leaves the route as it was. With several cells, one failure holds
+all of them back from the route.
+
+`distribution: served-mirror` carries the wave of an earlier run to the route
+without a build. Set `bootstrap_run` to that run's ID. It takes admitted cells
+only and no `oras_seeds`. The `mirror-source` job first checks that the run is a
+dispatch of this workflow on main, and that its `publish-oras` job for the cell
+succeeded. Only that job has `actions: read`. The `publish-rpm-<cell>` artifact
+is kept for 30 days.
+
+The `publish-oras` job receives no R2 credentials and never calls R2.
 It verifies its output directly, not through an HTTP substitute.
 Before Podman imports the old image, it verifies that cell's signed digest.
 This bootstrap path accepts the existing OCI format without scope labels.
