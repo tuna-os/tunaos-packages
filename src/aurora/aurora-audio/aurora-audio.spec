@@ -239,7 +239,7 @@ cp -a legacy-speakers/. %{buildroot}/
 - Ship aurora-speaker-stack (CLI, man page, README) for the optional one-command
   speakersafetyd user opt-out (aurora-speaker-stack select speakersafetyd|sgv2,
   status, and interlock-apply for the per-bind kernel interlock), and run
-  aurora-speaker-stack migrate --on-upgrade in %posttrans to mask legacy units
+  aurora-speaker-stack migrate --on-upgrade in %%posttrans to mask legacy units
   unless the user explicitly opted out.
 - aurora-speaker-stack refuses speakersafetyd unless this Mac's complete
   speaker DSP chain (graph rule, graph, FIRs, RawSpeakers node rule, loaded
