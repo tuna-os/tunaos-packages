@@ -63,7 +63,7 @@ dependencies:
     # libraries, so RPM cannot derive them.
     targets:
       fedora: [dbus, hwdata, upower, systemd, libglvnd-egl, vulkan-loader, libxkbcommon, libwayland-client]
-      opensuse-tumbleweed: [dbus-1, hwdata, upower, systemd, libEGL1, libvulkan1, libxkbcommon0, libwayland-client0]
+      opensuse-tumbleweed: [dbus-1, hwdata, upower, systemd, libglvnd, libvulkan1, libxkbcommon0, libwayland-client0]
       arch: [dbus, hwdata, upower, systemd, systemd-libs, sqlite, libgcc, libglvnd, vulkan-icd-loader, libxkbcommon, libxcb, wayland]
 install:
   commands:
