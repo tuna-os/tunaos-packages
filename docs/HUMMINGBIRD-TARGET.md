@@ -957,22 +957,29 @@ than the target's.
 
 #### One rebuild for both leaks
 
-**The list is rebuilt. Only `ffmpeg`, which was held back, is left** (see
-"Held back" below).
+**The list is rebuilt, `ffmpeg` and `samba` are published, and the withdrawal is
+recorded. What is left is to publish once more and measure again.**
 
 An earlier measurement (revision `1798166273`) found `glycin`, `tuna-desktop`
 and `xfwl4` still needing `GLIBC_2.44` or `GLIBC_2.45`, very likely from our own
 served `glibc`. Both mock configs now exclude `glibc*` from
-`[tunaos-hummingbird]`, and all three are clean since. The remaining steps, in
-this order:
+`[tunaos-hummingbird]`, and all three are clean since.
 
-1. Publish `ffmpeg`, with `samba` (see "Held back" below).
-2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1, `glibc`
-   2.44.9000-12.bfin1 and `qt6-qtbase` 6.12.1-1.1.bfin1. The last one needs
-   `libcrypto.so.4`, so it goes with `openssl`; Hummingbird ships those
-   binaries. Before the rebuilds are served, a withdrawal would make the
-   installability ratchet refuse the wave.
-3. Publish once more and measure again.
+The served aarch64 index, read on 2026-12-25 after the publish, has `ffmpeg`
+8.1.4-1.1.bfin1 and `samba` 4.25.3-1.bfin1. The new `ffmpeg` needs nothing newer
+than `GLIBC_2.43`.
+
+`manifests/withdrawn-packages.yaml` now withdraws every binary of `openssl`
+4.0.4-1.1.bfin1, `glibc` 2.44.9000-12.bfin1 and `qt6-qtbase` 6.12.1-1.1.bfin1.
+The last one needs `libcrypto.so.4`, so it goes with `openssl`; Hummingbird ships
+those binaries. A withdrawal applies to the whole `hummingbird` target. The
+x86_64 primary index in
+`ghcr.io/tuna-os/tunaos-repo/hummingbird-20251124-x86_64:current` has no source
+build of these three, so the entries should match nothing there. The separate
+ORAS publish image was not read.
+
+The withdrawal takes effect on the next publish. Publish then, and measure again.
+If the ratchet refuses a wave, its log names the blocker.
 
 The full list of the first rebuild, GNOME's names first (the chain builds them in
 tier order):
@@ -980,8 +987,6 @@ tier order):
 ```text
 packages=imath,zvbi,glycin,pipewire,xorg-x11-server-Xwayland,xorg-x11-server,rpm-ostree,cxx-rust-cssparser,pandoc-cli,tuna-desktop,xfwl4,xwayland-satellite,cosmic-app-library,cosmic-applets,cosmic-files,cosmic-greeter,cosmic-idle,cosmic-initial-setup,cosmic-launcher,cosmic-notifications,cosmic-osd,cosmic-osk,cosmic-panel,cosmic-screenshot,cosmic-session,cosmic-settings,cosmic-settings-daemon,cosmic-term,cosmic-workspaces,pop-launcher,xdg-desktop-portal-cosmic
 ```
-
-If the ratchet refuses a wave, its log names the blocker.
 
 `qt6-qtbase` is not in the list. Hummingbird's aarch64 index ships all 11 binary
 packages that we serve from it (debug packages aside), at 6.12.1, so it needs no
@@ -994,26 +999,16 @@ Held back from the first rebuild, and now pinned to Fedora 44:
 packages=ffmpeg
 ```
 
-Measured on 2026-12-25 from the served aarch64 index (revision `1798175788`),
-read through `scripts/ghcr-repo-shim.sh`:
-
-- Every source in the list above now has a latest build that needs no
-  `GLIBC_2.44` or newer and no OpenSSL 4. This includes `glycin`, `tuna-desktop`
-  and `xfwl4`.
-- `ffmpeg` 8.1.2-12.1.bfin1 is the exception: `libavutil-free` and
-  `libavfilter-free` still require `GLIBC_2.44`.
-- `openssl` 4.0.4-1.1.bfin1 and `glibc` 2.44.9000-12.bfin1 are still served. Our
-  `qt6-qtbase` 6.12.1-1.1.bfin1 binary package still requires `libcrypto.so.4`
-  and `libssl.so.4`. `gnome-user-share` 48.3-5.bfin1 is served.
+Before its publish, the served aarch64 index (revision `1798175788`, measured on
+2026-12-25 through `scripts/ghcr-repo-shim.sh`) showed every source in the list
+above with a latest build that needs no `GLIBC_2.44` or newer and no OpenSSL 4.
+`ffmpeg` 8.1.2-12.1.bfin1 was the exception: `libavutil-free` and
+`libavfilter-free` still required `GLIBC_2.44`.
 
 Rawhide's `ffmpeg` is 9.x, which changes the soname. Fedora 44's is 8.1.4, with
 the sonames we serve (`libavcodec.so.62`). `distgit_branches` in
 `manifests/hummingbird-desktops.yaml` now imports `ffmpeg` from `f44`, so it can
 be rebuilt without moving `chromaprint`, `samba` or its other consumers.
-
-Next publish: `publish-build-chain-rpms.yml` with `cells=hummingbird-aarch64` and
-`packages=samba,ffmpeg`, with the same `distribution` and `dry_run` inputs as the
-earlier named-package publishes. A person with write access must dispatch it.
 
 **`ffmpeg` needs two things fixed in its buildroot.** Fedora 44's `ffmpeg`
 BuildRequires were resolved with dnf5 against the aarch64 repositories of the
@@ -1032,12 +1027,8 @@ mock config on 2026-12-25. Two did not resolve, and everything else did:
   version. The served files are renamed and download now, so the exclusion is
   gone from both mock configs.
 
-`samba`'s own BuildRequires resolve the same way, without the Ceph ones. Neither
-build has been run here.
-
-`openssl` and `glibc` are not withdrawn yet. `glibc` cannot be until the rebuilt
-`ffmpeg` is served, and a withdrawal applies to the whole `hummingbird` target,
-of which x86_64 has not been measured.
+`samba`'s own BuildRequires resolve the same way, without the Ceph ones. Both are
+now built and served.
 
 ### Large builds, as their own later slice
 
