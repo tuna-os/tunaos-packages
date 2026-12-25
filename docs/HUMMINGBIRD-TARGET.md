@@ -1184,23 +1184,42 @@ Each cell gives unresolved capabilities / absent roots.
 There are two main causes:
 
 - **The utah index now counts for `gnome` only.** Commit `f17dc84c` made the
-  checker apply `serves: [gnome]`. In a comparison run with utah unscoped, `tuna`
-  resolves fully, and `cosmic` and `xfce` each have one unresolved capability.
+  checker apply `serves: [gnome]`. This does not match the images. Section 12
+  records that the Tuna image enables utah at priority 4 and takes `rpm-ostree`,
+  `libcanberra` and `tuned` from it. The PR review found that tunaOS also enables
+  utah in the COSMIC image, at priority 6.
 - **New roots.** `alsa-sof-firmware`, `qca-qt6`, `qca-qt6-ossl`, `granite`,
   `papirus-icon-theme`, `xfce4-appfinder`, `xfce4-notifyd` and
   `xfce4-power-manager` were not in the catalog on 2026-11-14.
+
+**The `tuna` and `cosmic` rows do not describe those images.** A comparison run
+on 2026-12-25 counted utah for `gnome`, `tuna` and `cosmic`, with the same
+indexes. It changed no committed file.
+
+| Set | Baseline | With utah counted |
+|---|---|---|
+| `tuna` | 18 / 5 | 0 / 0 |
+| `cosmic` | 7 / 1 | 1 / 0 (`setransd`) |
+
+The other sets did not change. Until the scope is corrected and the baseline is
+measured again, the gate does not protect what `tuna` and `cosmic` take from
+utah. For example, a wave that breaks `libcanberra` or `rpm-ostree` for `tuna`
+would pass. The shared `serves` field also drives the build order. `f17dc84c`
+left COSMIC out so that the order still builds the ALSA firmware.
 
 The withdrawal excludes of the publish step match 53 packages in the served
 index. With those removed, the checker reports no change against the new
 baseline.
 
 The baseline now tolerates these blockers, so the gate does not protect them.
-They remain to be fixed under #1252:
+These x86_64 blockers remain to be fixed. #1252 tracks the aarch64 rebuild wave,
+so closing it does not fix them.
 
-- `kde`, `cosmic`, `niri`, `xfce` and `tuna`: the absent roots above, and the
-  libraries and packages that the baseline lists for each set. Many of them come
-  from utah, which these sets no longer count.
-- `kde`, `cosmic`, `niri`, `xfce`, `tuna` and `retained`: rebuild the packages
-  that need `GLIBC_2.44`.
+- `kde`, `niri` and `xfce`: the roots in each set's `roots_absent` in the
+  baseline, and the libraries and packages in its `unresolved` list. Some come
+  from utah, which these sets do not count.
+- `kde`, `niri`, `xfce` and `retained`: rebuild the packages that need
+  `GLIBC_2.44`.
 - `kde` and `niri`: rebuild against the served `libjsoncpp`.
+- `cosmic`: `setransd`.
 - `gnome`: `ppp`.
