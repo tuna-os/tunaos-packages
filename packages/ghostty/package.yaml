@@ -40,14 +40,20 @@ build:
     - python3 -m zipfile -e ".zig/$(uname -m).whl" .zig/unpacked
     - chmod 0755 .zig/unpacked/ziglang/zig
     - export PATH="$PWD/.zig/unpacked/ziglang:$PATH"
-    - export ZIG_GLOBAL_CACHE_DIR="$PWD/.zig-cache-global"
     # The two steps of upstream's PACKAGING.md. The first one downloads the Zig
-    # packages that build.zig.zon.txt names. build.zig.zon has the hash of each,
-    # and the second step reads only that directory (--system).
-    - ./nix/build-support/fetch-zig-cache.sh
+    # packages that build.zig.zon.txt names, each into a file named by its
+    # content hash. build.zig.zon has the hash of each, and the second step reads
+    # only the unpacked files (--system).
+    - ZIG_GLOBAL_CACHE_DIR="$PWD/.zig/fetched" ./nix/build-support/fetch-zig-cache.sh
+    # Zig 0.17 keeps the archives, and --system wants directories. The build also
+    # crashes on a global cache that has the archive of a package, so it gets an
+    # empty one (upstream PACKAGING-LIBGHOSTTY.md).
+    - mkdir .zig/packages
+    - for archive in .zig/fetched/p/*.tar.gz; do tar -xzf "$archive" -C .zig/packages; done
+    - export ZIG_GLOBAL_CACHE_DIR="$PWD/.zig/cache"
     - >-
       DESTDIR="$PWD/stage" zig build --prefix /usr
-      --system "$ZIG_GLOBAL_CACHE_DIR/p" -Doptimize=ReleaseFast -Dcpu=baseline
+      --system "$PWD/.zig/packages" -Doptimize=ReleaseFast -Dcpu=baseline
       -Dversion-string=1.4.0 -Dinstalled-exe-path=/usr/bin/ghostty
       -Demit-docs=false
 dependencies:
