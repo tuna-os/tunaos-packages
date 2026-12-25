@@ -957,22 +957,21 @@ than the target's.
 
 #### One rebuild for both leaks
 
-**The list is rebuilt. `ffmpeg` is left.** The three sources that were not clean
-on revision `1798166273` (`glycin`, `tuna-desktop` and `xfwl4`, which had taken our
-own `glibc` 2.44.9000-12.bfin1) are served clean in the aarch64 index revision
-`1798175788`. Both mock configs now exclude `glibc*` from `[tunaos-hummingbird]`.
+**The list is rebuilt. Only `ffmpeg`, which was held back, is left** (see
+"Held back" below).
 
-`openssl` and `glibc` cannot be withdrawn yet. On that revision the
-installability ratchet fails for `tuna` and `xfce` without `glibc`, because our
-`ffmpeg` 8.1.2 `libavutil-free` and `libavfilter-free` need `GLIBC_2.44`. The
-remaining steps, in this order:
+An earlier measurement (revision `1798166273`) found `glycin`, `tuna-desktop`
+and `xfwl4` still needing `GLIBC_2.44` or `GLIBC_2.45`, very likely from our own
+served `glibc`. Both mock configs now exclude `glibc*` from
+`[tunaos-hummingbird]`, and all three are clean since. The remaining steps, in
+this order:
 
-1. Publish `packages=libcdio-paranoia,samba,ffmpeg`, with `ffmpeg` built from
-   `f44` (see "Held back" below). The chain builds them in that order.
+1. Publish `ffmpeg`, with `samba` (see "Held back" below).
 2. Then, in a later pull request, withdraw `openssl` 4.0.4-1.1.bfin1, `glibc`
    2.44.9000-12.bfin1 and `qt6-qtbase` 6.12.1-1.1.bfin1. The last one needs
    `libcrypto.so.4`, so it goes with `openssl`; Hummingbird ships those
-   binaries. Check the list against the installability ratchet.
+   binaries. Before the rebuilds are served, a withdrawal would make the
+   installability ratchet refuse the wave.
 3. Publish once more and measure again.
 
 The full list of the first rebuild, GNOME's names first (the chain builds them in
@@ -989,35 +988,56 @@ packages that we serve from it (debug packages aside), at 6.12.1, so it needs no
 rebuild. That index ships none of the listed sources. utah publishes x86_64 only,
 so it supplies nothing on aarch64.
 
-Held back from the first rebuild, and published on its own:
+Held back from the first rebuild, and now pinned to Fedora 44:
 
 ```text
-packages=libcdio-paranoia,samba,ffmpeg
+packages=ffmpeg
 ```
 
-`ffmpeg`'s BuildRequires do not install without the first two (dnf5 resolution
-against the served indexes, 2026-12-25):
+Measured on 2026-12-25 from the served aarch64 index (revision `1798175788`),
+read through `scripts/ghcr-repo-shim.sh`:
 
-- `pkgconfig(libcdio_paranoia)`: the aarch64 prefix serves `libcdio` 2.4.0
-  (`libcdio.so.21`), but both mock configs exclude our `libcdio-paranoia*`, and
-  Fedora's needs `.so.19`. A copy built in the same run comes from
-  `[local-build]`, which the exclude does not cover. Its served files no longer
-  carry `+`, but the exclude cannot simply go: the x86_64 seed serves a
-  `libcdio-paranoia` that needs `.so.21` and no `libcdio` that provides it.
-- `pkgconfig(smbclient)`: our `samba` is not served, and Fedora's needs ICU 77
-  where the other BuildRequires need ICU 78. Ours is built without Ceph against
-  ICU 78 (#1512).
+- Every source in the list above now has a latest build that needs no
+  `GLIBC_2.44` or newer and no OpenSSL 4. This includes `glycin`, `tuna-desktop`
+  and `xfwl4`.
+- `ffmpeg` 8.1.2-12.1.bfin1 is the exception: `libavutil-free` and
+  `libavfilter-free` still require `GLIBC_2.44`.
+- `openssl` 4.0.4-1.1.bfin1 and `glibc` 2.44.9000-12.bfin1 are still served. Our
+  `qt6-qtbase` 6.12.1-1.1.bfin1 binary package still requires `libcrypto.so.4`
+  and `libssl.so.4`. `gnome-user-share` 48.3-5.bfin1 is served.
 
-The build order records this as `build_with:` on `ffmpeg`, so the pull request
-canary builds both first. Remove it once both can be installed.
+Rawhide's `ffmpeg` is 9.x, which changes the soname. Fedora 44's is 8.1.4, with
+the sonames we serve (`libavcodec.so.62`). `distgit_branches` in
+`manifests/hummingbird-desktops.yaml` now imports `ffmpeg` from `f44`, so it can
+be rebuilt without moving `chromaprint`, `samba` or its other consumers.
 
-Rawhide's `ffmpeg` is 9.0.3 (`libavcodec.so.63`) and we serve 8.1.2
-(`libavcodec.so.62`). That is a soname change, and the served `chromaprint`,
-`kf6-kfilemetadata`, `kpipewire`, `libheif` and `libvncserver` would have to move
-in the same wave. So the build order pins `ffmpeg` to the Fedora `f44` branch
-(`distgit_branch: f44`, declared as `distgit_branches:` in the roots manifest).
-`f44` was at 8.1.4 on 2026-12-25, with the same sonames as 8.1.2. Drop the pin
-when `ffmpeg` and its consumers move to 9.0 together.
+Next publish: `publish-build-chain-rpms.yml` with `cells=hummingbird-aarch64` and
+`packages=samba,ffmpeg`, with the same `distribution` and `dry_run` inputs as the
+earlier named-package publishes. A person with write access must dispatch it.
+
+**`ffmpeg` needs two things fixed in its buildroot.** Fedora 44's `ffmpeg`
+BuildRequires were resolved with dnf5 against the aarch64 repositories of the
+mock config on 2026-12-25. Two did not resolve, and everything else did:
+
+- `pkgconfig(smbclient)`: Fedora 44's `samba-core-libs` needs ICU 77 and the
+  target ships ICU 78. No repository we read carries another `libsmbclient`, so
+  `samba` has to be built first. It builds without its Ceph modules on
+  Hummingbird (`PACKAGE_WITHOUT` in `scripts/build-chain.sh`, taken from #1512).
+  `build_with` in `manifests/hummingbird-desktops.yaml` records the need, so the
+  canary of a pull request that changes `ffmpeg` builds `samba` before it. A
+  named publish does not read `build_with`: name both, as above.
+- `libcdio-paranoia`: our `libcdio` 2.4.0 hides Fedora's, and Fedora's
+  `libcdio-paranoia` needs the old `libcdio.so.19`. We already serve 9.1.bfin1
+  built against `.so.21`, but `[tunaos-hummingbird]` excluded it for a `+` in its
+  version. The served files are renamed and download now, so the exclusion is
+  gone from both mock configs.
+
+`samba`'s own BuildRequires resolve the same way, without the Ceph ones. Neither
+build has been run here.
+
+`openssl` and `glibc` are not withdrawn yet. `glibc` cannot be until the rebuilt
+`ffmpeg` is served, and a withdrawal applies to the whole `hummingbird` target,
+of which x86_64 has not been measured.
 
 ### Large builds, as their own later slice
 

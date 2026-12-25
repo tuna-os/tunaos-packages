@@ -340,20 +340,16 @@ def build_order_packages(
     return result
 
 
-def distgit_pins(manifest: pathlib.Path) -> dict[str, str]:
-    """`distgit:` name -> branch, for entries that carry `distgit_branch:`.
-
-    A pin overrides --branch for that one package: Hummingbird imports from
-    Rawhide, but holds ffmpeg on f44 so its sonames do not move (#1541).
-    """
-    pins: dict[str, str] = {}
+def branch_overrides(manifest: pathlib.Path) -> dict[str, str]:
+    """Per-package dist-git branches: a build order's `distgit_branch:` keys."""
+    overrides: dict[str, str] = {}
     for tier in yaml.safe_load(manifest.read_text()).get("tiers", []):
         for package in tier.get("packages", []):
             name, branch = package.get("distgit"), package.get("distgit_branch")
-            if name and branch and pins.setdefault(name, branch) != branch:
+            if name and branch and overrides.setdefault(name, branch) != branch:
                 raise SystemExit(
-                    f"{manifest}: {name} is pinned to both {pins[name]} and {branch}")
-    return pins
+                    f"{manifest}: {name} is pinned to both {overrides[name]} and {branch}")
+    return overrides
 
 
 def bump_release(specdir: pathlib.Path) -> str | None:
@@ -386,12 +382,12 @@ def main() -> None:
              "only its own.",
     )
     parser.add_argument("--branch", default="rawhide")
-    parser.add_argument("--package", action="append", dest="packages")
     parser.add_argument(
-        "--pins-from", type=pathlib.Path, metavar="BUILD_ORDER",
-        help="Honour this build order's `distgit_branch:` pins for --package. "
-             "--build-order always honours its own.",
+        "--branches-from", type=pathlib.Path,
+        help="Build order whose `distgit_branch:` keys override --branch for "
+             "their package. Defaults to --build-order.",
     )
+    parser.add_argument("--package", action="append", dest="packages")
     parser.add_argument("--dest", type=pathlib.Path, default=pathlib.Path("src/hummingbird"))
     parser.add_argument(
         "--state", type=pathlib.Path,
@@ -441,8 +437,8 @@ def main() -> None:
     else:
         parser.error("pass a catalog, --build-order or --package")
 
-    pins_from = args.pins_from or args.build_order
-    pins = distgit_pins(pins_from) if pins_from else {}
+    branches_from = args.branches_from or args.build_order
+    overrides = branch_overrides(branches_from) if branches_from else {}
 
     state: dict[str, dict] = {}
     if args.state and args.state.exists():
@@ -467,7 +463,7 @@ def main() -> None:
         def clone_one(item):
             package, _, _ = item
             return item, clone_with_retry(
-                package, pins.get(package, args.branch), tempdir / package,
+                package, overrides.get(package, args.branch), tempdir / package,
                 args.clone_attempts,
                 throttle=throttle,
                 pacer=pacer,
@@ -498,8 +494,8 @@ def main() -> None:
             time.sleep(args.retry_pass_delay)
             retried = {
                 item[0]: clone_with_retry(
-                    item[0], pins.get(item[0], args.branch), tempdir / item[0],
-                    args.clone_attempts
+                    item[0], overrides.get(item[0], args.branch),
+                    tempdir / item[0], args.clone_attempts
                 )
                 for item in failed_first
             }
@@ -526,13 +522,14 @@ def main() -> None:
                 else:
                     shutil.copy2(source, target / source.name)
             spec = bump_release(target) if args.release_bump else None
+            branch = overrides.get(package, args.branch)
             state[package] = {
-                "branch": pins.get(package, args.branch),
+                "branch": branch,
                 "commit": commit,
                 "path": str(relative),
                 "release_bumped": bool(spec),
             }
-            print(f"Imported {package} from {state[package]['branch']} at {commit[:12]}")
+            print(f"Imported {package} from {branch} at {commit[:12]}")
             imported += 1
 
     if args.state:

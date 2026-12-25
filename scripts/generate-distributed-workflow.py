@@ -91,7 +91,7 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
     # holds `distgit_branch:` pins.
     pinned = any('distgit_branch' in pkg
                  for tier in tiers for pkg in tier.get('packages', []))
-    pins_flag = f' --pins-from {manifest_filename}' if pinned else ''
+    pins_flag = f' --branches-from {manifest_filename}' if pinned else ''
     mock_cfg_file = f'mock/{mock_config}.cfg' if mock_config else 'mock/centos-stream-10-ci.cfg'
 
     for i, tier in enumerate(tiers):

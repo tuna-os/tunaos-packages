@@ -1207,19 +1207,17 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
     # so the shared directory cannot silently downgrade it.
     always_distgit = set(catalog.get("prefer_distgit") or [])
     cycles = {name for cycle in global_cycles for name in cycle}
-    # `distgit_branches:` pins an import to a branch other than --branch.
+    # Imports that do not follow the importer's default branch, and packages
+    # that have to be built beside their user.
     branches = catalog.get("distgit_branches") or {}
-
-    # `build_with:` names what a canary must build along with a package.
     build_with = catalog.get("build_with") or {}
 
-    def distgit_lines(name):
-        lines = [f"        distgit: {name}"]
+    def declared(name):
+        """The entry keys the roots manifest declares for an imported package."""
         if name in branches:
-            lines.append(f"        distgit_branch: {branches[name]}")
+            yield f"        distgit_branch: {branches[name]}"
         if name in build_with:
-            lines.append(f"        build_with: [{', '.join(build_with[name])}]")
-        return lines
+            yield f"        build_with: [{', '.join(build_with[name])}]"
 
     def locate(name):
         if name not in always_distgit:
@@ -1290,7 +1288,8 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
         for pkg in tier["packages"]:
             lines.append(f"      - path: {pkg['path']}")
             if "distgit" in pkg:
-                lines.extend(distgit_lines(pkg["distgit"]))
+                lines.append(f"        distgit: {pkg['distgit']}")
+                lines.extend(declared(pkg["distgit"]))
             seen.add(pkg.get("distgit") or pkg["path"].rsplit("/", 1)[-1])
         lines.append("")
 
@@ -1310,7 +1309,8 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
             location, imported = locate(name)
             lines.append(f"      - path: {location}")
             if imported:
-                lines.extend(distgit_lines(name))
+                lines.append(f"        distgit: {name}")
+                lines.extend(declared(name))
             if name in cycles:
                 lines.append("        bootstrap: true")
         lines.append("")

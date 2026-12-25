@@ -977,7 +977,7 @@ tiers:
       - path: src/hummingbird/ffmpeg
         distgit: ffmpeg
         distgit_branch: f44
-        build_with: [libcdio-paranoia, samba]
+        build_with: [samba]
         bootstrap: true
       - path: src/hummingbird/flite
         distgit: flite

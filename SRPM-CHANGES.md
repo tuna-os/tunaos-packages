@@ -2,21 +2,17 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
-## Hummingbird ffmpeg imported from Fedora 44 (2026-12-25)
+## Hummingbird samba without Ceph, ffmpeg from f44 (2026-12-25)
 
-`ffmpeg` in `build-order-hummingbird-desktops.yml` carries `distgit_branch: f44`,
-so `scripts/import-fedora-distgit.py` takes it from `f44` and everything else from
-Rawhide (#1541). Rawhide is at 9.0.3, a soname change; `f44` was at 8.1.4, with
-the sonames of the served 8.1.2. The rebuild removes the `GLIBC_2.44`
-requirement that blocks withdrawing our `glibc`. The other two such sources,
-`openssl` and `qt6-qtbase` 6.12.1-1.1.bfin1 (needs `libcrypto.so.4`; Hummingbird
-ships its binaries), are to be withdrawn together with it afterwards. The spec is
-not modified beyond the Release bump.
+No spec changed. `ffmpeg` is imported from Fedora's `f44` dist-git branch
+(`distgit_branches`). `PACKAGE_WITHOUT` in `scripts/build-chain.sh` builds the
+dist-git `samba`, which `ffmpeg` needs, with `--without vfs_cephfs
+--without vfs_ceph_rgw --without ceph_mutex` under the Hummingbird mock configs
+only, because Fedora 44's Ceph libraries need ICU 77 and the target ships ICU 78
+(#1252, #1308).
 
-The `ffmpeg` entry also carries `build_with: [libcdio-paranoia, samba]`: its
-BuildRequires do not install from the served repositories, so the pull request
-canary builds both first and the publish names all three. Neither spec is
-changed.
+After the rebuild is served, `qt6-qtbase` 6.12.1-1.1.bfin1 (needs
+`libcrypto.so.4`) is to be withdrawn together with `openssl` and `glibc`.
 
 ## Hummingbird giflib vendored without MinGW (2026-12-23)
 
