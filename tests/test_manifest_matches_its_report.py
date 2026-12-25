@@ -103,7 +103,10 @@ def test_every_manifest_package_is_in_the_report():
         for measured in measured_sets
         for name in measured["roots_absent_from_reference"]
     }
-    assert local <= absent, f"local-00 builds roots the reference carries: {sorted(local - absent)}"
+    catalog = yaml.safe_load((REPO / "manifests/hummingbird-desktops.yaml").read_text())
+    declared = {path.rsplit("/", 1)[-1] for path in catalog.get("after_layers", [])}
+    assert local <= absent | declared, (
+        f"local-00 builds roots the reference carries: {sorted(local - absent - declared)}")
     orphans = sorted(in_manifest - in_report - bootstrap - local)
     assert not orphans, (
         f"{len(orphans)} package(s) are in the manifest but in no tier of the "

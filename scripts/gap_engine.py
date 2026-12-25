@@ -1258,6 +1258,7 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
         "# `local-00`, when present, is the desktops' own `local:` spec",
         "# directories that Fedora does not carry (tuna-desktop); it comes",
         "# after every layer, so all of their dependencies are built first.",
+        "# The roots manifest's `after_layers:` directories close it too.",
         "#",
         "# `bootstrap: true` marks a member of a BuildRequires cycle — see",
         f"# docs/{target_id}-desktop-gap.json .buildrequires_cycles.  Those",
@@ -1335,10 +1336,20 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
                 continue
             seen.add(name)
             local.append(directory.rstrip("/"))
+    # `after_layers:` names spec directories of packages the measurement cannot
+    # list although images need them on some architecture, and whose
+    # BuildRequires are in the layers.
+    for directory in catalog.get("after_layers") or []:
+        name = directory.rstrip("/").rsplit("/", 1)[-1]
+        if name not in seen:
+            seen.add(name)
+            local.append(directory.rstrip("/"))
     if local:
         lines.append("  - name: local-00")
         lines.append("    packages:")
-        lines.extend(f"      - path: {directory}" for directory in local)
+        for directory in local:
+            lines.append(f"      - path: {directory}")
+            lines.extend(declared(directory.rsplit("/", 1)[-1]))
         lines.append("")
     path.write_text("\n".join(lines).rstrip() + "\n")
 

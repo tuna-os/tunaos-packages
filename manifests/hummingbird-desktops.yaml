@@ -60,7 +60,9 @@ distgit_branches: {ffmpeg: f44}
 # What a package needs that no repository its buildroot reads can provide, so a
 # pull request that builds it has to build these first. ffmpeg: smbclient.
 # Fedora 44's samba needs ICU 77 and the target ships ICU 78 (#1252).
-build_with: {ffmpeg: [samba]}
+# gnome-initial-setup needs malcontent-ui, and the served aarch64 malcontent is
+# the -Dui=disabled bootstrap, so the full one is built with it (#1252).
+build_with: {ffmpeg: [samba], gnome-initial-setup: [malcontent]}
 # What the generated build order contains. `runtime` builds only what images
 # ship; BuildRequires-only tools (bison, transfig, gtk-doc, the Java stack the
 # documentation toolchains drag in) come from the Fedora 44 + Hummingbird
@@ -100,6 +102,12 @@ target:
   # identifiable, but note it sorts BELOW .hum1 for the same version
   # ('b' < 'h'), so it can never shadow a package the target later starts
   # shipping itself.
+
+# Built after every layer, in local-00. gnome-initial-setup is a GNOME root that
+# utah-packages ships for x86_64, so the x86_64 measurement lists no build of it,
+# and utah publishes nothing for aarch64 (#1252). It needs gdm-devel and
+# malcontent-ui, so no bootstrap tier can hold it.
+after_layers: [src/gnome-51/gnome-initial-setup]
 
 desktops:
   gnome:

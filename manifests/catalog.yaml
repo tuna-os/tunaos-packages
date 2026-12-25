@@ -4304,6 +4304,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: gnome-initial-setup
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/gnome-initial-setup
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/%{name}/%{major_version}/%{name}-%{tarball_version}.tar.xz
+      spec: src/gnome-51/gnome-initial-setup/gnome-initial-setup.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: gnome-keyring
     family: hummingbird-desktops
     packaging:
