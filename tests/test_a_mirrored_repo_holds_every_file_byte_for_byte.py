@@ -91,20 +91,34 @@ def test_verify_rejects_a_changed_file(tree, monkeypatch):
         mirror.verify(tree, "tuna-os/tunaos-repo/x", "sha256:top")
 
 
-def fake_oras(monkeypatch, part_out=None, index_out=None):
-    """An oras whose `resolve` still answers with the tag's previous digest."""
+def fake_oras(monkeypatch, part_out=None, index_out=None, dropped=()):
+    """An oras whose `resolve` still answers with the tag's previous digest.
+
+    The registry drops the files named in `dropped` from what it is pushed.
+    """
     calls = []
+    manifests = {}
 
     def fake_run(*args, cwd=None):
         calls.append(args)
         if args[1] == "resolve":
             return sha(b"stale") + "\n"
         if args[1] == "push":
-            part = next(a for a in args if a.startswith("ghcr.io/"))
-            return sha(part.encode()) if part_out is None else part_out
-        if index_out is not None:
-            return index_out
-        return f"Packed    0123 index\nPushed    [registry] {args[4]}\nDigest: {sha(b'index')}\n"
+            at = next(i for i, a in enumerate(args) if a.startswith("ghcr.io/"))
+            digest = sha(args[at].encode())
+            manifests[digest] = {"layers": [
+                {"digest": sha((cwd / name).read_bytes()), "annotations": {mirror.TITLE: name}}
+                for name in args[at + 1:] if name not in dropped]}
+            return digest if part_out is None else part_out
+        if args[1:4] == ("manifest", "index", "create"):
+            manifests[sha(b"index")] = {"manifests": [{"digest": d} for d in args[5:]]}
+            if index_out is not None:
+                return index_out
+            return f"Packed    0123 index\nPushed    [registry] {args[4]}\nDigest: {sha(b'index')}\n"
+        if args[1:3] == ("manifest", "fetch"):
+            return json.dumps(manifests[args[-1].split("@", 1)[1]])
+        assert args[1] == "tag", args
+        return f"Tagged {args[-1]}\n"
     monkeypatch.setattr(mirror, "run", fake_run)
     monkeypatch.setattr(mirror, "FILES_PER_MANIFEST", 1)
     return calls
@@ -117,9 +131,26 @@ def test_push_indexes_the_digests_it_pushed_not_what_the_tag_resolves_to(tree, m
              "ghcr.io/tuna-os/tunaos-repo/x:current-part-1"]
     assert [a for c in calls if c[1] == "push" for a in c if a.startswith("ghcr.io/")] == parts
     index = [c for c in calls if c[1:4] == ("manifest", "index", "create")]
-    assert index == [("oras", "manifest", "index", "create", "ghcr.io/tuna-os/tunaos-repo/x:current",
+    assert index == [("oras", "manifest", "index", "create", "ghcr.io/tuna-os/tunaos-repo/x",
                       *(sha(p.encode()) for p in parts))]
     assert digest == sha(b"index")
+
+
+def test_push_tags_the_index_only_after_verifying_it(tree, monkeypatch, capsys):
+    calls = fake_oras(monkeypatch)
+    mirror.push(tree, "tuna-os/tunaos-repo/x", "current")
+    assert calls[-1] == ("oras", "tag", f"ghcr.io/tuna-os/tunaos-repo/x@{sha(b'index')}", "current")
+    assert any(c[1:3] == ("manifest", "fetch") for c in calls)
+    # The workflows capture stdout as the digest.
+    assert capsys.readouterr().out == ""
+
+
+def test_a_push_missing_a_file_leaves_the_tag_unchanged(tree, monkeypatch):
+    calls = fake_oras(monkeypatch, dropped=("a-1.0-1.el10.x86_64.rpm",))
+    with pytest.raises(SystemExit, match="1 missing"):
+        mirror.push(tree, "tuna-os/tunaos-repo/x", "current")
+    assert not any(c[1] == "tag" for c in calls)
+    assert not any("ghcr.io/tuna-os/tunaos-repo/x:current" in c for c in calls)
 
 
 @pytest.mark.parametrize("out", ["", "sha256:abc", "Error: nope"])
