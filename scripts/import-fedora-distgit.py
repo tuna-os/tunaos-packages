@@ -340,6 +340,16 @@ def build_order_packages(
     return result
 
 
+def branch_overrides(manifest: pathlib.Path) -> dict[str, str]:
+    """Per-package dist-git branches: a build order's `distgit_branch:` keys."""
+    return {
+        package["distgit"]: package["distgit_branch"]
+        for tier in yaml.safe_load(manifest.read_text()).get("tiers", [])
+        for package in tier.get("packages", [])
+        if "distgit_branch" in package
+    }
+
+
 def bump_release(specdir: pathlib.Path) -> str | None:
     """Release: 3%{?dist} -> Release: 3.1%{?dist}.
 
@@ -370,6 +380,11 @@ def main() -> None:
              "only its own.",
     )
     parser.add_argument("--branch", default="rawhide")
+    parser.add_argument(
+        "--branches-from", type=pathlib.Path,
+        help="Build order whose `distgit_branch:` keys override --branch for "
+             "their package. Defaults to --build-order.",
+    )
     parser.add_argument("--package", action="append", dest="packages")
     parser.add_argument("--dest", type=pathlib.Path, default=pathlib.Path("src/hummingbird"))
     parser.add_argument(
@@ -420,6 +435,9 @@ def main() -> None:
     else:
         parser.error("pass a catalog, --build-order or --package")
 
+    branches_from = args.branches_from or args.build_order
+    overrides = branch_overrides(branches_from) if branches_from else {}
+
     state: dict[str, dict] = {}
     if args.state and args.state.exists():
         state = json.loads(args.state.read_text())
@@ -443,7 +461,8 @@ def main() -> None:
         def clone_one(item):
             package, _, _ = item
             return item, clone_with_retry(
-                package, args.branch, tempdir / package, args.clone_attempts,
+                package, overrides.get(package, args.branch), tempdir / package,
+                args.clone_attempts,
                 throttle=throttle,
                 pacer=pacer,
             )
@@ -473,7 +492,8 @@ def main() -> None:
             time.sleep(args.retry_pass_delay)
             retried = {
                 item[0]: clone_with_retry(
-                    item[0], args.branch, tempdir / item[0], args.clone_attempts
+                    item[0], overrides.get(item[0], args.branch),
+                    tempdir / item[0], args.clone_attempts
                 )
                 for item in failed_first
             }
@@ -500,13 +520,14 @@ def main() -> None:
                 else:
                     shutil.copy2(source, target / source.name)
             spec = bump_release(target) if args.release_bump else None
+            branch = overrides.get(package, args.branch)
             state[package] = {
-                "branch": args.branch,
+                "branch": branch,
                 "commit": commit,
                 "path": str(relative),
                 "release_bumped": bool(spec),
             }
-            print(f"Imported {package} from {args.branch} at {commit[:12]}")
+            print(f"Imported {package} from {branch} at {commit[:12]}")
             imported += 1
 
     if args.state:

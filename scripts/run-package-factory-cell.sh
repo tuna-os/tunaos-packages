@@ -35,7 +35,8 @@ if [[ $engine == build-chain ]]; then
         import_args=()
         while IFS= read -r name; do import_args+=(--package "$name"); done <<< "$named_distgit"
         python3 scripts/import-fedora-distgit.py "${import_args[@]}" \
-          --branch rawhide --state "$out/import-state.json" \
+          --branch rawhide --branches-from "${MANIFEST:?}" \
+          --state "$out/import-state.json" \
           --release-bump
       fi
     elif grep -q '^[[:space:]]*distgit:' "${MANIFEST:?}"; then

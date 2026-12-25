@@ -2,6 +2,15 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird samba without Ceph, ffmpeg from f44 (2026-12-25)
+
+No spec changed. `ffmpeg` is imported from Fedora's `f44` dist-git branch
+(`distgit_branches`). `PACKAGE_WITHOUT` in `scripts/build-chain.sh` builds the
+dist-git `samba`, which `ffmpeg` needs, with `--without vfs_cephfs
+--without vfs_ceph_rgw --without ceph_mutex` under the Hummingbird mock configs
+only, because Fedora 44's Ceph libraries need ICU 77 and the target ships ICU 78
+(#1252, #1308).
+
 ## Hummingbird giflib vendored without MinGW (2026-12-23)
 
 `src/hummingbird/giflib/` is Fedora Rawhide's packaging (dist-git

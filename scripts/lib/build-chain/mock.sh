@@ -5,8 +5,8 @@
 # Contract supplied by the orchestrator:
 #   globals: BUILD_IMAGE, DIST, FORCE, LOCAL_REPO, MOCK_CONFIG, REPO_ROOT,
 #            SCRIPT_DIR, SRPM_BCOND_ARGS, MOCK_BCOND_ARGS
-#   functions: _keep_failure_logs, check_package_exists, checks_run_for, find_spec, prepare_sources,
-#              record_buildroot_manifest
+#   functions: _keep_failure_logs, check_package_exists, checks_run_for, find_spec, package_bcond_args,
+#              prepare_sources, record_buildroot_manifest
 
 # Install the key the [tunaos-*] repos name where host mock looks for it.
 # Mock copies /etc/pki/mock/RPM-GPG-KEY-* into the bootstrap chroot, where dnf
@@ -56,6 +56,9 @@ build_package_mock() {
     # Build SRPM inside the container (to ensure macros like %autorelease are available)
     local spec_basename
     spec_basename="$(basename "$spec")"
+    # Both the SRPM build and mock take these: builddep reads the SRPM's header.
+    local pkg_bcond_args=()
+    read -ra pkg_bcond_args <<< "$(package_bcond_args "$pkg_name")"
     echo "==> [${pkg_name}] Building SRPM..."
     podman run --rm \
         --pull=always \
@@ -64,7 +67,7 @@ build_package_mock() {
         rpmbuild -bs "/builddir/SPECS/${spec_basename}" \
             --define "_topdir /builddir" \
             --define "dist ${DIST}" \
-            "${SRPM_BCOND_ARGS[@]}" 2>&1 | tee "${builddir}/srpm.log"
+            "${SRPM_BCOND_ARGS[@]}" "${pkg_bcond_args[@]}" 2>&1 | tee "${builddir}/srpm.log"
 
     local srpm
     srpm="$(find "${builddir}/SRPMS" -name "*.src.rpm" | head -1)"
@@ -91,7 +94,7 @@ build_package_mock() {
             --rebuild \"$srpm\" \\
             --resultdir=\"$resultdir\" \\
             --define \"dist ${DIST}\" \\
-            ${mock_check_flag} ${MOCK_BCOND_ARGS} \\
+            ${mock_check_flag} ${MOCK_BCOND_ARGS} ${pkg_bcond_args[*]} \\
             --no-clean \\
             --no-cleanup-after || {
                 echo 'ERROR: mock failed. Printing build.log:';

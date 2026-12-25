@@ -706,7 +706,21 @@ def package_bounded_cells(
         if entries is None:
             result[cell["id"]] = extended_canary(root, cell, changed, added_tiers) or cell
             continue
+        # The same name that resolve-named-packages.py gives an entry.
+        def name_of(package: dict[str, Any]) -> str:
+            return str(package.get("distgit") or package["path"].rsplit("/", 1)[-1])
+
         wanted = sources | (entries & listed)
+        # `build_with` names what no repository can give a changed package, so
+        # the lane builds those too, and whatever they name in turn.
+        by_name = {name_of(package): package for tier in tiers for package in tier["packages"]}
+        pending = [package for package in by_name.values() if package["path"].rstrip("/") in wanted]
+        while pending:
+            for name in pending.pop().get("build_with") or []:
+                needed = by_name.get(name)
+                if needed and needed["path"].rstrip("/") not in wanted:
+                    wanted.add(needed["path"].rstrip("/"))
+                    pending.append(needed)
         plan = []
         for tier in tiers:
             packages = [
@@ -716,10 +730,6 @@ def package_bounded_cells(
             ]
             if packages:
                 plan.append({"name": tier["name"], "packages": packages})
-
-        # The same name that resolve-named-packages.py gives an entry.
-        def name_of(package: dict[str, Any]) -> str:
-            return str(package.get("distgit") or package["path"].rsplit("/", 1)[-1])
 
         candidate = dict(cell)
         candidate["id"] += "-canary"

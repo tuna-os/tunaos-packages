@@ -489,6 +489,30 @@ checks_run_for() {
     return 0
 }
 
+# Spec bconds turned off for one package, by spec name. As above, only the
+# Hummingbird mock configs honour the table.
+#
+#   samba  the spec turns its Ceph modules on for Fedora. Fedora 44's librgw2
+#          and libcephfs2 need libicuuc.so.77, but samba's libicu-devel is
+#          Hummingbird's ICU 78, so builddep cannot resolve (#1308). Remove the
+#          entry when Fedora's Ceph and Hummingbird agree on an ICU.
+declare -A PACKAGE_WITHOUT=(
+    [samba]="vfs_cephfs vfs_ceph_rgw ceph_mutex"
+)
+
+# The --without arguments for the package named $1, on one line. The backends
+# add them to that package's own commands: SRPM_BCOND_ARGS and MOCK_BCOND_ARGS
+# apply to every package.
+package_bcond_args() {
+    local bcond args=()
+    if [[ "$MOCK_CONFIG" == hummingbird-* ]]; then
+        for bcond in ${PACKAGE_WITHOUT[$1]:-}; do
+            args+=(--without "$bcond")
+        done
+    fi
+    echo "${args[*]}"
+}
+
 # --- Helpers ---
 log() { echo "==> $*"; }
 err() { echo "ERROR: $*" >&2; }

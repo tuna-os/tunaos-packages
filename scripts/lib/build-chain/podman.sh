@@ -6,9 +6,9 @@
 #   globals: ALMA_CANDIDATE, ALMA_CANDIDATE_META, ALMA_CANDIDATE_STATE,
 #            ALMA_KEY_MOUNT_ARGS, BUILD_IMAGE, DIST, FORCE, LOCAL_REPO,
 #            MOCK_CACHE_DIR, MOCK_CONFIG, REPO_ROOT, SCRIPT_DIR, SRPM_BCOND_ARGS,
-#            UTAH_MOUNT_ARGS
-#   functions: _keep_failure_logs, check_package_exists, checks_run_for, err, find_spec, log, prepare_sources,
-#              record_buildroot_manifest, update_local_repo
+#            MOCK_BCOND_ARGS, UTAH_MOUNT_ARGS
+#   functions: _keep_failure_logs, check_package_exists, checks_run_for, err, find_spec, log,
+#              package_bcond_args, prepare_sources, record_buildroot_manifest, update_local_repo
 # --- Podman backend (mock-in-podman) ---
 #
 # Builds the SRPM on the host, then runs `mock --rebuild` inside a
@@ -50,6 +50,9 @@ build_package_podman() {
     # Build SRPM inside the container (to ensure macros like %autorelease are available)
     local spec_basename
     spec_basename="$(basename "$spec")"
+    # Both the SRPM build and mock take these: builddep reads the SRPM's header.
+    local pkg_bcond_args=()
+    read -ra pkg_bcond_args <<< "$(package_bcond_args "$pkg_name")"
     echo "==> [${pkg_name}] Building SRPM..."
     podman run --rm \
         --pull=always \
@@ -58,7 +61,7 @@ build_package_podman() {
         rpmbuild -bs "/builddir/SPECS/${spec_basename}" \
             --define "_topdir /builddir" \
             --define "dist ${DIST}" \
-            "${SRPM_BCOND_ARGS[@]}" 2>&1 | tee "${builddir}/srpm.log"
+            "${SRPM_BCOND_ARGS[@]}" "${pkg_bcond_args[@]}" 2>&1 | tee "${builddir}/srpm.log"
 
     local srpm
     srpm="$(find "${builddir}/SRPMS" -name "*.src.rpm" | head -1)"
@@ -360,7 +363,7 @@ build_package_podman() {
                         --rebuild /builddir/SRPMS/*.src.rpm \\
                         --resultdir=/builddir/results \\
                         --define 'dist ${DIST}' \\
-                        ${mock_check_flag} ${MOCK_BCOND_ARGS} \\
+                        ${mock_check_flag} ${MOCK_BCOND_ARGS} ${pkg_bcond_args[*]} \\
                         ${mock_clean_flag} \\
                         --no-cleanup-after ${mock_extra_args} || {
                             echo 'ERROR: mock failed. Printing build.log:';
