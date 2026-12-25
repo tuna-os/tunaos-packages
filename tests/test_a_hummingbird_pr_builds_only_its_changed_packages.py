@@ -258,6 +258,25 @@ def test_a_moved_and_an_added_entry_are_built(repo):
     assert built(repo.lane([ORDER])) == CANARY | {"giflib", "new"}
 
 
+def test_a_changed_package_is_built_with_what_its_entry_names(repo):
+    """f44's ffmpeg needs a samba that no repository carries, so the lane that
+    builds ffmpeg has to build samba first (#1252)."""
+    def change(order):
+        replace(order, "ffmpeg", **imported("ffmpeg"), build_with=["samba"])
+        replace(order, "samba", **imported("samba"), build_with=["giflib"])
+
+    replace(repo.order, "ffmpeg", **imported("ffmpeg"))
+    replace(repo.order, "samba", **imported("samba"))
+    repo.write(repo.order)
+    repo.base = repo.commit()
+    repo.edit(change)
+    assert built(repo.lane([ORDER])) == CANARY | {"ffmpeg", "samba", "giflib"}
+    repo.order = yaml.safe_load((repo.root / ORDER).read_text(encoding="utf-8"))
+    repo.base = repo.commit()
+    lane = repo.lane(["src/hummingbird/ffmpeg/ffmpeg.spec"])
+    assert built(lane) == CANARY | {"ffmpeg", "samba", "giflib"}, "transitively"
+
+
 @pytest.mark.parametrize("change", [
     lambda order: order.update(target="hummingbird-next"),
     lambda order: order["tiers"].reverse(),

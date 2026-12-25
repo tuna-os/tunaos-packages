@@ -27,6 +27,18 @@ No spec changed. `PACKAGE_WITHOUT` in `scripts/build-chain.sh` builds the dist-g
 under the Hummingbird mock configs only, because Fedora 44's Ceph libraries need
 ICU 77 and the target ships ICU 78 (#1308).
 
+## Hummingbird samba without Ceph, ffmpeg from f44 (2026-12-25)
+
+No spec changed. `ffmpeg` is imported from Fedora's `f44` dist-git branch
+(`distgit_branches`). `PACKAGE_WITHOUT` in `scripts/build-chain.sh` builds the
+dist-git `samba`, which `ffmpeg` needs, with `--without vfs_cephfs
+--without vfs_ceph_rgw --without ceph_mutex` under the Hummingbird mock configs
+only, because Fedora 44's Ceph libraries need ICU 77 and the target ships ICU 78
+(#1252, #1308).
+
+After the rebuild is served, `qt6-qtbase` 6.12.1-1.1.bfin1 (needs
+`libcrypto.so.4`) is to be withdrawn together with `openssl` and `glibc`.
+
 ## Hummingbird giflib vendored without MinGW (2026-12-23)
 
 `src/hummingbird/giflib/` is Fedora Rawhide's packaging (dist-git
