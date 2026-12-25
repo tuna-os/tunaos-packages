@@ -148,6 +148,39 @@ def test_the_tag_moves_last_and_only_on_main():
     assert '"${image}:${TAG}"' not in script
 
 
+def publish(tmp_path, failures: int):
+    """Run the publish step; each registry command fails `failures` times first."""
+    fakes = {
+        "oras": 'echo "oras $1" >> log; [[ $1 = login ]] && exit; n=$(grep -c "oras $1" log)\n'
+                f'((n > {failures})) || {{ echo "sha256:x: not found" >&2; exit 1; }}',
+        "cosign": 'echo "cosign $1" >> log',
+        "python3": '[[ $2 != prepare ]] || echo sha256:x',
+        "diff": "", "sleep": "",
+    }
+    for name, body in fakes.items():
+        (tmp_path / name).write_text(f"#!/usr/bin/env bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    env = {"PATH": f"{tmp_path}:/usr/bin:/bin", "GITHUB_REPOSITORY_OWNER": "tuna-os", "TAG": "live", "EXPECTED": "sha256:x",
+           "GH_TOKEN": "t", "GITHUB_ACTOR": "a", "RUNNER_TEMP": str(tmp_path), "IDENTITY": "i", "GITHUB_RUN_ID": "1",
+           "GITHUB_RUN_ATTEMPT": "1", "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")}
+    script = WORKFLOW["jobs"]["publish"]["steps"][-1]["run"]
+    result = subprocess.run(["bash", "-e", "-c", script], cwd=tmp_path, env=env, capture_output=True, text=True)
+    return result.returncode, (tmp_path / "log").read_text().split("\n")
+
+
+def test_a_registry_that_answers_not_found_once_does_not_stop_the_publication(tmp_path):
+    """GHCR did that for a manifest it had just stored (run 51203420457)."""
+    code, log = publish(tmp_path, failures=1)
+    assert code == 0
+    assert log.count("oras tag") == 2
+
+
+def test_a_registry_that_keeps_failing_leaves_the_live_tag_alone(tmp_path):
+    code, log = publish(tmp_path, failures=9)
+    assert code != 0
+    assert "cosign sign" not in log and "oras tag" not in log
+
+
 def test_a_failed_refresh_is_reported():
     report = WORKFLOW["jobs"]["report"]
     assert report["if"].startswith("always()")

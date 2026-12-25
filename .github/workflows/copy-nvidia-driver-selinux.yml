@@ -119,14 +119,21 @@ jobs:
           [[ "$digest" = "$EXPECTED" ]]
           echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           ref="${image}@${digest}"
+          # GHCR can answer "not found" for a manifest that it has just stored
+          # (run 51203420457). Each command here can safely run again.
+          retry() {
+            for wait in 10 30 0; do "$@" && return; sleep "$wait"; done
+            return 1
+          }
           # A tag of this run, not the live one: nothing is verified yet.
-          oras cp --from-oci-layout "$RUNNER_TEMP/layout:repository" \
+          retry oras cp --from-oci-layout "$RUNNER_TEMP/layout:repository" \
             "${image}:${TAG}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          retry oras manifest fetch --descriptor "$ref"
           cosign sign --yes "$ref"
           python3 scripts/oras_distribution.py pull --reference "$ref" \
             --destination "$RUNNER_TEMP/roundtrip" "${scope[@]}" --identity "$IDENTITY"
           diff -r repo "$RUNNER_TEMP/roundtrip"
-          oras tag "$ref" "$TAG"
+          retry oras tag "$ref" "$TAG"
           printf 'Published %s as %s\n' "$ref" "$TAG" >> "$GITHUB_STEP_SUMMARY"
 
   report:
