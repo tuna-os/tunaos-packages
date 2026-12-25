@@ -81,6 +81,10 @@ install:
   commands:
     - cp -a stage/. {destdir}/
     - install -Dm0644 LICENSE {destdir}/usr/share/licenses/ghostty/LICENSE
+    # The build also installs libghostty-vt, the terminal library, for other
+    # programs. ghostty has that code in the binary.
+    - rm -rf {destdir}/usr/include {destdir}/usr/share/pkgconfig {destdir}/usr/lib/pkgconfig {destdir}/usr/lib/cmake
+    - rm -f {destdir}/usr/lib/libghostty*
     # ncurses-term owns the second name of the terminfo entry, "ghostty".
     # Programs see TERM=xterm-ghostty.
     - rm -rf {destdir}/usr/share/terminfo/g
