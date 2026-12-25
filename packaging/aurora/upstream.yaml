@@ -1,0 +1,45 @@
+# Aurora Silicon packaging that tunaOS rebuilds for EL10 aarch64.
+# scripts/import-aurora-specs.py regenerates src/aurora/ from this file: the
+# recipes come from `repository` at `commit`, their archives from the
+# sources.json there (SHA-256 checked), and packaging/aurora/<name>.patch holds
+# every EL10 change to a spec. Never edit src/aurora/ by hand.
+repository: https://github.com/aurora-silicon/fedora-aurora
+commit: c4499439577b0694f15e13c753132216cbd229cb
+
+packages:
+  kernel-aurora:
+    # The kernel's own tools/aurora-bindgen/build.py downloads this; the build
+    # root has no network, so it is a Source and the build gets --archive.
+    extra_sources:
+      - name: rust-bindgen-0.73.2.tar.gz
+        url: https://codeload.github.com/rust-lang/rust-bindgen/tar.gz/refs/tags/v0.73.2
+        sha256: 5fc3277dd334e4bbbd7bdb8cad5d4fb87a667b2e95a2bae350a8d5424c280629
+    # Cargo.lock files whose crates become Sources: <archive>:<path inside it>.
+    cargo_locks:
+      - rust-bindgen-0.73.2.tar.gz:Cargo.lock
+      - apfs:crates/apfs-kmod/Cargo.lock
+  aura:
+    cargo_locks:
+      - aura:rust/Cargo.lock
+      - aura-stage1:rust/Cargo.lock
+  uboot-aurora: {}
+  update-aura: {}
+  avd-fw:
+    # EL10's clang cannot target 32-bit ARM; the EL10 spec repackages the
+    # firmware bytes of Aurora's own release build (packaging/aurora/avd-fw.patch).
+    extra_sources:
+      - name: avd-fw-0.1-7.fc45.aurora.aarch64.rpm
+        url: https://github.com/aurora-silicon/fedora-aurora/releases/download/testing-f45-20261224.6/avd-fw-0.1-7.fc45.aurora.aarch64.rpm
+        sha256: e1f9d1602262b864dc6eebd5520c2633a2609666c965582f2c3a2e44cf0ed48e
+  aurora-bless:
+    cargo_locks:
+      - aurora-bless:Cargo.lock
+  aurora-stub-tools:
+    cargo_locks:
+      - aurora-stub-tools:Cargo.lock
+  aurora-vendor-firmware: {}
+  aurora-firmware: {}
+  aurora-wifi-firmware: {}
+  aurora-firmware-refresh: {}
+  alsa-ucm-conf-aurora: {}
+  mesa-aurora: {}

@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ryan Murray <ryan@aurorasilicon.org>
+Date: Sun, 29 Nov 2026 08:31:00 +1100
+Subject: [PATCH] compiler/rust: disable LTO and enable function sections on bindgen wrappers
+
+When Fedora builds Mesa with GCC -flto=auto and -Dbuild-tests=true,
+libcompiler_bindings.a's LTO ltrans pulls in unused bindgen static-inline
+wrappers (such as nir_ssa_alu_instr_src_components_compiler_rs_extern)
+when rustc links the nak unit test binary, causing an undefined reference
+to nir_op_infos. Building the tiny bindgen wrapper archive with -fno-lto
+and -ffunction-sections lets rustc's -Wl,--gc-sections discard unreferenced
+wrappers cleanly while keeping full LTO on the rest of Mesa.
+
+Signed-off-by: Ryan Murray <ryan@aurorasilicon.org>
+---
+ src/compiler/rust/meson.build | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/compiler/rust/meson.build b/src/compiler/rust/meson.build
+index a7b57c1..22b3e89 100644
+--- a/src/compiler/rust/meson.build
++++ b/src/compiler/rust/meson.build
+@@ -126,6 +126,7 @@ _libcompiler_bindings = static_library(
+   c_args : [
+     pre_args,
+     cc.get_supported_arguments('-Wno-missing-prototypes'),
++    cc.get_supported_arguments('-fno-lto', '-ffunction-sections'),
+   ],
+   dependencies : [
+     idep_nir_headers,
+-- 
+2.49.0

@@ -163,6 +163,7 @@ jobs:
             src/deps
             src/gnome-49
             src/gnome-50
+            src/aurora
 
       - name: Validate workflow YAMLs
         if: ${{ !cancelled() }}

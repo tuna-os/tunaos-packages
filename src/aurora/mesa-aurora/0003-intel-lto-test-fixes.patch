@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ryan Murray <ryan@aurorasilicon.org>
+Date: Sun, 29 Nov 2026 13:35:00 +1100
+Subject: [PATCH] intel: fix gen_raw_is_compact strict aliasing and anv_slab_bo_test under LTO
+
+Under Fedora's GCC 16 -flto=auto build, two Intel unit tests fail:
+1. gen_raw_is_compact() casts a const uint64_t[] buffer to const uint32_t *,
+   violating C++ strict-aliasing rules when LTO inlines gen_scan_raw_layout()
+   into GenEncoding.RawLayoutReturnsCountWhenArraysTooSmall on aarch64. Load
+   the first 32-bit word with memcpy() instead.
+2. anv_slab_bo_test relies on -Wl,--wrap=anv_device_alloc_bo and
+   -Wl,--wrap=anv_device_release_bo, which GCC LTO bypasses when linking
+   against libvulkan_intel_test. Compile and link anv_slab_bo_test with
+   -fno-lto so the fat-LTO archive objects honour --wrap while libvulkan_intel
+   keeps full LTO.
+
+Signed-off-by: Ryan Murray <ryan@aurorasilicon.org>
+---
+--- a/src/intel/compiler/gen/gen_private.h	2026-11-29 13:35:52.572767921 +1100
++++ b/src/intel/compiler/gen/gen_private.h	2026-11-29 13:35:53.460887920 +1100
+@@ -3,6 +3,7 @@
+  * SPDX-License-Identifier: MIT
+  */
+ 
++#include <string.h>
+ #include "gen.h"
+ #include "gen_names.h"
+ 
+@@ -345,8 +346,9 @@
+ gen_raw_is_compact(const void *raw_bytes)
+ {
+    /* Bit 29 always contains whether instruction is compacted or not. */
+-   const uint32_t *raw = (const uint32_t *)raw_bytes;
+-   return raw[0] & BITFIELD_BIT(29);
++   uint32_t raw0;
++   memcpy(&raw0, raw_bytes, sizeof(raw0));
++   return (raw0 & BITFIELD_BIT(29)) != 0;
+ }
+ 
+ inline bool
+--- a/src/intel/vulkan/meson.build	2026-11-29 13:35:53.403785351 +1100
++++ b/src/intel/vulkan/meson.build	2026-11-29 13:35:53.460955328 +1100
+@@ -410,7 +410,8 @@
+         'tests/anv_slab_bo_test.cpp',
+         anv_entrypoints[0]
+       ],
+-      c_args : [ sse2_args ],
++      c_args : [ sse2_args, cc.get_supported_arguments('-fno-lto') ],
++      cpp_args : [ cpp.get_supported_arguments('-fno-lto') ],
+       link_with : libvulkan_intel_test,
+       dependencies : [
+         idep_gtest, idep_intel_driver_ds, anv_deps,
+@@ -418,7 +419,10 @@
+       include_directories : [
+         inc_include, inc_src, inc_intel, inc_compiler, inc_nir
+       ],
+-      link_args : ['-Wl,--wrap=anv_device_release_bo,--wrap=anv_device_alloc_bo']
++      link_args : [
++        cc.get_supported_arguments('-fno-lto'),
++        '-Wl,--wrap=anv_device_release_bo,--wrap=anv_device_alloc_bo',
++      ]
+     ),
+     suite : ['intel'],
+     protocol : 'gtest',

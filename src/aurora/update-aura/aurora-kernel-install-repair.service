@@ -1,0 +1,16 @@
+[Unit]
+Description=Finish installing Aurora kernels whose kernel-install stopped early
+# Started by update-aura's %posttrans. The script queries the rpm database,
+# so it waits for that transaction to end before it does anything. It also runs
+# at boot until a run succeeds, as after an offline upgrade that rebooted first.
+ConditionPathExists=/var/lib/update-aura/repair-pending
+After=aurora-sep-identity-mirror.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/aurora/kernel-install-repair --after-transaction
+# The transaction's own %posttrans may still run dracut for each new kernel.
+TimeoutStartSec=20min
+
+[Install]
+WantedBy=multi-user.target
