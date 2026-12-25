@@ -1,0 +1,25 @@
+--- a/uboot-aurora.spec
++++ b/uboot-aurora.spec
+@@ -14,7 +14,9 @@
+ Requires: update-aura >= 20261124-21
+ # Linux must retain the live MTP mappings on DART v2.4 (linux#6264).
+ Requires: (kernel-aurora-core >= 7.3.0-67 if kernel-aurora-core)
+-BuildRequires: gcc make bc bison flex dtc python3 python3-pyelftools swig openssl-devel openssl-devel-engine gnutls-devel perl-interpreter
++# EL10 has no openssl-devel-engine (RHEL 10 dropped the ENGINE headers); apple_m1
++# signs nothing with an engine key.
++BuildRequires: gcc make bc bison flex dtc python3 python3-pyelftools swig openssl-devel gnutls-devel perl-interpreter
+ 
+ %description
+ Aurora U-Boot for Apple Silicon. Built from the recorded Aurora source revision.
+@@ -37,6 +39,11 @@
+ printf -- '-aurora-src.%%s-g%%.12s\n' "$(date -u -d "@$src_epoch" +%%Y%%m%%d%%H%%M%%S)" %{commit} > .scmversion
+ export SOURCE_DATE_EPOCH=$src_epoch
+ make O=build-aurora apple_m1_defconfig
++# Only host-tool signing needs the ENGINE headers, and kwbimage (Marvell) is what
++# pulls libcrypto in. Both are host tool settings, so
++# the U-Boot image does not change.
++./scripts/config --file build-aurora/.config --disable TOOLS_KWBIMAGE --disable TOOLS_LIBCRYPTO
++make O=build-aurora olddefconfig
+ make O=build-aurora %{?_smp_mflags}
+ 
+ %install
