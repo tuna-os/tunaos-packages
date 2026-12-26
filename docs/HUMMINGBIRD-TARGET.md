@@ -1230,3 +1230,125 @@ Still blocking:
   XmlGui, and from Qt6 Multimedia and WebEngine.
 - niri: `libKF6GuiAddons.so.6`, `libKF6WidgetsAddons.so.6`, `qt6-qtmultimedia`
   and `vdirsyncer`.
+
+### Both arches after the 2026-12-26 publishes
+
+Measured on 2026-12-26 with a fresh `--cache`, through the commands in "Slices
+that close kde, niri and xfce". x86_64 read the ORAS image
+`sha256:8c0812d77dcdca35d9d19a82cb1a34b2f34496a2f3f33934375266f99ef70790`
+(index revision `1798213481`, 6290 binaries; target revision `1798261658`,
+Rawhide `1798263429`). aarch64 read the served prefix through
+`scripts/ghcr-repo-shim.sh` (revision `1798260800`; target `1798261832`,
+Rawhide `1798263424`). `utah-packages` is consumed on x86_64 only.
+
+| Arch | Desktop | Roots | Absent roots | Unresolved capabilities | Result |
+|---|---|---|---|---|---|
+| x86_64 | kde | 15 | 2 | 18 | Not resolvable |
+| x86_64 | niri | 28 | 1 | 19 | Not resolvable |
+| x86_64 | xfce | 23 | 3 | 16 | Not resolvable |
+| x86_64 | retained | 1 | 0 | 0 | Resolvable |
+| aarch64 | kde | 15 | 4 | 16 | Not resolvable |
+| aarch64 | niri | 28 | 0 | 4 | Not resolvable |
+| aarch64 | xfce | 23 | 0 | 0 | Resolvable |
+| aarch64 | retained | 1 | 0 | 0 | Resolvable |
+
+`--print-missing-sources` printed:
+
+```text
+x86_64 kde:  packages=librist,libvorbis,samba,gstreamer1-plugins-bad-free,libcanberra,gpsd,qca,qt6-qtwebengine
+x86_64 niri: packages=librist,libvorbis,samba,libffado,vdirsyncer,gstreamer1-plugins-bad-free,libcanberra,gpsd,granite,libreport
+x86_64 xfce: packages=libvorbis,samba,gstreamer1-plugins-bad-free,libcanberra,libreport,webkitgtk,evolution-data-server,xfce4-settings,xfdesktop,xfce4-power-manager
+aarch64 kde:  packages=kf6-kguiaddons,kf6-kcoreaddons,kf6-kwidgetsaddons,qca,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kjobwidgets,qt6-qtmultimedia,qt6-qtwebengine,kf6-kxmlgui,plasma-workspace,plasma-desktop
+aarch64 niri: packages=kf6-kguiaddons,vdirsyncer,kf6-kwidgetsaddons,qt6-qtmultimedia
+aarch64 xfce: nothing missing
+```
+
+- The KF6 sources are already served on x86_64 (built against Qt 6.11). The
+  x86_64 blockers are the first slice above (`librist`, `libvorbis`, `samba`,
+  `libcanberra`, `gpsd`, `qca`, `granite`, `libreport`, `xfce4-*`), which no
+  publish has carried yet, and `webkitgtk` with `evolution-data-server`.
+- x86_64 xfce still needs `webkitgtk` and `evolution-data-server` (through
+  `gnome-shell`). They stay in "Large builds, as their own later slice".
+- aarch64 xfce resolves; x86_64 xfce does not, because of the same first-slice
+  sources.
+- Rebuilds still needed on x86_64: `ffmpeg` (`GLIBC_2.44`), `libcdio-paranoia`
+  and `waybar`, as listed under "x86_64" above.
+
+#### The Qt 6.12 move
+
+Hummingbird ships `qt6-qtbase` 6.12.1 and Rawhide's `qt6-*` are 6.12.1. Its
+`qt6-qtbase` still provides `Qt_6.11_PRIVATE_API` for Core and Gui, so
+consumers of those two keep resolving. We serve `qt6-qtdeclarative` 6.11.2 and
+the other `qt6-*` siblings, which provide the 6.11 private API of Qml, Quick,
+Qt3D, Positioning, WaylandClient and others, and the siblings pin
+`qt6-qtbase = 6.11.x`. Neither can stay once the target's Qt is the only one:
+a sibling that moves to 6.12 stops providing what its dependants asked for,
+so the dependants must be rebuilt in the same wave.
+
+The list is every served source with a binary that requires a
+`Qt_6.11_PRIVATE_API` capability the target does not provide, or that pins
+`qt6-qtbase` or `qt6-qtdeclarative` to 6.11 (44 sources on aarch64, 55 on
+x86_64), plus the KF6 sources that kde and niri queue (`kf6-kguiaddons`,
+`kf6-kcoreaddons`, `kf6-kwidgetsaddons`, `qca`, `kf6-knotifications`,
+`kf6-kstatusnotifieritem`, `kf6-kunitconversion`, `kf6-kjobwidgets`,
+`kf6-kxmlgui`), in build-order sequence. `qt6-qtbase` is left out (the target
+ships it and our build is withdrawn), and so are `qt6-qtwebengine` and
+`webkitgtk` (large builds). The simulation added Rawhide's Plasma 6.8 builds
+`kpipewire`, `plasma-milou`, `plasma-union` and `kscreenlocker`, which the
+Rawhide `kwin`, `libplasma` and `plasma-workspace` need; the served Plasma 6.7
+builds cannot sit next to them.
+
+aarch64:
+
+```text
+packages=kf6-kguiaddons,qt6-qt5compat,qt6-qtdeclarative,qt6-qttools,kf6-bluez-qt,kf6-kcoreaddons,kf6-kirigami,kf6-kquickcharts,kf6-kuserfeedback,kf6-kwidgetsaddons,qca,qt6-qtquicktimeline,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kunitconversion,kpipewire,qcoro,qt6-qtpositioning,qt6-qtwebchannel,kf6-kjobwidgets,qt6-qtlocation,qt6-qtquick3d,qt6-qtmultimedia,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6-qtspeech,qt6-qtwebview,qt6ct,kf6-kcmutils,kf6-kdeclarative,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,kwin,plasma-union,plasma-workspace,plasma-desktop,plasma-systemsettings,powerdevil
+```
+
+x86_64 (the first slice's sources are in it, because they feed the same
+roots; `vdirsyncer`, `webkitgtk` and `evolution-data-server` are not):
+
+```text
+packages=librist,libvorbis,libxfce4util,kf6-kguiaddons,samba,libffado,gstreamer1-plugins-bad-free,libcanberra,qt6-qt5compat,qt6-qtdeclarative,qt6-qtshadertools,qt6-qttools,gpsd,granite,kf6-bluez-qt,kf6-kcoreaddons,kf6-kirigami,kf6-kquickcharts,kf6-kuserfeedback,kf6-kwidgetsaddons,libreport,libxfce4ui,qca,qt6-qtimageformats,qt6-qtquicktimeline,qt6-qtserialport,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kunitconversion,kpipewire,libxfce4windowing,qcoro,qt6-qtpositioning,qt6-qtwebchannel,kf6-kjobwidgets,qt6-qtlocation,qt6-qtquick3d,xfce4-session,xfce4-settings,qt6-qtmultimedia,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6-qtspeech,qt6-qtwebview,qt6ct,xfdesktop,kf6-kcmutils,kf6-kdeclarative,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,kwin,plasma-union,plasma-workspace,plasma-desktop,plasma-systemsettings,powerdevil,xfce4-power-manager
+```
+
+The list carries the XFCE prerequisites from "Some XFCE specs need newer
+libraries": `libxfce4util`, `libxfce4ui`, `libxfce4windowing` and
+`xfce4-session` (for `xfdesktop`), and `libxfce4ui` for `xfce4-settings` and
+`xfce4-power-manager`. Each sits before its first consumer, in build-order
+sequence. The simulation did not add them, because the check only reads the
+published index; if the served x86_64 builds already satisfy the minimums, the
+rebuild is harmless. aarch64 needs none of them: its xfce resolves already.
+
+Simulation: Rawhide's builds of every source in the list were put in place of
+the served ones and the check was run again.
+
+| Arch | Desktop | Absent roots | Unresolved capabilities | What is left |
+|---|---|---|---|---|
+| aarch64 | kde | 0 | 22 | `qt6-qtwebview` asks for WebEngine; FFmpeg 9 and `GLIBC_2.44` leaks of the Rawhide binaries |
+| aarch64 | niri | 0 | 12 | `vdirsyncer`; FFmpeg 9 and `GLIBC_2.44` leaks |
+| aarch64 | xfce | 0 | 0 | Resolvable |
+| x86_64 | kde | 0 | 22 | the same as aarch64 |
+| x86_64 | niri | 0 | 15 | `vdirsyncer`; `libcdio-paranoia` and `waybar` rebuilds; the leaks |
+| x86_64 | xfce | 0 | 7 | `webkitgtk`, `evolution-data-server` (gnome-shell), `gnome50-el10-compat`, `libcdio-paranoia` |
+
+Every capability left is a held-back build, a rebuild named above, or a
+Rawhide-link artifact that "What the simulation cannot show" explains (FFmpeg 9,
+`GLIBC_2.44`, OpenSSL 4 and Python 3.15 in Rawhide's binaries). No Qt
+private-API capability is left, so the list is complete for what the check can
+see.
+
+Held back, and why:
+
+- `qt6-qtwebengine` (with the WebEngine capabilities of `qt6-qtwebview`) and
+  `webkitgtk`, with `evolution-data-server`: large builds.
+- `qt6-qt3d`, `qt6-qtconnectivity`, `qt6-qtgraphs`, `qt6-qtlanguageserver` and
+  `python-pyside6` on x86_64: served, pinned to Qt 6.11, but not in the build
+  order, and no kde, niri or xfce root needs them.
+- `vdirsyncer`: `khal` (niri) needs it on both arches. Rawhide's 0.21.0
+  BuildRequires `python3-pkg-resources`, which Rawhide only has in
+  `python3-setuptools80` (80.10.2) while Hummingbird ships `python3-setuptools`
+  83 without it. `src/hummingbird/libfyaml` already BuildRequires
+  `python3-pkg_resources` in the same root, so the Rawhide fallback may
+  provide it; no build has confirmed that, and no mock root is available to
+  check. No in-repo change is made, and `vdirsyncer` is dispatched alone
+  after the Qt wave: `packages=vdirsyncer`.
