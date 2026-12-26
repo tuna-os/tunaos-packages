@@ -1308,11 +1308,16 @@ x86_64 (the first slice's sources are in it, because they feed the same
 roots; `vdirsyncer`, `webkitgtk` and `evolution-data-server` are not):
 
 ```text
-packages=librist,libvorbis,kf6-kguiaddons,samba,libffado,gstreamer1-plugins-bad-free,libcanberra,qt6-qt5compat,qt6-qtdeclarative,qt6-qtshadertools,qt6-qttools,gpsd,granite,kf6-bluez-qt,kf6-kcoreaddons,kf6-kirigami,kf6-kquickcharts,kf6-kuserfeedback,kf6-kwidgetsaddons,libreport,qca,qt6-qtimageformats,qt6-qtquicktimeline,qt6-qtserialport,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kunitconversion,kpipewire,qcoro,qt6-qtpositioning,qt6-qtwebchannel,kf6-kjobwidgets,qt6-qtlocation,qt6-qtquick3d,xfce4-settings,qt6-qtmultimedia,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6-qtspeech,qt6-qtwebview,qt6ct,xfdesktop,kf6-kcmutils,kf6-kdeclarative,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,kwin,plasma-union,plasma-workspace,plasma-desktop,plasma-systemsettings,powerdevil,xfce4-power-manager
+packages=librist,libvorbis,libxfce4util,kf6-kguiaddons,samba,libffado,gstreamer1-plugins-bad-free,libcanberra,qt6-qt5compat,qt6-qtdeclarative,qt6-qtshadertools,qt6-qttools,gpsd,granite,kf6-bluez-qt,kf6-kcoreaddons,kf6-kirigami,kf6-kquickcharts,kf6-kuserfeedback,kf6-kwidgetsaddons,libreport,libxfce4ui,qca,qt6-qtimageformats,qt6-qtquicktimeline,qt6-qtserialport,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kunitconversion,kpipewire,libxfce4windowing,qcoro,qt6-qtpositioning,qt6-qtwebchannel,kf6-kjobwidgets,qt6-qtlocation,qt6-qtquick3d,xfce4-session,xfce4-settings,qt6-qtmultimedia,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6-qtspeech,qt6-qtwebview,qt6ct,xfdesktop,kf6-kcmutils,kf6-kdeclarative,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,kwin,plasma-union,plasma-workspace,plasma-desktop,plasma-systemsettings,powerdevil,xfce4-power-manager
 ```
 
-The XFCE additions in "Some XFCE specs need newer libraries" apply to this
-x86_64 list as well.
+The list carries the XFCE prerequisites from "Some XFCE specs need newer
+libraries": `libxfce4util`, `libxfce4ui`, `libxfce4windowing` and
+`xfce4-session` (for `xfdesktop`), and `libxfce4ui` for `xfce4-settings` and
+`xfce4-power-manager`. Each sits before its first consumer, in build-order
+sequence. The simulation did not add them, because the check only reads the
+published index; if the served x86_64 builds already satisfy the minimums, the
+rebuild is harmless. aarch64 needs none of them: its xfce resolves already.
 
 Simulation: Rawhide's builds of every source in the list were put in place of
 the served ones and the check was run again.
