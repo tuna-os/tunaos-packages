@@ -358,8 +358,25 @@ jobs:
           # cheaper than shipping a gigabyte through the cache service. Also
           # deliberately outside OUT_DIR, which is uploaded and published.
           MOCK_CACHE_DIR: ${{ runner.temp }}/mock-cache
+          # One JSON line per package outcome; the failure report below reads it.
+          BUILD_RESULTS_FILE: ${{ runner.temp }}/build-results-${{ matrix.id }}.jsonl
           SOURCE_DATE_EPOCH: ${{ steps.identity.outputs.epoch }}
         run: bash scripts/run-cell-with-upstream-retry.sh
+      - name: Say why each failed package failed
+        if: always() && matrix.engine == 'build-chain' && steps.verdict.outputs.hit != 'true'
+        continue-on-error: true
+        env:
+          MATRIX_ID: ${{ matrix.id }}
+          BUILD_RESULTS_FILE: ${{ runner.temp }}/build-results-${{ matrix.id }}.jsonl
+          CHAIN_DEFERRED_FILE: .factory/${{ matrix.id }}/chain-deferred
+        run: |
+          python3 scripts/report-failed-packages.py \
+            --failure-logs ".factory/${MATRIX_ID}/artifacts/failure-logs" \
+            --results "$BUILD_RESULTS_FILE"
+          read -r built failed < <(python3 scripts/report-failed-packages.py --counts "$BUILD_RESULTS_FILE")
+          deferred=false
+          if [ -e "$CHAIN_DEFERRED_FILE" ]; then deferred=true; fi
+          echo "**${MATRIX_ID}**: ${built} built, ${failed} failed, deferred: ${deferred}" >> "$GITHUB_STEP_SUMMARY"
       # `chain_deferred` (set by run-package-factory-cell.sh when the chain
       # stopped at its soft deadline) keeps a PARTIAL out of the action
       # cache. An ActionResult recorded for a deferred chain would make every

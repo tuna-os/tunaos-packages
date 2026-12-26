@@ -57,19 +57,22 @@ only and is being retired (#439).
   cause was already fixed in `f7185db` (#407) before the issue's evidence was
   gathered, and the workflow it quoted has since been replaced by the
   selector-driven cells (`package-factory-cell.yml` / `build-chain-fanout.yml`).
-  PR #1299 merged docs-only; its per-segment split was reverted. The bounded
-  resumable path is `build-chain-fanout.yml` (#568, #578, #821). It can be
-  dispatched directly as one wave, which gives the job wall times;
-  `converge.yml` is still `disabled_manually` and is only needed for the
-  automated multi-wave loop. x86_64 was never measured: its shards in runs
-  50644920183 and 50782561715 failed at the utah extraction step, where a
-  `find | head` diagnostic broke its pipe under `pipefail`, before building
-  anything. Run 50782561715 also had one aarch64 shard cancelled at the 5-hour
-  job timeout, and its publish job was cancelled while waiting because a newer
-  request replaced it in the shared `publish-rpms` concurrency group, so that
-  wave was not published. Judge progress by served-index movement via
-  `plan-converge.py`, not shard greenness. #821 stays open until a run finishes
-  every job without timeout or cancellation and the served index advances.
+  PR #1299 merged docs-only; its per-segment split was reverted. The maintainer
+  stopped `build-chain-fanout.yml` for #821 (runs 50644920183 and 50782561715
+  used 32 and 43 runner-hours; after the first band every shard but one failed
+  and one was cancelled, and neither run published) and keeps `converge.yml`
+  `disabled_manually`. Measurement moved to `package-factory.yml` with
+  `runner=runs-on` on 16-core AWS machines. Run 51243167258 (aarch64) ran 6
+  shards of about 4h40m to 5h37m each and failed at the build step without
+  readable package counts; run 51841482983 (x86_64) exceeded 26 hours across
+  its 6 serial shards. The factory cell now says why each failed package failed
+  and counts built, failed and deferred packages in the job summary. #821 stays
+  open until the approved per-desktop fan-out
+  (`docs/decisions/package-factory-desktop-fanout-1409.md`, #1409;
+  `scripts/plan-hummingbird-desktop-fanout.py` and
+  `scripts/collect-hummingbird-desktop-fanout.py` exist, workflow wiring does
+  not) is wired and a full run completes without timeout or failure and
+  advances the served index.
   #629 proposes consuming utah-packages for GNOME
   and building the other desktops in the Fedora root.
 - **Desktop parity gate restored in report-only mode.** #133 closed on 08-11
@@ -100,7 +103,7 @@ transition; #488 carries the reasoning behind each row.
 | Priority | Item | Tracking | Status |
 |----------|------|----------|--------|
 | P0 | Desktop parity: successor tracker for the confirmed `marlin:kde` defect, and falsifiable parity gate across published editions | #822, tunaos#1294 | 🟡 In progress — `manifests/desktop-parity.yaml` + `scripts/check-desktop-parity.py` + `desktop-parity.yml` running report-only before graduating to blocking |
-| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629 | 🔴 Unverified — PR #1299 merged docs-only with its per-segment split reverted; x86_64 was never measured: its shards in runs 50644920183 and 50782561715 failed at the utah extraction step (broken pipe). Run 50782561715 also had one aarch64 shard cancelled at 5h, and its publish job was replaced in the `publish-rpms` queue, so nothing was published. Next: dispatch `build-chain-fanout.yml` as one wave (`converge.yml`, still `disabled_manually`, is only needed for the multi-wave loop). Stays open until a run finishes every job without timeout/cancellation and the served index advances |
+| P0 | Hummingbird desktops complete a full run — 6-hour cell ceiling | #412, #401, #629, #1409 | 🔴 Unverified — `build-chain-fanout.yml` is stopped for #821 and `converge.yml` stays disabled; measurement is `package-factory.yml` with `runner=runs-on` (run 51243167258 aarch64: 6 shards of ~4h40m–5h37m failed at the build step with no readable package counts; run 51841482983 x86_64 exceeded 26h over 6 serial shards). Next: wire the #1409 per-desktop fan-out (planner and collector are in `scripts/`). Stays open until a full run completes without timeout or failure and advances the served index |
 | P0 | Finish the #430 transition in #488's order — step 3 and step 6's operational evidence remain | #488, #418, #426, #486 | 🟡 In progress — steps 1 (#483), 2 (#484), 4 (#487), and 5 (#485) are implemented |
 | P1 | aarch64 parity: resolve the two packaging decisions behind the red gnome cells | #480 | 🟡 In progress |
 | P1 | Retire COPR, including the personal unpinned COPR that Mock CI still depends on | #439, #391 | 🔴 Open |

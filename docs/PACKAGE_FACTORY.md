@@ -133,38 +133,35 @@ The single-cell nightly chain runs as a build-0 -> `-c1` -> `-c2` series of
 continuation shards that share one `<id>-partial` artifact, so each job
 resumes where the last stopped.
 
-The bounded, resumable full run is `build-chain-fanout.yml`: band shards run
-on hosted runners, each skips packages the published index already serves
-(`--served-nvrs`), and every wave publishes. Dispatch it directly to run one
-wave; that is enough to measure job wall times. `converge.yml` is only needed
-for the automated multi-wave loop, and it is currently `disabled_manually`.
+`build-chain-fanout.yml` (hosted-runner band shards that skip what the served
+index already has) is **stopped for #821**: do not dispatch it for this issue.
+Runs 50644920183 and 50782561715 used 32 and 43 runner-hours; after the first
+band every shard but one failed and one was cancelled, and neither run passed
+publish and verify. `converge.yml` stays `disabled_manually`.
 
-A shard stops dispatching packages after 3 hours (`CHAIN_BUDGET_SECONDS`) and
-has about 2 more hours, inside its 5-hour job timeout, for setup and for the
-packages in flight to drain. Packages it deferred are built by the next wave.
+Measure with `package-factory.yml` and `runner=runs-on` (16-core AWS machines,
+no 6-hour limit) instead, one run per cell. Do not dispatch a cell on `main`
+while its run is in progress: a new run cancels it.
 
-No complete run has been measured yet:
+- **aarch64** (run 51243167258) ran 6 shards of about 4h40m to 5h37m each and
+  failed at the build step. No package counts were readable.
+- **x86_64** (run 51841482983) exceeded 26 hours across its 6 serial shards.
 
-- **x86_64 was never measured.** In runs 50644920183 and 50782561715 the
-  x86_64 shards failed in `chain-band.yml` at `Extract utah repo on cache
-  miss`, before building anything. The extraction worked; a trailing
-  `find | head` diagnostic broke its own pipe under `pipefail`. This was a
-  defect, not the cold-index fail-fast described below.
-- **aarch64 did not finish.** In run 50782561715 one aarch64 shard was
-  cancelled at the 5-hour job timeout.
-- **That wave was not published.** The publish job of run 50782561715 was
-  cancelled while waiting, because a newer request replaced it in the shared
-  `publish-rpms` concurrency group. Publishers now queue in order in that
-  group with `queue: max`, so a newer request no longer replaces a waiting one.
+To make the next run readable, the cell's `Say why each failed package failed`
+step prints each failed package's decisive log lines and adds built, failed
+and deferred counts to the job summary.
 
-A shard can still go red by design on a cold index: a dependency not yet in
-the served index fails on one shard, and heals on the next wave after the
-collector merges what the other shards built. Judge convergence by
-served-index movement through `plan-converge.py` (`continue`, `blocked`, or
-`packages-ready`), never by shard greenness, but check which step failed
-before calling a red shard a cold-index failure. Keep #821 open until a run
-finishes every job without timeout or cancellation and the served index
-advances.
+#821 stays open until the approved per-desktop fan-out (#1409, see
+[the design](decisions/package-factory-desktop-fanout-1409.md)) is wired and a
+full run completes without timeout or failure and advances the served index.
+The pieces on `main` are `scripts/plan-hummingbird-desktop-fanout.py`, which
+assigns every build-order entry to one owner, and
+`scripts/collect-hummingbird-desktop-fanout.py`, which writes an owner's
+package list (`owner-packages`), records an owner's output
+(`stage-intermediate`) and is the single collector (`collect`). The collector
+fails closed on a missing owner, a differing parent action key or owner
+digest, or an RPM filename shared by two owners. The workflow does not call
+either script yet.
 
 ## Upstream source policy
 

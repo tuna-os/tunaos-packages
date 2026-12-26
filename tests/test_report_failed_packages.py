@@ -22,6 +22,7 @@ yaml = pytest.importorskip("yaml")
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "report-failed-packages.py"
 PUBLISHER = ROOT / ".github" / "workflows" / "publish-build-chain-rpms.yml"
+FACTORY_CELL = ROOT / ".github" / "workflows" / "package-factory-cell.yml"
 
 DNF = """\
 DEBUG util.py:459:  Updating and loading repositories:
@@ -255,6 +256,46 @@ def test_the_report_step_always_runs_and_reads_what_the_build_wrote(jobs):
     assert steps.index(step) > steps.index(build)
     assert "${{" not in step["run"]
     assert step["env"]["BUILD_RESULTS_FILE"] == build["env"]["BUILD_RESULTS_FILE"]
+
+
+def test_the_factory_cell_says_why_a_failed_package_failed():
+    steps = yaml.safe_load(FACTORY_CELL.read_text(encoding="utf-8"))["jobs"]["build"]["steps"]
+    names = [s.get("name") for s in steps]
+    build = next(s for s in steps if s.get("id") == "build")
+    step = next(s for s in steps if s.get("name") == "Say why each failed package failed")
+    at = steps.index(step)
+    assert at == steps.index(build) + 1
+    assert at < names.index("Inventory native Alma candidate snapshot")
+    assert at < names.index("Require complete output from a single attempt")
+    assert step["if"] == (
+        "always() && matrix.engine == 'build-chain' && steps.verdict.outputs.hit != 'true'"
+    )
+    assert step["continue-on-error"] is True
+    assert "${{" not in step["run"]
+    assert "report-failed-packages.py" in step["run"]
+    assert '--failure-logs ".factory/${MATRIX_ID}/artifacts/failure-logs"' in step["run"]
+    assert '--results "$BUILD_RESULTS_FILE"' in step["run"]
+    assert '--counts "$BUILD_RESULTS_FILE"' in step["run"]
+    assert "GITHUB_STEP_SUMMARY" in step["run"]
+    assert step["env"]["MATRIX_ID"] == "${{ matrix.id }}"
+    assert step["env"]["CHAIN_DEFERRED_FILE"] == ".factory/${{ matrix.id }}/chain-deferred"
+    results = "${{ runner.temp }}/build-results-${{ matrix.id }}.jsonl"
+    assert build["env"]["BUILD_RESULTS_FILE"] == results
+    assert step["env"]["BUILD_RESULTS_FILE"] == results
+
+
+def test_counts_take_the_last_outcome_of_each_package(tmp_path):
+    results = tmp_path / "results.jsonl"
+    rows = [("a", "failure"), ("a", "success"), ("b", "success"), ("b", "failure"),
+            ("c", "failure"), ("c", "failure"), ("d", "success")]
+    results.write_text("not json\n" + "".join(
+        json.dumps({"package": p, "outcome": o}) + "\n" for p, o in rows))
+    out = subprocess.run([sys.executable, str(SCRIPT), "--counts", str(results)],
+                         env=child_env(), capture_output=True, text=True, check=True)
+    assert out.stdout.split() == ["2", "2"]
+    missing = subprocess.run([sys.executable, str(SCRIPT), "--counts", str(tmp_path / "none")],
+                             env=child_env(), capture_output=True, text=True, check=True)
+    assert missing.stdout.split() == ["0", "0"]
 
 
 def test_no_download_picks_up_the_failure_logs(jobs):
