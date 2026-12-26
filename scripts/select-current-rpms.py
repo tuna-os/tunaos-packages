@@ -17,6 +17,7 @@ newest anyway, so the older builds are bytes no consumer resolves.
           -debugsource from the staged wave, and drop from the tree every
           package that a staged build of the same (name, arch) supersedes.
           The wave then adds the new builds, as utah's "replace what built".
+          A KEEP_PREVIOUS name also keeps the one build before the current.
 
 Version order is rpm's (rpmvercmp: ~ sorts first, ^ after the end of a
 version), so that a package is never kept over a newer build.
@@ -32,6 +33,9 @@ import xml.etree.ElementTree as ET
 
 COMMON = '{http://linux.duke.edu/metadata/common}'
 DEBUG_SUFFIXES = ('-debuginfo', '-debugsource')
+# Consumers pin these to an exact version-release (tunaOS tunaos.toml), so the
+# build a release replaces stays until the next one: tunaOS#5926.
+KEEP_PREVIOUS = frozenset({'tuna-desktop'})
 
 
 def _alpha(c):
@@ -170,6 +174,16 @@ def newest(packages):
     return best
 
 
+def previous(packages, current):
+    """The href of the build before `current`'s EVR, per KEEP_PREVIOUS (name, arch).
+
+    `current` maps (name, arch) to the EVR that is current after this publish.
+    """
+    older = (p for p in packages
+             if p[0] in KEEP_PREVIOUS and p[2] != current.get((p[0], p[1])))
+    return {entry[2] for entry in newest(older).values()}
+
+
 def select(primary: pathlib.Path) -> list[str]:
     return sorted(entry[2] for entry in newest(read_primary(primary)).values())
 
@@ -202,17 +216,20 @@ def prune(repo: pathlib.Path, staged: pathlib.Path) -> tuple[int, int]:
     the versions say -- the wave is what the factory builds now (utah's
     "replace what built"). Among the rest of the tree, the newest build of
     each (name, arch) stays, so leftovers of an earlier publication go too.
+    KEEP_PREVIOUS names also keep the newest build of another version.
     """
-    wave = set()
+    wave = {}
     dropped_staged = 0
-    for name, arch, _evr, package in staged_headers(staged):
+    for name, arch, evr, package in staged_headers(staged):
         if is_debug(name):
             package.unlink()
             dropped_staged += 1
             continue
-        wave.add((name, arch))
+        wave[(name, arch)] = evr
     tree = list(read_primary(repo_primary(repo)))
-    keep = {entry[2] for key, entry in newest(tree).items() if key not in wave}
+    kept = {key: entry for key, entry in newest(tree).items() if key not in wave}
+    keep = {entry[2] for entry in kept.values()}
+    keep |= previous(tree, {**{key: entry[0] for key, entry in kept.items()}, **wave})
     dropped_tree = 0
     for _name, _arch, _evr, href, _built in tree:
         target = repo / href

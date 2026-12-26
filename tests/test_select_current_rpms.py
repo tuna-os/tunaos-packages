@@ -133,3 +133,36 @@ def test_a_staged_build_replaces_a_higher_tree_version(tmp_path, monkeypatch):
         ('ffmpeg-free', 'x86_64', ('0', '8.1.2', '12.1.bfin1'), staged / 'ffmpeg-free-8.1.2-12.1.bfin1.x86_64.rpm')]))
     assert s.prune(repo, staged) == (0, 1)
     assert not list(repo.rglob('*.rpm'))
+
+
+def tuna_build(version):
+    href = f'build-chain/tuna-desktop-{version}-1.bfin1.x86_64.rpm'
+    return ('tuna-desktop', 'x86_64', ('0', version, '1.bfin1'), href)
+
+
+@pytest.mark.parametrize('staged_version,expected', [
+    # A new release keeps the one it replaces: tunaOS pins an exact NEVR.
+    ('1.0.0~beta.4', ['1.0.0~beta.3']),
+    # A rebuild of the same NEVR replaces it and keeps the release before.
+    ('1.0.0~beta.3', ['1.0.0~beta.2']),
+    # A wave without tuna-desktop leaves the current and previous builds.
+    (None, ['1.0.0~beta.2', '1.0.0~beta.3']),
+])
+def test_prune_keeps_the_previous_tuna_desktop(tmp_path, monkeypatch, staged_version, expected):
+    """tunaOS#5926: publishing beta.4 removed the beta.3 that tunaOS pins."""
+    repo = tmp_path / 'repo'
+    (repo / 'repodata').mkdir(parents=True)
+    tree = [tuna_build(f'1.0.0~beta.{n}') for n in (1, 2, 3)]
+    write_primary(repo / 'repodata' / 'abc-primary.xml.gz', tree,
+                  times={entry[3]: n for n, entry in enumerate(tree, 1)})
+    (repo / 'repodata' / 'repomd.xml').write_text(
+        '<repomd><data type="primary"><location href="repodata/abc-primary.xml.gz"/></data></repomd>')
+    for *_, href in tree:
+        (repo / href).parent.mkdir(exist_ok=True)
+        (repo / href).write_bytes(b'x')
+    wave = [('tuna-desktop', 'x86_64', ('0', staged_version, '1.bfin1'),
+             tmp_path / 'staged.rpm')] if staged_version else []
+    monkeypatch.setattr(s, 'staged_headers', lambda d: iter(wave))
+    s.prune(repo, tmp_path)
+    assert sorted(p.name for p in repo.rglob('*.rpm')) == [
+        f'tuna-desktop-{v}-1.bfin1.x86_64.rpm' for v in expected]

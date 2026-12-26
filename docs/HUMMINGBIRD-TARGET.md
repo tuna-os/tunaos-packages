@@ -509,7 +509,7 @@ tunaOS bind-mounts it as it does utah-packages.
 | Rule | Where |
 |---|---|
 | The image has two layers. `layers[0]` holds only `repository/repodata`. `layers[1]` holds the whole tree. This is the layer contract of utah-packages. | `oras_distribution.py prepare --metadata-layer` |
-| The repository holds one current build of each package, without debuginfo or debugsource. Each wave replaces the builds that it supersedes. | `select-current-rpms.py` |
+| The repository holds one current build of each package, without debuginfo or debugsource. Each wave replaces the builds that it supersedes. `tuna-desktop` also keeps the previous build, because tunaOS pins an exact version. | `select-current-rpms.py` |
 | The first image comes from a one-time seed. The seed is the R2 tree as served, plus one finished build, signed with cosign. It runs only when the cell has no tag. | `distribution=oras-bootstrap`, `bootstrap-oras-rpm-seed.sh` |
 | After the seed, each publish starts from a verified seed digest. A publish never falls back to R2. | `distribution=oras`, `publish-oras-rpm.sh` |
 
