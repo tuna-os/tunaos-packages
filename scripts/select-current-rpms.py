@@ -175,12 +175,15 @@ def newest(packages):
 
 
 def previous(packages, current):
-    """The href of the build before `current`'s EVR, per KEEP_PREVIOUS (name, arch).
+    """The hrefs of the build before the current one, per KEEP_PREVIOUS (name, arch).
 
     `current` maps (name, arch) to the EVR that is current after this publish.
+    Only a lower EVR counts: dnf would install a higher one, so keeping it
+    would undo a rollback. Debug and source entries have no current EVR.
     """
     older = (p for p in packages
-             if p[0] in KEEP_PREVIOUS and p[2] != current.get((p[0], p[1])))
+             if p[0] in KEEP_PREVIOUS and (p[0], p[1]) in current
+             and evrcmp(p[2], current[(p[0], p[1])]) < 0)
     return {entry[2] for entry in newest(older).values()}
 
 
@@ -216,7 +219,7 @@ def prune(repo: pathlib.Path, staged: pathlib.Path) -> tuple[int, int]:
     the versions say -- the wave is what the factory builds now (utah's
     "replace what built"). Among the rest of the tree, the newest build of
     each (name, arch) stays, so leftovers of an earlier publication go too.
-    KEEP_PREVIOUS names also keep the newest build of another version.
+    KEEP_PREVIOUS names also keep the newest build of an earlier version.
     """
     wave = {}
     dropped_staged = 0

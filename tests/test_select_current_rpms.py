@@ -135,24 +135,34 @@ def test_a_staged_build_replaces_a_higher_tree_version(tmp_path, monkeypatch):
     assert not list(repo.rglob('*.rpm'))
 
 
-def tuna_build(version):
-    href = f'build-chain/tuna-desktop-{version}-1.bfin1.x86_64.rpm'
-    return ('tuna-desktop', 'x86_64', ('0', version, '1.bfin1'), href)
+def tuna_build(version, release='1.bfin1'):
+    href = f'build-chain/tuna-desktop-{version}-{release}.x86_64.rpm'
+    return ('tuna-desktop', 'x86_64', ('0', version, release), href)
 
 
-@pytest.mark.parametrize('staged_version,expected', [
+BETAS = [(f'1.0.0~beta.{n}', '1.bfin1') for n in (1, 2, 3)]
+BETA_4, BETA_4_REBUILT, BETA_5 = [
+    (f'1.0.0~beta.{n}', f'{r}.bfin1') for n, r in ((4, 1), (4, 2), (5, 1))]
+
+
+# `tree` is in build-time order, oldest first.
+@pytest.mark.parametrize('tree,staged,expected', [
     # A new release keeps the one it replaces: tunaOS pins an exact NEVR.
-    ('1.0.0~beta.4', ['1.0.0~beta.3']),
+    (BETAS, BETA_4, BETAS[2:]),
     # A rebuild of the same NEVR replaces it and keeps the release before.
-    ('1.0.0~beta.3', ['1.0.0~beta.2']),
+    (BETAS, BETAS[2], BETAS[1:2]),
     # A wave without tuna-desktop leaves the current and previous builds.
-    (None, ['1.0.0~beta.2', '1.0.0~beta.3']),
+    (BETAS, None, BETAS[1:]),
+    # A staged rollback removes the newer build.
+    ([BETA_4, BETA_5], BETA_4_REBUILT, [BETA_4]),
+    # A rolled-back build is not "previous" in a later wave either.
+    ([BETA_5, BETA_4_REBUILT], None, [BETA_4_REBUILT]),
 ])
-def test_prune_keeps_the_previous_tuna_desktop(tmp_path, monkeypatch, staged_version, expected):
+def test_prune_keeps_the_previous_tuna_desktop(tmp_path, monkeypatch, tree, staged, expected):
     """tunaOS#5926: publishing beta.4 removed the beta.3 that tunaOS pins."""
     repo = tmp_path / 'repo'
     (repo / 'repodata').mkdir(parents=True)
-    tree = [tuna_build(f'1.0.0~beta.{n}') for n in (1, 2, 3)]
+    tree = [tuna_build(*build) for build in tree]
     write_primary(repo / 'repodata' / 'abc-primary.xml.gz', tree,
                   times={entry[3]: n for n, entry in enumerate(tree, 1)})
     (repo / 'repodata' / 'repomd.xml').write_text(
@@ -160,9 +170,8 @@ def test_prune_keeps_the_previous_tuna_desktop(tmp_path, monkeypatch, staged_ver
     for *_, href in tree:
         (repo / href).parent.mkdir(exist_ok=True)
         (repo / href).write_bytes(b'x')
-    wave = [('tuna-desktop', 'x86_64', ('0', staged_version, '1.bfin1'),
-             tmp_path / 'staged.rpm')] if staged_version else []
+    wave = [(*tuna_build(*staged)[:3], tmp_path / 'staged.rpm')] if staged else []
     monkeypatch.setattr(s, 'staged_headers', lambda d: iter(wave))
     s.prune(repo, tmp_path)
     assert sorted(p.name for p in repo.rglob('*.rpm')) == [
-        f'tuna-desktop-{v}-1.bfin1.x86_64.rpm' for v in expected]
+        f'tuna-desktop-{v}-{r}.x86_64.rpm' for v, r in expected]
