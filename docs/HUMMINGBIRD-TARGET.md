@@ -1186,6 +1186,13 @@ build in the list:
 packages=cosmic-comp,brltty,xfce4-settings,xfdesktop,xfce4-power-manager
 ```
 
+`brltty` then failed in run 51882420681: `linuxdoc-tools` could not be installed,
+because its TeX Live packages need ICU 77 and the target has ICU 78. It is now a
+local spec, `src/hummingbird/brltty`, that builds without the linuxdoc manuals
+(#1582). The spec also turns off `brltty-minimal`, ICU and the Lua binding, so
+that the built set installs on the cell's Fedora 44 verify image (see
+`SRPM-CHANGES.md`). It is not yet published, and aarch64 is not yet measured again.
+
 Still to be verified, and left out of that list: `vdirsyncer`. It was recorded
 above as blocked because `python3-pkg-resources` needs setuptools 80 while the
 target has 83, and nothing in the repository shows that this was addressed.

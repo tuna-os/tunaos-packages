@@ -2,6 +2,25 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird brltty vendored without the linuxdoc manuals (2026-12-26)
+
+`src/hummingbird/brltty/` is Fedora 44's packaging (dist-git branch `f44`, 6.9),
+with Release 1.1 and a `docs` bcond that is off (#1582). `linuxdoc-tools` needs
+`tex(latex)`. Fedora 44's TeX Live needs ICU 77 and Hummingbird has ICU 78, so
+builddep failed in run 51882420681. With the bcond off the spec does not
+BuildRequire `linuxdoc-tools`, skips `make` in `Documents`, and does not package
+`Manual-BRLTTY`, `Manual-BrlAPI` or the BrlAPIref HTML. `doxygen` stays, because
+`make install` uses it for the `brlapi_*(3)` man pages. No mock build was run.
+
+The same spec also differs from Fedora so that the cell's install check, on
+Fedora 44 plus the published index, can install what it builds:
+
+- `minimal` is off: `brltty-minimal` (for Anaconda) conflicts with `brltty`.
+- `--disable-icu` and `--disable-lua-bindings`, with no `libicu-devel` or
+  `lua-devel`: the buildroot has ICU 78 and Lua 5.5, and Fedora 44 has ICU 77
+  and Lua 5.4. brltty loses ICU Unicode normalization and BrlAPI loses its Lua
+  binding.
+
 ## XFCE specs declare their meson.build minimums (2026-12-25)
 
 meson stopped `xfce4-session` on an older `libxfce4util` that dnf had accepted,

@@ -943,9 +943,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: brltty
+        native: src/hummingbird/brltty
     upstream:
-      distgit: brltty
+      version: '6.9'
+      source: http://brltty.app/archive/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/brltty/brltty.spec
     targets:
       - hummingbird
     membership: runtime
