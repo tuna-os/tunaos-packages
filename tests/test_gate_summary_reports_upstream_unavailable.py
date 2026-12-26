@@ -94,6 +94,9 @@ def _run_summary(
     batch_count: str = "1",
     batch_index: str = "0",
     batch_verify_outcome: str = "success",
+    fanout_count: str = "0",
+    fanout_result: str = "skipped",
+    fanout_matrix: str = "",
 ) -> tuple[subprocess.CompletedProcess, str, list[str]]:
     bin_dir = _make_fake_gh(tmp_path, responses)
     summary_file = tmp_path / "summary.md"
@@ -121,6 +124,9 @@ def _run_summary(
         "BATCH_COUNT": batch_count,
         "BATCH_INDEX": batch_index,
         "BATCH_VERIFY_OUTCOME": batch_verify_outcome,
+        "FANOUT_COUNT": fanout_count,
+        "FANOUT_RESULT": fanout_result,
+        "FANOUT_MATRIX": fanout_matrix,
     }
     proc = subprocess.run(
         [sys.executable, str(SCRIPT)],
@@ -579,7 +585,122 @@ def test_workflow_wires_gate_summary_with_always() -> None:
     assert verify["id"] == "verify_batches"
     for key in (
         "GH_TOKEN", "PLAN", "COUNT", "SHARD_0", "MATRIX_0", "BATCH_COUNT",
-        "BATCH_VERIFY_OUTCOME",
+        "BATCH_VERIFY_OUTCOME", "FANOUT_COUNT", "FANOUT_RESULT", "FANOUT_MATRIX",
     ):
         assert key in step["env"]
     assert step["env"]["BATCH_VERIFY_OUTCOME"] == "${{ steps.verify_batches.outcome }}"
+
+
+def test_fanout_only_green_run_reports_passed_without_api(tmp_path: Path) -> None:
+    fanout_matrix = json.dumps({
+        "include": [{"id": "hummingbird-x86_64"}, {"id": "hummingbird-aarch64"}],
+    })
+    proc, summary, calls = _run_summary(
+        tmp_path, {}, count="2", counts=("0", "0", "0"),
+        shards=("skipped", "skipped", "skipped"), matrices=("", "", ""),
+        fanout_count="2", fanout_result="success", fanout_matrix=fanout_matrix,
+    )
+    assert proc.returncode == 0
+    assert calls == []
+    assert "Result: **passed**" in summary
+    assert "2 cell(s) planned: 2 passed" in summary
+
+
+def test_fanout_only_failed_run_reports_failed_and_classifies_upstream(tmp_path: Path) -> None:
+    fanout_matrix = json.dumps({
+        "include": [{"id": "hummingbird-x86_64"}, {"id": "hummingbird-aarch64"}],
+    })
+    responses = {
+        PREFIX + "runs/100/attempts/1/jobs?per_page=100&page=1": {
+            "jobs": [
+                {"id": 10, "name": "hummingbird-fanout / hummingbird-x86_64 shared", "conclusion": "success", "steps": []},
+                {"id": 11, "name": "hummingbird-fanout / hummingbird-x86_64 collect", "conclusion": "success", "steps": []},
+                {
+                    "id": 20,
+                    "name": "hummingbird-fanout / hummingbird-aarch64 shared",
+                    "conclusion": "failure",
+                    "steps": [{"name": "Build the shared closure", "conclusion": "failure"}],
+                },
+                {
+                    "id": 21,
+                    "name": "hummingbird-fanout / hummingbird-aarch64 collect",
+                    "conclusion": "failure",
+                    "steps": [{"name": "Fail an incomplete fan-out", "conclusion": "failure"}],
+                },
+            ]
+        },
+        PREFIX + "jobs/20/logs": {
+            "_text": "TUNAOS_UPSTREAM_UNAVAILABLE cell=hummingbird-aarch64 host=dl.fedoraproject.org\n"
+        },
+    }
+    proc, summary, _ = _run_summary(
+        tmp_path, responses, count="2", counts=("0", "0", "0"),
+        shards=("skipped", "skipped", "skipped"), matrices=("", "", ""),
+        fanout_count="2", fanout_result="failure", fanout_matrix=fanout_matrix,
+    )
+    assert proc.returncode == 0
+    assert "Result: **failed**" in summary
+    assert "2 cell(s) planned: 1 passed, 1 upstream unavailable (infra), 0 build failure(s)" in summary
+    assert "::error title=upstream unavailable (infra)::hummingbird-aarch64: dl.fedoraproject.org" in proc.stdout
+    upstream_sec = _section(summary, "Upstream unavailable (infra)")
+    assert "hummingbird-aarch64" in upstream_sec
+    assert "dl.fedoraproject.org" in upstream_sec
+
+
+def test_fanout_deferred_collect_failure_counts_as_build_failure(tmp_path: Path) -> None:
+    fanout_matrix = json.dumps({"include": [{"id": "hummingbird-x86_64"}]})
+    responses = {
+        PREFIX + "runs/100/attempts/1/jobs?per_page=100&page=1": {
+            "jobs": [
+                {"id": 10, "name": "hummingbird-fanout / hummingbird-x86_64 shared", "conclusion": "success", "steps": []},
+                {"id": 11, "name": "hummingbird-fanout / hummingbird-x86_64 kde", "conclusion": "success", "steps": []},
+                {
+                    "id": 12,
+                    "name": "hummingbird-fanout / hummingbird-x86_64 collect",
+                    "conclusion": "failure",
+                    "steps": [{"name": "Fail an incomplete fan-out", "conclusion": "failure"}],
+                },
+            ]
+        },
+        PREFIX + "jobs/12/logs": {
+            "_text": "::error::hummingbird-x86_64 fan-out is deferred or incomplete\n"
+        },
+    }
+    proc, summary, _ = _run_summary(
+        tmp_path, responses, count="1", counts=("0", "0", "0"),
+        shards=("skipped", "skipped", "skipped"), matrices=("", "", ""),
+        fanout_count="1", fanout_result="failure", fanout_matrix=fanout_matrix,
+    )
+    assert proc.returncode == 0
+    assert "Result: **failed**" in summary
+    assert "1 cell(s) planned: 0 passed, 0 upstream unavailable (infra), 1 build failure(s)" in summary
+    build_sec = _section(summary, "Build failures")
+    assert "hummingbird-x86_64" in build_sec
+
+
+def test_mixed_shard_failure_with_passing_fanout_counts_fanout_in_passed(tmp_path: Path) -> None:
+    m0 = json.dumps({"include": [{"id": "tideforge-foo-el10-x86_64", "engine": "tideforge"}]})
+    fanout_matrix = json.dumps({
+        "include": [{"id": "hummingbird-x86_64"}, {"id": "hummingbird-aarch64"}],
+    })
+    responses = {
+        PREFIX + "runs/100/attempts/1/jobs?per_page=100&page=1": {
+            "jobs": [
+                {
+                    "id": 11,
+                    "name": "build-0 / tideforge-foo-el10-x86_64",
+                    "conclusion": "failure",
+                    "steps": [{"name": "Build on an exact miss", "conclusion": "failure"}],
+                },
+            ]
+        },
+        PREFIX + "jobs/11/logs": {"_text": "compile error\n"},
+    }
+    proc, summary, _ = _run_summary(
+        tmp_path, responses, count="3", counts=("1", "0", "0"),
+        shards=("failure", "skipped", "skipped"), matrices=(m0, "", ""),
+        fanout_count="2", fanout_result="success", fanout_matrix=fanout_matrix,
+    )
+    assert proc.returncode == 0
+    assert "Result: **failed**" in summary
+    assert "3 cell(s) planned: 2 passed, 0 upstream unavailable (infra), 1 build failure(s)" in summary

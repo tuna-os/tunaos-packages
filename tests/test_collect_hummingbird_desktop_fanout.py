@@ -232,3 +232,95 @@ def test_an_owner_staged_without_the_seeded_rpms_collects_cleanly(plan, tmp_path
         dirs.append(out)
     result = collector.collect(plan, dirs, tmp_path / "merged", KEY)
     assert result["rpms"] == len(plan["owners"])
+
+
+def test_collect_allow_partial_merges_present_owners_and_writes_fanout_owners(plan, tmp_path):
+    dirs = [d for d in stage_all(plan, tmp_path) if json.loads((d / "intermediate.json").read_text())["owner"] != "kde"]
+    out = tmp_path / "merged"
+    result = collector.collect(
+        plan, dirs, out, KEY, allow_partial=True, expect_cell_id="cell", expect_architecture="x86_64"
+    )
+    assert result["rpms"] == len(plan["owners"]) - 1
+    assert result["missing_owners"] == ["kde"]
+    assert (out / "action-key.txt").read_text() == KEY + "\n"
+    owners_doc = json.loads((out / "fanout-owners.json").read_text())
+    assert owners_doc["parent_action_key"] == KEY
+    assert owners_doc["owners"]["shared"] == ["shared-1.0-1.rpm"]
+    assert "kde" not in owners_doc["owners"]
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    ["collision", "owner_digest", "parent_key", "cell_id", "architecture", "tampered_rpm"],
+)
+def test_collect_allow_partial_still_fails_closed_on_integrity_errors(plan, tmp_path, scenario):
+    overrides = {}
+    if scenario == "collision":
+        overrides = {
+            "gnome": {"rpms": {"same-1.0-1.rpm": b"a"}},
+            "cosmic": {"rpms": {"same-1.0-1.rpm": b"b"}},
+        }
+    elif scenario == "owner_digest":
+        overrides = {"xfce": {"digest": "sha256:stale"}}
+    elif scenario == "parent_key":
+        overrides = {"niri": {"key": "sha256:other"}}
+    elif scenario == "architecture":
+        overrides = {"gnome": {"arch": "aarch64"}}
+
+    dirs = [
+        d for d in stage_all(plan, tmp_path, **overrides)
+        if json.loads((d / "intermediate.json").read_text())["owner"] != "kde"
+    ]
+    if scenario == "tampered_rpm":
+        next(dirs[0].glob("artifacts/*.rpm")).write_bytes(b"tampered")
+
+    out = tmp_path / "merged"
+    expect_cell = "other-cell" if scenario == "cell_id" else "cell"
+    with pytest.raises(collector.CollectError):
+        collector.collect(
+            plan, dirs, out, KEY,
+            allow_partial=True, expect_cell_id=expect_cell, expect_architecture="x86_64",
+        )
+    assert not (out / "artifacts").exists()
+    assert not (out / "action-key.txt").exists()
+
+
+def test_restore_partial_isolates_shared_and_stages_other_owners(plan, tmp_path):
+    dirs = stage_all(plan, tmp_path)
+    partial_dir = tmp_path / "partial"
+    collector.collect(plan, dirs, partial_dir, KEY)
+
+    shared_cell = tmp_path / "shared-cell"
+    other_resume = tmp_path / "other-resume"
+    shared_res = collector.restore_partial(
+        plan, partial_dir, "shared", KEY, shared_cell, other_owners_out=other_resume
+    )
+    assert shared_res["restored"] == 1
+    assert shared_res["owner_resume"] is True
+    assert [p.name for p in (shared_cell / "artifacts").glob("*.rpm")] == ["shared-1.0-1.rpm"]
+    assert sorted(p.name for p in (other_resume / "artifacts").glob("*.rpm")) == sorted(
+        f"{owner}-1.0-1.rpm" for owner in plan["owners"] if owner != "shared"
+    )
+
+    gnome_cell = tmp_path / "gnome-cell"
+    gnome_res = collector.restore_partial(plan, other_resume, "gnome", KEY, gnome_cell)
+    assert gnome_res["restored"] == 1
+    assert [p.name for p in (gnome_cell / "artifacts").glob("*.rpm")] == ["gnome-1.0-1.rpm"]
+
+
+def test_restore_partial_ignores_missing_or_mismatched_fanout_owners(plan, tmp_path):
+    partial_dir = tmp_path / "legacy-partial"
+    (partial_dir / "artifacts").mkdir(parents=True)
+    (partial_dir / "artifacts" / "gnome-1.0-1.rpm").write_bytes(b"gnome")
+    out = tmp_path / "shared-cell"
+    other = tmp_path / "other-resume"
+    res = collector.restore_partial(plan, partial_dir, "shared", KEY, out, other_owners_out=other)
+    assert res["restored"] == 0
+    assert res["owner_resume"] is False
+    assert not (out / "artifacts").exists()
+
+    dirs = stage_all(plan, tmp_path)
+    collector.collect(plan, dirs, partial_dir, KEY)
+    res2 = collector.restore_partial(plan, partial_dir, "shared", "sha256:different", out)
+    assert res2["restored"] == 0
+    assert not (out / "artifacts").exists()

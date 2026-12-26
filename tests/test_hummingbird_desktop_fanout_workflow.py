@@ -96,8 +96,20 @@ def test_the_fanout_job_is_gated_and_grants_what_the_called_workflow_asks():
     }
     called = workflow(FANOUT)
     assert called[True]["workflow_call"]["inputs"]["cell"]["required"] is True
-    assert called["permissions"] == job["permissions"]
+    assert called["permissions"] == {"contents": "read"}
+    jobs = called["jobs"]
+    assert jobs["shared"]["permissions"] == {"contents": "read", "actions": "read"}
+    assert jobs["owners"]["permissions"] == {"contents": "read"}
+    assert jobs["collect"]["permissions"] == {
+        "contents": "read", "actions": "write", "id-token": "write", "attestations": "write",
+    }
     assert job["uses"].endswith("/.github/workflows/package-factory-hummingbird-fanout.yml")
+
+
+def test_build_0_gates_on_count_0_so_fanout_only_runs_skip_empty_matrix():
+    build_0 = workflow(FACTORY)["jobs"]["build-0"]
+    assert "count_0" in build_0["if"]
+    assert "needs.plan.outputs.count)" not in build_0["if"]
 
 
 def test_the_gate_requires_the_fanout():
@@ -126,7 +138,116 @@ def test_the_fanout_jobs_keep_the_cell_clock_and_runner():
     assert jobs["owners"]["needs"] == "shared"
     assert jobs["collect"]["needs"] == ["shared", "owners"]
     assert "always()" in jobs["collect"]["if"]
-    assert "hit != 'true'" in jobs["collect"]["if"]
+    assert "hit != 'true'" not in jobs["collect"]["if"]
+
+
+def test_shared_and_owners_intermediates_are_attempt_scoped_without_overwrite():
+    jobs = workflow(FANOUT)["jobs"]
+    for name in ("shared", "owners"):
+        for step in jobs[name]["steps"]:
+            if step.get("uses", "").startswith("actions/upload-artifact"):
+                with_ = step["with"]
+                assert "github.run_attempt" in with_["name"], (name, with_["name"])
+                assert "overwrite" not in with_, (name, with_)
+
+
+def test_collect_runs_on_cache_hit_and_writes_action_inputs():
+    collect_steps = workflow(FANOUT)["jobs"]["collect"]["steps"]
+    restore_step = next(
+        s for s in collect_steps
+        if s.get("uses", "").endswith("/.github/actions/tideforge-action-cache")
+        and (s.get("with") or {}).get("operation") == "restore"
+    )
+    assert "needs.shared.outputs.hit == 'true'" in restore_step["if"]
+    verify_cache = next(s for s in collect_steps if s.get("name") == "Verify restored cache")
+    assert "needs.shared.outputs.hit == 'true'" in verify_cache["if"]
+    for step_name in ("Record a new ActionResult", "Save validated output"):
+        step = next(s for s in collect_steps if s.get("name") == step_name)
+        assert "needs.shared.outputs.hit != 'true'" in step["if"]
+    for step_name in (
+        "Validate package installation and smoke contract",
+        "Write immutable artifact checksums",
+        "Generate SPDX SBOM",
+        "Attest SLSA build provenance",
+        "Write cell action inputs",
+    ):
+        step = next(s for s in collect_steps if s.get("name") == step_name)
+        assert "steps.verdict.outputs.complete == 'true'" in step["if"]
+        assert "hit != 'true'" not in step["if"]
+    deliverable = next(
+        s for s in collect_steps
+        if s.get("uses", "").startswith("actions/upload-artifact")
+        and (s.get("with") or {}).get("name") == "${{ fromJSON(inputs.cell).id }}"
+        and "success()" in str(s.get("if", ""))
+    )
+    assert "action-inputs.json" in deliverable["with"]["path"]
+
+
+def test_failed_merge_banks_only_verified_intermediates_via_collector():
+    text = FANOUT.read_text()
+    assert "cp -n" not in text
+    collect_steps = workflow(FANOUT)["jobs"]["collect"]["steps"]
+    bank = next(s for s in collect_steps if "Bank" in (s.get("name") or ""))
+    assert "--allow-partial" in bank["run"]
+    assert "--expect-parent-action-key" in bank["run"]
+    assert "--expect-cell-id" in bank["run"]
+    assert "--expect-architecture" in bank["run"]
+    partial_upload = next(
+        s for s in collect_steps
+        if (s.get("with") or {}).get("name", "").endswith("-partial")
+    )
+    assert "needs.shared.outputs.hit != 'true'" in partial_upload["if"]
+    assert "fanout-owners.json" in partial_upload["with"]["path"]
+
+
+def test_partial_resume_is_isolated_by_owner():
+    jobs = workflow(FANOUT)["jobs"]
+    shared_steps = jobs["shared"]["steps"]
+    resume_step = next(s for s in shared_steps if "Resume from a previous" in (s.get("name") or ""))
+    assert ".factory/${CELL_ID}" not in resume_step["run"]
+    assert "partial-resume" in resume_step["run"]
+    filter_step = next(
+        s for s in shared_steps
+        if "collect-hummingbird-desktop-fanout.py restore-partial" in (s.get("run") or "")
+    )
+    assert "--owner shared" in filter_step["run"]
+    owner_steps = jobs["owners"]["steps"]
+    owner_filter = next(s for s in owner_steps if "restore-partial" in (s.get("run") or ""))
+    assert '--owner "$OWNER"' in owner_filter["run"]
+    collect_download = next(
+        s for s in jobs["collect"]["steps"]
+        if s.get("uses", "").startswith("actions/download-artifact")
+    )
+    resume_upload = next(
+        s for s in shared_steps
+        if s.get("uses", "").startswith("actions/upload-artifact")
+        and "resume" in (s.get("with") or {}).get("name", "")
+    )
+    assert resume_upload["with"]["name"].startswith("hummingbird-fanout-resume-")
+    assert collect_download["with"]["pattern"].startswith(
+        "hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-*-"
+    )
+
+
+def test_single_attempt_and_desktop_fanout_keeps_single_attempt_in_shard_0(tmp_path):
+    head = subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    proc = subprocess.run(
+        [
+            sys.executable, str(PLANNER),
+            "--cell", "hummingbird-x86_64",
+            "--single-attempt",
+            "--expected-source-revision", head,
+            "--desktop-fanout",
+        ],
+        capture_output=True, text=True, timeout=120, cwd=ROOT,
+    )
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)
+    assert result["hummingbird_fanout_count"] == 0
+    assert ids(result["matrices"][0]) == ["hummingbird-x86_64"]
 
 
 def test_the_fanout_workflow_uses_only_locked_actions():

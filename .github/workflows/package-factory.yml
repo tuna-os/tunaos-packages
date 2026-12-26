@@ -397,7 +397,7 @@ jobs:
       actions: write
       id-token: write
       attestations: write
-    if: ${{ fromJSON(needs.plan.outputs.count) > 0 }}
+    if: ${{ fromJSON(needs.plan.outputs.count_0 || '0') > 0 }}
     uses: $/.github/workflows/package-factory-cell.yml
     with:
       runner: ${{ needs.plan.outputs.runner }}
@@ -610,6 +610,9 @@ jobs:
           BATCH_COUNT: ${{ needs.plan.outputs.batch_count || '1' }}
           BATCH_INDEX: ${{ needs.plan.outputs.batch_index || '0' }}
           BATCH_VERIFY_OUTCOME: ${{ steps.verify_batches.outcome }}
+          FANOUT_COUNT: ${{ needs.plan.outputs.hummingbird_fanout_count || '0' }}
+          FANOUT_RESULT: ${{ needs.hummingbird-fanout.result }}
+          FANOUT_MATRIX: ${{ needs.plan.outputs.hummingbird_fanout }}
         run: python3 scripts/gate-summary.py
       - name: Retain batch result
         if: always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'

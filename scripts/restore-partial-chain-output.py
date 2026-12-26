@@ -222,6 +222,15 @@ def extract(blob: bytes, destination: pathlib.Path) -> tuple[str | None, int]:
             if name == KEY_FILE:
                 key = archive.read(entry).decode("utf-8", "replace").strip()
                 continue
+            if name == "fanout-owners.json":
+                target = (destination / name).resolve()
+                if not str(target).startswith(str(destination.resolve()) + os.sep):
+                    log(f"skipping entry outside the cell directory: {name}")
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(entry) as source, open(target, "wb") as sink:
+                    shutil.copyfileobj(source, sink)
+                continue
             if not name.startswith("artifacts/"):
                 continue
             # Refuse to write outside the destination. The zip comes from this
@@ -320,6 +329,9 @@ def main() -> int:
             continue
         shutil.move(str(path), str(destination / path.name))
         packages += 1
+    owners_manifest = staging / "fanout-owners.json"
+    if owners_manifest.is_file():
+        shutil.move(str(owners_manifest), str(out / "fanout-owners.json"))
     shutil.rmtree(staging, ignore_errors=True)
 
     log(f"resumed with {packages} packages from the previous attempt "

@@ -41,7 +41,17 @@ MAX_LOG_TAIL_BYTES = 4 * 1024 * 1024
 MAX_LOG_MARKER_LINES = 50
 MAX_LOG_MARKER_LINE_BYTES = 64 * 1024
 BUILD_STEP_NAME = "Build on an exact miss"
+BUILD_STEP_NAMES = {
+    BUILD_STEP_NAME,
+    "Build the shared closure",
+    "Build this owner's packages",
+}
+FANOUT_FAIL_STEP = "Fail an incomplete fan-out"
 JOB_NAME_RE = re.compile(r"^build-(?P<shard>\d+)\s*/\s*(?P<cell>.+)$")
+FANOUT_JOB_RE = re.compile(
+    r"^(?:hummingbird-fanout(?:\s*\([^)]*\))?\s*/\s*)?"
+    r"(?P<cell>.+?)\s+(?P<unit>shared|gnome|kde|cosmic|niri|xfce|tuna|overlay|collect)$"
+)
 UPSTREAM_MARKER_RE = re.compile(
     r"\bTUNAOS_UPSTREAM_UNAVAILABLE\s+cell=(?P<cell>\S+)\s+host=(?P<host>\S+)"
 )
@@ -50,6 +60,7 @@ STEP_GROUP_HINTS: tuple[tuple[str, str], ...] = (
     ("Pull the declared build image", "pull-container-image.sh"),
     ("Materialise the consumed utah-packages repo", "materialize-consumed-repo.py"),
     ("Install native build tools on an exact miss", "apt-get"),
+    ("Install native build tools", "apt-get"),
     ("Restore source downloads", "tideforge-source-cache"),
 )
 
@@ -294,7 +305,7 @@ def classify_failed_job(
         for step in (job.get("steps") or [])
         if isinstance(step, dict) and step.get("conclusion") == "failure"
     ]
-    if failing_steps == [BUILD_STEP_NAME]:
+    if len(failing_steps) == 1 and failing_steps[0] in BUILD_STEP_NAMES:
         # run-cell-with-upstream-retry.sh already classified attempt 2's logs
         # locally and declined to emit TUNAOS_UPSTREAM_UNAVAILABLE.
         return "build-failure", None
@@ -409,6 +420,85 @@ def collect_run_failures(
         "build_failures": build_failures,
         "cancelled": cancelled,
         "superseded_failures": superseded_failures,
+    }
+
+
+def collect_fanout_failures(
+    repo: str,
+    fanout_cells: list[dict],
+    jobs: list[dict],
+    classifier,
+) -> dict:
+    """Inspect Hummingbird fan-out jobs and classify failures by unit."""
+    planned_ids = {str(cell.get("id") or "") for cell in fanout_cells if cell.get("id")}
+    by_cell: dict[str, list[tuple[str, dict]]] = {}
+    for job in jobs:
+        name = str(job.get("name") or "")
+        if JOB_NAME_RE.match(name):
+            continue
+        match = FANOUT_JOB_RE.match(name)
+        if not match:
+            continue
+        cell_id = match.group("cell").strip()
+        unit = match.group("unit")
+        if planned_ids and cell_id not in planned_ids:
+            continue
+        if not planned_ids and not name.startswith("hummingbird-fanout"):
+            continue
+        by_cell.setdefault(cell_id, []).append((unit, job))
+
+    passed = 0
+    upstream_failures: list[dict] = []
+    build_failures: list[dict] = []
+    cancelled: list[dict] = []
+
+    for cell_id, unit_jobs in sorted(by_cell.items()):
+        other_failed = any(
+            unit != "collect" and str(job.get("conclusion") or "") in ("failure", "cancelled")
+            for unit, job in unit_jobs
+        )
+        collect_ok = any(
+            unit == "collect" and str(job.get("conclusion") or "") == "success"
+            for unit, job in unit_jobs
+        )
+        if collect_ok and not other_failed:
+            passed += 1
+            continue
+        for unit, job in unit_jobs:
+            conclusion = str(job.get("conclusion") or "")
+            if conclusion == "cancelled":
+                cancelled.append({
+                    "cell": cell_id,
+                    "shard": f"hummingbird-fanout ({unit})",
+                    "superseded_by": None,
+                })
+                continue
+            if conclusion != "failure":
+                continue
+            failing_steps = [
+                str(step.get("name") or "")
+                for step in (job.get("steps") or [])
+                if isinstance(step, dict) and step.get("conclusion") == "failure"
+            ]
+            if unit == "collect" and other_failed and failing_steps == [FANOUT_FAIL_STEP]:
+                continue
+            kind, host = classify_failed_job(repo, cell_id, job, classifier)
+            entry = {
+                "cell": cell_id,
+                "shard": f"hummingbird-fanout ({unit})",
+                "host": host,
+                "superseded_by": None,
+            }
+            if kind == "upstream-fetch":
+                upstream_failures.append(entry)
+            else:
+                build_failures.append(entry)
+
+    return {
+        "passed": passed,
+        "upstream_failures": upstream_failures,
+        "build_failures": build_failures,
+        "cancelled": cancelled,
     }
 
 
@@ -606,6 +696,16 @@ def _evaluate_child_batches(
         build.extend(child_data["build_failures"])
         cancelled.extend(child_data["cancelled"])
         superseded.extend(child_data["superseded_failures"])
+        fanout_cells = [
+            cell for cell in (plan_doc.get("hummingbird_fanout") or [] if plan_doc else [])
+            if isinstance(cell, dict)
+        ]
+        if fanout_cells:
+            fanout_data = collect_fanout_failures(repo, fanout_cells, jobs, classifier)
+            passed += fanout_data["passed"]
+            upstream.extend(fanout_data["upstream_failures"])
+            build.extend(fanout_data["build_failures"])
+            cancelled.extend(fanout_data["cancelled"])
 
     return all_ok, passed, total_planned, upstream, build, cancelled, superseded
 
@@ -622,9 +722,18 @@ def run_summary(env: dict[str, str] | None = None) -> str:
     matrices = [env.get(f"MATRIX_{i}", "") for i in range(gate_mod.SHARDS)]
     batch_count = _as_int(env.get("BATCH_COUNT", "1"), 1)
     batch_index = _as_int(env.get("BATCH_INDEX", "0"), 0)
+    fanout_count = _as_int(env.get("FANOUT_COUNT", "0"))
+    fanout_result = env.get("FANOUT_RESULT", "")
+    fanout_cells = gate_mod.cells(env.get("FANOUT_MATRIX", ""))
 
     gate_ok, shard_notes = gate_mod.evaluate(plan_result, counts, results, matrices)
     per_shard = [gate_mod.cells(m) for m in matrices]
+    any_fanout_bad = fanout_count > 0 and fanout_result != "success"
+    if any_fanout_bad:
+        gate_ok = False
+        shard_notes.append(
+            f"hummingbird-fanout reported '{fanout_result or 'missing'}' for {fanout_count} cell(s)"
+        )
 
     if plan_result != "success" or total_planned == 0:
         return render_summary(
@@ -642,7 +751,7 @@ def run_summary(env: dict[str, str] | None = None) -> str:
     any_shard_bad = any(
         counts[i] > 0 and results[i] != "success" for i in range(gate_mod.SHARDS)
     )
-    if not any_shard_bad and (batch_count <= 1 or batch_index != 0):
+    if not any_shard_bad and not any_fanout_bad and (batch_count <= 1 or batch_index != 0):
         return render_summary(
             plan_result=plan_result,
             total_planned=total_planned,
@@ -668,9 +777,11 @@ def run_summary(env: dict[str, str] | None = None) -> str:
     batch_verification_error: str | None = None
 
     try:
+        jobs = list_run_jobs(repo, run_id, attempt) if (any_shard_bad or any_fanout_bad) else []
         if any_shard_bad:
             data = collect_run_failures(
                 repo, run_id, attempt, counts, results, per_shard, gate_mod, classifier,
+                jobs=jobs,
             )
             passed += data["passed"]
             upstream.extend(data["upstream_failures"])
@@ -678,7 +789,16 @@ def run_summary(env: dict[str, str] | None = None) -> str:
             cancelled.extend(data["cancelled"])
             superseded.extend(data["superseded_failures"])
         else:
-            passed += sum(counts)
+            passed += max(0, total_planned - fanout_count)
+
+        if any_fanout_bad:
+            fanout_data = collect_fanout_failures(repo, fanout_cells, jobs, classifier)
+            passed += fanout_data["passed"]
+            upstream.extend(fanout_data["upstream_failures"])
+            build.extend(fanout_data["build_failures"])
+            cancelled.extend(fanout_data["cancelled"])
+        elif fanout_count > 0:
+            passed += fanout_count
 
         if batch_count > 1 and batch_index == 0:
             verify_outcome = env.get("BATCH_VERIFY_OUTCOME", "")

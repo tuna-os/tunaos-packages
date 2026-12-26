@@ -1395,7 +1395,10 @@ def main() -> int:
 
     # The per-desktop fan-out (#1409) builds these as one cell split across
     # parallel owner jobs, so they take no build shard and no continuation.
-    fanout = [cell for cell in shards[0] if args.desktop_fanout and is_hummingbird_full_chain(cell)]
+    fanout = [
+        cell for cell in shards[0]
+        if args.desktop_fanout and not args.single_attempt and is_hummingbird_full_chain(cell)
+    ]
     shards[0] = [cell for cell in shards[0] if cell not in fanout]
     # selection_batches reserves room in every continuation shard.
     full_chain = [
