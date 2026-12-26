@@ -4,6 +4,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -34,9 +35,14 @@ def primary(*releases: str, sha: str | None = None) -> bytes:
             f'xmlns:rpm="http://linux.duke.edu/metadata/rpm">{rows}</metadata>').encode()
 
 
-def test_the_fedora_44_copy_is_selected_by_dist(monkeypatch):
+@pytest.fixture(autouse=True)
+def restore_dist(monkeypatch):
+    """`select` changes module globals; give each test the EL10 default back."""
     monkeypatch.setattr(copier, "DIST", copier.DIST)
     monkeypatch.setattr(copier, "BASE", copier.BASE)
+
+
+def test_the_fedora_44_copy_is_selected_by_dist():
     copier.select("fc44")
     assert (copier.DIST, copier.BASE) == ("fc44", "https://negativo17.org/repos/nvidia/fedora-44")
 
@@ -59,8 +65,8 @@ def site(monkeypatch):
         return SRPM_BYTES if folder == "SRPMS" else RPM_BYTES
 
     def verify(path, source):
-        release = path.name.removeprefix("nvidia-driver-selinux-0.1-").split(".el10")[0]
-        return {"EPOCHNUM": "0", "VERSION": "0.1", "RELEASE": f"{release}.el10"}
+        release = path.name.removeprefix("nvidia-driver-selinux-0.1-").split(f".{copier.DIST}")[0]
+        return {"EPOCHNUM": "0", "VERSION": "0.1", "RELEASE": f"{release}.{copier.DIST}"}
 
     monkeypatch.setattr(copier, "fetch", fetch)
     monkeypatch.setattr(copier, "verify", verify)
@@ -80,6 +86,31 @@ def test_the_newest_package_and_its_source_are_staged_unmodified(site, tmp_path)
     for name, data in files.items():
         assert provenance["files"][name]["sha256"] == hashlib.sha256(data).hexdigest()
         assert provenance["files"][name]["url"].startswith(copier.BASE)
+
+
+def test_the_fedora_44_package_is_staged_from_fedora_44(site, tmp_path, monkeypatch):
+    urls = []
+    fetch = copier.fetch
+    monkeypatch.setattr(copier, "fetch", lambda url, **kw: urls.append(url) or fetch(url, **kw))
+    copier.select("fc44")
+    for arch in site:
+        site[arch] = primary("3.fc44")
+    provenance = copier.stage(tmp_path / "repo")
+    assert provenance["evr"] == "0:0.1-3.fc44"
+    assert sorted(p.name for p in (tmp_path / "repo").iterdir()) == [
+        "nvidia-driver-selinux-0.1-3.fc44.noarch.rpm",
+        "nvidia-driver-selinux-0.1-3.fc44.src.rpm", "provenance.json"]
+    assert urls and all(url.startswith("https://negativo17.org/repos/nvidia/fedora-44/")
+                        for url in urls)
+
+
+def test_main_takes_the_dist_from_the_command_line(site, tmp_path, monkeypatch):
+    for arch in site:
+        site[arch] = primary("3.fc44")
+    monkeypatch.setattr("sys.argv", ["copy", "--dist", "fc44", "--output", str(tmp_path / "repo")])
+    assert copier.main() == 0
+    assert (tmp_path / "repo/nvidia-driver-selinux-0.1-3.fc44.noarch.rpm").exists()
+    assert copier.DIST == "fc44"
 
 
 def test_architectures_that_disagree_are_refused(site, tmp_path):
@@ -115,15 +146,19 @@ def test_an_outage_is_one_error_and_no_traceback(monkeypatch, tmp_path, capsys):
     assert not (tmp_path / "repo").exists()
 
 
-@pytest.mark.parametrize("output,tags,ok", [
-    ("x.rpm: digests signatures OK\n", "noarch|GPL-3.0-only|3.el10", True),
-    ("x.rpm: digests OK\n", "noarch|GPL-3.0-only|3.el10", False),
-    ("x.rpm: digests SIGNATURES NOT OK\n", "noarch|GPL-3.0-only|3.el10", False),
-    ("x.rpm: digests signatures OK\n", "x86_64|GPL-3.0-only|3.el10", False),
-    ("x.rpm: digests signatures OK\n", "noarch|Proprietary|3.el10", False),
-    ("x.rpm: digests signatures OK\n", "noarch|GPL-3.0-only|3.fc44", False),
+@pytest.mark.parametrize("dist,output,tags,ok", [
+    ("el10", "x.rpm: digests signatures OK\n", "noarch|GPL-3.0-only|3.el10", True),
+    ("fc44", "x.rpm: digests signatures OK\n", "noarch|GPL-3.0-only|3.fc44", True),
+    ("fc44", "x.rpm: digests signatures OK\n", "noarch|GPL-3.0-only|3.el10", False),
+    ("el10", "x.rpm: digests signatures OK\n", "noarch|GPL-3.0-only|3.fc44", False),
+    ("el10", "x.rpm: digests OK\n", "noarch|GPL-3.0-only|3.el10", False),
+    ("el10", "x.rpm: digests SIGNATURES NOT OK\n", "noarch|GPL-3.0-only|3.el10", False),
+    ("el10", "x.rpm: digests signatures OK\n", "x86_64|GPL-3.0-only|3.el10", False),
+    ("el10", "x.rpm: digests signatures OK\n", "noarch|Proprietary|3.el10", False),
+    ("fc44", "x.rpm: digests signatures OK\n", "noarch|Proprietary|3.fc44", False),
 ])
-def test_only_the_signed_and_approved_package_passes(monkeypatch, tmp_path, output, tags, ok):
+def test_only_the_signed_and_approved_package_passes(monkeypatch, tmp_path, dist, output, tags, ok):
+    copier.select(dist)
     arch, licence, release = tags.split("|")
 
     def run(command, **_):
@@ -152,8 +187,30 @@ def test_the_tag_moves_last_and_only_on_main():
              ("oras cp", "cosign sign", "oras_distribution.py pull", "diff -r", "oras tag")]
     assert order == sorted(order)
     # A push to the tag itself would replace the good copy before the checks.
-    assert not [line for line in script.splitlines()
-                if "oras cp" in line and line.rstrip().endswith('"${image}:${TAG}"')]
+    commands = re.sub(r"\\\n\s*", " ", script).splitlines()
+    pushes = [line for line in commands if "oras cp" in line]
+    assert pushes and all(line.rstrip().endswith('"${image}:${TAG}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"')
+                          for line in pushes)
+
+
+def test_both_copies_are_built_and_published_per_dist():
+    for name in ("copy", "publish"):
+        job = WORKFLOW["jobs"][name]
+        assert job["strategy"]["matrix"]["dist"] == ["el10", "fc44"]
+        assert job["env"]["TAG"] == "nvidia-driver-selinux-${{ matrix.dist }}"
+    copy = WORKFLOW["jobs"]["copy"]["steps"]
+    assert '--dist "${{ matrix.dist }}"' in next(s for s in copy if s.get("id") == "stage")["run"]
+    for job in ("copy", "publish"):
+        artifacts = [s["with"]["name"] for s in WORKFLOW["jobs"][job]["steps"]
+                     if s.get("uses", "").startswith(("actions/upload-artifact", "actions/download-artifact"))]
+        assert artifacts == ["nvidia-driver-selinux-${{ matrix.dist }}"]
+
+
+def test_publishing_skips_a_digest_that_is_already_live():
+    script = WORKFLOW["jobs"]["publish"]["steps"][-1]["run"]
+    live = script.index('oras manifest fetch --descriptor "${image}:${TAG}"')
+    assert script.index("exit 0") > live
+    assert live < script.index("oras cp") and live < script.index("oras login")
 
 
 def test_a_failed_refresh_is_reported():
