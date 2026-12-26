@@ -1,17 +1,18 @@
-# The EL10 copy of nvidia-driver-selinux
+# The EL10 and Fedora 44 copies of nvidia-driver-selinux
 
-`ghcr.io/tuna-os/tunaos-packages:nvidia-driver-selinux-el10` holds one
-unmodified package from negativo17.org. tunaOS uses it only when that site does
-not answer (tuna-os/tunaOS#6060). The package is `noarch`, so x86_64 and aarch64
-use the same image.
+`ghcr.io/tuna-os/tunaos-packages:nvidia-driver-selinux-el10` (from negativo17
+`epel-10`) and `:nvidia-driver-selinux-fc44` (from `fedora-44`, for Bonito) each
+hold one unmodified package from negativo17.org. tunaOS uses them only when that
+site does not answer (tuna-os/tunaOS#6060). The package is `noarch`, so x86_64
+and aarch64 use the same image. `<dist>` below is `el10` or `fc44`.
 
 The owner approved this package only. A copy of another package needs a new
 decision.
 
 | File in `/repository` | Purpose |
 |---|---|
-| `nvidia-driver-selinux-<version>.el10.noarch.rpm` | The upstream file, with the upstream signature |
-| `nvidia-driver-selinux-<version>.el10.src.rpm` | The source. The licence is GPL-3.0-only, so the source goes with the binary |
+| `nvidia-driver-selinux-<version>.<dist>.noarch.rpm` | The upstream file, with the upstream signature |
+| `nvidia-driver-selinux-<version>.<dist>.src.rpm` | The source. The licence is GPL-3.0-only, so the source goes with the binary |
 | `provenance.json` | Source URL, version and SHA-256 of both files, and the signing key |
 
 ## Signatures
@@ -32,7 +33,7 @@ the last good copy in place. A failed run opens one issue in this repository,
 and the next good run closes it.
 
 The run stops for a person if the licence, the key, the architecture or the
-`el10` tag changes. It also stops if the site offers an older version, or new
+dist tag changes. It also stops if the site offers an older version, or new
 files under the same version.
 
 tunaOS pins the image by digest. Renovate proposes the new digest there.
