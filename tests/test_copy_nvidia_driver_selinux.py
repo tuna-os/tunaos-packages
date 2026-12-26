@@ -34,6 +34,13 @@ def primary(*releases: str, sha: str | None = None) -> bytes:
             f'xmlns:rpm="http://linux.duke.edu/metadata/rpm">{rows}</metadata>').encode()
 
 
+def test_the_fedora_44_copy_is_selected_by_dist(monkeypatch):
+    monkeypatch.setattr(copier, "DIST", copier.DIST)
+    monkeypatch.setattr(copier, "BASE", copier.BASE)
+    copier.select("fc44")
+    assert (copier.DIST, copier.BASE) == ("fc44", "https://negativo17.org/repos/nvidia/fedora-44")
+
+
 @pytest.fixture
 def site(monkeypatch):
     """A fake negativo17.org; `indexes` maps an architecture to its primary index."""
@@ -145,7 +152,8 @@ def test_the_tag_moves_last_and_only_on_main():
              ("oras cp", "cosign sign", "oras_distribution.py pull", "diff -r", "oras tag")]
     assert order == sorted(order)
     # A push to the tag itself would replace the good copy before the checks.
-    assert '"${image}:${TAG}"' not in script
+    assert not [line for line in script.splitlines()
+                if "oras cp" in line and line.rstrip().endswith('"${image}:${TAG}"')]
 
 
 def test_a_failed_refresh_is_reported():
