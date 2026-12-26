@@ -1,0 +1,172 @@
+"""Full-chain Hummingbird cells build as the per-desktop fan-out (#821, #1409).
+
+package-factory.yml hands them to package-factory-hummingbird-fanout.yml
+(shared closure, seven owner jobs, one collector) instead of six serial
+continuation shards that exceed the 6 h job limit. Canary and named-package
+runs stay on the ordinary cell path.
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+PLANNER = ROOT / "scripts" / "plan-package-factory.py"
+FACTORY = ROOT / ".github" / "workflows" / "package-factory.yml"
+CELL = ROOT / ".github" / "workflows" / "package-factory-cell.yml"
+FANOUT = ROOT / ".github" / "workflows" / "package-factory-hummingbird-fanout.yml"
+LOCK = ROOT / ".github" / "workflows" / "actions.lock"
+CELLS = {"hummingbird-x86_64", "hummingbird-aarch64"}
+
+
+def plan(tmp_path: pathlib.Path, *args: str, changed: str = "") -> dict:
+    command = [sys.executable, str(PLANNER), "--selector", "family=hummingbird-desktops", *args]
+    if changed:
+        changed_file = tmp_path / "changed.txt"
+        changed_file.write_text(changed + "\n")
+        command += ["--changed-files", str(changed_file)]
+    proc = subprocess.run(command, capture_output=True, text=True, timeout=120, cwd=ROOT)
+    assert proc.returncode == 0, proc.stderr[-1500:]
+    return json.loads(proc.stdout)
+
+
+def ids(matrix: str) -> list[str]:
+    return [cell["id"] for cell in json.loads(matrix)["include"]]
+
+
+def test_default_plan_keeps_the_continuation_shards(tmp_path):
+    result = plan(tmp_path)
+    assert result["hummingbird_fanout_count"] == 0
+    assert CELLS <= set(ids(result["matrices"][0]))
+    assert any(i.endswith("-c1") for i in ids(result["matrices"][1]))
+
+
+def test_desktop_fanout_moves_full_chain_cells_out_of_the_shards(tmp_path):
+    result = plan(tmp_path, "--desktop-fanout")
+    assert {cell["id"] for cell in result["hummingbird_fanout"]} == CELLS
+    assert result["hummingbird_fanout_count"] == 2
+    assert all(not json.loads(matrix)["include"] for matrix in result["matrices"])
+    # Still counted and inventoried, so batches, digests and the gate see them.
+    assert CELLS <= {cell["id"] for cell in result["selection_inventory"]}
+    assert CELLS <= {i for batch in result["planned_batches"] for i in batch["cells"]}
+    assert result["count"] == 2
+
+
+def test_desktop_fanout_leaves_canary_cells_on_the_cell_path(tmp_path):
+    result = plan(tmp_path, "--desktop-fanout", "--canary-common", changed="scripts/tideforge.py")
+    assert result["hummingbird_fanout_count"] == 0
+    assert {"hummingbird-x86_64-canary", "hummingbird-aarch64-canary"} <= set(
+        ids(result["matrices"][0])
+    )
+
+
+def test_desktop_fanout_output_is_a_matrix_with_a_count(tmp_path):
+    output = tmp_path / "github-output"
+    plan(tmp_path, "--desktop-fanout", "--github-output", str(output))
+    lines = dict(line.split("=", 1) for line in output.read_text().splitlines() if "=" in line)
+    assert lines["hummingbird_fanout_count"] == "2"
+    assert set(ids(lines["hummingbird_fanout"])) == CELLS
+    assert lines["count_0"] == "0"
+
+
+def workflow(path: pathlib.Path) -> dict:
+    return yaml.safe_load(path.read_text())
+
+
+def test_the_factory_passes_the_flag_unless_it_is_a_single_attempt():
+    text = FACTORY.read_text()
+    assert re.search(r'\[ "\$SINGLE_ATTEMPT" = true \] \|\| args\+=\(--desktop-fanout\)', text)
+
+
+def test_the_fanout_job_is_gated_and_grants_what_the_called_workflow_asks():
+    job = workflow(FACTORY)["jobs"]["hummingbird-fanout"]
+    assert "hummingbird_fanout_count" in job["if"] and "> 0" in job["if"]
+    assert job["strategy"]["fail-fast"] is False
+    assert "hummingbird_fanout" in job["strategy"]["matrix"]
+    assert job["permissions"] == {
+        "contents": "read", "actions": "write", "id-token": "write", "attestations": "write",
+    }
+    called = workflow(FANOUT)
+    assert called[True]["workflow_call"]["inputs"]["cell"]["required"] is True
+    assert called["permissions"] == job["permissions"]
+    assert job["uses"].endswith("/.github/workflows/package-factory-hummingbird-fanout.yml")
+
+
+def test_the_gate_requires_the_fanout():
+    factory = workflow(FACTORY)
+    gate = factory["jobs"]["gate"]
+    assert "hummingbird-fanout" in gate["needs"]
+    step = next(s for s in gate["steps"] if s.get("name", "").startswith("Require every Hummingbird"))
+    assert "needs.hummingbird-fanout.result" in step["env"]["FANOUT_RESULT"]
+    assert "hummingbird_fanout_count" in step["env"]["FANOUT_COUNT"]
+    assert '!= success' in step["run"] and "exit 1" in step["run"]
+
+
+def test_the_fanout_jobs_keep_the_cell_clock_and_runner():
+    cell_job = workflow(CELL)["jobs"]["build"]
+    jobs = workflow(FANOUT)["jobs"]
+    assert set(jobs) == {"shared", "owners", "collect"}
+    expected = cell_job["runs-on"].replace("matrix.", "fromJSON(inputs.cell).")
+    for name, job in jobs.items():
+        assert job["timeout-minutes"] == 360 == cell_job["timeout-minutes"], name
+        assert job["runs-on"] == expected, name
+        assert "github.event_name != 'pull_request'" in job["runs-on"], name
+    assert jobs["owners"]["strategy"]["fail-fast"] is False
+    assert jobs["owners"]["strategy"]["matrix"]["owner"] == [
+        "gnome", "kde", "cosmic", "niri", "xfce", "tuna", "overlay",
+    ]
+    assert jobs["owners"]["needs"] == "shared"
+    assert jobs["collect"]["needs"] == ["shared", "owners"]
+    assert "always()" in jobs["collect"]["if"]
+    assert "hit != 'true'" in jobs["collect"]["if"]
+
+
+def test_the_fanout_workflow_uses_only_locked_actions():
+    locked = yaml.safe_load(LOCK.read_text())["workflows"]
+    entry = locked[".github/workflows/package-factory-hummingbird-fanout.yml"]
+    used = set()
+    for job in workflow(FANOUT)["jobs"].values():
+        for step in job["steps"]:
+            action = step.get("uses", "")
+            if not action or action.startswith(("$/", "./")):
+                continue
+            assert "@" in action, action
+            used.add(action)
+    local = {
+        s["uses"] for job in workflow(FANOUT)["jobs"].values() for s in job["steps"]
+        if s.get("uses", "").endswith("/.github/actions/tideforge-action-cache")
+    }
+    assert local, "the cache action is how a hit skips the fan-out"
+    assert used <= set(entry), sorted(used - set(entry))
+    # Any action already pinned for the cell workflow keeps the same tag.
+    cell_pins = {a.split("@")[0]: a for a in locked[".github/workflows/package-factory-cell.yml"]}
+    for action in entry:
+        name = action.split("@")[0]
+        if name in cell_pins:
+            assert action == cell_pins[name]
+
+
+def test_the_collector_is_the_only_writer_of_the_cell_artifacts():
+    jobs = workflow(FANOUT)["jobs"]
+    for name in ("shared", "owners"):
+        for step in jobs[name]["steps"]:
+            uploaded = step.get("with", {}).get("name", "")
+            if step.get("uses", "").startswith("actions/upload-artifact"):
+                assert uploaded.startswith("hummingbird-fanout-"), (name, uploaded)
+    names = [
+        step["with"]["name"] for step in jobs["collect"]["steps"]
+        if step.get("uses", "").startswith("actions/upload-artifact")
+    ]
+    assert "${{ fromJSON(inputs.cell).id }}" in names
+    assert "${{ fromJSON(inputs.cell).base_id || fromJSON(inputs.cell).id }}-partial" in names
+    text = FANOUT.read_text()
+    assert "--expect-parent-action-key" in text
+    assert text.count("--exclude-intermediate") == 1

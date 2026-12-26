@@ -160,8 +160,15 @@ assigns every build-order entry to one owner, and
 package list (`owner-packages`), records an owner's output
 (`stage-intermediate`) and is the single collector (`collect`). The collector
 fails closed on a missing owner, a differing parent action key or owner
-digest, or an RPM filename shared by two owners. The workflow does not call
-either script yet.
+digest, or an RPM filename shared by two owners. The planner's opt-in
+`--desktop-fanout` flag (passed by `package-factory.yml` except for single-attempt
+runs) removes full-chain Hummingbird cells from the `-cN` continuation shards and
+emits them as `hummingbird_fanout`. The `hummingbird-fanout` job runs
+`package-factory-hummingbird-fanout.yml` for each: a `shared` job, one job per
+desktop owner, then a `collect` job that is the only writer of the cell's
+`<id>` artifact and, on failure, `<id>-partial` (so resume still works). The gate
+requires the fan-out job to pass. Owner stages pass `--exclude-intermediate` so
+seeded shared RPMs are not re-reported.
 
 ## Upstream source policy
 

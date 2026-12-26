@@ -6,7 +6,8 @@ Three subcommands over plan-hummingbird-desktop-fanout.py:
   owner-packages    one owner's ordered package paths (for CHAIN_PACKAGES_FILE)
                     and its owner digest
   stage-intermediate record an owner's output: parent action key, owner, owner
-                    digest, deferred flag and the SHA-256 of every RPM
+                    digest, deferred flag and the SHA-256 of every RPM; RPMs
+                    named by --exclude-intermediate (seeded, not built) are left out
   collect           the single collector: verify all owners are present and
                     agree, merge their RPMs, write the cell's action key
 
@@ -69,6 +70,22 @@ def owner_paths(plan: dict, owner: str) -> list[str]:
     return list(dict.fromkeys(paths))
 
 
+def seeded_rpms(intermediates: list[pathlib.Path]) -> dict[str, str]:
+    """RPM name -> SHA-256 recorded by other owners' intermediate.json files.
+
+    An owner job copies the shared RPMs into its local repo so the build can
+    resolve them; those are not its output, and staging them would collide
+    with the shared owner's copy in collect. A same-name RPM with a different
+    digest is not excluded, so collect still rejects it.
+    """
+    seeded: dict[str, str] = {}
+    for path in intermediates:
+        record = read_intermediate(path.parent if path.name == MANIFEST else path)
+        for rpm in record["rpms"]:
+            seeded[rpm["name"]] = rpm["sha256"]
+    return seeded
+
+
 def stage_intermediate(
     plan: dict,
     owner: str,
@@ -78,19 +95,24 @@ def stage_intermediate(
     deferred: bool,
     cell_id: str = "",
     architecture: str = "",
+    exclude_intermediates: list[pathlib.Path] | None = None,
 ) -> dict:
     if not parent_action_key:
         raise CollectError("parent action key is empty")
     owner_digest = plan["owners"][owner]["digest"] if owner in plan["owners"] else None
     if owner_digest is None:
         raise CollectError(f"unknown owner {owner!r}")
+    seeded = seeded_rpms(exclude_intermediates or [])
     rpms = sorted(artifacts.glob("*.rpm")) if artifacts.is_dir() else []
     target = out_dir / "artifacts"
     target.mkdir(parents=True, exist_ok=True)
     entries = []
     for rpm in rpms:
+        digest = sha256_file(rpm)
+        if seeded.get(rpm.name) == digest:
+            continue
         shutil.copy2(rpm, target / rpm.name)
-        entries.append({"name": rpm.name, "sha256": sha256_file(rpm)})
+        entries.append({"name": rpm.name, "sha256": digest})
     record = {
         "schema": SCHEMA,
         "cell_id": cell_id,
@@ -245,6 +267,9 @@ def build_parser() -> argparse.ArgumentParser:
     stage.add_argument("--deferred", action="store_true")
     stage.add_argument("--cell-id", default="")
     stage.add_argument("--architecture", default="")
+    stage.add_argument("--exclude-intermediate", type=pathlib.Path, action="append", default=[],
+                       help="an intermediate.json whose RPMs were seeded into --artifacts and "
+                            "are not this owner's output; repeatable")
 
     merge = commands.add_parser("collect", help="verify and merge every owner's output")
     add_plan_arguments(merge)
@@ -269,6 +294,7 @@ def main(argv: list[str] | None = None) -> int:
             record = stage_intermediate(
                 plan, args.owner, args.parent_action_key, args.artifacts,
                 args.out_dir, args.deferred, args.cell_id, args.architecture,
+                args.exclude_intermediate,
             )
             print(f"staged {args.owner}: {len(record['rpms'])} RPMs, deferred={record['deferred']}")
         else:

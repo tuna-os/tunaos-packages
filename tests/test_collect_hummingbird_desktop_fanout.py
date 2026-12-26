@@ -168,3 +168,67 @@ def test_collect_fails_closed_on_a_malformed_intermediate(plan, tmp_path, mutate
     manifest.write_text(json.dumps(mutate(json.loads(manifest.read_text()))))
     with pytest.raises(collector.CollectError, match="malformed"):
         collector.collect(plan, dirs, tmp_path / "merged")
+
+
+def test_stage_leaves_out_rpms_seeded_from_another_intermediate(plan, tmp_path):
+    shared = stage(plan, tmp_path, "shared", {"lib-1.0-1.rpm": b"lib"})
+    seeded = tmp_path / "in-gnome"
+    seeded.mkdir()
+    (seeded / "lib-1.0-1.rpm").write_bytes(b"lib")
+    (seeded / "gnome-1.0-1.rpm").write_bytes(b"gnome")
+    out = tmp_path / "staged-gnome"
+    record = collector.stage_intermediate(
+        plan, "gnome", KEY, seeded, out, False, "cell", "x86_64",
+        [shared / "intermediate.json"],
+    )
+    assert [rpm["name"] for rpm in record["rpms"]] == ["gnome-1.0-1.rpm"]
+    assert not (out / "artifacts" / "lib-1.0-1.rpm").exists()
+
+
+def test_stage_keeps_a_same_name_rpm_that_differs_so_collect_rejects_it(plan, tmp_path):
+    shared = stage(plan, tmp_path, "shared", {"lib-1.0-1.rpm": b"lib"})
+    rebuilt = tmp_path / "in-gnome"
+    rebuilt.mkdir()
+    (rebuilt / "lib-1.0-1.rpm").write_bytes(b"rebuilt")
+    out = tmp_path / "staged-gnome"
+    record = collector.stage_intermediate(
+        plan, "gnome", KEY, rebuilt, out, False, "cell", "x86_64", [shared / "intermediate.json"]
+    )
+    assert [rpm["name"] for rpm in record["rpms"]] == ["lib-1.0-1.rpm"]
+
+
+def test_stage_cli_takes_a_repeatable_exclude_intermediate(plan, tmp_path):
+    shared = stage(plan, tmp_path, "shared", {"lib-1.0-1.rpm": b"lib"})
+    seeded = tmp_path / "in-kde"
+    seeded.mkdir()
+    (seeded / "lib-1.0-1.rpm").write_bytes(b"lib")
+    (seeded / "kde-1.0-1.rpm").write_bytes(b"kde")
+    out = tmp_path / "staged-kde"
+    argv = [
+        "stage-intermediate", "--owner", "kde", "--parent-action-key", KEY,
+        "--artifacts", str(seeded), "--out-dir", str(out),
+        "--exclude-intermediate", str(shared / "intermediate.json"),
+        "--exclude-intermediate", str(shared / "intermediate.json"),
+    ]
+    result = subprocess.run([sys.executable, str(SCRIPT), *argv], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert "1 RPMs" in result.stdout
+
+
+def test_an_owner_staged_without_the_seeded_rpms_collects_cleanly(plan, tmp_path):
+    shared = stage(plan, tmp_path, "shared", {"lib-1.0-1.rpm": b"lib"})
+    dirs = [shared]
+    for owner in plan["owners"]:
+        if owner == "shared":
+            continue
+        seeded = tmp_path / f"seed-{owner}"
+        seeded.mkdir()
+        (seeded / "lib-1.0-1.rpm").write_bytes(b"lib")
+        (seeded / f"{owner}-1.0-1.rpm").write_bytes(owner.encode())
+        out = tmp_path / f"staged-{owner}"
+        collector.stage_intermediate(
+            plan, owner, KEY, seeded, out, False, "cell", "x86_64", [shared / "intermediate.json"]
+        )
+        dirs.append(out)
+    result = collector.collect(plan, dirs, tmp_path / "merged", KEY)
+    assert result["rpms"] == len(plan["owners"])
