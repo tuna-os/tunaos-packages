@@ -40,3 +40,22 @@ def test_the_man_pages_and_brlapi_bindings_stay():
     for line in ("%doc %{_mandir}/man3/brlapi_*.3*", "%files -n brlapi",
                  "%files -n python3-brlapi", '%{_sysconfdir}"'):
         assert line in body, line
+
+
+def test_no_subpackage_conflicts_with_brltty():
+    # The cell gate installs every built package in one transaction, and
+    # brltty-minimal (Anaconda only) declares `Conflicts: brltty`.
+    spec = SPEC.read_text(encoding="utf-8")
+    assert re.findall(r"^%bcond\w*\s+minimal\b.*$", spec, re.M) == ["%bcond minimal 0"]
+
+
+def test_nothing_links_a_library_the_verify_image_lacks():
+    # The buildroot has Hummingbird's ICU 78 and Lua 5.5; the cell's Fedora 44
+    # verify image has ICU 77 and Lua 5.4.
+    spec = SPEC.read_text(encoding="utf-8").split("\n%changelog")[0]
+    assert not re.findall(r"^BuildRequires:.*\b(?:libicu|lua)-devel\b", spec, re.M)
+    assert "%{lua_libdir}" not in spec
+    options = re.search(r'^configure_opts=" \\$(.*?)^configure_opts_minimal=',
+                        spec, re.M | re.S).group(1)
+    assert "--disable-icu" in options
+    assert "--disable-lua-bindings" in options

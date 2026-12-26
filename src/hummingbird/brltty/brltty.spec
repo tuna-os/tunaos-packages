@@ -4,7 +4,10 @@
 # minimal means brltty-minimal subpackage with minimal deps for
 # braille support in Anaconda installer
 # https://bugzilla.redhat.com/show_bug.cgi?id=1584679
-%bcond minimal 1
+# Off here (tunaos-packages#1582): brltty-minimal declares `Conflicts: brltty`, so
+# the factory cannot install the built set together, and Hummingbird has no
+# Anaconda that would use it.
+%bcond minimal 0
 
 # enable python3 by default
 %bcond python3 1
@@ -60,7 +63,6 @@ BuildRequires: gcc
 BuildRequires: bluez-libs-devel
 BuildRequires: systemd
 BuildRequires: systemd-rpm-macros
-BuildRequires: lua-devel
 BuildRequires: gettext
 BuildRequires: at-spi2-core-devel
 BuildRequires: alsa-lib-devel
@@ -71,7 +73,6 @@ BuildRequires: espeak-ng-devel
 BuildRequires: autoconf
 BuildRequires: automake
 BuildRequires: polkit-devel
-BuildRequires: libicu-devel
 BuildRequires: doxygen
 %if %{with docs}
 BuildRequires: linuxdoc-tools
@@ -299,6 +300,8 @@ export CXXFLAGS="%{optflags} -fno-strict-aliasing $LDFLAGS"
 configure_opts=" \
   --disable-stripping \
   --without-curses \
+  --disable-icu \
+  --disable-lua-bindings \
 %if %{with speech_dispatcher}
   --with-speechd=%{_prefix} \
 %endif
@@ -576,7 +579,9 @@ fi
 %{_unitdir}/brltty.service
 %{_bindir}/brltty
 %{_bindir}/brltty-*
+%if %{with minimal}
 %exclude %{_bindir}/brltty-minimal
+%endif
 %{_libdir}/brltty/
 %if %{with java}
 %exclude %{_libdir}/brltty/libbrlapi_java.so
@@ -654,7 +659,6 @@ fi
 %doc %{_mandir}/man1/vstp.*
 %doc %{_mandir}/man1/eutp.*
 %{_sysusersdir}/brltty.conf
-%{lua_libdir}/brlapi.so
 
 %files -n brlapi-devel
 %{_libdir}/libbrlapi.so
