@@ -1191,10 +1191,42 @@ because its TeX Live packages need ICU 77 and the target has ICU 78. It is now a
 local spec, `src/hummingbird/brltty`, that builds without the linuxdoc manuals
 (#1582). The spec also turns off `brltty-minimal`, ICU and the Lua binding, so
 that the built set installs on the cell's Fedora 44 verify image (see
-`SRPM-CHANGES.md`). It is not yet published, and aarch64 is not yet measured again.
+`SRPM-CHANGES.md`). It has since been published; see
+"aarch64 after the #1582 publish" below.
 
 Still to be verified, and left out of that list: `vdirsyncer`. It was recorded
 above as blocked because `python3-pkg-resources` needs setuptools 80 while the
 target has 83, and nothing in the repository shows that this was addressed.
 
 The KDE and KF6 builds follow as their own slice, with `qt6-qtwebengine` last.
+
+### aarch64 after the #1582 publish
+
+Measured on 2026-12-26 with
+`scripts/check-hummingbird-installability.py --arch aarch64`, read through
+`scripts/ghcr-repo-shim.sh`. Served aarch64 index revision `1798260800`, target
+revision `1798261832`. `utah-packages` was skipped because its manifest is amd64
+only.
+
+| Desktop | Roots | Absent roots | Unresolved capabilities | Result |
+|---|---|---|---|---|
+| gnome | 60 | 0 | 0 | Resolvable |
+| cosmic | 24 | 0 | 0 | Resolvable |
+| xfce | 23 | 0 | 0 | Resolvable |
+| tuna | 33 | 0 | 0 | Resolvable |
+| retained | 1 | 0 | 0 | Resolvable |
+| kde | 15 | 4 | 16 | Not resolvable |
+| niri | 28 | 0 | 4 | Not resolvable |
+
+The served index holds `cosmic-comp` 1.9.0-1.bfin1, `brltty` 6.9-1.1.bfin1 (with
+`python3-brlapi`), `xfce4-settings` 4.21.3-2.bfin1, `xfdesktop` 4.21.1-2.bfin1
+and `xfce4-power-manager` 4.21.1-3.bfin1.
+
+Still blocking:
+
+- kde: the roots `plasma-desktop`, `plasma-workspace`, `qca-qt6` and
+  `qca-qt6-ossl` are absent. The missing libraries are from KF6 CoreAddons,
+  GuiAddons, JobWidgets, Notifications, StatusNotifierItem, WidgetsAddons and
+  XmlGui, and from Qt6 Multimedia and WebEngine.
+- niri: `libKF6GuiAddons.so.6`, `libKF6WidgetsAddons.so.6`, `qt6-qtmultimedia`
+  and `vdirsyncer`.
