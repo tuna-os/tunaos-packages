@@ -35,13 +35,13 @@ def plan():
     return plan_tests.load_planner().build_plan(*plan_tests.tiny_inputs())
 
 
-def stage(plan, tmp_path, owner, rpms, key=KEY, deferred=False, digest=None):
+def stage(plan, tmp_path, owner, rpms, key=KEY, deferred=False, digest=None, arch="x86_64"):
     artifacts = tmp_path / f"in-{owner}"
     artifacts.mkdir()
     for name, content in rpms.items():
         (artifacts / name).write_bytes(content)
     out = tmp_path / f"staged-{owner}"
-    collector.stage_intermediate(plan, owner, key, artifacts, out, deferred, "cell")
+    collector.stage_intermediate(plan, owner, key, artifacts, out, deferred, "cell", arch)
     if digest:
         record = json.loads((out / "intermediate.json").read_text())
         record["owner_digest"] = digest
@@ -136,4 +136,35 @@ def test_collect_rejects_an_rpm_changed_after_staging(plan, tmp_path):
     dirs = stage_all(plan, tmp_path)
     next(dirs[0].glob("artifacts/*.rpm")).write_bytes(b"tampered")
     with pytest.raises(collector.CollectError, match="SHA-256"):
+        collector.collect(plan, dirs, tmp_path / "merged")
+
+
+def test_collect_fails_closed_on_mixed_architectures(plan, tmp_path):
+    dirs = stage_all(plan, tmp_path, kde={"arch": "aarch64"})
+    out = tmp_path / "merged"
+    with pytest.raises(collector.CollectError, match="architectures"):
+        collector.collect(plan, dirs, out)
+    assert not (out / "artifacts").exists()
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda r: [],
+        lambda r: None,
+        lambda r: {**r, "deferred": "false"},
+        lambda r: {**r, "owner": ["gnome"]},
+        lambda r: {**r, "parent_action_key": 7},
+        lambda r: {**r, "rpms": "x.rpm"},
+        lambda r: {**r, "rpms": ["x.rpm"]},
+        lambda r: {**r, "rpms": [{"name": "x.rpm"}]},
+        lambda r: {**r, "rpms": [{"name": "x.rpm", "sha256": 1}]},
+        lambda r: {**r, "architecture": 1},
+    ],
+)
+def test_collect_fails_closed_on_a_malformed_intermediate(plan, tmp_path, mutate):
+    dirs = stage_all(plan, tmp_path)
+    manifest = dirs[0] / "intermediate.json"
+    manifest.write_text(json.dumps(mutate(json.loads(manifest.read_text()))))
+    with pytest.raises(collector.CollectError, match="malformed"):
         collector.collect(plan, dirs, tmp_path / "merged")

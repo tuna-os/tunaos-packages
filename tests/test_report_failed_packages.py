@@ -275,12 +275,27 @@ def test_the_factory_cell_says_why_a_failed_package_failed():
     assert "report-failed-packages.py" in step["run"]
     assert '--failure-logs ".factory/${MATRIX_ID}/artifacts/failure-logs"' in step["run"]
     assert '--results "$BUILD_RESULTS_FILE"' in step["run"]
+    assert '--counts "$BUILD_RESULTS_FILE"' in step["run"]
     assert "GITHUB_STEP_SUMMARY" in step["run"]
     assert step["env"]["MATRIX_ID"] == "${{ matrix.id }}"
     assert step["env"]["CHAIN_DEFERRED_FILE"] == ".factory/${{ matrix.id }}/chain-deferred"
     results = "${{ runner.temp }}/build-results-${{ matrix.id }}.jsonl"
     assert build["env"]["BUILD_RESULTS_FILE"] == results
     assert step["env"]["BUILD_RESULTS_FILE"] == results
+
+
+def test_counts_take_the_last_outcome_of_each_package(tmp_path):
+    results = tmp_path / "results.jsonl"
+    rows = [("a", "failure"), ("a", "success"), ("b", "success"), ("b", "failure"),
+            ("c", "failure"), ("c", "failure"), ("d", "success")]
+    results.write_text("not json\n" + "".join(
+        json.dumps({"package": p, "outcome": o}) + "\n" for p, o in rows))
+    out = subprocess.run([sys.executable, str(SCRIPT), "--counts", str(results)],
+                         env=child_env(), capture_output=True, text=True, check=True)
+    assert out.stdout.split() == ["2", "2"]
+    missing = subprocess.run([sys.executable, str(SCRIPT), "--counts", str(tmp_path / "none")],
+                             env=child_env(), capture_output=True, text=True, check=True)
+    assert missing.stdout.split() == ["0", "0"]
 
 
 def test_no_download_picks_up_the_failure_logs(jobs):

@@ -373,25 +373,10 @@ jobs:
           python3 scripts/report-failed-packages.py \
             --failure-logs ".factory/${MATRIX_ID}/artifacts/failure-logs" \
             --results "$BUILD_RESULTS_FILE"
-          python3 - >> "$GITHUB_STEP_SUMMARY" <<'PY'
-          import json, os
-          built = failed = 0
-          try:
-              with open(os.environ["BUILD_RESULTS_FILE"], encoding="utf-8") as results:
-                  for line in results:
-                      try:
-                          outcome = json.loads(line)["outcome"]
-                      except (ValueError, KeyError, TypeError):
-                          continue
-                      if outcome == "success":
-                          built += 1
-                      else:
-                          failed += 1
-          except OSError:
-              pass
-          deferred = os.path.exists(os.environ["CHAIN_DEFERRED_FILE"])
-          print(f"**{os.environ['MATRIX_ID']}**: {built} built, {failed} failed, deferred: {str(deferred).lower()}")
-          PY
+          read -r built failed < <(python3 scripts/report-failed-packages.py --counts "$BUILD_RESULTS_FILE")
+          deferred=false
+          if [ -e "$CHAIN_DEFERRED_FILE" ]; then deferred=true; fi
+          echo "**${MATRIX_ID}**: ${built} built, ${failed} failed, deferred: ${deferred}" >> "$GITHUB_STEP_SUMMARY"
       # `chain_deferred` (set by run-package-factory-cell.sh when the chain
       # stopped at its soft deadline) keeps a PARTIAL out of the action
       # cache. An ActionResult recorded for a deferred chain would make every

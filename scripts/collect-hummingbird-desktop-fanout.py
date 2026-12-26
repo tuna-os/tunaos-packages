@@ -113,10 +113,27 @@ def read_intermediate(directory: pathlib.Path) -> dict:
         record = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise CollectError(f"{directory}: unreadable {MANIFEST}: {error}") from error
+    if not isinstance(record, dict):
+        raise CollectError(f"{directory}: malformed {MANIFEST} (not an object)")
     required = ("parent_action_key", "owner", "owner_digest", "deferred", "rpms")
     missing = [key for key in required if key not in record]
     if record.get("schema") != SCHEMA or missing:
         raise CollectError(f"{directory}: malformed {MANIFEST} (missing {missing})")
+    strings = ("parent_action_key", "owner", "owner_digest")
+    valid = (
+        all(isinstance(record[key], str) for key in strings)
+        and isinstance(record["deferred"], bool)
+        and isinstance(record["rpms"], list)
+        and all(
+            isinstance(rpm, dict)
+            and isinstance(rpm.get("name"), str)
+            and isinstance(rpm.get("sha256"), str)
+            for rpm in record["rpms"]
+        )
+        and all(isinstance(record.get(key, ""), str) for key in ("cell_id", "architecture"))
+    )
+    if not valid:
+        raise CollectError(f"{directory}: malformed {MANIFEST} (wrong field types)")
     record["_dir"] = directory
     return record
 
@@ -154,6 +171,9 @@ def collect(
     cells = {record.get("cell_id", "") for record in records}
     if len(cells) != 1:
         raise CollectError(f"intermediates come from different cells: {sorted(cells)}")
+    arches = {record.get("architecture", "") for record in records}
+    if len(arches) != 1:
+        raise CollectError(f"intermediates come from different architectures: {sorted(arches)}")
 
     for owner, record in by_owner.items():
         planned = plan["owners"][owner]["digest"]

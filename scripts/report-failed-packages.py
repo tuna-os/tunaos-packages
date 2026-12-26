@@ -196,8 +196,15 @@ def main() -> None:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--failure-logs", type=pathlib.Path)
     source.add_argument("--last-reasons", type=pathlib.Path, metavar="LOG")
+    source.add_argument("--counts", type=pathlib.Path, metavar="RESULTS",
+                        help="print 'BUILT FAILED' from the last outcome of each package")
     parser.add_argument("--results", type=pathlib.Path)
     args = parser.parse_args()
+
+    if args.counts:
+        last = outcomes(args.counts)
+        print(sum(not bad for bad in last.values()), sum(last.values()))
+        return
 
     if args.last_reasons:
         print(last_reasons(args.last_reasons))
