@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Stage an unmodified, verified copy of negativo17's EL10 nvidia-driver-selinux.
+"""Stage an unmodified, verified copy of negativo17's nvidia-driver-selinux.
 
-tunaOS needs this one package when negativo17.org is down (tunaOS#6060). The
-owner approved this package only, so its name is a constant and not an option.
+tunaOS needs this one package when negativo17.org is down (tunaOS#6060), for
+EL10 and for Fedora 44 (--dist el10|fc44). The owner approved this package
+only, so its name is a constant and not an option.
 
 The output folder holds the binary RPM, its source RPM (the package is
 GPL-3.0-only) and provenance.json. Nothing in it depends on the time or the
@@ -36,9 +37,13 @@ from rpm_primary_index import read_primary  # noqa: E402
 from rpm_vercmp import compare_evr  # noqa: E402
 
 PACKAGE = "nvidia-driver-selinux"
-DIST = "el10"
 LICENSE = "GPL-3.0-only"
-BASE = "https://negativo17.org/repos/nvidia/epel-10"
+REPOS = {
+    "el10": "https://negativo17.org/repos/nvidia/epel-10",
+    "fc44": "https://negativo17.org/repos/nvidia/fedora-44",
+}
+DIST = "el10"
+BASE = REPOS[DIST]
 ARCHES = ("x86_64", "aarch64")
 KEY = ROOT / "packaging/keys/RPM-GPG-KEY-negativo17"
 FINGERPRINT = "0C5D0F470484AE2FC40A9B6597F3008993E8909B"
@@ -191,12 +196,19 @@ def stage(output: pathlib.Path, published: dict | None = None) -> dict:
     return provenance
 
 
+def select(dist: str) -> None:
+    global DIST, BASE
+    DIST, BASE = dist, REPOS[dist]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dist", choices=sorted(REPOS), default="el10")
     parser.add_argument("--output", type=pathlib.Path, required=True)
     parser.add_argument("--published", type=pathlib.Path,
                         help="provenance.json of the copy that is live now")
     args = parser.parse_args()
+    select(args.dist)
     published = json.loads(args.published.read_text()) if args.published else None
     try:
         provenance = stage(args.output, published)
