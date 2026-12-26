@@ -132,10 +132,15 @@ jobs:
           set -euo pipefail
           hit=false
           if [ "${CACHE_HIT}" = true ]; then
-            python3 scripts/tideforge-action-cache.py verify \
-              --result ".factory/${CELL_ID}/action-result.json" \
-              --artifact-dir ".factory/${CELL_ID}/artifacts" \
-              --expected-action-key "${ACTION_KEY}"
+            if ! python3 scripts/tideforge-action-cache.py verify \
+                --result ".factory/${CELL_ID}/action-result.json" \
+                --artifact-dir ".factory/${CELL_ID}/artifacts" \
+                --expected-action-key "${ACTION_KEY}"; then
+              rm -rf ".factory/${CELL_ID}/artifacts" \
+                ".factory/${CELL_ID}/action-result.json" \
+                ".factory/${CELL_ID}/package-info.txt"
+              exit 1
+            fi
             hit=true
           fi
           echo "hit=$hit" >> "$GITHUB_OUTPUT"
@@ -213,7 +218,7 @@ jobs:
           SOURCE_DATE_EPOCH: ${{ steps.identity.outputs.epoch }}
         run: bash scripts/run-cell-with-upstream-retry.sh
       - name: Say why each failed package failed
-        if: always() && steps.verdict.outputs.hit != 'true' && steps.owner.outputs.packages != '0'
+        if: always() && steps.verdict.outcome == 'success' && steps.verdict.outputs.hit != 'true' && steps.owner.outputs.packages != '0'
         continue-on-error: true
         env:
           BUILD_RESULTS_FILE: ${{ runner.temp }}/build-results-shared.jsonl
@@ -228,7 +233,7 @@ jobs:
           echo "**${CELL_ID} shared**: ${built} built, ${failed} failed, deferred: ${deferred}" >> "$GITHUB_STEP_SUMMARY"
       - id: stage
         name: Stage the shared output
-        if: always() && steps.verdict.outputs.hit != 'true' && steps.identity.outputs.key != ''
+        if: always() && steps.verdict.outcome == 'success' && steps.verdict.outputs.hit != 'true' && steps.identity.outputs.key != ''
         env:
           ACTION_KEY: ${{ steps.identity.outputs.key }}
           CHAIN_DEFERRED: ${{ steps.build.outputs.chain_deferred }}
@@ -360,7 +365,8 @@ jobs:
           deferred=false
           if [ -e "$CHAIN_DEFERRED_FILE" ]; then deferred=true; fi
           echo "**${CELL_ID} ${OWNER}**: ${built} built, ${failed} failed, deferred: ${deferred}" >> "$GITHUB_STEP_SUMMARY"
-      - name: Stage only this owner's own RPMs
+      - id: stage
+        name: Stage only this owner's own RPMs
         if: always()
         env:
           OWNER: ${{ matrix.owner }}
@@ -376,8 +382,9 @@ jobs:
             --out-dir "${RUNNER_TEMP}/intermediate" \
             --cell-id "${CELL_ID}" --architecture "${ARCHITECTURE}" \
             --exclude-intermediate "${RUNNER_TEMP}/shared/intermediate.json" "${args[@]}"
+          echo "staged=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7.0.2
-        if: always()
+        if: always() && steps.stage.outputs.staged == 'true'
         with:
           retention-days: 7
           name: hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-${{ matrix.owner }}-${{ github.run_id }}-${{ github.run_attempt }}

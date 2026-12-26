@@ -116,3 +116,63 @@ def test_ffmpeg_is_built_with_samba_from_an_earlier_tier():
     assert emitted == declared
     for name, needs in emitted.items():
         assert all(where[need][0] < where[name][0] for need in needs)
+
+
+def _setup_cell_fixture(tmp_path: Path) -> Path:
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    for name in ("run-package-factory-cell.sh", "resolve-named-packages.py",
+                 "import-fedora-distgit.py"):
+        shutil.copy(ROOT / "scripts" / name, scripts)
+    shutil.copy(ORDER, tmp_path / "order.yml")
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    for path, text in ((scripts / "build-chain.sh", "#!/usr/bin/env bash\n"),
+                       (stubs / "git", FAKE_GIT)):
+        path.write_text(text)
+        path.chmod(0o755)
+    return stubs
+
+
+def test_chain_packages_file_without_tiers_clones_only_listed_packages(tmp_path):
+    stubs = _setup_cell_fixture(tmp_path)
+    pkg_list = tmp_path / "owner-packages.txt"
+    pkg_list.write_text("# owner closure\nsrc/hummingbird/ffmpeg\nsrc/hummingbird/flite\n")
+
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("TIERS", "PACKAGES", "CHAIN_PACKAGES_FILE", "CHAIN_SERVED_NVRS",
+                        "GITHUB_OUTPUT")}
+    env.update(
+        CELL_ID="c", ENGINE="build-chain", TARGET="hummingbird", ARCHITECTURE="aarch64",
+        IMAGE="i", MANIFEST="order.yml", MOCK_CONFIG="m", SOURCE_DATE_EPOCH="1",
+        CHAIN_PACKAGES_FILE=str(pkg_list),
+        CLONE_LOG=str(tmp_path / "clones"),
+        PATH=f"{stubs}:{Path(sys.executable).parent}:{os.environ['PATH']}",
+    )
+    done = subprocess.run(["bash", "scripts/run-package-factory-cell.sh"], cwd=tmp_path,
+                          env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+    cloned = dict(line.split() for line in (tmp_path / "clones").read_text().splitlines())
+    assert cloned == {"ffmpeg": "f44", "flite": "rawhide"}
+
+
+def test_chain_packages_file_with_only_local_packages_clones_nothing(tmp_path):
+    stubs = _setup_cell_fixture(tmp_path)
+    pkg_list = tmp_path / "owner-packages.txt"
+    pkg_list.write_text("src/hummingbird/gnome-user-share\n")
+
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("TIERS", "PACKAGES", "CHAIN_PACKAGES_FILE", "CHAIN_SERVED_NVRS",
+                        "GITHUB_OUTPUT")}
+    env.update(
+        CELL_ID="c", ENGINE="build-chain", TARGET="hummingbird", ARCHITECTURE="aarch64",
+        IMAGE="i", MANIFEST="order.yml", MOCK_CONFIG="m", SOURCE_DATE_EPOCH="1",
+        CHAIN_PACKAGES_FILE=str(pkg_list),
+        CLONE_LOG=str(tmp_path / "clones"),
+        PATH=f"{stubs}:{Path(sys.executable).parent}:{os.environ['PATH']}",
+    )
+    done = subprocess.run(["bash", "scripts/run-package-factory-cell.sh"], cwd=tmp_path,
+                          env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert not (tmp_path / "clones").exists()

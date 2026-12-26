@@ -324,3 +324,69 @@ def test_restore_partial_ignores_missing_or_mismatched_fanout_owners(plan, tmp_p
     res2 = collector.restore_partial(plan, partial_dir, "shared", "sha256:different", out)
     assert res2["restored"] == 0
     assert not (out / "artifacts").exists()
+
+
+def test_collect_records_owner_digests_and_preserves_them_in_other_owners_out(plan, tmp_path):
+    dirs = stage_all(plan, tmp_path)
+    partial_dir = tmp_path / "partial"
+    collector.collect(plan, dirs, partial_dir, KEY)
+
+    owners_doc = json.loads((partial_dir / "fanout-owners.json").read_text())
+    assert owners_doc["owner_digests"] == {
+        owner: plan["owners"][owner]["digest"] for owner in plan["owners"]
+    }
+
+    shared_cell = tmp_path / "shared-cell"
+    other_resume = tmp_path / "other-resume"
+    res = collector.restore_partial(
+        plan, partial_dir, "shared", KEY, shared_cell, other_owners_out=other_resume
+    )
+    assert res["restored"] == 1
+    assert res["owner_resume"] is True
+    other_doc = json.loads((other_resume / "fanout-owners.json").read_text())
+    assert other_doc["owner_digests"] == {
+        owner: plan["owners"][owner]["digest"]
+        for owner in plan["owners"]
+        if owner != "shared"
+    }
+
+
+def test_restore_partial_rejects_mismatched_owner_digest_with_same_parent_key(plan, tmp_path):
+    dirs = stage_all(plan, tmp_path)
+    partial_dir = tmp_path / "partial"
+    collector.collect(plan, dirs, partial_dir, KEY)
+
+    # Re-partitioning moves a package into/out of gnome without moving parent_action_key.
+    repartitioned = json.loads(json.dumps(plan))
+    repartitioned["owners"]["gnome"]["digest"] = "sha256:repartitioned-gnome"
+
+    gnome_cell = tmp_path / "gnome-cell"
+    gnome_res = collector.restore_partial(repartitioned, partial_dir, "gnome", KEY, gnome_cell)
+    assert gnome_res["restored"] == 0
+    assert not (gnome_cell / "artifacts").exists()
+
+    shared_cell = tmp_path / "shared-cell"
+    other_resume = tmp_path / "other-resume"
+    shared_res = collector.restore_partial(
+        repartitioned, partial_dir, "shared", KEY, shared_cell, other_owners_out=other_resume
+    )
+    assert shared_res["restored"] == 1
+    assert shared_res["owner_resume"] is True
+    assert not (other_resume / "artifacts" / "gnome-1.0-1.rpm").exists()
+    other_doc = json.loads((other_resume / "fanout-owners.json").read_text())
+    assert "gnome" not in other_doc["owners"]
+    assert "gnome" not in other_doc["owner_digests"]
+    assert (other_resume / "artifacts" / "kde-1.0-1.rpm").is_file()
+
+    # Legacy fanout-owners.json without owner_digests must also be rejected.
+    legacy_doc = json.loads((partial_dir / "fanout-owners.json").read_text())
+    legacy_doc.pop("owner_digests", None)
+    (partial_dir / "fanout-owners.json").write_text(json.dumps(legacy_doc))
+    legacy_out = tmp_path / "legacy-out"
+    legacy_other = tmp_path / "legacy-other"
+    legacy_res = collector.restore_partial(
+        plan, partial_dir, "shared", KEY, legacy_out, other_owners_out=legacy_other
+    )
+    assert legacy_res == {"restored": 0, "owner_resume": False, "other_owners_rpms": 0}
+    assert not (legacy_out / "artifacts").exists()
+    assert not (legacy_other / "artifacts").exists()

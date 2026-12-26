@@ -291,3 +291,22 @@ def test_the_collector_is_the_only_writer_of_the_cell_artifacts():
     text = FANOUT.read_text()
     assert "--expect-parent-action-key" in text
     assert text.count("--exclude-intermediate") == 1
+
+
+def test_failed_cache_verification_cannot_stage_unverified_artifacts():
+    jobs = workflow(FANOUT)["jobs"]
+    shared_steps = jobs["shared"]["steps"]
+    verdict = next(s for s in shared_steps if s.get("id") == "verdict")
+    stage = next(s for s in shared_steps if s.get("id") == "stage")
+    assert "steps.verdict.outcome == 'success'" in stage["if"]
+    assert "steps.verdict.outputs.hit != 'true'" in stage["if"]
+    assert 'rm -rf ".factory/${CELL_ID}/artifacts"' in verdict["run"]
+
+    owner_steps = jobs["owners"]["steps"]
+    owner_stage = next(s for s in owner_steps if s.get("id") == "stage")
+    owner_upload = next(
+        s for s in owner_steps
+        if s.get("uses", "").startswith("actions/upload-artifact")
+    )
+    assert "steps.stage.outputs.staged == 'true'" in owner_upload["if"]
+    assert "staged=true" in owner_stage["run"]

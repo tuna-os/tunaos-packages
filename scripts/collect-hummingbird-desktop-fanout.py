@@ -248,11 +248,16 @@ def collect(
         shutil.copy2(path, artifacts / name)
         owners_rpms.setdefault(owner, []).append(name)
     (out_dir / "action-key.txt").write_text(parent_key + "\n", encoding="utf-8")
+    owner_digests = {
+        owner: record["owner_digest"]
+        for owner, record in sorted(by_owner.items())
+    }
     owners_doc = {
         "schema": SCHEMA,
         "cell_id": cell_id,
         "architecture": architecture,
         "parent_action_key": parent_key,
+        "owner_digests": owner_digests,
         "owners": owners_rpms,
     }
     (out_dir / FANOUT_OWNERS_FILE).write_text(
@@ -310,24 +315,36 @@ def restore_partial(
         not isinstance(doc, dict)
         or doc.get("schema") != SCHEMA
         or doc.get("parent_action_key") != parent_action_key
+        or not isinstance(doc.get("owner_digests"), dict)
         or not isinstance(doc.get("owners"), dict)
     ):
         return {"restored": 0, "owner_resume": False, "other_owners_rpms": 0}
 
     owners_map = doc["owners"]
-    restored = len(
-        _copy_owner_rpms(src_artifacts, out_dir / "artifacts", owners_map.get(owner) or [])
-    )
+    digests_map = doc["owner_digests"]
+    expected_digest = plan["owners"][owner]["digest"]
+    owner_names = owners_map.get(owner)
+    if digests_map.get(owner) == expected_digest and isinstance(owner_names, list):
+        restored = len(
+            _copy_owner_rpms(src_artifacts, out_dir / "artifacts", owner_names)
+        )
+    else:
+        restored = 0
 
     other_owners: dict[str, list[str]] = {}
+    other_digests: dict[str, str] = {}
     other_count = 0
     if other_owners_out is not None:
         for other, names in sorted(owners_map.items()):
             if other == owner or other not in plan["owners"] or not isinstance(names, list):
                 continue
+            other_expected = plan["owners"][other]["digest"]
+            if digests_map.get(other) != other_expected:
+                continue
             copied = _copy_owner_rpms(src_artifacts, other_owners_out / "artifacts", names)
             if copied:
                 other_owners[other] = copied
+                other_digests[other] = other_expected
                 other_count += len(copied)
         if other_count > 0:
             other_owners_out.mkdir(parents=True, exist_ok=True)
@@ -336,6 +353,7 @@ def restore_partial(
                 "cell_id": doc.get("cell_id", ""),
                 "architecture": doc.get("architecture", ""),
                 "parent_action_key": parent_action_key,
+                "owner_digests": other_digests,
                 "owners": other_owners,
             }
             (other_owners_out / FANOUT_OWNERS_FILE).write_text(
