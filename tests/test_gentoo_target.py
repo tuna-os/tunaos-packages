@@ -498,6 +498,12 @@ def test_cosmic_app_library_renders_as_a_gentoo_cargo_leaf():
     # The icon theme is a separate wave member, not a dependency of this leaf.
     assert "cosmic-icon-theme" not in ebuild
     assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    # The epoch-1.9.0 Cargo.lock has no udev/input crates, and gstreamer is only
+    # a dev-dependency, so none of these belong in the runtime or build deps.
+    for unused in ("virtual/libudev", "dev-libs/libinput", "media-libs/gst-plugins-base"):
+        assert unused not in ebuild
+    rdepend = ebuild.split("RDEPEND=", 1)[1].split("\n\n", 1)[0]
+    assert "media-libs/gstreamer" not in rdepend
 
 
 def test_cosmic_launcher_renders_as_a_gentoo_cargo_leaf():
