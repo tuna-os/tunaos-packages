@@ -171,6 +171,11 @@ def recipe_fingerprint(root: Path, package: str, target: str, image: str, extra:
     for rel in FINGERPRINT_SHARED_FILES:
         digest.update(b"\0" + rel.encode())
         digest.update(hashlib.sha256(_read_bytes(root, rel)).digest())
+    compiler_dir = root / "scripts" / "tideforge_compiler"
+    if compiler_dir.is_dir():
+        for path in sorted(p for p in compiler_dir.rglob("*.py") if p.is_file()):
+            digest.update(b"\0" + path.relative_to(root).as_posix().encode())
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
     digest.update(b"\0" + extra)
     return digest.hexdigest()
 

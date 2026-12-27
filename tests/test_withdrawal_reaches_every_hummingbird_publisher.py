@@ -1,15 +1,16 @@
 """Withdrawal must reach hummingbird's served index however it is published.
 
-Two independent paths can sync hummingbird/20251124-{x86_64,aarch64} to R2:
+Two independent paths can publish hummingbird/20251124-{x86_64,aarch64}:
 build-chain-fanout.yml's dedicated publish job (.github/scripts/
 fanout-publish-one.sh), and publish-build-chain-rpms.yml's matrix publisher,
 dispatchable with the hummingbird-x86_64 / hummingbird-aarch64 cells
 declared in manifests/package-builds.yaml. A withdrawal wired into only one
 of them is not a fix -- the next run through the OTHER path re-indexes the
 withdrawn package straight back into repodata, silently (#525's own
-pattern: "nothing withdraws the copy already published").
+pattern: "nothing withdraws the copy already published"). The second workflow
+also has an ORAS job (publish-oras), which serves hummingbird-x86_64.
 
-So both callers of scripts/publish-rpm-wave.sh must pass --exclude-file,
+So all callers of scripts/publish-rpm-wave.sh must pass --exclude-file,
 sourced from scripts/plan-withdrawn-excludes.py for the right target name.
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ FANOUT_SCRIPT = ROOT / ".github" / "scripts" / "fanout-publish-one.sh"
 FANOUT_WORKFLOW = ROOT / ".github" / "workflows" / "build-chain-fanout.yml"
 PUBLISH_WORKFLOW = ROOT / ".github" / "workflows" / "publish-build-chain-rpms.yml"
 PLAN_SCRIPT = ROOT / "scripts" / "plan-withdrawn-excludes.py"
+ORAS_SCRIPT = ROOT / "scripts" / "publish-oras-rpm.sh"
 WAVE = ROOT / "scripts" / "publish-rpm-wave.sh"
 
 
@@ -82,6 +84,28 @@ def test_publish_build_chain_rpms_plans_and_passes_excludes() -> None:
     assert steps[plan_index]["env"]["MATRIX_TARGET"] == "${{ matrix.target }}"
     assert plan_index < steps.index(sign_index), (
         "the exclude file must be planned before Sign and index reads it"
+    )
+
+
+def test_publish_oras_plans_and_requires_excludes() -> None:
+    """The ORAS lane is what serves hummingbird-x86_64. It re-indexes its whole
+    seed tree on every wave, so without the excludes it re-serves every
+    withdrawn package (#1288: perl-XML-Parser linked to perl 5.42)."""
+    body = yaml.safe_load(PUBLISH_WORKFLOW.read_text(encoding="utf-8"))
+    steps = body["jobs"]["publish-oras"]["steps"]
+    plan_index = next(i for i, s in enumerate(steps)
+                      if "plan-withdrawn-excludes.py" in s.get("run", ""))
+    plan = steps[plan_index]
+    assert '"${MATRIX_TARGET}"' in plan["run"]
+    assert plan["env"]["MATRIX_TARGET"] == "${{ matrix.target }}"
+    assert "EXCLUDE_FILE=" in plan["run"] and "$GITHUB_ENV" in plan["run"]
+    publish_index = next(i for i, s in enumerate(steps)
+                         if "publish-oras-rpm.sh" in s.get("run", ""))
+    assert plan_index < publish_index
+    script = ORAS_SCRIPT.read_text(encoding="utf-8")
+    assert '"${EXCLUDE_FILE:?}"' in script, (
+        "a publish without a planned exclude file must stop, not re-serve "
+        "the withdrawn packages"
     )
 
 

@@ -115,8 +115,10 @@ def test_native_provider_sources_are_in_the_generated_build_order() -> None:
         for index, tier in enumerate(order["tiers"])
         for package in tier["packages"]
     }
-    for name in ("rpm-ostree", "libcanberra", "libvorbis"):
+    for name in ("rpm-ostree", "libcanberra"):
         assert packages[f"src/hummingbird/{name}"][1]["distgit"] == name
+    # A local spec: Rawhide's lacks its %changelog header (#1252).
+    assert "distgit" not in packages["src/hummingbird/libvorbis"][1]
     assert "src/deps/libcanberra" not in packages
     assert packages["src/hummingbird/libvorbis"][0] < packages["src/hummingbird/libcanberra"][0]
 

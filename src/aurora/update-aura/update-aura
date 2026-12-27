@@ -1,0 +1,157 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+# LEGACY-ASAHI(2027-02-28): /etc/sysconfig/update-m1n1 preceded /etc/sysconfig/update-aura.
+# shellcheck disable=SC1091
+[[ ! -f /etc/sysconfig/update-m1n1 ]] || source /etc/sysconfig/update-m1n1
+# shellcheck disable=SC1091
+[[ ! -f /etc/sysconfig/update-aura ]] || source /etc/sysconfig/update-aura
+for arg in "$@"; do
+    if [[ $arg == --recover-ctxr && $# != 1 ]]; then
+        echo 'update-aura: CTXR recovery must run alone' >&2
+        exit 2
+    fi
+done
+if [[ -n ${AURA_UPDATE_DISABLED-${M1N1_UPDATE_DISABLED:-}} ]]; then
+    if [[ ${1:-} == --check || ${1:-} == --recover-ctxr ]]; then
+        echo 'update-aura: updates disabled, ESP not checked' >&2
+        exit 1
+    fi
+    exit 0
+fi
+# shellcheck disable=SC1091
+[[ ! -f /etc/u-boot.conf ]] || source /etc/u-boot.conf
+export AURORA_FIRMWARE_DT=${FIRMWAREDT:-${FirmwareDT:-}}
+
+if [[ -n ${AURA:-} ]]; then
+    M1N1=$AURA
+elif [[ -z ${M1N1+x} ]]; then
+    if [[ -n ${SOURCE:-} ]]; then
+        if [[ -f $SOURCE/aura.bin && -s $SOURCE/aura.bin ]]; then
+            M1N1=$SOURCE/aura.bin
+        else
+            M1N1=$SOURCE/m1n1.bin
+        fi
+    elif [[ -f /usr/lib/aurora-boot/aura.bin && -s /usr/lib/aurora-boot/aura.bin ]]; then
+        M1N1=/usr/lib/aurora-boot/aura.bin
+    else
+        # LEGACY-ASAHI(2027-02-28): aura packages before /usr/lib/aurora-boot install here.
+        M1N1=/usr/lib64/m1n1/m1n1.bin
+    fi
+fi
+if [[ -z ${U_BOOT+x} ]]; then
+    if [[ -n ${SOURCE:-} ]]; then
+        U_BOOT=$SOURCE/u-boot-nodtb.bin
+    elif [[ -f /usr/lib/aurora-boot/u-boot-nodtb.bin && -s /usr/lib/aurora-boot/u-boot-nodtb.bin ]]; then
+        U_BOOT=/usr/lib/aurora-boot/u-boot-nodtb.bin
+    else
+        # LEGACY-ASAHI(2027-02-28): uboot-aurora before /usr/lib/aurora-boot installs here.
+        U_BOOT=/usr/share/uboot/apple_m1/u-boot-nodtb.bin
+    fi
+fi
+export M1N1 U_BOOT
+if [[ -z ${CONFIG:-} ]]; then
+    if [[ -f /etc/aura.conf ]]; then
+        CONFIG=/etc/aura.conf
+    else
+        # LEGACY-ASAHI(2027-02-28): owner Stage 2 config before /etc/aura.conf.
+        CONFIG=/etc/m1n1.conf
+    fi
+fi
+export CONFIG
+export DTBS=${DTBS-/boot/dtb}
+export AURORA_DEVICE_TREE_COMPATIBLE=${AURORA_DEVICE_TREE_COMPATIBLE:-/proc/device-tree/compatible}
+export AURORA_MONITOR_FREE_MARKER=${AURORA_MONITOR_FREE_MARKER:-/usr/share/aura/monitor-free}
+allow_downgrade=false
+if [[ ${1:-} == --allow-downgrade ]]; then
+    allow_downgrade=true
+    shift
+fi
+mode=${1:-}
+case $mode in
+    --check|--commit|--guard|--retry|--recover-ctxr|--transaction-begin|--transaction-end)
+        ! $allow_downgrade || [[ $mode == --retry ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        export AURORA_KERNEL_ACTION=refresh AURORA_KERNEL_VERSION=
+        export TARGET=${TARGET:-}
+        ;;
+    *)
+        [[ -z $mode || $mode != --* ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        export TARGET=${TARGET:-$mode}
+        ;;
+esac
+
+# One lock covers discovery, mounting, staging and link replacement, including
+# callers from both RPM file triggers and kernel-install.
+mkdir -p /run/lock
+exec 9>/run/lock/update-aura.lock
+flock -x 9
+# LEGACY-ASAHI(2027-02-28): also hold the old lock in fixed order so an
+# in-flight pre-upgrade updater holding update-m1n1.lock cannot overlap.
+exec 8>/run/lock/update-m1n1.lock
+flock -x 8
+
+# A package transaction that removes kernels is recorded before it starts.
+# Its removals leave Stage 2 to the kernels it adds and to a refresh at its end.
+case $mode in
+    --transaction-begin)
+        exec python3 /usr/libexec/aurora/bootchain.py --transaction-begin
+        ;;
+    --transaction-end)
+        python3 /usr/libexec/aurora/bootchain.py --transaction-end || exit 0
+        mode=
+        ;;
+esac
+if [[ ${AURORA_KERNEL_ACTION:-} == remove ]] && python3 /usr/libexec/aurora/bootchain.py --defer-remove; then
+    exit 0
+fi
+mounted=false
+cleanup() {
+    if $mounted; then umount /run/.system-efi; fi
+}
+trap cleanup EXIT
+
+# Preflight before mounting the ESP. The apply pass checks again under the lock.
+refused=false
+if [[ $mode != --commit && $mode != --guard && $mode != --retry && $mode != --recover-ctxr ]] && ! python3 /usr/libexec/aurora/bootchain.py --check; then
+    case ${AURORA_KERNEL_ACTION:-} in
+        remove)
+            python3 /usr/libexec/aurora/bootchain.py --cleanup-remove
+            exit 0
+            ;;
+        # Stage 2 stays as it is. kernel-install stops at a failing plugin,
+        # before the kernel's initramfs and boot entry, so the ESP below
+        # shows whether the added kernel boots the kept Stage 2.
+        add) refused=true ;;
+        *) exit 1 ;;
+    esac
+fi
+# An image build has no device tree and no ESP: the check above validated
+# every board, and the image builder writes Stage 2 itself.
+if [[ -z $TARGET && $mode != --commit && $mode != --guard && $mode != --retry && $mode != --recover-ctxr && ! -e $AURORA_DEVICE_TREE_COMPATIBLE ]]; then
+    ! $refused || exit 1
+    echo "update-aura: no device tree; Stage 2 is left to the image builder" >&2
+    exit 0
+fi
+if [[ -z $TARGET ]]; then
+    # shellcheck disable=SC1091
+    source /usr/libexec/aurora/mount-system-esp.sh
+    mount_sys_esp /run/.system-efi
+    mounted=true
+    export TARGET=/run/.system-efi/m1n1/boot.bin
+fi
+# Resolve the actual mount, including explicitly configured ESP targets.
+ESP_ROOT=$(findmnt -nro TARGET --target "$(dirname "$TARGET")")
+ESP_DEVICE=$(findmnt -nro SOURCE --target "$ESP_ROOT")
+ESP_FSTYPE=$(findmnt -nro FSTYPE --target "$ESP_ROOT")
+export ESP_ROOT ESP_DEVICE ESP_FSTYPE
+args=()
+[[ $mode != --check && $mode != --commit && $mode != --guard && $mode != --retry && $mode != --recover-ctxr ]] || args+=("$mode")
+! $refused || args=(--finish-add)
+! $allow_downgrade || args+=(--allow-downgrade)
+if ! python3 /usr/libexec/aurora/bootchain.py "${args[@]}"; then
+    if [[ ${AURORA_KERNEL_ACTION:-} == remove ]]; then
+        python3 /usr/libexec/aurora/bootchain.py --cleanup-remove
+        exit 0
+    fi
+    exit 1
+fi

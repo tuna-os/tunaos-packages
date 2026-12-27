@@ -41,10 +41,13 @@ UNFETCHABLE = [
     "libsigc++20", "libsigc++30", "libxml++30", "dbus-c++",
     "xmlrpc-c-c++", "python3-dns+doh", "python3-lxml+html5",
     "rust-cbindgen+default-devel", "mingw64-libstdc++",
-    # '+' in the VERSION (10.2+2.0.2), not the name:
-    "libcdio-paranoia", "libcdio-paranoia-devel",
-    "libcdio-paranoia-debuginfo", "libcdio-paranoia-debugsource",
 ]
+
+# '+' in the VERSION only (10.2+2.0.2). The served files are renamed to '.' and
+# download (checked 2026-12-25), and hiding them left ffmpeg's BuildRequires
+# with Fedora's libcdio-paranoia, which needs the libcdio.so.19 that our
+# libcdio 2.4.0 replaced (#1252).
+RENAMED = ["libcdio-paranoia", "libcdio-paranoia-devel"]
 
 
 def repo_block(text: str, name: str) -> str:
@@ -97,11 +100,19 @@ def test_both_arches_agree():
     assert excludes(CONFIGS[0]) == excludes(CONFIGS[1])
 
 
-def test_the_name_glob_alone_would_be_insufficient():
-    """Guards the second pattern. libcdio-paranoia's '+' is in its version,
-    so dropping the 'libcdio-paranoia*' pattern must leave it uncovered --
-    without this, someone trims the exclude to '*+*' and the four subpackages
-    silently start failing again."""
-    missed = [n for n in UNFETCHABLE if not fnmatch.fnmatch(n, "*+*")]
-    assert missed, "no name in the list lacks '+', so the second pattern is untested"
-    assert all(m.startswith("libcdio-paranoia") for m in missed), missed
+@pytest.mark.parametrize("config", CONFIGS)
+@pytest.mark.parametrize("name", RENAMED)
+def test_the_served_libcdio_paranoia_is_visible(config, name):
+    hidden = [p for p in excludes(config) if fnmatch.fnmatch(name, p)]
+    assert not hidden, f"{config}: {hidden} hides our {name}"
+
+
+@pytest.mark.parametrize("config", CONFIGS)
+@pytest.mark.parametrize("name", ["xmlrpc-c", "xmlrpc-c-devel", "xmlrpc-c-client",
+                                  "xmlrpc-c-client++"])
+def test_the_xmlrpc_c_family_leaves_together(config, name):
+    """'*+*' drops only xmlrpc-c-client++, which our xmlrpc-c-devel requires, so
+    libreport could not resolve in publish run 51335185694 (#1308)."""
+    assert any(fnmatch.fnmatch(name, p) for p in excludes(config)), (
+        f"{config}: {name!r} comes from [tunaos-hummingbird] while part of its "
+        "family is excluded there")

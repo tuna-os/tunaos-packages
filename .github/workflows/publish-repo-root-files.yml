@@ -24,6 +24,9 @@ on:
 concurrency:
   group: publish-rpms
   cancel-in-progress: false
+  # queue: max keeps every waiting publisher, in order; the default keeps one
+  # and cancels it when a newer one queues (#1117).
+  queue: max
 
 permissions:
   contents: read

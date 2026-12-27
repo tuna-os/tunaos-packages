@@ -344,12 +344,18 @@ def test_the_checker_enables_the_consumed_repo_and_attributes_its_needers():
     assert with_utah["gnome"]["unresolved"]["libgstplay-1.0.so.0()(64bit)"]["needer_from"] == ["consumed"]
 
 
-def test_scoped_index_does_not_mask_uninstallable_cosmic_or_retained_roots(
+def test_the_checker_reads_the_contracts_consumed_indexes_by_default():
+    text = (ROOT / "scripts" / "check-hummingbird-installability.py").read_text()
+    assert "factory_contract" in text and "consumed_indexes" in text
+    assert "--consumed-index" in text
+
+
+def test_scoped_index_does_not_mask_uninstallable_kde_or_retained_roots(
     tmp_path, monkeypatch, capsys,
 ):
     roots = {"required_packages": ["alsa-firmware"]}
     catalog = {
-        "desktops": {"gnome": roots, "cosmic": roots},
+        "desktops": {"gnome": roots, "kde": roots},
         "retained_packages": ["alsa-firmware"],
     }
     path = tmp_path / "catalog.yaml"
@@ -366,7 +372,7 @@ def test_scoped_index_does_not_mask_uninstallable_cosmic_or_retained_roots(
     assert chk.main(["--catalog", str(path), "--json"]) == 0
     report = json.loads(capsys.readouterr().out)["desktops"]
     assert report["gnome"]["resolvable"]
-    for name in ("cosmic", chk.RETAINED_SET):
+    for name in ("kde", chk.RETAINED_SET):
         assert report[name]["roots_absent"] == ["alsa-firmware"]
         assert not report[name]["resolvable"]
 

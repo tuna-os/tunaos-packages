@@ -7,7 +7,8 @@ the prefix, and the layer digest is the SHA-256 of the file's bytes. One tag is
 an OCI index of part manifests, so a tree can hold more files than one
 manifest allows.
 
-  push    upload the tree under <repository>:<tag>, print the index digest
+  push    upload the tree, verify the new index, only then point
+          <repository>:<tag> at it, and print the index digest
   verify  check that <repository>@<digest> holds exactly the tree's files
   pull    download <repository>:<tag> into an empty folder and verify it,
           then drop the files an --exclude pattern names
@@ -19,6 +20,7 @@ manifest allows.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -63,6 +65,12 @@ def run(*args: str, cwd: Path | None = None) -> str:
     return subprocess.run(args, cwd=cwd, check=True, text=True, stdout=subprocess.PIPE).stdout
 
 
+def pushed_digest(text: str, what: str) -> str:
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", text):
+        raise SystemExit(f"{what}: oras reported no sha256 digest for what it pushed")
+    return text
+
+
 def push(root: Path, repository: str, tag: str) -> str:
     files = tree_files(root)
     names = list(files)
@@ -72,10 +80,21 @@ def push(root: Path, repository: str, tag: str) -> str:
         chunk = names[start:start + FILES_PER_MANIFEST]
         part = f"ghcr.io/{repository}:{tag}-part-{index}"
         # oras reads a link's target bytes and names the layer by the link.
-        run("oras", "push", "--artifact-type", ARTIFACT_TYPE, part, *chunk, cwd=root)
-        parts.append(run("oras", "resolve", part).strip())
-    run("oras", "manifest", "index", "create", f"ghcr.io/{repository}:{tag}", *parts)
-    return run("oras", "resolve", f"ghcr.io/{repository}:{tag}").strip()
+        # Digests come from the pushes themselves: GHCR can answer a resolve
+        # of an existing tag with its previous digest just after a write.
+        out = run("oras", "push", "--artifact-type", ARTIFACT_TYPE,
+                  "--format", "go-template={{.digest}}", part, *chunk, cwd=root)
+        parts.append(pushed_digest(out.strip(), part))
+    # No tag yet: clients read <tag>, so it moves only once the index is good.
+    reference = f"ghcr.io/{repository}"
+    out = run("oras", "manifest", "index", "create", reference, *parts)
+    line = re.search(r"^Digest: (\S+)$", out, re.MULTILINE)
+    digest = pushed_digest(line.group(1) if line else "", reference)
+    # The caller reads the digest, and nothing else, from stdout.
+    with contextlib.redirect_stdout(sys.stderr):
+        verify(root, repository, digest)
+    run("oras", "tag", f"{reference}@{digest}", tag)
+    return digest
 
 
 def remote_files(repository: str, digest: str) -> dict[str, str]:

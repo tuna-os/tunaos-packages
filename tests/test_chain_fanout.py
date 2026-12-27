@@ -15,7 +15,9 @@ Three layers, three failure modes:
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -200,6 +202,50 @@ def test_bands_continue_past_red_shards(fanout):
                 f"band{i}-{arch}: default gating skips the rest of the chain "
                 "after one red shard, stranding the collected band"
             )
+
+
+def test_shard_wall_clock_is_well_under_the_job_limit():
+    text = BAND.read_text(encoding="utf-8")
+    timeout = re.search(r"(?m)^\s+timeout-minutes:\s*(\d+)\s*$", text)
+    budget = re.search(r"(?m)^\s+CHAIN_BUDGET_SECONDS:\s*(\d+)\s*$", text)
+    assert timeout and budget
+    timeout_minutes = int(timeout.group(1))
+    assert timeout_minutes < 330
+    # The budget only stops new dispatches; packages in flight still drain.
+    # With 30 minutes between the two, run 50782561715 lost an aarch64 band2
+    # shard to the job timeout.
+    assert timeout_minutes * 60 - int(budget.group(1)) >= 7200
+
+
+def test_utah_extraction_diagnostic_cannot_break_its_own_pipe(band):
+    steps = [s for s in band["jobs"]["shard"]["steps"]
+             if s.get("name") == "Extract utah repo on cache miss"]
+    assert len(steps) == 1
+    script = steps[0]["run"]
+    assert "set -euo pipefail" in script
+    assert not re.search(r"\bfind\b[^\n]*\|\s*head\b", script), (
+        "head exits early, find dies of SIGPIPE, and pipefail reds the step: "
+        "every x86_64 shard of run 50644920183 stopped here"
+    )
+    materialize = [line for line in script.splitlines()
+                   if "materialize-consumed-repo.py" in line]
+    assert materialize and all("||" not in line for line in materialize), (
+        "a failed utah extraction must fail the shard"
+    )
+
+
+def test_missing_classifier_logs_are_unreached_not_blockers(tmp_path):
+    script = ROOT / "scripts" / "classify-chain-failures.py"
+    spec = importlib.util.spec_from_file_location("classify_chain_failures", script)
+    assert spec and spec.loader
+    classifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(classifier)
+
+    report = classifier.analyse_names(
+        ["never-built-one", "never-built-two"], tmp_path / "missing-logs"
+    )
+    assert report["unreached"] == 2
+    assert report["blockers"] == 0
 
 
 # --- the single-runner publisher must skip served packages too ---------------

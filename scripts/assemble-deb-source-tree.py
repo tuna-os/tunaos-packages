@@ -120,22 +120,26 @@ if native is not None:
             raise SystemExit(f"native source dsc checksum/size mismatch: {filename}")
     debian = source / "debian"
     changelog = debian / "changelog"
-    if not changelog.read_text().startswith(
-        f"{recipe['name']} ({native['version']}) {native['suite']};"
-    ):
+    if not changelog.read_text().startswith(f"{recipe['name']} ({native['version']}) "):
         raise SystemExit("native Debian changelog identity mismatch")
-    patch_name = Path(native["patch"]["path"]).name
-    patch = root / "rendered" / "debian" / "patches" / patch_name
-    if hashlib.sha256(patch.read_bytes()).hexdigest() != native["patch"]["sha256"]:
-        raise SystemExit("rendered native patch checksum mismatch")
-    if (debian / "patches" / patch_name).exists():
-        raise SystemExit("native source already contains the downstream patch")
+    patch = None
+    patch_name = None
+    if "patch" in native:
+        patch_name = Path(native["patch"]["path"]).name
+        patch = root / "rendered" / "debian" / "patches" / patch_name
+        if hashlib.sha256(patch.read_bytes()).hexdigest() != native["patch"]["sha256"]:
+            raise SystemExit("rendered native patch checksum mismatch")
+        if (debian / "patches" / patch_name).exists():
+            raise SystemExit("native source already contains the downstream patch")
     rendered_files = {
         path.relative_to(root / "rendered").as_posix()
         for path in (root / "rendered").rglob("*")
         if path.is_file()
     }
-    if rendered_files != {f"debian/patches/{patch_name}", "native-changelog"}:
+    expected_rendered_files = {"native-changelog"}
+    if patch_name is not None:
+        expected_rendered_files.add(f"debian/patches/{patch_name}")
+    if rendered_files != expected_rendered_files:
         raise SystemExit(
             "native renderer may only add its maintained quilt patch and changelog entry"
         )
@@ -147,12 +151,13 @@ if native is not None:
         shutil.copyfile(payload, originals / filename)
     shutil.copyfile(archive, source.parent / orig_name)
     shutil.rmtree(source / ".tuna-source")
-    shutil.copyfile(patch, debian / "patches" / patch_name)
-    series = debian / "patches" / "series"
-    original_series = series.read_text()
-    series.write_text(
-        original_series + ("" if original_series.endswith("\n") else "\n") + patch_name + "\n"
-    )
+    if patch is not None and patch_name is not None:
+        shutil.copyfile(patch, debian / "patches" / patch_name)
+        series = debian / "patches" / "series"
+        original_series = series.read_text()
+        series.write_text(
+            original_series + ("" if original_series.endswith("\n") else "\n") + patch_name + "\n"
+        )
     entry = (root / "rendered" / "native-changelog").read_text()
     changelog.write_text(entry + changelog.read_text())
     raise SystemExit(0)

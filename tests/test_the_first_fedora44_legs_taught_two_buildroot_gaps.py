@@ -31,6 +31,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 ORDER = ROOT / "build-order-hummingbird-desktops.yml"
 CATALOG = ROOT / "manifests" / "hummingbird-desktops.yaml"
 LANGTABLE = ROOT / "src" / "hummingbird" / "langtable"
+LIBFYAML = ROOT / "src" / "hummingbird" / "libfyaml"
+GIFLIB = ROOT / "src" / "hummingbird" / "giflib"
 
 
 def tiers() -> list[dict]:
@@ -74,6 +76,44 @@ def test_langtable_is_built_from_the_vendored_spec_not_reimported():
     assert entry["path"] == "src/hummingbird/langtable"
     assert "distgit" not in entry, entry
     assert tier.startswith("layer-")
+
+
+def test_libfyaml_names_the_pkg_resources_its_man_pages_import():
+    """Issue #1288: linuxdoc imports pkg_resources, which setuptools 82+
+    dropped.  `python3-setuptools` would resolve to Hummingbird's newer one."""
+    spec = (LIBFYAML / "libfyaml.spec").read_text(encoding="utf-8")
+    assert re.search(r"^BuildRequires:\s+python3-pkg_resources\s*$", spec, re.M)
+    assert not re.search(r"^BuildRequires:\s+python3-setuptools\s*$", spec, re.M)
+
+
+def test_libfyaml_is_built_from_the_vendored_spec_not_reimported():
+    order = entries()
+    if "libfyaml" not in order:
+        pytest.skip("libfyaml is not in the current build order")
+    _, entry = order["libfyaml"]
+    assert entry["path"] == "src/hummingbird/libfyaml"
+    assert "distgit" not in entry, entry
+
+
+def test_giflib_builds_without_its_mingw_subpackages():
+    """Issue #1510: Fedora 44's %ucrt64_pkg_name leaves "giflib" unchanged,
+    so %mingw_debug_package defines a second giflib-debuginfo."""
+    spec = (GIFLIB / "giflib.spec").read_text(encoding="utf-8")
+    assert re.findall(r"^%bcond\w*\s+mingw\b.*$", spec, re.M) == ["%bcond mingw 0"]
+    # The switch only helps while every MinGW line stays behind it.
+    outside = re.sub(r"^%if %\{with mingw\}$.*?^%endif$", "", spec, flags=re.M | re.S)
+    outside = outside.split("%changelog")[0].replace("%bcond mingw 0", "")
+    code = [line for line in outside.splitlines() if not line.startswith("#")]
+    assert not [line for line in code if re.search("mingw|ucrt64", line)]
+
+
+def test_giflib_is_built_from_the_vendored_spec_not_reimported():
+    order = entries()
+    if "giflib" not in order:
+        pytest.skip("giflib is not in the current build order")
+    _, entry = order["giflib"]
+    assert entry["path"] == "src/hummingbird/giflib"
+    assert "distgit" not in entry, entry
 
 
 def test_pytest_asyncio_is_built_before_the_first_layer():

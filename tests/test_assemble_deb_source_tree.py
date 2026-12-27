@@ -190,8 +190,9 @@ def native_project(tmp_path_factory):
     scripts = project / "scripts"
     scripts.mkdir()
     for name in ("tideforge.py", "tideforge_cache.py", "factory_contract.py", "artifact_contract.py",
-                 "assemble-deb-source-tree.py"):
+                 "assemble-deb-source-tree.py", "target_platform.py"):
         shutil.copyfile(ROOT / "scripts" / name, scripts / name)
+    shutil.copytree(ROOT / "scripts" / "tideforge_compiler", scripts / "tideforge_compiler")
     (project / "manifests").mkdir()
     shutil.copyfile(ROOT / "manifests/package-factory.yaml",
                     project / "manifests/package-factory.yaml")
@@ -212,7 +213,7 @@ def native_project(tmp_path_factory):
         "Description: Native rule output, not the generated package\n"
     )
     (debian / "changelog").write_text(
-        "hello-tuna (1.2.3-0ubuntu1) resolute; urgency=medium\n\n"
+        "hello-tuna (1.2.3-0ubuntu1) unstable; urgency=medium\n\n"
         "  * Native packaging fixture.\n\n"
         " -- Native Maintainer <native@example.invalid>  Sat, 31 Oct 2026 00:00:00 +0000\n"
     )
@@ -338,6 +339,9 @@ def test_native_packaging_executes_original_rules_and_both_quilt_patches(native_
     assert result.returncode == 0, result.stdout + result.stderr
     source = root / "source/hello-tuna-1.2.3"
     assert (root / "source-dir").read_text().strip() == "/work/source/hello-tuna-1.2.3"
+    assert (source / "debian/changelog").read_text().startswith(
+        "hello-tuna (1.2.3-0ubuntu1+tuna1) resolute; urgency=medium"
+    )
     for name, content in packaging.items():
         if name not in {"changelog", "patches/series"}:
             assert (source / "debian" / name).read_bytes() == content
@@ -363,6 +367,19 @@ def test_native_packaging_executes_original_rules_and_both_quilt_patches(native_
     assert (extracted / "message").read_bytes() == b"tuna\n"
     assert _checked(["dpkg-parsechangelog", "-l", str(extracted / "debian/changelog"),
                      "-S", "Version"]).strip() == "1.2.3-0ubuntu1+tuna1"
+
+
+def test_native_packaging_without_downstream_patch_preserves_original_series(native_case):
+    recipe, root, assemble, _, _, packaging, _, _ = native_case
+    del recipe["outputs"]["deb"]["native_source"]["patch"]
+
+    result = assemble()
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    source = root / "source/hello-tuna-1.2.3"
+    assert (source / "debian/patches/series").read_bytes() == packaging["patches/series"]
+    assert not (root / "rendered/debian/patches/tuna.patch").exists()
+    assert (source / "debian/changelog").read_bytes().endswith(packaging["changelog"])
 
 
 @pytest.mark.parametrize("defect,expected", [

@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 from pathlib import Path
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 import tideforge_cache
 import yaml
@@ -41,8 +40,7 @@ def main() -> None:
                     hit_from = "oras"
         if payload is None:
             request = Request(source["url"], headers={"User-Agent": "tunaos-package-factory"})
-            payload = urlopen(request).read()  # nosec B310 - schema validates pinned HTTPS sources
-            digest = hashlib.sha256(payload).hexdigest()
+            digest, payload = tideforge_cache.download(request, keep_payload=True)
             if digest != source["sha256"]:
                 raise SystemExit(f"checksum mismatch for {source['url']}")
             if args.cache_dir is not None:

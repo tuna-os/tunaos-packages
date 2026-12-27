@@ -4,7 +4,7 @@ permissions:
   contents: read
 
 on:
-  # pull_request: runs on the tuna-os cluster instead (.tekton/lint.yaml).
+  # pull_request: covered by lint.yml's "Python Tests" job.
   push:
     branches: [main]
     paths: [manifests/hummingbird-desktops.yaml, scripts/validate-hummingbird-catalog.py]
@@ -17,11 +17,12 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v7.1.0
         with: {python-version: "3.15"}
-      - run: pip install --disable-pip-version-check PyYAML
+      - run: pip install --disable-pip-version-check pyyaml==6.0.4
       - run: python3 scripts/validate-hummingbird-catalog.py manifests/hummingbird-desktops.yaml

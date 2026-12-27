@@ -1,0 +1,77 @@
+# The firmware the kernel loads for wolffish's GPUs, Wi-Fi, Bluetooth, Ethernet and AMD CPUs.
+# Wolfi has no linux-firmware; until now wolffish took linux-firmware* from Chainguard's `extras`
+# repository (tunaOS#5349). One package with all of kernel.org's release, in place of the splits.
+# Zstd-compressed, which recipes/linux/desktop.config lets the kernel load. amd-ucode/ stays
+# uncompressed (WHENCE marks it RawFile). Sound Open Firmware is in sof-firmware.yaml.
+package:
+  name: linux-firmware
+  version: "20261224"
+  epoch: 0
+  description: Firmware files for the Linux kernel
+  copyright:
+    # Each vendor has its own redistribution terms: see WHENCE and LICENSES/ in the package.
+    - license: LicenseRef-linux-firmware
+  options:
+    # Firmware for devices, not programs: no dependencies or provides to derive from it.
+    no-provides: true
+    no-depends: true
+  dependencies:
+    runtime: []
+
+environment:
+  contents:
+    packages:
+      - busybox
+      - coreutils # realpath -m, for copy-firmware.sh
+      - findutils # find -xtype, for copy-firmware.sh
+      - make
+      - rdfind
+      - zstd
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-${{package.version}}.tar.xz
+      expected-sha256: c87e3991a53c78308c1eaa96d2ccf546980593eb09831fdba0a100acde37500c
+
+  - runs: |
+      make DESTDIR=${{targets.destdir}} FIRMWAREDIR=/usr/lib/firmware install-zst
+      make DESTDIR=${{targets.destdir}} FIRMWAREDIR=/usr/lib/firmware dedup
+      licenses=${{targets.destdir}}/usr/share/licenses/linux-firmware
+      mkdir -p "$licenses"
+      cp -a WHENCE LICENSE LICENSES "$licenses/"
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - findutils
+        - zstd
+  pipeline:
+    - name: ships the firmware wolffish's hardware asks for, and its licenses
+      runs: |
+        fw=/usr/lib/firmware
+        # One file for each driver; a glob where the number is the firmware API version.
+        for pattern in \
+          'amdgpu/gc_11_0_0_pfp.bin.zst' \
+          'i915/adlp_dmc.bin.zst' \
+          'xe/lnl_guc_70.bin.zst' \
+          'iwlwifi-so-a0-gf-a0-*.ucode.zst' \
+          'intel/ibt-0040-0041.sfi.zst' \
+          'mediatek/WIFI_RAM_CODE_MT7922_1.bin.zst' \
+          'rtl_nic/rtl8168h-2.fw.zst'; do
+          found=0
+          for f in "$fw"/$pattern; do
+            [ -f "$f" ] || continue
+            zstd -dcq <"$f" >/dev/null # on stdin: zstd refuses a symlink by name
+            found=1
+          done
+          [ $found = 1 ] || { echo "missing: $pattern"; exit 1; }
+        done
+        # The early microcode loader reads this from the initramfs, uncompressed.
+        test -s "$fw/amd-ucode/microcode_amd_fam19h.bin"
+        broken=$(find "$fw" -xtype l)
+        [ -z "$broken" ] || { echo "broken links: $broken"; exit 1; }
+        test -s /usr/share/licenses/linux-firmware/WHENCE
+        test -s /usr/share/licenses/linux-firmware/LICENSES/LICENCE.iwlwifi-firmware

@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 spec = importlib.util.spec_from_file_location(
     'alma_collector', Path(__file__).parents[1] / 'scripts/collect-alma-cpu-evidence.py')
@@ -676,3 +677,63 @@ def test_kitten_has_no_vault_alternative():
         collector.bind_release_repository(
             'https://kitten.repo.almalinux.org/10-kitten/',
             ['https://vault.almalinux.org/10-kitten/BaseOS/x86_64_v2/os/'])
+
+
+def scripted_opener(monkeypatch, outcomes):
+    """Serve each outcome once: bytes succeed, an exception is raised."""
+    calls, sleeps = [], []
+
+    class Response(io.BytesIO):
+        headers = {'Last-Modified': 'then'}
+
+    def open_url(url, timeout):
+        calls.append(url)
+        outcome = outcomes[len(calls) - 1]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return Response(outcome)
+    monkeypatch.setattr(collector.urllib.request, 'build_opener',
+                        lambda *_: SimpleNamespace(open=open_url))
+    monkeypatch.setattr(collector.time, 'sleep', sleeps.append)
+    return calls, sleeps
+
+
+def http_error(code):
+    return collector.urllib.error.HTTPError(collector.ALMA_KEY, code, 'x', {}, None)
+
+
+@pytest.mark.parametrize('failure', [
+    http_error(503), http_error(429), TimeoutError(),
+    collector.urllib.error.URLError('reset')], ids=['503', '429', 'timeout', 'reset'])
+def test_transient_download_failure_is_retried(tmp_path, monkeypatch, failure):
+    """Falsification: one mirror hiccup failed the whole required CPU proof."""
+    calls, sleeps = scripted_opener(monkeypatch, [failure, b'key'])
+    result = collector.fetch(collector.ALMA_KEY, tmp_path / 'key', 100)
+    assert (tmp_path / 'key').read_bytes() == b'key'
+    assert result['digest'] == collector.digest(b'key')
+    assert len(calls) == 2 and len(sleeps) == 1
+
+
+@pytest.mark.parametrize(('code', 'attempts'), [(404, 1), (403, 1), (503, 4)])
+def test_download_retries_are_bounded_and_skip_definite_answers(tmp_path, monkeypatch, code, attempts):
+    calls, _ = scripted_opener(monkeypatch, [http_error(code)] * 10)
+    with pytest.raises(collector.CollectionError, match=rf'native-download-unavailable.*HTTP {code}'):
+        collector.fetch(collector.ALMA_KEY, tmp_path / 'key', 100)
+    assert len(calls) == attempts
+    assert not (tmp_path / 'key').exists()
+
+
+def test_ci_pulls_the_pinned_image_with_retries():
+    script = (Path(__file__).parents[1] / 'scripts/verify-alma-evtest-ci.sh').read_text()
+    assert 'scripts/pull-container-image.sh "$image"' in script
+    assert '\ndocker pull' not in script
+
+
+def test_ci_can_read_the_pinned_evtest_source_from_the_oras_store():
+    """Falsification: GitLab served bzip2 bytes at the pinned .tar.gz URL."""
+    lint = yaml.safe_load((Path(__file__).parents[1] / '.github/workflows/lint.yml').read_text())
+    steps = lint['jobs']['alma-cpu-proof']['steps']
+    oras = [i for i, step in enumerate(steps) if step.get('uses') == '$/.github/actions/install-oras']
+    proof = [i for i, step in enumerate(steps) if 'verify-alma-evtest-ci.sh' in step.get('run', '')]
+    assert len(oras) == len(proof) == 1
+    assert oras[0] < proof[0]

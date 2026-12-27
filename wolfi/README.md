@@ -100,8 +100,9 @@ check. It publishes nothing.
 
 `.github/workflows/wolfi-publish.yml` takes the packages of the newest green push run of
 `Wolfi recipes` on main. It publishes that run's commit, not main's HEAD: main can be ahead, and
-the job summary names the run and the commit. Each recipe at that commit must have a package in
-the run, or the publish stops. It signs the packages again with its own key, and pushes the repository to
+the job summary names the run and the commit. The run's packages must match the recipes at that
+commit exactly, subpackages included: a missing package or a package with no recipe stops the
+publish. It signs the packages again with its own key, and pushes the repository to
 `ghcr.io/tuna-os/tunaos-packages:wolfi-x86_64` as an OCI image, with `oras`. This is the shape of
 [projectbluefin/utah-packages](https://github.com/projectbluefin/utah-packages). The image holds
 the repository under `/repository`, with the public key `tunaos-wolfi.rsa.pub` next to

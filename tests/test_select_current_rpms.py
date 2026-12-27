@@ -133,3 +133,45 @@ def test_a_staged_build_replaces_a_higher_tree_version(tmp_path, monkeypatch):
         ('ffmpeg-free', 'x86_64', ('0', '8.1.2', '12.1.bfin1'), staged / 'ffmpeg-free-8.1.2-12.1.bfin1.x86_64.rpm')]))
     assert s.prune(repo, staged) == (0, 1)
     assert not list(repo.rglob('*.rpm'))
+
+
+def tuna_build(version, release='1.bfin1'):
+    href = f'build-chain/tuna-desktop-{version}-{release}.x86_64.rpm'
+    return ('tuna-desktop', 'x86_64', ('0', version, release), href)
+
+
+BETAS = [(f'1.0.0~beta.{n}', '1.bfin1') for n in (1, 2, 3)]
+BETA_4, BETA_4_REBUILT, BETA_5 = [
+    (f'1.0.0~beta.{n}', f'{r}.bfin1') for n, r in ((4, 1), (4, 2), (5, 1))]
+
+
+# `tree` is in build-time order, oldest first.
+@pytest.mark.parametrize('tree,staged,expected', [
+    # A new release keeps the one it replaces: tunaOS pins an exact NEVR.
+    (BETAS, BETA_4, BETAS[2:]),
+    # A rebuild of the same NEVR replaces it and keeps the release before.
+    (BETAS, BETAS[2], BETAS[1:2]),
+    # A wave without tuna-desktop leaves the current and previous builds.
+    (BETAS, None, BETAS[1:]),
+    # A staged rollback removes the newer build.
+    ([BETA_4, BETA_5], BETA_4_REBUILT, [BETA_4]),
+    # A rolled-back build is not "previous" in a later wave either.
+    ([BETA_5, BETA_4_REBUILT], None, [BETA_4_REBUILT]),
+])
+def test_prune_keeps_the_previous_tuna_desktop(tmp_path, monkeypatch, tree, staged, expected):
+    """tunaOS#5926: publishing beta.4 removed the beta.3 that tunaOS pins."""
+    repo = tmp_path / 'repo'
+    (repo / 'repodata').mkdir(parents=True)
+    tree = [tuna_build(*build) for build in tree]
+    write_primary(repo / 'repodata' / 'abc-primary.xml.gz', tree,
+                  times={entry[3]: n for n, entry in enumerate(tree, 1)})
+    (repo / 'repodata' / 'repomd.xml').write_text(
+        '<repomd><data type="primary"><location href="repodata/abc-primary.xml.gz"/></data></repomd>')
+    for *_, href in tree:
+        (repo / href).parent.mkdir(exist_ok=True)
+        (repo / href).write_bytes(b'x')
+    wave = [(*tuna_build(*staged)[:3], tmp_path / 'staged.rpm')] if staged else []
+    monkeypatch.setattr(s, 'staged_headers', lambda d: iter(wave))
+    s.prune(repo, tmp_path)
+    assert sorted(p.name for p in repo.rglob('*.rpm')) == [
+        f'tuna-desktop-{v}-{r}.x86_64.rpm' for v, r in expected]

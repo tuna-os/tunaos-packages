@@ -69,3 +69,31 @@ def test_a_retried_curl_warning_does_not_mask_a_real_failure(tmp_path):
     )
     (tmp_path / "pkg.build.log").write_text("foo.c:3: error: expected ';'\n")
     assert classify.analyse_names(["pkg"], tmp_path)["records"][0]["class"] == "compile-error"
+
+
+MIRROR_RETRIES = (
+    'Preloading: libcom_err2-1.47.4-2.2.x86_64.rpm [Error: "The requested URL '
+    'returned error: 403", trying next mirror.]\n'
+    'Preloading: libzstd1-1.5.7-3.1.x86_64.rpm [Error: "The requested URL '
+    'returned error: 404", trying next mirror.]\n'
+)
+
+
+@pytest.mark.parametrize("line", MIRROR_RETRIES.splitlines())
+def test_zypper_mirror_retries_alone_are_upstream(line):
+    """`[Error: "..."` matched the compile-error pattern, so the publish cells
+    that zypper's mirrors broke were never re-run (#1272)."""
+    name, why, evidence = classify.classify(f"Retrieving packages\n{line}\n")
+    assert name == "upstream-fetch"
+    assert "upstream unavailable (infra)" in why
+    assert evidence == line
+
+
+@pytest.mark.parametrize(("failure", "expected"), [
+    ("gcc: error: boom", "compile-error"),
+    ("nothing provides foo", "unsatisfied-buildrequires"),
+    ("1 out of 2 hunks FAILED", "patch-rejected"),
+])
+def test_zypper_mirror_retries_do_not_mask_a_real_failure(failure, expected):
+    name, _, evidence = classify.classify(f"{MIRROR_RETRIES}{failure}\n")
+    assert (name, evidence) == (expected, failure)

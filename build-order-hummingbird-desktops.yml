@@ -31,6 +31,7 @@
 # `local-00`, when present, is the desktops' own `local:` spec
 # directories that Fedora does not carry (tuna-desktop); it comes
 # after every layer, so all of their dependencies are built first.
+# The roots manifest's `after_layers:` directories close it too.
 #
 # `bootstrap: true` marks a member of a BuildRequires cycle — see
 # docs/hummingbird-desktop-gap.json .buildrequires_cycles.  Those
@@ -81,6 +82,30 @@ tiers:
     packages:
       - path: src/hummingbird/xfsprogs
         distgit: xfsprogs
+
+  - name: bootstrap-06
+    packages:
+      - path: src/hummingbird/malcontent-bootstrap
+
+  - name: bootstrap-07
+    packages:
+      - path: src/hummingbird/openpgm
+        distgit: openpgm
+      - path: src/hummingbird/stoken
+      - path: src/hummingbird/ppp
+
+  - name: bootstrap-08
+    packages:
+      - path: src/hummingbird/mesa-demos
+        distgit: mesa-demos
+      - path: src/hummingbird/newt
+        distgit: newt
+      - path: src/hummingbird/tslib
+        distgit: tslib
+
+  - name: bootstrap-09
+    packages:
+      - path: src/hummingbird/gnome-user-share
 
   - name: layer-00
     packages:
@@ -177,9 +202,6 @@ tiers:
       - path: src/hummingbird/ghc-pandoc
         distgit: ghc-pandoc
       - path: src/hummingbird/giflib
-        distgit: giflib
-      - path: src/hummingbird/glibc
-        distgit: glibc
       - path: src/hummingbird/gnome-shell-extensions
         distgit: gnome-shell-extensions
       - path: src/gnome-51/gobject-introspection
@@ -288,7 +310,6 @@ tiers:
       - path: src/hummingbird/libexif
         distgit: libexif
       - path: src/hummingbird/libfyaml
-        distgit: libfyaml
       - path: src/hummingbird/libisofs
         distgit: libisofs
       - path: src/hummingbird/liblc3
@@ -381,11 +402,7 @@ tiers:
       - path: src/hummingbird/opencore-amr
         distgit: opencore-amr
       - path: src/hummingbird/openjph
-        distgit: openjph
-      - path: src/hummingbird/openssl
-        distgit: openssl
       - path: src/hummingbird/opus
-        distgit: opus
       - path: src/hummingbird/orc
         distgit: orc
       - path: src/hummingbird/papirus-icon-theme
@@ -686,7 +703,6 @@ tiers:
       - path: src/hummingbird/libthai
         distgit: libthai
       - path: src/hummingbird/libvorbis
-        distgit: libvorbis
       - path: src/xfce-wayland/libxfce4util
       - path: src/hummingbird/libxklavier
         distgit: libxklavier
@@ -863,7 +879,8 @@ tiers:
         distgit: glib-networking
       - path: src/hummingbird/libXmu
         distgit: libXmu
-      - path: src/deps/libfprint
+      - path: src/hummingbird/libfprint
+        distgit: libfprint
       - path: src/hummingbird/libimobiledevice
         distgit: libimobiledevice
       - path: src/hummingbird/libinput
@@ -960,6 +977,8 @@ tiers:
         bootstrap: true
       - path: src/hummingbird/ffmpeg
         distgit: ffmpeg
+        distgit_branch: f44
+        build_with: [samba]
         bootstrap: true
       - path: src/hummingbird/flite
         distgit: flite
@@ -1454,7 +1473,6 @@ tiers:
       - path: src/hummingbird/Thunar
         distgit: Thunar
       - path: src/hummingbird/brltty
-        distgit: brltty
       - path: src/hummingbird/evolution-ews
         distgit: evolution-ews
       - path: src/gnome-51/gnome-shell
@@ -1627,3 +1645,5 @@ tiers:
       - path: src/xfce-wayland/xfce4-power-manager
       - path: src/xfce-wayland/xfce4-appfinder
       - path: src/hummingbird/tuna-desktop
+      - path: src/gnome-51/gnome-initial-setup
+        build_with: [malcontent]

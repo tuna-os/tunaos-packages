@@ -45,6 +45,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 FACTORY = WORKFLOWS / "package-factory.yml"
 LINT = WORKFLOWS / "lint.yml"
+ACTIONS_SECURITY = WORKFLOWS / "actions-security.yml"
 
 
 def triggers(path: pathlib.Path) -> dict:
@@ -95,6 +96,23 @@ def test_the_required_checks_are_not_path_filtered_on_pull_request():
     on = triggers(LINT)
     assert on.get("pull_request") in (None, {}), (
         f"lint.yml pull_request must stay unfiltered, got {on.get('pull_request')!r}"
+    )
+
+
+def test_actions_security_reports_to_the_queue():
+    """lockfile and zizmor are required org-wide; without merge_group they
+    never report in the queue and every queued PR stalls."""
+    assert "merge_group" in triggers(ACTIONS_SECURITY)
+
+
+def test_actions_security_is_not_path_filtered_on_pull_request():
+    """A path filter that misses leaves the required lockfile/zizmor checks
+    unreported, so the PR waits forever."""
+    on = triggers(ACTIONS_SECURITY)
+    assert "pull_request" in on
+    assert on["pull_request"] in (None, {}), (
+        "actions-security.yml pull_request must stay unfiltered, got "
+        f"{on['pull_request']!r}"
     )
 
 

@@ -41,7 +41,8 @@ def unfetchable(spec: Path) -> list[str]:
       a URL          spectool downloads it.
       a file beside  the spec directory carries it in-tree.
       the lookaside  the directory has a Fedora distgit `sources` manifest
-                     (`SHA512 (file) = …`), and the fetch goes through that.
+                     (`SHA512 (file) = …`) that names it, and the fetch goes
+                     through that.
 
     The third is why src/gnome-50/mutter, src/hummingbird/plasma-desktop and
     src/deps/selinux-policy carry bare filenames and build perfectly well.
@@ -49,13 +50,15 @@ def unfetchable(spec: Path) -> list[str]:
     which is exactly why its bare `gvdb.tar.xz` and `tinycdb-0.81.tar.gz` could
     never be fetched (#480).
     """
-    if (spec.parent / "sources").is_file():
-        return []
+    manifest = spec.parent / "sources"
+    # Only what it names: every package that fetches a URL has a `sources` file
+    # now (#1031), so its mere presence says nothing about a bare filename.
+    recorded = manifest.read_text(encoding="utf-8") if manifest.is_file() else ""
     missing = []
     for _, value in declared_sources(spec):
         if HAS_SCHEME.match(value) or "%{" in value:
             continue
-        if not (spec.parent / value).is_file():
+        if f"({value}) = " not in recorded and not (spec.parent / value).is_file():
             missing.append(value)
     return missing
 
@@ -90,6 +93,8 @@ def test_no_built_spec_declares_a_source_nothing_can_fetch():
     offenders = {}
     for directory in sorted(built_spec_dirs()):
         for spec in sorted(directory.glob("*.spec")):
+            if spec.name.endswith("-rawhide.spec"):
+                continue  # kept for reference; find_spec never builds one
             if missing := unfetchable(spec):
                 offenders[str(spec.relative_to(ROOT))] = missing
     assert not offenders, offenders
@@ -108,17 +113,27 @@ def test_the_rule_catches_the_malcontent_shape(tmp_path):
     assert unfetchable(spec) == ["gvdb.tar.xz"]
 
     # ...and the lookaside exemption is not a blanket one: it applies only
-    # where a `sources` manifest actually exists.
+    # where a `sources` manifest actually names the file.
+    (tmp_path / "sources").write_text("SHA512 (x-1.tar.xz) = abc\n", encoding="utf-8")
+    assert unfetchable(spec) == ["gvdb.tar.xz"]
     (tmp_path / "sources").write_text("SHA512 (gvdb.tar.xz) = abc\n", encoding="utf-8")
     assert unfetchable(spec) == []
 
 
-def test_malcontent_fetches_tinycdb_from_its_own_wrap_url():
-    """malcontent's subprojects/tinycdb.wrap declares this source_url and a
-    source_hash that the served tarball matches, so this is upstream's own
-    answer rather than one invented here."""
-    text = (ROOT / "src" / "deps" / "malcontent" / "malcontent.spec").read_text(encoding="utf-8")
-    assert "https://www.corpit.ru/mjt/tinycdb/tinycdb-0.81.tar.gz" in text
+def test_malcontent_fetches_and_verifies_tinycdb():
+    """www.corpit.ru, the URL in malcontent's subprojects/tinycdb.wrap, stalls
+    partway through the file and hung whole legs. Debian serves the same bytes;
+    the wrap's own source_hash, checked in %prep, is what makes that safe."""
+    for path in (
+        "src/deps/malcontent/malcontent.spec",
+        "src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec",
+    ):
+        text = (ROOT / path).read_text(encoding="utf-8")
+        source = re.search(r"^Source2:\s*(\S+)$", text, re.MULTILINE).group(1)
+        assert "corpit.ru" not in source
+        assert source.endswith("#/tinycdb-0.81.tar.gz")
+        check = "469de2d445bf54880f652f4b6dc95c7cdf6f5502c35524a45b2122d70d47ebc2  %{SOURCE2}' | sha256sum --check"
+        assert text.index(check) < text.index("tar -xf %{SOURCE2}")
 
 
 def test_malcontent_no_longer_carries_a_redundant_gvdb_source():

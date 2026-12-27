@@ -15,12 +15,19 @@
 
 Name:           xdg-desktop-portal-gnome
 Version:        51.0
-Release:        %autorelease
+# Not %%autorelease: #1518 added Patch0 without changing the release. The build
+# chain skips an NVR the repository already serves, and an installed 51.0-1
+# would not upgrade to the patched build (#1547).
+Release:        2%{?dist}
 Summary:        Backend implementation for xdg-desktop-portal using GNOME
 
 License:        LGPL-2.1-or-later
 URL:            https://gitlab.gnome.org/GNOME/%{name}
 Source0:        https://download.gnome.org/sources/%{name}/51/%{name}-%{tarball_version}.tar.xz
+# Downstream only (#1511): on a Tuna session, report version 2 of the
+# Notification portal so that im.reply-with-text buttons keep their purpose.
+# GNOME Shell does not support replies; a GNOME session is unchanged.
+Patch0:         tuna-notification-reply-with-text.patch
 
 BuildRequires:  desktop-file-utils
 BuildRequires:  gcc

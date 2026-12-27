@@ -1,0 +1,12 @@
+Description: Require the Vala 0.56.19 backport and the wingpanel with ServerType
+Forwarded: no
+---
+--- a/debian/control
++++ b/debian/control
+@@ -13 +13 @@
+-               libwingpanel-9-dev,
++               libwingpanel-9-dev (>= 8.0.4+git20261208),
+@@ -15 +15,2 @@
+-               valac (>= 0.28)
++               valac (>= 0.56.19),
++               valac-0.56-vapi (>= 0.56.19)

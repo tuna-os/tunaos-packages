@@ -58,9 +58,11 @@ def planned(*args: str) -> list[dict]:
     return [cell for m in payload["matrices"] for cell in json.loads(m)["include"]]
 
 
-def test_there_are_two_schedules():
+def test_the_nightly_is_paused_and_the_weekly_runs():
+    """The nightly is paused until the factory is green (#1322); the weekly
+    still carries every family, hummingbird included."""
     crons = [entry["cron"] for entry in triggers()["schedule"]]
-    assert NIGHTLY in crons
+    assert NIGHTLY not in crons
     assert WEEKLY in crons
 
 
@@ -69,9 +71,8 @@ def test_the_weekly_selects_every_build_chain_family():
     assert f"'{WEEKLY}') REQUESTED_SELECTOR=engine=build-chain" in run
 
 
-def test_the_nightly_still_selects_hummingbird():
-    """The weekly is an addition, not a replacement: hummingbird is the
-    flagship and its drift against upstream is tracked nightly."""
+def test_the_nightly_arm_still_selects_hummingbird():
+    """The fallback arm stays so restoring the nightly cron is one line."""
     run = plan_step()["run"]
     assert "REQUESTED_SELECTOR=family=hummingbird-desktops" in run
 

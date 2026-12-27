@@ -6,7 +6,11 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import pathlib
+import re
+import subprocess
+import sys
 import tarfile
 
 import yaml
@@ -25,6 +29,8 @@ def _load(name: str, filename: str):
 
 oci = _load("oci_repository", "oci_repository.py")
 chk = _load("check_hummingbird_installability", "check-hummingbird-installability.py")
+sys.path.insert(0, str(ROOT / "scripts"))
+import gap_engine  # noqa: E402
 
 
 def _repodata(base: pathlib.Path, pkg_name: str, arch: str) -> pathlib.Path:
@@ -211,3 +217,125 @@ def test_xfsprogs_is_built_for_the_aarch64_base_image() -> None:
     order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text())
     built = [p.get("distgit") for t in order["tiers"] if t["name"].startswith("bootstrap") for p in t["packages"]]
     assert "xfsprogs" in built
+
+
+def _tiers_of(path: str) -> list[str]:
+    order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text())
+    return [t["name"] for t in order["tiers"] for p in t["packages"] if p.get("path") == path]
+
+
+def test_deps_missing_under_target_packages_are_built_in_bootstrap_tiers() -> None:
+    """kde and niri need these beneath packages Hummingbird already ships, where
+    the gap measurement does not look: glx-utils (mesa-demos) and libts (tslib)
+    for qt6-qtbase-gui, libpgm (openpgm) for zeromq, libnewt (newt) for
+    NetworkManager-tui (#1308)."""
+    catalog = yaml.safe_load((ROOT / "manifests" / "hummingbird-desktops.yaml").read_text())
+    declared = [p.get("distgit") for t in catalog["bootstrap"] for p in t["packages"]]
+    for name, tier in (("mesa-demos", "bootstrap-08"), ("newt", "bootstrap-08"),
+                       ("openpgm", "bootstrap-07"), ("tslib", "bootstrap-08")):
+        assert declared.count(name) == 1, name
+        assert _tiers_of(f"src/hummingbird/{name}") == [tier], name
+
+
+def test_malcontent_bootstrap_pass_is_declared_and_full_build_stays_in_layer_08() -> None:
+    """bootstrap-06 holds the -Dui=disabled pass (libmalcontent-0.so.0 for base and
+    flatpak, #1252); the full UI build stays in layer-08, built after its
+    BuildRequires, with a strictly higher Release so it supersedes the bootstrap."""
+    catalog = yaml.safe_load((ROOT / "manifests" / "hummingbird-desktops.yaml").read_text())
+    declared = [p["path"] for t in catalog["bootstrap"] for p in t["packages"] if "path" in p]
+    assert "src/hummingbird/malcontent-bootstrap" in declared
+    assert "src/deps/malcontent" not in declared
+    assert _tiers_of("src/hummingbird/malcontent-bootstrap") == ["bootstrap-06"]
+    assert _tiers_of("src/deps/malcontent") == ["layer-08"]
+
+    boot = (ROOT / "src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec").read_text()
+    full = (ROOT / "src/deps/malcontent/malcontent.spec").read_text()
+    assert "-Dui=disabled" in boot and "-Dui=enabled" not in boot
+    assert "-Dui=enabled" in full
+
+    def rel(spec: str) -> int:
+        m = re.search(r"^Release:\s*(\d+)", spec, re.M)
+        assert m
+        return int(m.group(1))
+
+    assert re.search(r"^Name:\s*malcontent\s*$", boot, re.M)
+    assert rel(boot) < rel(full)
+    for ui in ("%package control", "%package ui-devel", "%package ui-libs", "libmalcontent-ui-1",
+               "MalcontentControl.service", "pkgconfig(gtk4)", "pkgconfig(libadwaita-1)"):
+        assert ui not in boot
+
+    def brs(spec: str) -> set[str]:
+        return set(re.findall(r"^BuildRequires:\s*(\S+)", spec, re.M))
+
+    ui_brs = {"pkgconfig(gtk4)", "pkgconfig(libadwaita-1)", "pkgconfig(appstream)",
+              "pkgconfig(flatpak)", "pkgconfig(gnome-desktop-4)"}
+    assert (brs(full) - ui_brs) <= brs(boot)  # meson probes more than the UI libs
+    assert not (brs(boot) & ui_brs)
+
+
+def test_bootstrap_skip_guard_skips_when_a_higher_release_is_served(tmp_path) -> None:
+    sources = ROOT / "scripts/lib/build-chain/sources.sh"
+    spec = tmp_path / "malcontent-bootstrap.spec"
+    spec.write_text("")
+    fakebin = tmp_path / "bin"
+    fakebin.mkdir()
+    podman = fakebin / "podman"
+    podman.write_text("#!/bin/sh\necho malcontent-0.14.0-3.bfin1\n")
+    podman.chmod(0o755)
+
+    def run(served: list[str], pkg: str = "malcontent-bootstrap") -> int:
+        keys = " ".join(f"SERVED_NVRS_SET[{n}]=1;" for n in served)
+        script = (
+            f'set -u; source "{sources}"; declare -A SERVED_NVRS_SET=(); '
+            f'LOCAL_REPO="{tmp_path}/none"; ALMA_CANDIDATE=false; BUILD_IMAGE=x; DIST=.bfin1; {keys} '
+            f'check_package_exists {pkg} "{spec}"'
+        )
+        env = {"PATH": f"{fakebin}:{os.environ['PATH']}"}
+        return subprocess.run(["bash", "-c", script], env=env, capture_output=True).returncode
+
+    assert run(["malcontent-0.14.0-4.bfin1"]) == 0   # higher release served: skip
+    assert run(["malcontent-0.14.0-3.bfin1"]) == 0   # exact NVR: skip
+    assert run(["malcontent-0.14.0-2.bfin1"]) == 1   # lower: build
+    assert run(["malcontent-0.13.0-9.bfin1"]) == 1   # older version: build
+    assert run(["other-0.14.0-9.bfin1"]) == 1        # different package: build
+    assert run([]) == 1
+    # Guard only applies to -bootstrap specs.
+    assert run(["malcontent-0.14.0-4.bfin1"], pkg="malcontent") == 1
+
+
+def test_gnome_initial_setup_is_built_after_the_full_malcontent() -> None:
+    """A GNOME root the x86_64 measurement cannot list (utah-packages ships it
+    there, not on aarch64, #1252). It needs gdm-devel and malcontent-ui, so it
+    closes the order, and build_with names the full malcontent because the
+    served aarch64 build is the -Dui=disabled bootstrap."""
+    order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text())
+    path = "src/gnome-51/gnome-initial-setup"
+    assert _tiers_of(path) == ["local-00"]
+    entry = next(p for t in order["tiers"] for p in t["packages"] if p["path"] == path)
+    assert entry.get("build_with") == ["malcontent"]
+    names = [t["name"] for t in order["tiers"]]
+    assert names.index("local-00") > names.index(_tiers_of("src/deps/malcontent")[0])
+
+
+def test_regenerating_keeps_the_after_layers_packages(tmp_path) -> None:
+    spec_dir = tmp_path / "src/deps/late"
+    spec_dir.mkdir(parents=True)
+    (spec_dir / "late.spec").write_text("")
+    catalog = {
+        "source_paths": ["src/deps"], "distgit_prefix": "src/hummingbird",
+        "desktops": {}, "bootstrap": [],
+        "after_layers": ["src/deps/late"], "build_with": {"late": ["early"]},
+        "target": {"id": "hummingbird-20251124-x86_64", "r2_path": "hummingbird/x"},
+    }
+    report = {"measured_at": "now", "target_index": {"primary_sha256": "a"},
+              "reference_index": {"primary_sha256": "b"}}
+    out = tmp_path / "order.yml"
+    gap_engine.emit_build_order(out, catalog, [["early"]], [], report, tmp_path)
+    tiers = yaml.safe_load(out.read_text())["tiers"]
+    assert [t["name"] for t in tiers] == ["layer-00", "local-00"]
+    assert tiers[-1]["packages"] == [{"path": "src/deps/late", "build_with": ["early"]}]
+
+    # Once the measurement lists it, its layer wins and it is not built twice.
+    gap_engine.emit_build_order(out, catalog, [["early"], ["late"]], [], report, tmp_path)
+    tiers = yaml.safe_load(out.read_text())["tiers"]
+    assert [t["name"] for t in tiers] == ["layer-00", "layer-01"]

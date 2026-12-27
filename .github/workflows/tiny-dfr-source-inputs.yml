@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: '3.15'
       - run: sudo apt-get update && sudo apt-get install -y jq
-      - run: python -m pip install pytest pyyaml==6.0.3
+      - run: python -m pip install pytest==9.2.0 pyyaml==6.0.4
       - run: python -m pytest -q tests/test_tiny_dfr_source_inputs.py
   capture:
     if: github.event_name == 'workflow_dispatch'

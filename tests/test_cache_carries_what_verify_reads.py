@@ -31,7 +31,9 @@ CELL = ROOT / ".github" / "workflows" / "package-factory-cell.yml"
 VERIFY = ROOT / "scripts" / "verify-package-factory-cell.sh"
 
 # Written by verify itself before it is read, so it never needs restoring.
-SELF_WRITTEN = {"smoke.sh"}
+# alma-candidate must not be restored: a cached RPM cannot stand in for an
+# Alma rebuild (docs/ALMA-PACKAGE-SUPPLY.md).
+SELF_WRITTEN = {"smoke.sh", "alma-candidate"}
 
 
 def out_paths_verify_reads() -> set[str]:

@@ -1,6 +1,6 @@
 Name:           malcontent
 Version:        0.14.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Parental controls implementation
 
 License:        LGPL-2.1-only AND CC-BY-3.0
@@ -20,7 +20,10 @@ Source1:        https://gitlab.gnome.org/pwithnall/libgsystemservice/-/archive/0
 # including its meson.build), so the extra source and its `tar -xf` were
 # redundant. `Provides: bundled(gvdb)` stays true — it is still bundled, just
 # by upstream rather than by us.
-Source2:        https://www.corpit.ru/mjt/tinycdb/tinycdb-0.81.tar.gz
+#
+# That server now stalls partway through the file over HTTPS and hung whole
+# legs, so fetch Debian's byte-identical copy. %%prep checks the wrap's hash.
+Source2:        https://deb.debian.org/debian/pool/main/t/tinycdb/tinycdb_0.81.orig.tar.gz#/tinycdb-0.81.tar.gz
 
 BuildRequires:  gettext
 BuildRequires:  gi-docgen
@@ -114,6 +117,7 @@ Documentation for libmalcontent.
 %autosetup -p1 -n %{name}-%{version} -S git
 tar -xf %{SOURCE1} -C subprojects
 mv subprojects/libgsystemservice-0.3.0 subprojects/libgsystemservice
+echo '469de2d445bf54880f652f4b6dc95c7cdf6f5502c35524a45b2122d70d47ebc2  %{SOURCE2}' | sha256sum --check -
 tar -xf %{SOURCE2} -C subprojects
 # tinycdb.wrap declares patch_directory = tinycdb, which is meson's way of
 # saying "overlay subprojects/packagefiles/tinycdb/ onto the extracted tree".
@@ -230,6 +234,10 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/org.freed
 %{_docdir}/libmalcontent-ui-1
 
 %changelog
+* Thu Dec 24 2026 TunaOS <copr@tunaos.org> - 0.14.0-5
+- Rebuild against accountsservice 26.27.3 (libaccountsservice.so.1) for
+  GNOME 51 on EL10
+
 * Sun Oct 18 2026 TunaOS Package Factory <packages@tunaos.org> - 0.14.0-4
 - Use GitLab's gzip archive endpoint; the bzip2 endpoint returns HTTP 406 in
   the package factory downloader.

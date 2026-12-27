@@ -7,8 +7,29 @@
 # Contract supplied by the orchestrator:
 #   globals: ALMA_CANDIDATE, ALMA_CANDIDATE_META, BUILD_IMAGE, DIST,
 #            LOCAL_REPO, REPO_ROOT, RPM_SOURCES_CACHE, SCRIPT_DIR,
-#            SERVED_NVRS_SET, SPECTOOL_ATTEMPTS, SPECTOOL_DELAY, WITH_CHECKS
-#   functions: err
+#            SERVED_NVRS_SET, SPECTOOL_ATTEMPTS, SPECTOOL_DELAY, SPECTOOL_TIMEOUT
+#   functions: checks_run_for, err
+
+# Remove the files a failed spectool run left half-written.
+#
+# spectool writes straight to the final name and removes nothing when the
+# connection breaks or it is killed. The next attempt then prints "already
+# present" and exits 0, so without this a retry hands rpmbuild a truncated
+# archive. The log names each file: "Downloading: <url>", then "Downloaded:"
+# or "already present" when it is whole.
+_drop_partial_downloads() {
+    local dest="$1" spectool_log="$2" name
+    while IFS= read -r name; do
+        [[ -n "$name" && -f "${dest}/${name}" ]] || continue
+        echo "==> Removing partial download ${name}" >&2
+        rm -f -- "${dest:?}/${name}"
+    done < <(awk '
+        /^Downloading: / { if (u != "") print u; u = $0; sub(/^Downloading: /, "", u)
+                           if (u ~ /#/) sub(/^.*#\/*/, "", u); else sub(/\?.*$/, "", u)
+                           sub(/^.*\//, "", u) }
+        /^Downloaded: |already present\.$/ { u = "" }
+        END { if (u != "") print u }' "$spectool_log")
+}
 
 find_spec() {
     local pkg_dir="$1"
@@ -78,7 +99,7 @@ hoist_find_lang_out_of_check() {
     local staged_spec="$1"
     local pkg_name="$2"
 
-    $WITH_CHECKS && return 0
+    checks_run_for "$pkg_name" && return 0
     grep -q '^[[:space:]]*%find_lang' "$staged_spec" || return 0
 
     local rewritten="${staged_spec}.hoisted"
@@ -114,6 +135,21 @@ hoist_find_lang_out_of_check() {
         mv "$rewritten" "$staged_spec"
     else
         rm -f "$rewritten"
+    fi
+}
+
+# The file name a Source/Patch value is fetched to: what follows '#/' when the
+# value has a fragment, else the last component of the URL path. This is
+# spectool's own rule.
+source_url_basename() {
+    local value="$1"
+    if [[ "$value" == *"#"* ]]; then
+        value="${value#*#}"
+        while [[ "$value" == /* ]]; do value="${value#/}"; done
+        printf '%s\n' "$value"
+    else
+        value="${value%%\?*}"
+        printf '%s\n' "${value##*/}"
     fi
 }
 
@@ -165,15 +201,22 @@ prepare_sources() {
     # unreachable blip or connection reset must not sink the chain leg, while
     # a 404 or unresolvable hostname indicates a spec URL that needs updating
     # and fails immediately without wasteful retries.
+    # spectool has no time limit of its own. www.corpit.ru sent 24 of 32 KB
+    # and went silent, and malcontent held a leg until the 360-minute job limit
+    # (runs 50961883760 and 50964551098). PYTHONUNBUFFERED keeps the file names
+    # in the log of a killed run, which _drop_partial_downloads reads.
     _run_spectool() {
         if command -v spectool &>/dev/null; then
-            spectool -g -C "${spectool_dest_host}" "$spec"
+            PYTHONUNBUFFERED=1 timeout --kill-after=30s "${SPECTOOL_TIMEOUT:-10m}" \
+                spectool -g -C "${spectool_dest_host}" "$spec"
         else
             podman run --rm \
                 --pull=always \
                 -v "${builddir}:/builddir:Z" \
                 ${sources_cache:+-v "${sources_cache}:/sources-cache:Z"} \
+                -e PYTHONUNBUFFERED=1 \
                 "${BUILD_IMAGE}" \
+                timeout --kill-after=30s "${SPECTOOL_TIMEOUT:-10m}" \
                 spectool -g -C "${spectool_dest_container}" "/builddir/SPECS/$(basename "$spec")"
         fi
     }
@@ -182,9 +225,10 @@ prepare_sources() {
     local spectool_delay="${SPECTOOL_DELAY:-5}"
     local spectool_log="${builddir}/spectool.log"
     local spectool_rc=0
-    local attempt
+    local attempt stalled
 
     for ((attempt = 1; attempt <= spectool_attempts; attempt++)); do
+        stalled=""
         # Capture the status in an if-condition, not under `set +e`: the
         # script's ERR trap (set -E) still fires and exits under `set +e`,
         # which would abort on the first failure and never retry.
@@ -207,13 +251,20 @@ prepare_sources() {
         if [[ -s "$spectool_log" ]]; then
             cat "$spectool_log" >&2
         fi
+        if [[ $spectool_rc -eq 124 || $spectool_rc -eq 137 ]]; then
+            stalled="ERROR: spectool for ${pkg_name} stopped after ${SPECTOOL_TIMEOUT:-10m}: a source host stalled"
+            echo "$stalled" >&2
+        fi
+        _drop_partial_downloads "${spectool_dest_host}" "$spectool_log"
 
+        # The log is what a failed leg keeps (_keep_failure_logs), so each final
+        # message goes there too, but only after the checks that read the log.
         # Check for permanent errors (404 or name resolution failure) vs retryable connection errors.
         if grep -Eqi "(404 (Client Error|Not Found)|HTTP.*404|404:\ Not Found|status.*404|error:? 404|[Nn]ot [Ff]ound for url)" "$spectool_log"; then
-            echo "ERROR: spectool failed for ${pkg_name}: source not found (HTTP 404); spec URL needs updating" >&2
+            echo "ERROR: spectool failed for ${pkg_name}: source not found (HTTP 404); spec URL needs updating" | tee -a "$spectool_log" >&2
             return 1
         elif grep -Eqi "(name or service not known|could not resolve host|nodename nor servname|nameresolutionerror|getaddrinfo failed|cannot resolve host|unknown host|failed to resolve)" "$spectool_log"; then
-            echo "ERROR: spectool failed for ${pkg_name}: host name does not resolve; spec URL needs updating" >&2
+            echo "ERROR: spectool failed for ${pkg_name}: host name does not resolve; spec URL needs updating" | tee -a "$spectool_log" >&2
             return 1
         fi
 
@@ -222,7 +273,8 @@ prepare_sources() {
             sleep "$spectool_delay"
             spectool_delay=$((spectool_delay * 2))
         else
-            echo "ERROR: spectool failed for ${pkg_name} after ${spectool_attempts} attempts (connection error)" >&2
+            [[ -z "$stalled" ]] || echo "$stalled" >> "$spectool_log"
+            echo "ERROR: spectool failed for ${pkg_name} after ${spectool_attempts} attempts (connection error)" | tee -a "$spectool_log" >&2
             return 1
         fi
     done
@@ -248,17 +300,65 @@ prepare_sources() {
         done < <(find "$sources_cache" -maxdepth 1 -type f -print0)
     fi
 
+    verify_staged_sources "$builddir" "$(basename "$spec")" "$abs_pkg_dir"
+}
+
+# Print a staged spec's Source and Patch values, macros expanded, one per line.
+list_spec_sources() {
+    local builddir="$1"
+    local spec_basename="$2"
+    local listing
+    if command -v spectool &>/dev/null; then
+        listing="$(spectool -l "${builddir}/SPECS/${spec_basename}")" || return 1
+    else
+        listing="$(podman run --rm --pull=missing -v "${builddir}:/builddir:Z" \
+            "${BUILD_IMAGE}" spectool -l "/builddir/SPECS/${spec_basename}")" || return 1
+    fi
+    sed -nE 's/^(Source|Patch)[0-9]*: //p' <<< "$listing"
+}
+
+# Check everything in SOURCES that the spec uses against what this repository
+# committed, and complete it from the Fedora lookaside. Shared by every backend.
+#
+# A file fetched from a URL must be named in the package's `sources` file, or
+# be a file of the package directory. Anything else is whatever the host served
+# today, and would be built and signed with nothing to compare it to (#1031).
+verify_staged_sources() {
+    local builddir="$1"
+    local spec_basename="$2"
+    local abs_pkg_dir="$3"
+    local pkg_name="${spec_basename%.spec}"
+
+    # Ask the spec, not the SOURCES directory: with $RPM_SOURCES_CACHE set,
+    # SOURCES also holds other packages' archives.
+    # Each refusal goes to spectool.log too, the log a failed leg keeps.
+    local listing value
+    local spectool_log="${builddir}/spectool.log" list_errors="${builddir}/spectool-list.err"
+    listing="$(list_spec_sources "$builddir" "$spec_basename" 2> "$list_errors")" || {
+        tee -a "$spectool_log" < "$list_errors" >&2
+        err "cannot list the sources of ${pkg_name}" 2>&1 | tee -a "$spectool_log" >&2
+        return 1
+    }
+    local -A declared=() fetched=() recorded=()
+    while IFS= read -r value; do
+        [[ -n "$value" ]] || continue
+        declared["$(source_url_basename "$value")"]=1
+        [[ "$value" != *://* ]] || fetched["$(source_url_basename "$value")"]="$value"
+    done <<< "$listing"
+
     # Re-assert the dist-git files over anything spectool fetched. When
     # $RPM_SOURCES_CACHE is unset spectool downloads straight into SOURCES,
     # so the guard above never sees those writes; this makes "dist-git wins"
     # true on both paths rather than only on the cached one.
+    # --remove-destination: a staged file can be a hard link into
+    # $RPM_SOURCES_CACHE, and a plain copy would write through it.
     find "$abs_pkg_dir" -maxdepth 1 -type f \
         ! -name "*.spec" \
         ! -name "sources" \
         ! -name "changelog" \
         ! -name "rpminspect.yaml" \
         ! -name "*.md" \
-        -exec cp -f {} "${builddir}/SOURCES/" \;
+        -exec cp --remove-destination -f {} "${builddir}/SOURCES/" \;
 
     # Fetch dist-git lookaside sources. A package imported from Fedora dist-git
     # can list artifacts in its `sources` file that have no URL in the spec at
@@ -300,6 +400,10 @@ prepare_sources() {
             else
                 continue
             fi
+            # Not a source of this build: the other architecture's archive
+            # (src/deps/yq), or a line a version bump left behind.
+            [[ -n "${declared[$entry_name]:-}" ]] || continue
+            recorded["$entry_name"]=1
             # Present is not the same as correct. A `sources` entry pins an
             # exact artifact, but plenty of Rawhide specs point Source0 at a
             # moving ref -- luajit's is
@@ -331,13 +435,14 @@ prepare_sources() {
             # live under .../md5/<hash>/... and not under sha512.
             curl -fsSL --retry 3 \
                 -o "${builddir}/SOURCES/${entry_name}" \
-                "https://src.fedoraproject.org/lookaside/pkgs/rpms/${lookaside_name}/${entry_name}/${entry_algo}/${entry_hash}/${entry_name}" || {
-                err "lookaside fetch failed for ${entry_name} (${pkg_name})"
+                "https://src.fedoraproject.org/lookaside/pkgs/rpms/${lookaside_name}/${entry_name}/${entry_algo}/${entry_hash}/${entry_name}" \
+                2>&1 | tee -a "${builddir}/spectool.log" >&2 || {
+                err "lookaside fetch failed for ${entry_name} (${pkg_name})" 2>&1 | tee -a "${builddir}/spectool.log" >&2
                 return 1
             }
             echo "${entry_hash}  ${builddir}/SOURCES/${entry_name}" \
                 | "${entry_algo}sum" --check --quiet - || {
-                err "lookaside checksum mismatch for ${entry_name} (${pkg_name})"
+                err "lookaside checksum mismatch for ${entry_name} (${pkg_name})" 2>&1 | tee -a "${builddir}/spectool.log" >&2
                 return 1
             }
             # Persist it, so the next run and the next package needing the same
@@ -352,6 +457,18 @@ prepare_sources() {
             fi
         done < "$sources_file"
     fi
+
+    local name unrecorded=0
+    for name in "${!fetched[@]}"; do
+        [[ -z "${recorded[$name]:-}" ]] || continue
+        # Compare bytes, not names: only this proves the committed file is the
+        # one that was staged.
+        ! cmp -s "${abs_pkg_dir}/${name}" "${builddir}/SOURCES/${name}" || continue
+        err "${pkg_name}: ${name} is fetched from ${fetched[$name]} but ${sources_file} has no 'SHA512 (${name}) = ...' line for it; run scripts/record-source-hashes.sh ${abs_pkg_dir}" 2>&1 \
+            | tee -a "$spectool_log" >&2
+        unrecorded=1
+    done
+    return "$unrecorded"
 }
 
 # Check if the package already exists in the local repo with the same NVR
@@ -425,6 +542,34 @@ check_package_exists() {
     if [[ -n "${SERVED_NVRS_SET[$nvr]:-}" ]]; then
         echo "==> [${pkg_name}] Skipping: ${nvr} already served by the published index"
         return 0
+    fi
+
+    # A *-bootstrap spec is a reduced pass of a package whose full build has a
+    # higher Release (malcontent-bootstrap 0.14.0-3 vs malcontent 0.14.0-4).
+    # Once the index serves the full build, rebuilding the lower-release
+    # bootstrap NVR would overwrite it on ORAS, so skip when the same binary
+    # package is already served at an EVR >= this one.
+    if [[ "$pkg_name" == *-bootstrap && ${#SERVED_NVRS_SET[@]} -gt 0 ]]; then
+        local want_rel="${nvr##*-}" rest="${nvr%-*}"
+        local want_ver="${rest##*-}" want_name="${rest%-*}"
+        local served s_rel s_rest s_ver s_name
+        for served in "${!SERVED_NVRS_SET[@]}"; do
+            s_rel="${served##*-}"; s_rest="${served%-*}"
+            s_ver="${s_rest##*-}"; s_name="${s_rest%-*}"
+            [[ "$s_name" == "$want_name" ]] || continue
+            if python3 -I - "$(dirname "${BASH_SOURCE[0]}")/../../rpm_vercmp.py" \
+                    "${s_ver}-${s_rel}" "${want_ver}-${want_rel}" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rpm_vercmp", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+sys.exit(0 if m.compare_evr(sys.argv[2], sys.argv[3]) >= 0 else 1)
+PY
+            then
+                echo "==> [${pkg_name}] Skipping: ${served} (>= ${nvr}) already served by the published index"
+                return 0
+            fi
+        done
     fi
 
     return 1

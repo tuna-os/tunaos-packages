@@ -32,6 +32,52 @@
 # print for a `command not found` inside ensure_local_repo.
 set -eEuo pipefail
 
+# KEEP a failed package's logs, do not only print them. A 40-line tail in a job
+# log is not a diagnosis: on a long chain the run prints one of these per failed
+# package, hours apart, and the API only serves the tail of a multi-hundred-
+# kilobyte log -- so the 25 failures of the GNOME 51.beta bump were unreadable
+# after the fact, exactly the archaeology BUILDROOT_MANIFESTS was added to end
+# (#480). Copied beside the buildroot manifests, inside artifacts/, so the
+# cell's artifact carries every failure's full build.log and root.log. Never
+# fatal: a log that cannot be copied must not change how the build failed.
+#
+# A mock-based backend must call this itself before a `return 1` in its
+# build_package_* function: that return trips the ERR trap only in the caller,
+# after the RETURN trap has deleted builddir. Every podman mock failure was
+# lost that way (#1252). The native backend keeps no logs; no factory cell
+# uses it.
+#
+# $1, when given, is a reason that no log of the failed step contains. It goes
+# straight to FAILURE_LOGS, not through builddir: a killed mock container can
+# leave builddir unreadable to this user.
+_keep_failure_logs() {
+    [[ -n "${FAILURE_LOGS:-}" && -n "${builddir:-}" ]] || return 0
+    local reason="${1:-}" log name="${pkg_name:-chain}" logs=()
+    if [[ -r "${builddir}/results/build.log" || -r "${builddir}/results/root.log" ]]; then
+        logs=("${builddir}/results/build.log" "${builddir}/results/root.log")
+    elif [[ -d "${builddir}/results" ]]; then
+        # The SRPM was built. Its log, or the download's, would name the wrong step.
+        reason="${reason:-the SRPM was built, but mock wrote no log; the reason is in the output of the build step}"
+    elif [[ -r "${builddir}/srpm.log" ]]; then
+        logs=("${builddir}/srpm.log")
+    else
+        logs=("${builddir}/spectool.log")
+    fi
+    # The retry pass can fail in another step than the first attempt did.
+    rm -f "${FAILURE_LOGS}/${name}".{build,root,spectool,srpm,chain}.log 2>/dev/null || true
+    for log in "${logs[@]}"; do
+        [[ -r "$log" ]] || continue
+        { mkdir -p "$FAILURE_LOGS" \
+            && cp "$log" "${FAILURE_LOGS}/${name}.$(basename "$log")"; } 2>/dev/null \
+            || echo "--- ${log} not kept (non-fatal) ---" >&2
+    done
+    if [[ -n "$reason" ]]; then
+        { mkdir -p "$FAILURE_LOGS" \
+            && echo "build-chain: ${reason}" > "${FAILURE_LOGS}/${name}.chain.log"; } 2>/dev/null \
+            || echo "--- reason not kept (non-fatal): ${reason} ---" >&2
+    fi
+}
+
 # Say why we died, as the LAST thing in the log.
 #
 # set -e means any unhandled non-zero command kills this script on the spot,
@@ -113,24 +159,9 @@ _on_error() {
             fi
             echo "--- tail of ${log} ---" >&2
             tail -n 40 "$log" >&2 || true
-            # KEEP the log, do not only print it. A 40-line tail in a job log
-            # is not a diagnosis: on a long chain the run prints one of these
-            # per failed package, hours apart, and the API only serves the
-            # tail of a multi-hundred-kilobyte log -- so the 25 failures of
-            # the GNOME 51.beta bump were unreadable after the fact, exactly
-            # the archaeology BUILDROOT_MANIFESTS was added to end (#480).
-            # Copied beside the buildroot manifests, inside artifacts/, so
-            # the cell's artifact carries every failure's full build.log and
-            # root.log. Never fatal: a log that cannot be copied must not
-            # change how the build failed.
-            if [[ -n "${FAILURE_LOGS:-}" ]]; then
-                mkdir -p "$FAILURE_LOGS" 2>/dev/null \
-                    && cp "$log" \
-                       "${FAILURE_LOGS}/${pkg_name:-chain}.$(basename "$log")" \
-                    || echo "--- ${log} not kept (non-fatal) ---" >&2
-            fi
         fi
     done
+    _keep_failure_logs
     echo "=============================================================" >&2
     exit "$rc"
 }
@@ -432,6 +463,71 @@ if ! $WITH_CHECKS; then
     done
 fi
 
+# Packages whose %check is skipped even with --with-checks, by spec name. Only
+# the Hummingbird mock configs honour the list; every other package and target
+# keeps running %check.
+#
+#   fwupd  fu-engine-gtypes-test aborts on "g_hmac_new: GLib HMAC is disabled
+#          for FIPS compliance". That is the target's GLib, not fwupd, and the
+#          spec hardcodes `%global enable_tests 1`, so no bcond reaches it
+#          (#1308).
+#
+#   libsoup3  ntlm-test aborts for the same reason: the target's GLib makes
+#          g_hmac_new() log a warning and return NULL, and warnings are fatal
+#          under g_test. At run time libsoup handles the NULL and does not
+#          offer NTLM (#1252).
+NOCHECK_PACKAGES=(fwupd libsoup3)
+
+# Whether %check runs for the package named $1.
+checks_run_for() {
+    local exempt
+    $WITH_CHECKS || return 1
+    [[ "$MOCK_CONFIG" == hummingbird-* ]] || return 0
+    for exempt in "${NOCHECK_PACKAGES[@]}"; do
+        [[ "$1" == "$exempt" ]] && return 1
+    done
+    return 0
+}
+
+# Spec bconds turned off for one package, by spec name. As above, only the
+# Hummingbird mock configs honour the table.
+#
+#   samba  the spec turns its Ceph modules on for Fedora. Fedora 44's librgw2
+#          and libcephfs2 need libicuuc.so.77, but samba's libicu-devel is
+#          Hummingbird's ICU 78, so builddep cannot resolve (#1308). Remove the
+#          entry when Fedora's Ceph and Hummingbird agree on an ICU.
+#   gstreamer1-plugins-bad-free
+#          the spec turns its OpenCV and ONNX plugins on for Fedora. Fedora 44's
+#          opencv needs OpenEXR 3.2 and we serve 3.4; its onnxruntime needs an
+#          older abseil-cpp than our webrtc-audio-processing (#1252). Remove
+#          an entry when Fedora's library installs beside what we serve.
+#
+#  giflib, opus, wavpack, openjph
+#         Rawhide's mingw bcond is on for Fedora. Fedora 44 cannot build those
+#         subpackages, and no Hummingbird desktop needs them (#1308). giflib,
+#         opus and openjph are also vendored with it off (#1510, #1530).
+declare -A PACKAGE_WITHOUT=(
+    [samba]="vfs_cephfs vfs_ceph_rgw ceph_mutex"
+    [gstreamer1-plugins-bad-free]="opencv onnx"
+    [giflib]="mingw"
+    [opus]="mingw"
+    [wavpack]="mingw"
+    [openjph]="mingw"
+)
+
+# The --without arguments for the package named $1, on one line. The backends
+# add them to that package's own commands: SRPM_BCOND_ARGS and MOCK_BCOND_ARGS
+# apply to every package.
+package_bcond_args() {
+    local bcond args=()
+    if [[ "$MOCK_CONFIG" == hummingbird-* ]]; then
+        for bcond in ${PACKAGE_WITHOUT[$1]:-}; do
+            args+=(--without "$bcond")
+        done
+    fi
+    echo "${args[*]}"
+}
+
 # --- Helpers ---
 log() { echo "==> $*"; }
 err() { echo "ERROR: $*" >&2; }
@@ -470,6 +566,29 @@ print(json.dumps({
     "retry": is_retry == "true",
 }))
 PYEOF
+}
+
+# Package path -> why its last attempt failed. Read from the worker's log at the
+# moment of failure, because the tier deletes its logs when it returns.
+declare -A FAILURE_REASONS=()
+
+# Remember why package $1 failed, from the output in $2. Reporting only: it must
+# never change the build's result, so every step tolerates failure.
+_note_failure_reason() {
+    [[ "${GITHUB_ACTIONS:-}" == true ]] || return 0
+    FAILURE_REASONS["$1"]="$(timeout 60 python3 "${SCRIPT_DIR}/report-failed-packages.py" \
+        --last-reasons "$2" 2>/dev/null || true)" || true
+}
+
+# One annotation per finally failed package, readable without the log (#1308).
+# The reasons arrive escaped and capped. GitHub drops annotations past ten per
+# step, and the summary takes one, so only the first eight packages get one.
+_annotate_failed_packages() {
+    [[ "${GITHUB_ACTIONS:-}" == true ]] || return 0
+    local path
+    for path in "${@:1:8}"; do
+        echo "::error title=build-chain ${path##*/}::${FAILURE_REASONS[$path]:-no reason could be read from its log}"
+    done
 }
 
 # Used by update_local_repo()'s retry path but never defined, so a
@@ -616,6 +735,7 @@ build_tier() {
                         err "Failed: ${path}"
                         _record_result "${path}" "${tier_name}" "failure" "${_dur}" "false"
                         _tier_failed+=("${path}")
+                        _note_failure_reason "${path}" "$logfile" || true
                     fi
                     unset 'pids[$i]' 'pkg_paths[$i]' 'started_at[$i]' 'last_heartbeat[$i]'
                     active=$(( active - 1 ))
@@ -703,16 +823,19 @@ build_tier() {
         _tier_failed=()
         log "  ${#retry[@]} package(s) failed but the repo grew during this tier;"
         log "  retrying them once in case they lost an intra-tier race"
-        local path _retry_start
+        local path _retry_start retry_log="${logdir}/retry.log"
         for path in "${retry[@]}"; do
             _retry_start=$(date +%s)
-            if build_package "$path" ""; then
+            # Still live in the job log; the copy is for _note_failure_reason.
+            # Only build_package's status counts (pipefail), never tee's.
+            if build_package "$path" "" 2>&1 | { tee "$retry_log" || true; }; then
                 log "  [retry] ${path} built on the second pass"
                 _record_result "${path}" "${tier_name}" "success" "$(( $(date +%s) - _retry_start ))" "true"
             else
                 err "Failed: ${path}"
                 _record_result "${path}" "${tier_name}" "failure" "$(( $(date +%s) - _retry_start ))" "true"
                 _tier_failed+=("${path}")
+                _note_failure_reason "${path}" "$retry_log" || true
             fi
         done
     fi
@@ -761,6 +884,7 @@ build_stream() {
                         err "Failed: ${path}"
                         _record_result "${path}" "stream" "failure" "${_dur}" "false"
                         _failed+=("${path}")
+                        _note_failure_reason "${path}" "$logfile" || true
                     fi
                     unset 'pids[$i]' 'pkg_paths[$i]' 'started_at[$i]' 'last_heartbeat[$i]'
                     active=$(( active - 1 ))
@@ -836,16 +960,19 @@ build_stream() {
         _failed=()
         log "  ${#retry[@]} package(s) failed but the repo grew during the stream;"
         log "  retrying them once in case they lost a dependency race"
-        local path _retry_start
+        local path _retry_start retry_log="${logdir}/retry.log"
         for path in "${retry[@]}"; do
             _retry_start=$(date +%s)
-            if build_package "$path" ""; then
+            # Still live in the job log; the copy is for _note_failure_reason.
+            # Only build_package's status counts (pipefail), never tee's.
+            if build_package "$path" "" 2>&1 | { tee "$retry_log" || true; }; then
                 log "  [retry] ${path} built on the second pass"
                 _record_result "${path}" "stream" "success" "$(( $(date +%s) - _retry_start ))" "true"
             else
                 err "Failed: ${path}"
                 _record_result "${path}" "stream" "failure" "$(( $(date +%s) - _retry_start ))" "true"
                 _failed+=("${path}")
+                _note_failure_reason "${path}" "$retry_log" || true
             fi
         done
     fi
@@ -872,9 +999,12 @@ main() {
     if ! $DRY_RUN; then
         case "$BACKEND" in
             podman) command -v podman   &>/dev/null || { err "podman not found";   exit 1; } ;;
-            mock)   command -v mock     &>/dev/null || { err "mock not found";     exit 1; } ;;
+            mock)   command -v mock     &>/dev/null || { err "mock not found";     exit 1; }; ensure_mock_key || exit 1 ;;
             native) command -v rpmbuild &>/dev/null || { err "rpmbuild not found"; exit 1; } ;;
         esac
+        # The mock configs read the tunaOS repositories from GHCR through
+        # this shim (repo.tunaos.org is gone; docs/R2-GHCR-MIGRATION.md).
+        bash "${SCRIPT_DIR}/ghcr-repo-shim.sh" ensure
     fi
 
     ensure_local_repo
@@ -938,6 +1068,14 @@ main() {
         for f in "${failed[@]}"; do
             err "  - ${f}"
         done
+        # The tail of a long chain's log does not show this list; a job
+        # annotation is readable without the log (#1308).
+        if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+            local names
+            names="$(printf '%s, ' "${failed[@]}")"
+            echo "::error title=build-chain::Failed packages (${#failed[@]}): ${names%, }"
+        fi
+        _annotate_failed_packages "${failed[@]}" || true
         exit 1
     fi
 

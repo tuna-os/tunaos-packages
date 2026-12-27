@@ -112,3 +112,19 @@ def test_fedora_shadow_measurement_artifacts_exist() -> None:
     assert order["target"] == "fedora-44-x86_64"
     assert "tiers" in order
 
+
+
+def test_selinux_policy_any_picks_the_targeted_policy() -> None:
+    """The shortest name, -mls, pulls in setransd and reports mcstrans (#1252)."""
+    candidates = {
+        "selinux-policy-mls",
+        "selinux-policy-minimum",
+        "selinux-policy-targeted",
+    }
+    assert gap.choose_provider("selinux-policy-any", candidates) == "selinux-policy-targeted"
+
+
+def test_other_capabilities_still_get_the_shortest_provider() -> None:
+    assert gap.choose_provider("thing", {"thing-mls", "thing-targeted"}) == "thing-mls"
+    mixed = {"abc", "selinux-policy-targeted"}
+    assert gap.choose_provider("thing", mixed) == "abc"

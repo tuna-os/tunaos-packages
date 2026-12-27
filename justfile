@@ -75,6 +75,13 @@ build target:
         exit 1
     fi
     
+    # Our own configs name the tunaOS signing key; the distro ones do not.
+    if [ -f "mock/{{target}}.cfg" ]; then
+        export REPO_ROOT="$PWD"
+        source scripts/lib/build-chain/mock.sh
+        ensure_mock_key
+    fi
+
     mock -r {{target}} --init
     mock -r {{target}} --build src/*.src.rpm
     mock -r {{target}} --resultdir=./output/{{target}} clean

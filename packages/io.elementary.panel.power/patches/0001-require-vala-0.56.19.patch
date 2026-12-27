@@ -1,0 +1,17 @@
+Description: Require Vala 0.56.19, the wingpanel with ServerType, and gala 9
+ The brightness slider uses the io.elementary.gala.BrightnessManager of gala 9,
+ but upstream's Depends does not name gala (tunaos-packages#1450).
+Forwarded: no
+---
+--- a/debian/control
++++ b/debian/control
+@@ -12 +12 @@
+-               libwingpanel-9-dev,
++               libwingpanel-9-dev (>= 8.0.4+git20261208),
+@@ -14 +14,2 @@
+-               valac (>= 0.28)
++               valac (>= 0.56.19),
++               valac-0.56-vapi (>= 0.56.19)
+@@ -20 +21 @@
+-Depends: ${misc:Depends}, ${shlibs:Depends}
++Depends: gala (>= 9.0.0), ${misc:Depends}, ${shlibs:Depends}

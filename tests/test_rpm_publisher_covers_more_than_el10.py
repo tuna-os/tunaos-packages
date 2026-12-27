@@ -220,11 +220,17 @@ def test_the_verify_job_speaks_each_targets_package_manager():
     written in el10's package manager and never branched. The zypper
     branch must exist, must key on the plan's target, and must carry the
     same inverted-priority gap-filler semantics as the cell runner."""
-    verify = str(workflow()["jobs"]["verify"]["steps"][0]["run"])
+    verify = str(next(step["run"] for step in workflow()["jobs"]["verify"]["steps"]
+                      if step.get("name") == "Install the published wave from the served repo"))
     assert "--env TARGET" in verify, "the container must see the plan's target"
     assert 'TARGET" == opensuse-tumbleweed' in verify.replace("$", "")
     zypper, _, dnf = verify.partition("else")
-    assert "zypper --non-interactive addrepo --no-gpgcheck --priority 200" in zypper
+    assert "zypper --non-interactive addrepo --gpgcheck-strict --priority 200" in zypper
+    # The install must prove the signatures against the committed key.
+    assert '--volume "$PWD/public.gpg:/run/tunaos/public.gpg:ro"' in verify
+    assert zypper.index("rpm --import /run/tunaos/public.gpg") < zypper.index("addrepo")
+    for bypass in ("--no-gpgcheck", "--no-gpg-checks", "--gpg-auto-import-keys"):
+        assert bypass not in zypper, bypass
     assert "zypper --non-interactive install" in zypper
     assert "dnf" not in zypper
     assert "dnf -y install" in dnf
@@ -236,6 +242,18 @@ def test_the_verify_job_speaks_each_targets_package_manager():
     assert 'TARGET" == el10' in el10.replace("$", "")
     assert "epel-release" in el10 and "crb" in el10
     assert "epel-release" not in rest and "crb" not in rest
+
+
+def test_the_tumbleweed_verify_refresh_retries_without_importing_keys():
+    """One refresh against a rotating mirror must not fail the verify, and the
+    retry script imports offered keys unless told not to (#1008, #1272)."""
+    verify = next(step["run"] for step in workflow()["jobs"]["verify"]["steps"]
+                  if step.get("name") == "Install the published wave from the served repo")
+    zypper = verify.partition("else")[0]
+    assert '--volume "$PWD/scripts:/scripts:ro"' in zypper
+    refresh = "ZYPPER_GPG_AUTO_IMPORT=0 bash /scripts/zypper-refresh-with-retry.sh"
+    assert zypper.index("addrepo") < zypper.index(refresh) < zypper.index("zypper --non-interactive install")
+    assert "zypper --non-interactive refresh" not in zypper
 
 
 def test_the_target_is_a_dispatch_input_defaulting_to_el10():

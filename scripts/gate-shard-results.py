@@ -5,10 +5,10 @@ Every occupied shard must pass -- with one exception, and the exception is
 the whole reason this is a script rather than four lines of bash.
 
 `plan-package-factory.py` gives every full-chain build-chain cell a
-CONTINUATION in the next shard: the same cell re-listed as `<id>-c1`, then
-`<id>-c2`, carrying `base_id` = the original id. Continuations are planned
-statically, before anything builds, and they chain: build-1 needs build-0,
-build-2 needs build-1. Two consequences matter here.
+CONTINUATION in the next shard: the same cell re-listed as `<id>-c1`,
+`<id>-c2`, and so on, carrying `base_id` = the original id. Continuations are
+planned statically, before anything builds, and chain: build-N needs build-N-1.
+Two consequences matter here.
 
   * A continuation resumes its predecessor's partial output by `base_id`, so
     when a shard runs out of chain budget -- or fails partway -- the next
@@ -45,7 +45,7 @@ import argparse
 import json
 import sys
 
-SHARDS = 3
+SHARDS = 6
 
 
 def chain_key(cell: dict) -> str:

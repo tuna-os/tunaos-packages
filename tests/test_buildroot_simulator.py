@@ -38,7 +38,7 @@ def test_repos_come_from_the_real_mock_config():
     # #551's excludes must reach the simulator, or it models a buildroot
     # that no longer exists.
     assert "*+*" in by_id["tunaos-hummingbird"]["excludepkgs"]
-    assert "libcdio-paranoia*" in by_id["tunaos-hummingbird"]["excludepkgs"]
+    assert "mingw*" in by_id["tunaos-hummingbird"]["excludepkgs"]
     # The Fedora 44 base comes from the include()d template, not from a
     # literal section, so it must NOT appear here (template_repos models it)
     # -- and no includepkgs pin may remain: the pins existed to patch F44
@@ -177,3 +177,37 @@ def test_a_missing_file_dep_is_unverified_not_blocked():
         inst("x", "fedora", 99, requires=[("/usr/bin/mystery", None, None)]),
     ], build_set_srpms=set())
     assert br.installable(br.by_name["x"][0]) is None
+
+
+def test_buildrequires_follow_the_branch_the_order_imports(tmp_path, monkeypatch):
+    """An entry with `distgit_branch: f44` builds f44's spec, so Rawhide's
+    BuildRequires say nothing about it (#1252)."""
+    def index(*packages):
+        body = "".join(
+            f'<package type="rpm"><name>{name}</name><arch>src</arch>'
+            f'<version epoch="0" ver="{ver}" rel="1"/><format><rpm:requires>'
+            f'<rpm:entry name="{need}"/></rpm:requires></format></package>'
+            for name, ver, need in packages)
+        return ('<metadata xmlns="http://linux.duke.edu/metadata/common" '
+                f'xmlns:rpm="http://linux.duke.edu/metadata/rpm">{body}</metadata>')
+
+    indexes = {
+        sim.RAWHIDE_SRC: index(("ffmpeg", "9.0", "nine"), ("flite", "2", "rawhide")),
+        sim.FEDORA_SRC["f44"][0]: index(("ffmpeg", "8.0", "ga"), ("flite", "1", "old")),
+        sim.FEDORA_SRC["f44"][1]: index(("ffmpeg", "8.1", "update")),
+    }
+
+    def fetch(baseurl, cache):
+        path = tmp_path / f"{len(list(tmp_path.glob('*.xml')))}.xml"
+        path.write_text(indexes[baseurl])
+        return path
+
+    monkeypatch.setattr(sim, "fetch_primary", fetch)
+    order = tmp_path / "order.yml"
+    order.write_text(
+        "tiers:\n- name: a\n  packages:\n"
+        "  - {path: src/x/ffmpeg, distgit: ffmpeg, distgit_branch: f44}\n"
+        "  - {path: src/x/flite, distgit: flite}\n")
+    got = sim.source_build_requires(order, tmp_path)
+    assert {name: [r[0] for r in reqs] for name, reqs in got.items()} == {
+        "ffmpeg": ["update"], "flite": ["rawhide"]}

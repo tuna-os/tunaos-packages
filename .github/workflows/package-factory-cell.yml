@@ -6,6 +6,13 @@ on:
       matrix:
         required: true
         type: string
+      runner:
+        # `hosted` keeps every cell on the planner's GitHub-hosted label.
+        # `runs-on` sends build-chain cells to the AWS pool in
+        # .github/runs-on.yml. The caller decides; see package-factory.yml.
+        required: false
+        default: hosted
+        type: string
 
 permissions:
   contents: read
@@ -24,7 +31,15 @@ permissions:
 jobs:
   build:
     name: ${{ matrix.id }}
-    runs-on: ${{ matrix.runner }}
+    # Only build-chain cells move: they are compile-bound and hours long.
+    # Tideforge cells take minutes and stay hosted. A pull request never
+    # reaches the AWS pool, whatever the caller passes, because its code is
+    # not trusted there. timeout-minutes stays 360 on both paths so the two
+    # can be compared; the AWS pool just gets more done in it.
+    runs-on: ${{ inputs.runner == 'runs-on' && matrix.engine == 'build-chain' && github.event_name != 'pull_request'
+      && format('runs-on={0}/runner={1}', github.run_id,
+                matrix.architecture == 'aarch64' && 'chain-arm64' || 'chain-amd64')
+      || matrix.runner }}
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -39,7 +54,10 @@ jobs:
           python-version: '3.15'
       - name: Install planner dependency
         run: |
-          python -m pip install -r requirements-publish.txt
+          python -m pip install --require-hashes -r requirements-publish.txt
+      - name: Install ORAS for Tideforge source downloads
+        if: matrix.engine == 'tideforge'
+        uses: $/.github/actions/install-oras
       - name: Restore source downloads
         if: matrix.engine == 'tideforge'
         uses: $/.github/actions/tideforge-source-cache
@@ -285,6 +303,10 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q createrepo-c podman rpm gnupg
+          # The AWS pool's images keep Ubuntu's default of 1, and rootless
+          # podman then dies at its first clone(); GitHub's images already
+          # set 0. Same line as publish-build-chain-rpms.yml.
+          sudo sysctl -e -w kernel.apparmor_restrict_unprivileged_userns=0
       # Hummingbird build-chain cells resolve utah-shipped BuildRequires
       # from the mock config's [utah] repo, which is a file:// bind-mount
       # with no HTTP baseurl: materialise the pinned OCI digest first
@@ -298,8 +320,8 @@ jobs:
           ALLOW_EMPTY: ${{ matrix.architecture == 'aarch64' }}
         run: |
           set -euo pipefail
-          pip install -q -r requirements-publish.txt
-          pin=$(python3 -c 'import yaml; print(yaml.safe_load(open("manifests/package-factory.yaml"))["targets"]["hummingbird"]["gap_measurement"]["consumed_indexes"][0]["index"])')
+          pip install -q --require-hashes -r requirements-publish.txt
+          pin=$(python3 scripts/factory_contract.py consumed-index hummingbird utah-packages)
           echo "utah pin: $pin arch: $UTAH_ARCH"
           args=(--ref "$pin" --arch "$UTAH_ARCH" --out /tmp/utah-root --cache-dir /tmp/oci-cache)
           [ "$ALLOW_EMPTY" = "true" ] && args+=(--allow-empty)
@@ -319,6 +341,7 @@ jobs:
           MANIFEST: ${{ matrix.manifest }}
           MOCK_CONFIG: ${{ matrix.mock_config }}
           TIERS: ${{ matrix.tiers }}
+          PACKAGES: ${{ matrix.packages }}
           # Set by the materialise step above for hummingbird build-chain
           # cells only; empty everywhere else, which build-chain.sh treats
           # as unset.
@@ -335,8 +358,25 @@ jobs:
           # cheaper than shipping a gigabyte through the cache service. Also
           # deliberately outside OUT_DIR, which is uploaded and published.
           MOCK_CACHE_DIR: ${{ runner.temp }}/mock-cache
+          # One JSON line per package outcome; the failure report below reads it.
+          BUILD_RESULTS_FILE: ${{ runner.temp }}/build-results-${{ matrix.id }}.jsonl
           SOURCE_DATE_EPOCH: ${{ steps.identity.outputs.epoch }}
         run: bash scripts/run-cell-with-upstream-retry.sh
+      - name: Say why each failed package failed
+        if: always() && matrix.engine == 'build-chain' && steps.verdict.outputs.hit != 'true'
+        continue-on-error: true
+        env:
+          MATRIX_ID: ${{ matrix.id }}
+          BUILD_RESULTS_FILE: ${{ runner.temp }}/build-results-${{ matrix.id }}.jsonl
+          CHAIN_DEFERRED_FILE: .factory/${{ matrix.id }}/chain-deferred
+        run: |
+          python3 scripts/report-failed-packages.py \
+            --failure-logs ".factory/${MATRIX_ID}/artifacts/failure-logs" \
+            --results "$BUILD_RESULTS_FILE"
+          read -r built failed < <(python3 scripts/report-failed-packages.py --counts "$BUILD_RESULTS_FILE")
+          deferred=false
+          if [ -e "$CHAIN_DEFERRED_FILE" ]; then deferred=true; fi
+          echo "**${MATRIX_ID}**: ${built} built, ${failed} failed, deferred: ${deferred}" >> "$GITHUB_STEP_SUMMARY"
       # `chain_deferred` (set by run-package-factory-cell.sh when the chain
       # stopped at its soft deadline) keeps a PARTIAL out of the action
       # cache. An ActionResult recorded for a deferred chain would make every
@@ -402,6 +442,7 @@ jobs:
               \( -name '*.rpm' -o -name '*.deb' -o -name '*.pkg.tar.*' -o -name '*.gpkg.tar' \) -print0)
           python3 scripts/tideforge-action-cache.py result \
             --action-key "${STEPS_IDENTITY_OUTPUTS_KEY}" "${artifacts[@]}" \
+            --artifact-dir ".factory/${MATRIX_ID}/artifacts" \
             > ".factory/${MATRIX_ID}/action-result.json"
           python3 scripts/tideforge-action-cache.py verify \
             --result ".factory/${MATRIX_ID}/action-result.json" \
@@ -428,6 +469,10 @@ jobs:
             > ../metadata/SHA256SUMS
       - name: Generate SPDX SBOM
         uses: anchore/sbom-action@v0.24.4
+        env:
+          # The SBOM is attested for the packages this cell ships. The
+          # siblings it only built against (ci.peers) are not among them.
+          SYFT_EXCLUDE: ./peers/**
         with:
           path: .factory/${{ matrix.id }}/artifacts
           format: spdx-json

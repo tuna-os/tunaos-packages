@@ -5,7 +5,8 @@ release: tuna1
 summary: Pantheon LightDM greeter
 description: >-
   The Pantheon login greeter, used as upstream ships it on main (its compositor was removed upstream after 8.1.2).
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
+  Tumbleweed, tunaos-packages#1272), which lack it.
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): The 8.1.2 tag
 # supports mutter 49 at most (libmutter-17); resolute ships mutter 50.
@@ -19,6 +20,21 @@ source:
   directory: greeter-824e7553d29a7437df18888f64446b86725e7728
 # Upstream's deb-packaging head, which tracks main. Its changelog still
 # names the last tag, 8.1.2.
+#
+# openSUSE Tumbleweed: the RPM follows Factory's last spec,
+# https://src.opensuse.org/pool/lightdm-pantheon-greeter (8.0.1, commit
+# 9433e2769e9f17b82f9f2d9fa4bdad57086e2b042cd93531be6a5d01174c529c). Deltas:
+#   - this snapshot is the GTK 4 port without its own compositor, so it needs
+#     gtk4, libadwaita-1 and granite-7 instead of GTK 3 and mutter, and ships
+#     no io.elementary.greeter-compositor;
+#   - the translations stay in the main package, as in gala and wingpanel;
+#   - Requires lightdm, and gala, which the xgreeters file runs;
+#   - Requires gnome-settings-daemon: the session manager starts its gsd-*
+#     helpers. The default gsd-dir, libexecdir, is where Tumbleweed has them;
+#   - Requires gsettings-desktop-schemas and pantheon-settings-daemon, which
+#     own schemas it opens: GLib aborts the greeter when one is missing;
+#   - Requires accountsservice, the D-Bus service behind the user cards, and
+#     pantheon-initial-setup, which the greeter runs when there is no user.
 sources:
   - url: https://github.com/elementary/greeter/archive/a920937742fc8e9c94801779cee0a927edea70a2.tar.gz
     sha256: b5f65de4ffcfce6742ca9d0f4cca0cd3ffb387626cda63553082d20498d390c1
@@ -26,6 +42,40 @@ sources:
     destination: .
     strip_components: 1
 build_system: meson
+dependencies:
+  build:
+    targets:
+      opensuse-tumbleweed:
+        - gcc
+        - meson
+        - ninja
+        - pkgconf-pkg-config
+        - vala
+        - gettext-tools
+        - accountsservice-vala
+        - desktop-file-utils
+        - pkgconfig(accountsservice)
+        - pkgconfig(gee-0.8)
+        - pkgconfig(gio-2.0)
+        - pkgconfig(glib-2.0)
+        - pkgconfig(gobject-2.0)
+        - pkgconfig(granite-7)
+        - pkgconfig(gtk4)
+        - pkgconfig(gtk4-wayland)
+        - pkgconfig(libadwaita-1)
+        - pkgconfig(liblightdm-gobject-1)
+        - pkgconfig(wayland-client)
+        - pkgconfig(wayland-scanner)
+  runtime:
+    targets:
+      opensuse-tumbleweed:
+        - accountsservice
+        - gala
+        - gnome-settings-daemon
+        - gsettings-desktop-schemas
+        - lightdm
+        - pantheon-initial-setup
+        - pantheon-settings-daemon
 outputs:
   deb:
     upstream_packaging:
@@ -33,6 +83,19 @@ outputs:
       format: "3.0 (native)"
       debian_tree: io.elementary.greeter-deb-packaging-a920937742fc.tar.gz
       snapshot: {base: "8.1.2", commit: 824e7553d29a7437df18888f64446b86725e7728, date: "20261122"}
+  rpm:
+    files:
+      - etc/lightdm/io.elementary.greeter.conf
+      - usr/sbin/io.elementary.greeter
+      - usr/sbin/io.elementary.greeter-session-manager
+      - usr/share/applications/io.elementary.greeter.desktop
+      - usr/share/glib-2.0/schemas/io.elementary.greeter.gschema.xml
+      - usr/share/icons/hicolor/48x48/apps/io.elementary.greeter.settings.svg
+      - usr/share/icons/hicolor/48x48@2/apps/io.elementary.greeter.settings.svg
+      - usr/share/lightdm/lightdm.conf.d/40-io.elementary.greeter.conf
+      - usr/share/locale/*/LC_MESSAGES/io.elementary.greeter.mo
+      - usr/share/metainfo/io.elementary.greeter.metainfo.xml
+      - usr/share/xgreeters/io.elementary.greeter.desktop
 files:
   common:
     - usr/share/doc/io.elementary.greeter/copyright
@@ -41,4 +104,10 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.greeter)" = 8.1.2+git20261122.824e755+tuna1
     && dpkg -L io.elementary.greeter | grep -q -F 'io.elementary.greeter'
-targets: [ubuntu]
+  targets:
+    opensuse-tumbleweed:
+      install_name: io.elementary.greeter
+      smoke: >-
+        test -f /usr/share/xgreeters/io.elementary.greeter.desktop
+        && test -x /usr/sbin/io.elementary.greeter
+targets: [ubuntu, opensuse-tumbleweed]

@@ -17,7 +17,7 @@ SHA = 'a'*40
 @pytest.fixture
 def selection_checkout(tmp_path):
     (tmp_path/'scripts').mkdir()
-    for name in ['alma-recipe-chain.py', 'target_platform.py']:
+    for name in ['alma-recipe-chain.py', 'factory_contract.py', 'target_platform.py']:
         shutil.copy2(ROOT/'scripts'/name, tmp_path/'scripts'/name)
     for name, targets in [('cosmic-icon-theme', ['alma10']), ('tuna-desktop', ['alma10', 'alma10-kitten']),
                           ('foreign', ['arch'])]:

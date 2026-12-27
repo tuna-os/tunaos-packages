@@ -54,8 +54,8 @@ def probe_source() -> str:
     resolution step it precedes.
     """
     text = RUNNER.read_text(encoding="utf-8")
-    start = text.index('echo "==> build-dependency availability"')
-    end = text.index("apt-get build-dep -y", start)
+    start = text.index("        declared_deps=$(")
+    end = text.index("        bash /scripts/apt-version-gap-pins.sh", start)
     return text[start:end]
 
 

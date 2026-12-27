@@ -1,0 +1,33 @@
+schema: 1
+name: papirus-icon-theme
+version: "20250501"
+release: 1
+summary: Papirus icon theme
+description: >-
+  Papirus, Papirus-Dark and Papirus-Light SVG icon themes, used by the TunaOS
+  Niri session.
+license: GPL-3.0-only AND CC-BY-SA-4.0 AND LGPL-3.0-or-later
+source:
+  url: https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/archive/20250501/papirus-icon-theme-20250501.tar.gz
+  sha256: 3831a487f813479ad3224fdbfb0c7023f23056899bc78c93737f341aa655558e
+  directory: papirus-icon-theme-20250501
+build_system: data
+dependencies:
+  runtime:
+    targets:
+      eln: [hicolor-icon-theme]
+# One package: the Dark and Light themes are largely relative symlinks into
+# ../Papirus. Directory installs use `cp -a`, which keeps them as symlinks.
+files:
+  common:
+    - usr/share/icons/Papirus
+    - usr/share/icons/Papirus-Dark
+    - usr/share/icons/Papirus-Light
+install:
+  directories:
+    - {source: Papirus, destination: usr/share/icons/Papirus}
+    - {source: Papirus-Dark, destination: usr/share/icons/Papirus-Dark}
+    - {source: Papirus-Light, destination: usr/share/icons/Papirus-Light}
+verify:
+  smoke: "for theme in Papirus Papirus-Dark Papirus-Light; do test -f /usr/share/icons/$theme/index.theme || exit 1; done"
+targets: [eln]

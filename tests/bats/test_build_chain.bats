@@ -71,7 +71,7 @@ BUILD_CHAIN="${REPO_ROOT}/scripts/build-chain.sh"
     [ "$status" -eq 0 ]
   done
 
-  for fn in find_spec hoist_find_lang_out_of_check prepare_sources check_package_exists; do
+  for fn in find_spec hoist_find_lang_out_of_check prepare_sources verify_staged_sources check_package_exists; do
     run grep -F "${fn}() {" "${BUILD_CHAIN}"
     [ "$status" -ne 0 ]
     run grep -F "${fn}() {" "${REPO_ROOT}/scripts/lib/build-chain/sources.sh"

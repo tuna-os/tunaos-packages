@@ -1,0 +1,59 @@
+Port src/stc-nettle.c to nettle 4.0
+
+Nettle 4.0 deleted nettle/sha.h, removed the length argument of the *_digest
+functions and made dst_length of base64_decode_update an in/out argument that
+must hold the size of the destination buffer on input. The other nettle calls
+in this file (aes128, aes256, cbc, base64 encode, rsa, bignum) are unchanged in
+4.0. Still builds with nettle 3.
+
+--- a/src/stc-nettle.c
++++ b/src/stc-nettle.c
+@@ -35,10 +35,19 @@
+ #include <nettle/cbc.h>
+ #include <nettle/hmac.h>
+ #include <nettle/rsa.h>
+-#include <nettle/sha.h>
++#include <nettle/sha1.h>
++#include <nettle/sha2.h>
++#include <nettle/version.h>
+ 
+ #include "stoken-internal.h"
+ 
++/* Nettle 4.0 removed the length argument of the *_digest functions. */
++#if NETTLE_VERSION_MAJOR >= 4
++#define STC_DIGEST(alg, ctx, size, out) alg##_digest(ctx, out)
++#else
++#define STC_DIGEST(alg, ctx, size, out) alg##_digest(ctx, size, out)
++#endif
++
+ int stc_standalone_init(void)
+ {
+ 	return ERR_NONE;
+@@ -93,7 +102,7 @@
+ 		sha1_update(&md, in_len, in);
+ 	}
+ 	va_end(ap);
+-	sha1_digest(&md, SHA1_DIGEST_SIZE, out);
++	STC_DIGEST(sha1, &md, SHA1_DIGEST_SIZE, out);
+ }
+ 
+ void stc_sha256_hash(uint8_t *out, ...)
+@@ -113,7 +122,7 @@
+ 		sha256_update(&md, in_len, in);
+ 	}
+ 	va_end(ap);
+-	sha256_digest(&md, SHA256_DIGEST_SIZE, out);
++	STC_DIGEST(sha256, &md, SHA256_DIGEST_SIZE, out);
+ }
+ 
+ int stc_b64_encode(const uint8_t *in,  unsigned long len,
+@@ -137,7 +146,8 @@
+ 	struct base64_decode_ctx ctx;
+ 	char tmp[BASE64_DECODE_LENGTH(len)];
+ 	int ret;
+-	size_t dst_length;
++	/* In and out since nettle 4.0: the buffer size on input. */
++	size_t dst_length = sizeof(tmp);
+ 
+ 	base64_decode_init(&ctx);
+ 	ret = base64_decode_update(&ctx, &dst_length, tmp, len, in);

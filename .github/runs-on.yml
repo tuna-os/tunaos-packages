@@ -11,19 +11,30 @@
 # quadruples, and self-hosted jobs may exceed the hosted 6h ceiling, so the
 # publisher's runs-on path pairs these with a longer timeout and
 # CHAIN_BUDGET_SECONDS -- one leg can cover the whole current backlog.
+#
+# Used by publish-build-chain-rpms.yml (input runner=runs-on) and by
+# package-factory.yml (input runner=runs-on, or the repository variable
+# PACKAGE_FACTORY_RUNNER=runs-on for the schedule).
+#
+# Spot: when AWS takes a machine back, RunsOn reruns the job up to twice,
+# using on-demand capacity where it can. Disk: default gp3 gives 125 MB/s,
+# which eight parallel mock roots share; 500 MB/s costs about $0.03 an hour.
+# RunsOn reads this file from the default branch only.
 runners:
   chain-amd64:
-    family: ["m6a", "m7a", "m6i"]
+    family: ["m8a", "m8i", "m7a", "m7i"]
     cpu: [16]
     image: ubuntu24-full-x64
-    volume: 200gb:gp3
-    spot: capacity-optimized
+    volume: 200gb:gp3:500mbs:6000iops
+    spot: price-capacity-optimized
+    retry: when-interrupted
   chain-arm64:
-    family: ["m7g", "m6g"]
+    family: ["m8g", "m7g"]
     cpu: [16]
     image: ubuntu24-full-arm64
-    volume: 200gb:gp3
-    spot: capacity-optimized
+    volume: 200gb:gp3:500mbs:6000iops
+    spot: price-capacity-optimized
+    retry: when-interrupted
 
 tags:
   team: tunaos

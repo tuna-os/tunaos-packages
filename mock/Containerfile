@@ -5,7 +5,7 @@
 # quay.io/centos/centos:stream10 through podman. No chroot baked in.
 #
 # Build:
-#   podman build -f mock/Containerfile -t mock-runner:local mock/
+#   podman build -f mock/Containerfile --build-context repo=. -t mock-runner:local mock/
 #
 # Push:
 #   podman tag mock-runner:local ghcr.io/tuna-os/mock-runner:centos-stream-10
@@ -83,6 +83,10 @@ COPY fedora-eln-ci.cfg /etc/mock/fedora-eln-ci.cfg
 COPY fedora-eln-ci-aarch64.cfg /etc/mock/fedora-eln-ci-aarch64.cfg
 COPY hummingbird-ci.cfg /etc/mock/hummingbird-ci.cfg
 COPY hummingbird-ci-aarch64.cfg /etc/mock/hummingbird-ci-aarch64.cfg
+# The key those configs name. Mock copies /etc/pki/mock/RPM-GPG-KEY-* into the
+# bootstrap chroot, where dnf runs. "repo" is the repository root, passed with
+# --build-context because the main context is mock/.
+COPY --chmod=0644 --from=repo public.gpg /etc/pki/mock/RPM-GPG-KEY-tunaos
 
 # mock refuses to run as root outright — even `mock --version` exits with
 # "Insufficient rights." It expects an unprivileged user in the mock group and

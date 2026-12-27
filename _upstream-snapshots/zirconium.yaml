@@ -68,9 +68,8 @@ packages:
       Niri calendar.  Source recipe in packages/dankcalendar; DEB intake
       waits for a source-built Go 1.26 toolchain.
   - name: valent
-    source: Zirconium optional content
-    disposition: out-of-scope
-    reason: >-
-      valent is not stock Zirconium content and remains an optional
-      source-intake candidate rather than a target dependency
-      (docs/UPSTREAM_PARITY.md).
+    source: Zirconium optional content (valent-git COPR)
+    disposition: recipe
+    note: >-
+      KDE Connect client for GTK desktops.  Source recipe in packages/valent,
+      pinned to a tagged pre-release instead of a git snapshot.

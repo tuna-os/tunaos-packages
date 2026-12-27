@@ -7,8 +7,7 @@
 # the `rust` capability; added the native runtime dependency on `xwayland`,
 # which dpkg-shlibdeps cannot derive because the binary spawns it; and a smoke
 # check using upstream's single-dash -version and --test-listenfd-support
-# (--help panics in src/main.rs). Debian Trixie stays a separate target in
-# #1260 / PR #1261.
+# (--help panics in src/main.rs). Debian 13 (trixie) is also targeted (#1260).
 schema: 1
 name: xwayland-satellite
 version: "0.8.3"
@@ -30,19 +29,22 @@ build:
 dependencies:
   build:
     # Edition 2024 requires Rust >= 1.85; the `debian` (sid) rust capability
-    # maps to rustc/cargo from the target's own archive.
+    # maps to rustc/cargo from the target's own archive (rustc-web/cargo-web 1.96
+    # on trixie).
     capabilities: [rust]
     targets:
       debian: [pkg-config, clang, libclang-dev, libxcb1-dev, libxcb-cursor-dev, libsystemd-dev]
+      trixie: [pkg-config, clang, libclang-dev, libxcb1-dev, libxcb-cursor-dev, libsystemd-dev]
   runtime:
     targets:
       # xwayland-satellite spawns /usr/bin/Xwayland as a subprocess, so
       # dpkg-shlibdeps will not derive this runtime requirement automatically.
       debian: [xwayland]
+      trixie: [xwayland]
 files:
   common: [usr/bin/xwayland-satellite]
 verify:
   # Upstream uses single-dash -version and --test-listenfd-support (unknown
   # flags like --help panic in src/main.rs).
   smoke: "xwayland-satellite -version && xwayland-satellite --test-listenfd-support"
-targets: [debian]
+targets: [debian, trixie]

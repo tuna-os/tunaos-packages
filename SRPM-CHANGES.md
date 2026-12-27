@@ -2,6 +2,301 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird brltty vendored without the linuxdoc manuals (2026-12-26)
+
+`src/hummingbird/brltty/` is Fedora 44's packaging (dist-git branch `f44`, 6.9),
+with Release 1.1 and a `docs` bcond that is off (#1582). `linuxdoc-tools` needs
+`tex(latex)`. Fedora 44's TeX Live needs ICU 77 and Hummingbird has ICU 78, so
+builddep failed in run 51882420681. With the bcond off the spec does not
+BuildRequire `linuxdoc-tools`, skips `make` in `Documents`, and does not package
+`Manual-BRLTTY`, `Manual-BrlAPI` or the BrlAPIref HTML. `doxygen` stays, because
+`make install` uses it for the `brlapi_*(3)` man pages. No mock build was run.
+
+The same spec also differs from Fedora so that the cell's install check, on
+Fedora 44 plus the published index, can install what it builds:
+
+- `minimal` is off: `brltty-minimal` (for Anaconda) conflicts with `brltty`.
+- `--disable-icu` and `--disable-lua-bindings`, with no `libicu-devel` or
+  `lua-devel`: the buildroot has ICU 78 and Lua 5.5, and Fedora 44 has ICU 77
+  and Lua 5.4. brltty loses ICU Unicode normalization and BrlAPI loses its Lua
+  binding.
+
+## XFCE specs declare their meson.build minimums (2026-12-25)
+
+meson stopped `xfce4-session` on an older `libxfce4util` that dnf had accepted,
+because the floor was only in `meson.build`. These specs now declare the minimums
+from their pinned tarballs that Fedora 44 does not meet (#1308):
+
+| Spec (Release) | BuildRequires |
+|---|---|
+| `xfce4-session` (2) | `libxfce4util-devel >= 4.21.0`, `libxfce4ui-devel >= 4.21.0` |
+| `xfce4-panel` (2) | `libxfce4ui-devel >= 4.21.8`, `libxfce4windowing-devel >= 4.20.6` |
+| `xfdesktop` (2) | `libxfce4ui-devel >= 4.21.0`, `libxfce4windowing-devel >= 4.20.6` |
+| `xfce4-settings` (2) | `libxfce4ui-devel >= 4.21.9` |
+| `xfce4-power-manager` (3) | `libxfce4ui-devel >= 4.21.0` |
+
+No mock build was run with these.
+
+## XFCE build dependencies that also resolve on Fedora 44 (2026-12-23)
+
+`xfce4-settings` (Release 2) and `xfce4-power-manager` (Release 3) now
+BuildRequire `pkgconfig(wlr-protocols)`, and `xfdesktop` (Release 2)
+`pkgconfig(thunarx-3)`. The old names, `wlr-protocols` and `thunar-devel`, exist
+only in our EL10 stack; Fedora calls them `wlr-protocols-devel` and
+`Thunar-devel`, so the Hummingbird buildroot could not resolve them (#1308). The
+EL10 packages ship the same `.pc` files.
+
+## Hummingbird giflib, opus, wavpack and openjph without MinGW (2026-12-25)
+
+No spec changed. `PACKAGE_WITHOUT` in `scripts/build-chain.sh` adds
+`--without mingw` for these four under the Hummingbird mock configs only (#1308).
+Run 51376477972 failed to build their Rawhide MinGW subpackages on Fedora 44.
+`giflib`, `opus` and `openjph` have since been vendored with the bcond off (see
+below), so only the dist-git `wavpack` depends on the entry. Nothing has been
+built with this yet.
+
+## Hummingbird samba without Ceph (2026-12-23)
+
+No spec changed. `PACKAGE_WITHOUT` in `scripts/build-chain.sh` builds the dist-git
+`samba` with `--without vfs_cephfs --without vfs_ceph_rgw --without ceph_mutex`
+under the Hummingbird mock configs only, because Fedora 44's Ceph libraries need
+ICU 77 and the target ships ICU 78 (#1308).
+
+## Hummingbird samba without Ceph, ffmpeg from f44 (2026-12-25)
+
+No spec changed. `ffmpeg` is imported from Fedora's `f44` dist-git branch
+(`distgit_branches`). `PACKAGE_WITHOUT` in `scripts/build-chain.sh` builds the
+dist-git `samba`, which `ffmpeg` needs, with `--without vfs_cephfs
+--without vfs_ceph_rgw --without ceph_mutex` under the Hummingbird mock configs
+only, because Fedora 44's Ceph libraries need ICU 77 and the target ships ICU 78
+(#1252, #1308).
+
+After the rebuild is served, `qt6-qtbase` 6.12.1-1.1.bfin1 (needs
+`libcrypto.so.4`) is to be withdrawn together with `openssl` and `glibc`.
+
+## Hummingbird giflib vendored without MinGW (2026-12-23)
+
+`src/hummingbird/giflib/` is Fedora Rawhide's packaging (dist-git
+`cd5b6dc75c4d`, 6.1.3), imported with `scripts/import-fedora-distgit.py`, with
+Release 5.1 and the `mingw` bcond off (#1510). Rawhide's 6.1.3-4 added a ucrt64
+build. Fedora 44's `%ucrt64_pkg_name` only rewrites a `mingw-` prefix, so
+`%mingw_debug_package` names that debug package `giflib-debuginfo`, which the
+native build also defines. Rawhide's mingw-filesystem has the corrected macro.
+No image needs the MinGW packages. The build order no longer re-imports the
+package from dist-git.
+
+## GNOME 51 chain builds wayland 1.26 and accountsservice 26.27.3 (2026-12-24)
+
+With the fixes below, mutter and gnome-control-center reached `meson setup` and
+stopped on version floors EL10 does not meet: `wayland-server >= 1.26` and
+`accountsservice >= 26.27.3` (#1522). gnome-shell and gnome-initial-setup failed
+behind them. Both are imported from Fedora Rawhide into `src/deps/` and added to
+`build-order-gnome51.yml`.
+
+- `wayland`: the source signature check is removed (EL10 has no `openpgpverify`;
+  `sources` pins the archive hash).
+- `accountsservice`: `%autorelease` and `%autochangelog` are replaced by fixed
+  values. The library soname moves from `.so.0` to `.so.1`. On EL10 and EPEL 10
+  only gdm, gnome-control-center and gnome-initial-setup link `.so.0`, and this
+  chain rebuilds all three.
+- `mutter`: requires `libwayland-server >= 1.26`, because the soname does not
+  change and RPM would not otherwise upgrade it.
+
+## GNOME 51 EL10 and Alma chroots define Fedora's GNOME macros (2026-12-24)
+
+`libadwaita`, `gnome-settings-daemon` and `gnome-session` use macros from
+Fedora's `gnome-srpm-macros`, which EL10 and Alma do not ship. `rpmbuild` stopped
+in the chroot at "Unknown tag: %gnome_check_version", and seven more packages,
+mutter among them, then failed on the missing builds (#1522). The specs are
+unchanged: `mock/gnome-srpm-macros.cfg` defines the macros, and the six
+`*-ci-gnome51*` chroots include it.
+
+## GNOME 51 accountsservice 26.27.3 for EL10 (2026-12-24)
+
+gnome-initial-setup 51 also needs accountsservice (26.12.8 or later; #1527).
+The spec uses a plain
+`%autosetup` instead of `-S git`: inside a git tree, upstream's `generate-version.sh`
+takes the version
+from the commit date. EL10's own patch
+for "Lastname, Firstname" in `/etc/passwd` (RHEL-12265) is not carried.
+
+This version ships `libaccountsservice.so.1`; EL10's ships `.so.0`. It builds in
+the `gtk-core` tier, before every package that links it. `malcontent` built one
+tier earlier linked `.so.0`, so gnome-initial-setup, which also needs gdm
+(`.so.1`), had no installable buildroot. `malcontent` Release is now 5, so the
+`.so.0` build is replaced.
+
+## GNOME 51 mutter EL10 libinput patch always in the SRPM (2026-12-23)
+
+`src/gnome-51/mutter/mutter.spec` declares `mutter-el10-libinput-1.30.patch`
+outside any conditional (#1522). The SRPM is built on Fedora, where `%{?rhel}` is
+unset, so the conditional declaration left the patch out and the EL10 rebuild
+failed. `%prep` still applies it only when `rhel` is set; Fedora-family builds
+stay unpatched.
+
+## GNOME 51 xdg-desktop-portal-gnome notification replies for Tuna (2026-12-23)
+
+`src/gnome-51/xdg-desktop-portal-gnome/` carries
+`tuna-notification-reply-with-text.patch` (#1511). When `XDG_CURRENT_DESKTOP`
+contains `Tuna`, the Notification backend reports version 2 and supports the
+`im.received` category and the `im.reply-with-text` button purpose. The portal
+then sends icons and sounds as file descriptors, which `org.gtk.Notifications`
+cannot take: the patch converts icons back to `bytes` and drops custom sounds
+and any other property that holds a descriptor. Other sessions are unchanged.
+The release is bumped from `%autorelease` to 2 so the patched build has a new NVR (#1547).
+
+## Arch xdg-desktop-portal-gnome notification replies for Tuna (2026-12-25)
+
+`packages/xdg-desktop-portal-gnome/` is Arch's 51.0-2 package plus the same patch
+as the GNOME 51 RPM (#1548), for Marlin on x86_64 and aarch64, at pkgrel 2.1.
+It builds from the release archive instead of Arch's two Git checkouts. A newer
+Arch pkgver or pkgrel replaces it, so the recipe must then be rebased.
+
+## Hummingbird libfyaml vendored for pkg_resources (2026-12-23)
+
+`src/hummingbird/libfyaml/` is Fedora Rawhide's packaging (dist-git
+`dedcfabb09fc`, 0.9.6), imported with `scripts/import-fedora-distgit.py`, with
+Release 1.1 and one added `BuildRequires: python3-pkg_resources` (#1288). The
+man-page step loads linuxdoc, whose `compat.py` imports `pkg_resources`;
+setuptools 82 and later no longer ship it. `python3-setuptools` would not fix
+this: the Hummingbird repo outranks Fedora's and its setuptools 83 lacks the
+module. The build order no longer re-imports the package from dist-git. The
+vendoring approach comes from PR #1290.
+
+## Hummingbird libvorbis vendored for its changelog header (2026-12-23)
+
+`src/hummingbird/libvorbis/` is Fedora Rawhide's packaging (dist-git
+`e5544dddd37f`, 1.3.7, Epoch 1) with all its patches. Rawhide's spec ends in
+`%autochangelog` without a `%changelog` line, so the generated text lands in the
+last `%files` section and rpmbuild stops with `File must begin with "/"`. The
+vendored spec has a real `%changelog` with one hand-written entry, and Release 20
+instead of `%autorelease` (Fedora 44 is at 14). The build order no longer imports
+libvorbis from dist-git (#1252).
+
+## Hummingbird openjph and opus vendored without MinGW (2026-12-24)
+
+`src/hummingbird/openjph/` (dist-git `121bb653276d`, 0.32.0, Release 2.1) and
+`src/hummingbird/opus/` (dist-git `589859eb2c16`, 1.6, Release 4.1) are Fedora
+Rawhide's packaging with the `mingw` bcond off and a real `Release` and
+`%changelog` (#1530). Rawhide turned on ucrt64 builds in both on 2026-12-21 and
+2026-12-22, and the Fedora 44 buildroot cannot build them:
+
+- Fedora 44 has no `ucrt64-libtiff`, which openjph then BuildRequires.
+- Fedora 44's `%ucrt64_pkg_name` only rewrites a `mingw-` prefix, so
+  `%mingw_debug_package` names that debug package `<name>-debuginfo`, which the
+  native build also defines. This is the giflib fault of #1510.
+
+No image needs the MinGW packages. The build order no longer re-imports either
+package from dist-git.
+
+## Hummingbird gnome-user-share vendored for its user unit directory (2026-12-24)
+
+`src/hummingbird/gnome-user-share/` is Fedora Rawhide's packaging (dist-git
+`7f6a11c`, 48.3) with its gtk-rs 0.21 patch, a real `Release` (5) and
+`%changelog`, and one build change: `%meson` gets
+`-Dsystemduserunitdir=%{_userunitdir}` (#1252). Meson looks that directory up in
+`systemd.pc`. The Hummingbird buildroot has `systemd-devel` and
+`systemd-rpm-macros` but not that file, so the unit was installed in
+`/usr/lib64/systemd/user` and `%files` did not find it. The build order does not
+import the package from dist-git. The EL10 spec in `src/deps` is unchanged.
+
+## Hummingbird ppp held at 2.5.1 (2026-12-23)
+
+`src/hummingbird/ppp/` is Fedora 44's packaging (dist-git branch `f44`,
+`5d32470dc586`, 2.5.1, Release 7) with its patches and auxiliary sources. Three
+things differ in the spec: added comments, the ATM change described below, and
+the `License:` ids, which now use their canonical SPDX case (`BSD-3-Clause`, not
+`bsd-3-clause`). rpmlint matches ids case-sensitively, and
+`scripts/lint-generated-rpm.sh` treats its `invalid-license` finding as fatal. The
+licences themselves are the same.
+Hummingbird's `NetworkManager-ppp` requires exactly `ppp = 2.5.1`, so Rawhide's
+2.5.5 does not satisfy it. The version must follow whatever `NetworkManager-ppp`
+requires. The published 2.5.5-1.1.bfin1 is withdrawn in
+`manifests/withdrawn-packages.yaml`, and the build order no longer imports ppp
+from dist-git (#1252).
+
+Release 8 (2026-12-24) builds the `pppoatm` plugin with ppp's bundled ATM code,
+which Fedora's spec does only on RHEL. `BuildRequires: linux-atm-libs-devel` is
+gone, `Provides: bundled(linux-atm) = 2.4.1` is unconditional, and `%configure`
+gets `--without-atm`. Only Fedora 44's `linux-atm-libs` provides `libatm.so.1`,
+and no Hummingbird image enables that repository, so the installability gate
+refused publish run 51490869850. The Release is raised because a libatm-linked
+2.5.1-7 was already built and staged.
+
+## Hummingbird stoken port to nettle 4.0 (2026-12-23)
+
+`src/hummingbird/stoken/stoken.spec` is the Rawhide dist-git spec (0.93) with an
+explicit Release 4 (Rawhide is at 3) instead of `%autorelease` and one patch,
+`stoken-0.93-nettle4.patch`. Hummingbird's nettle 4.0 deleted `nettle/sha.h`,
+removed the length argument of the `*_digest` functions and made the
+`dst_length` of `base64_decode_update` an in/out argument that must hold the
+buffer size on input. The patch ports stoken's `stc-nettle.c` and still builds with
+nettle 3. The build order no longer imports stoken from dist-git (#1252).
+
+## malcontent tinycdb source from Debian (2026-12-22)
+
+`src/deps/malcontent/malcontent.spec` and
+`src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec` fetch
+`tinycdb-0.81.tar.gz` from Debian instead of `www.corpit.ru`, which stalls
+partway through the file over HTTPS and held build legs until the 360-minute
+limit. The bytes are identical: `%prep` checks the SHA-256 that malcontent's own
+`subprojects/tinycdb.wrap` declares. Nothing in the built packages changes, so
+the Release numbers stay as they are.
+
+## Asahi EL10 apple-isp kernel module (2026-12-22)
+
+`src/asahi/apple-isp-kmod/apple-isp-kmod.spec` is a new spec (#1117). It builds
+`apple-isp.ko` and `videobuf2-dma-sg.ko` out of tree against the published
+Hyperscale `kernel-16k-devel` 6.16.4-0.hs100.hs+asahi.el10, whose config drops
+both. The driver comes unmodified from that kernel's own `patch-6.16-redhat.patch`
+and `videobuf2-dma-sg.c` from Linux 6.16.4; `%prep` checks both SHA-256 digests.
+
+## Asahi EL10 tiny-dfr source digests (2026-12-22)
+
+`src/asahi/tiny-dfr/tiny-dfr.spec` Release 3 checks the SHA-256 of the upstream
+source and of the published vendor archive in `%prep`, before it extracts them.
+Both digests match `packaging/tiny-dfr/package.yaml`. The package is now in the
+`asahi-runtime` tier of `build-order-asahi-aarch64.yml` (#1117). It BuildRequires
+`pkgconfig(cairo-gobject)`, which `cairo-sys-rs` probes and no other EL10 devel
+package pulls in. It also undefines `_debugsource_packages`: the cargo release
+build records no source paths, and rpmbuild rejects the empty file list.
+
+## Every fetched source has a recorded hash (2026-12-23)
+
+The `sources` files of 116 package directories were added or corrected, so that each
+names the archives its spec fetches (#1031). No spec changed.
+`scripts/record-source-hashes.sh` wrote them. It compared each value with the Fedora
+lookaside and with the `.sha256sum` file on `download.gnome.org`, where those exist.
+The 116 include the 35 Fedora 44 directories in `src/pantheon/` and
+`src/asahi/apple-isp-kmod`; those archives also match the SHA-256 that each spec pins.
+`scripts/build-chain.sh` now stops a package whose download is not recorded,
+and the kept `spectool.log` names the package and the file.
+`src/deps/yq` records the archives of both architectures. `src/hummingbird/dms-greeter`
+had a SHA-256 line, which the build did not read; it is now SHA-512 of the same file.
+
+## Hummingbird malcontent bootstrap pass in bootstrap-06 (2026-12-20)
+
+`src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec` is a copy of
+`src/deps/malcontent/malcontent.spec` (Name `malcontent`, 0.14.0) built with
+`-Dui=disabled` and Release 3, strictly below the full spec's Release 4. It
+drops the UI BuildRequires, `control`, `ui-devel` and `ui-libs` and builds only
+malcontent, -libs (`libmalcontent-0.so.0`), -devel, -pam, -tools and -doc. It is
+declared as `bootstrap-06` so a tiers-limited aarch64 leg
+(`tiers=bootstrap-05,bootstrap-06`) can supply `hummingbird:base` and flatpak
+without the rest of layer-08 (#1252). The full `-Dui=enabled`
+`src/deps/malcontent` stays in `layer-08`, built after gtk4, libadwaita and
+flatpak, and is unchanged. `check_package_exists` skips any `*-bootstrap`
+package when the index already serves the same binary package at an EVR >= its
+own, so the lower-release bootstrap never overwrites the full build.
+
+## Hummingbird malcontent bootstrap BuildRequires fix (2026-12-20)
+
+The bootstrap spec's `meson setup` failed on aarch64 because it omitted
+`itstool`, `desktop-file-utils` and `libappstream-glib`, which meson probes
+even with `-Dui=disabled`. Its BuildRequires are now the full spec's minus only
+gtk4, libadwaita-1, appstream, flatpak and gnome-desktop-4 (#1252). Release
+stays 3; `src/deps/malcontent` is untouched.
+
 ## Hummingbird Tuna runtime providers (2026-10-31)
 
 No TuneD dependency is removed. Its bootc kernel-argument fallback uses
@@ -131,3 +426,13 @@ The GNOME 50 and GNOME 51 Alma package-factory chains now:
 *   **`libebur128`**: Backported from Rawhide (dependency for Pipewire 1.6).
 *   **`libzip`**: Backported from Rawhide (dependency for Localsearch).
 *   **`glycin`**: Built from local SRPM to resolve `gdk-pixbuf2` obsolescence conflicts in Rawhide spec.
+*   **`mozjs140`**: Bumped to `140.17.0` (retaining bundled ICU) and added `rust-configure.patch` (Mozilla D330023 from Fedora `f44`) so `detect_rustc_target` maps `*-redhat-linux-gnu` to `unknown` when `rustc` >= 1.100 reports multiple target candidates (#1251).
+
+### Pantheon for Fedora 44 (`src/pantheon/`, #1262)
+*   **Origin**: New specs, written from the openSUSE Factory, Arch Linux or Fedora packaging. Each spec records the reference URL, its commit, and every Fedora change.
+*   **Releases**: The elementary 8 line, because Fedora 44 has gala 8.4 and the wingpanel 8 plugin API. Do not move one package to a 9.x release alone: gala 9 renamed its D-Bus names and systemd units.
+*   **Modifications**:
+    *   `wingpanel`: Fedora 44's own build requires `libmutter-17` and Fedora 44 has mutter 50, so it cannot be installed. This is Fedora's commit with upstream's mutter 50 patch (`8bc5eeb`), at release `1%{?dist}.1` so that it replaces Fedora's build.
+    *   `lightdm-pantheon-greeter`: a snapshot of upstream after 8.1.2, the last commit that has mutter 50 support and its own compositor. Later commits need gala 9.
+    *   `pantheon-session`: 9.0.0, without the X11 session.
+    *   `pantheon-default-settings`: ships no files in `/etc`, and uses the Fedora wallpaper and font packages.

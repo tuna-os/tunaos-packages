@@ -54,7 +54,7 @@ on:
       - ".github/workflows/pages.yml"
   # Refreshes the package browser against the live repo; see the note above.
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 10 * * *"
   workflow_dispatch:
 
 permissions:
@@ -74,6 +74,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -82,7 +83,7 @@ jobs:
         with:
           python-version: "3.15"
       - name: Install deps
-        run: pip install --quiet pyyaml
+        run: pip install --quiet pyyaml==6.0.4
       # Reads every published_index the contract declares. An index that
       # cannot be read is recorded in the snapshot as unreachable and named
       # on the page -- it does NOT fail this step, because one dead prefix
@@ -104,6 +105,7 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       pages: write
       id-token: write

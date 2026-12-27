@@ -97,7 +97,9 @@ def test_every_layer_the_report_computed_reached_the_manifest(manifest, report, 
     absent = {n for d in report["desktops"].values()
               for n in d["roots_absent_from_reference"]}
     local = {n for t in manifest["tiers"] if t["name"] == "local-00" for n in names(t)}
-    assert local <= absent, f"local-00 builds roots the reference carries: {sorted(local - absent)}"
+    declared = {path.rsplit("/", 1)[-1] for path in catalog.get("after_layers", [])}
+    assert local <= absent | declared, (
+        f"local-00 builds roots the reference carries: {sorted(local - absent - declared)}")
     extra = sorted(in_manifest - computed - boot - local)
     assert not extra, f"tiers contain packages the measurement never produced: {extra[:10]}"
 

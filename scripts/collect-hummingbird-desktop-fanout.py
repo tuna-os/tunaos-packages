@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Stage and collect the Hummingbird per-desktop fan-out (#1409).
+
+Three subcommands over plan-hummingbird-desktop-fanout.py:
+
+  owner-packages    one owner's ordered package paths (for CHAIN_PACKAGES_FILE)
+                    and its owner digest
+  stage-intermediate record an owner's output: parent action key, owner, owner
+                    digest, deferred flag and the SHA-256 of every RPM
+  collect           the single collector: verify all owners are present and
+                    agree, merge their RPMs, write the cell's action key
+
+An intermediate is partial progress only. The collector fails closed: a
+parent action key or owner digest that differs, a missing owner, a corrupt RPM
+or an RPM filename shared by two owners stops it before anything is merged.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import pathlib
+import shutil
+import sys
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+MANIFEST = "intermediate.json"
+SCHEMA = 1
+
+
+class CollectError(Exception):
+    pass
+
+
+def load_planner():
+    path = ROOT / "scripts" / "plan-hummingbird-desktop-fanout.py"
+    spec = importlib.util.spec_from_file_location("plan_hummingbird_desktop_fanout", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def sha256_file(path: pathlib.Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def load_plan(args: argparse.Namespace) -> dict:
+    planner = load_planner()
+    order = yaml.safe_load(args.order.read_text(encoding="utf-8"))
+    catalog = yaml.safe_load(args.catalog.read_text(encoding="utf-8"))
+    report = json.loads(args.gap_report.read_text(encoding="utf-8"))
+    return planner.build_plan(order, catalog, report)
+
+
+def owner_paths(plan: dict, owner: str) -> list[str]:
+    """Ordered package paths of one owner; a repeated build entry lists once."""
+    if owner not in plan["owners"]:
+        raise CollectError(f"unknown owner {owner!r}; expected one of {sorted(plan['owners'])}")
+    paths = (entry["package"]["path"] for entry in plan["owners"][owner]["entries"])
+    return list(dict.fromkeys(paths))
+
+
+def stage_intermediate(
+    plan: dict,
+    owner: str,
+    parent_action_key: str,
+    artifacts: pathlib.Path,
+    out_dir: pathlib.Path,
+    deferred: bool,
+    cell_id: str = "",
+    architecture: str = "",
+) -> dict:
+    if not parent_action_key:
+        raise CollectError("parent action key is empty")
+    owner_digest = plan["owners"][owner]["digest"] if owner in plan["owners"] else None
+    if owner_digest is None:
+        raise CollectError(f"unknown owner {owner!r}")
+    rpms = sorted(artifacts.glob("*.rpm")) if artifacts.is_dir() else []
+    target = out_dir / "artifacts"
+    target.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for rpm in rpms:
+        shutil.copy2(rpm, target / rpm.name)
+        entries.append({"name": rpm.name, "sha256": sha256_file(rpm)})
+    record = {
+        "schema": SCHEMA,
+        "cell_id": cell_id,
+        "architecture": architecture,
+        "parent_action_key": parent_action_key,
+        "owner": owner,
+        "owner_digest": owner_digest,
+        "deferred": deferred,
+        "rpms": entries,
+    }
+    (out_dir / MANIFEST).write_text(
+        json.dumps(record, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+    )
+    return record
+
+
+def read_intermediate(directory: pathlib.Path) -> dict:
+    path = directory / MANIFEST
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise CollectError(f"{directory}: unreadable {MANIFEST}: {error}") from error
+    if not isinstance(record, dict):
+        raise CollectError(f"{directory}: malformed {MANIFEST} (not an object)")
+    required = ("parent_action_key", "owner", "owner_digest", "deferred", "rpms")
+    missing = [key for key in required if key not in record]
+    if record.get("schema") != SCHEMA or missing:
+        raise CollectError(f"{directory}: malformed {MANIFEST} (missing {missing})")
+    strings = ("parent_action_key", "owner", "owner_digest")
+    valid = (
+        all(isinstance(record[key], str) for key in strings)
+        and isinstance(record["deferred"], bool)
+        and isinstance(record["rpms"], list)
+        and all(
+            isinstance(rpm, dict)
+            and isinstance(rpm.get("name"), str)
+            and isinstance(rpm.get("sha256"), str)
+            for rpm in record["rpms"]
+        )
+        and all(isinstance(record.get(key, ""), str) for key in ("cell_id", "architecture"))
+    )
+    if not valid:
+        raise CollectError(f"{directory}: malformed {MANIFEST} (wrong field types)")
+    record["_dir"] = directory
+    return record
+
+
+def collect(
+    plan: dict,
+    intermediates: list[pathlib.Path],
+    out_dir: pathlib.Path,
+    expected_parent_key: str = "",
+) -> dict:
+    records = [read_intermediate(directory) for directory in intermediates]
+    by_owner: dict[str, dict] = {}
+    for record in records:
+        owner = record["owner"]
+        if owner in by_owner:
+            raise CollectError(f"owner {owner} was staged twice")
+        by_owner[owner] = record
+
+    expected_owners = set(plan["owners"])
+    unknown = sorted(set(by_owner) - expected_owners)
+    if unknown:
+        raise CollectError(f"unknown owners staged: {unknown}")
+    absent = sorted(expected_owners - set(by_owner))
+    if absent:
+        raise CollectError(f"owners missing from the collection: {absent}")
+
+    parent_keys = {record["parent_action_key"] for record in records}
+    if len(parent_keys) != 1 or "" in parent_keys:
+        raise CollectError(f"parent action keys differ or are empty: {sorted(parent_keys)}")
+    parent_key = parent_keys.pop()
+    if expected_parent_key and parent_key != expected_parent_key:
+        raise CollectError(
+            f"parent action key {parent_key} is not the cell's {expected_parent_key}"
+        )
+    cells = {record.get("cell_id", "") for record in records}
+    if len(cells) != 1:
+        raise CollectError(f"intermediates come from different cells: {sorted(cells)}")
+    arches = {record.get("architecture", "") for record in records}
+    if len(arches) != 1:
+        raise CollectError(f"intermediates come from different architectures: {sorted(arches)}")
+
+    for owner, record in by_owner.items():
+        planned = plan["owners"][owner]["digest"]
+        if record["owner_digest"] != planned:
+            raise CollectError(
+                f"{owner} owner digest {record['owner_digest']} does not match "
+                f"the plan's {planned}"
+            )
+
+    sources: dict[str, tuple[str, pathlib.Path]] = {}
+    for owner in sorted(by_owner):
+        record = by_owner[owner]
+        for rpm in record["rpms"]:
+            name = rpm["name"]
+            if name != os.path.basename(name) or not name.endswith(".rpm"):
+                raise CollectError(f"{owner}: invalid RPM filename {name!r}")
+            if name in sources:
+                raise CollectError(
+                    f"RPM filename collision: {name} is in both {sources[name][0]} and {owner}"
+                )
+            path = record["_dir"] / "artifacts" / name
+            if not path.is_file() or sha256_file(path) != rpm["sha256"]:
+                raise CollectError(f"{owner}: {name} is missing or does not match its SHA-256")
+            sources[name] = (owner, path)
+
+    artifacts = out_dir / "artifacts"
+    artifacts.mkdir(parents=True, exist_ok=True)
+    for name, (_, path) in sorted(sources.items()):
+        shutil.copy2(path, artifacts / name)
+    (out_dir / "action-key.txt").write_text(parent_key + "\n", encoding="utf-8")
+
+    deferred = sorted(owner for owner, record in by_owner.items() if record["deferred"])
+    return {
+        "parent_action_key": parent_key,
+        "rpms": len(sources),
+        "deferred": bool(deferred),
+        "deferred_owners": deferred,
+    }
+
+
+def add_plan_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--order", type=pathlib.Path, default=ROOT / "build-order-hummingbird-desktops.yml"
+    )
+    parser.add_argument(
+        "--catalog", type=pathlib.Path, default=ROOT / "manifests" / "hummingbird-desktops.yaml"
+    )
+    parser.add_argument(
+        "--gap-report", type=pathlib.Path, default=ROOT / "docs" / "hummingbird-desktop-gap.json"
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    owner = commands.add_parser("owner-packages", help="write one owner's package paths")
+    add_plan_arguments(owner)
+    owner.add_argument("--owner", required=True)
+    owner.add_argument("--output", type=pathlib.Path, required=True,
+                       help="file for CHAIN_PACKAGES_FILE, one path per line")
+
+    stage = commands.add_parser("stage-intermediate", help="record one owner's output")
+    add_plan_arguments(stage)
+    stage.add_argument("--owner", required=True)
+    stage.add_argument("--parent-action-key", required=True)
+    stage.add_argument("--artifacts", type=pathlib.Path, required=True)
+    stage.add_argument("--out-dir", type=pathlib.Path, required=True)
+    stage.add_argument("--deferred", action="store_true")
+    stage.add_argument("--cell-id", default="")
+    stage.add_argument("--architecture", default="")
+
+    merge = commands.add_parser("collect", help="verify and merge every owner's output")
+    add_plan_arguments(merge)
+    merge.add_argument("--intermediate", type=pathlib.Path, action="append", required=True,
+                       help="a staged owner directory; repeat once per owner")
+    merge.add_argument("--out-dir", type=pathlib.Path, required=True)
+    merge.add_argument("--expect-parent-action-key", default="")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        plan = load_plan(args)
+        if args.command == "owner-packages":
+            paths = owner_paths(plan, args.owner)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text("".join(f"{path}\n" for path in paths), encoding="utf-8")
+            print(f"owner_digest={plan['owners'][args.owner]['digest']}")
+            print(f"packages={len(paths)}")
+        elif args.command == "stage-intermediate":
+            record = stage_intermediate(
+                plan, args.owner, args.parent_action_key, args.artifacts,
+                args.out_dir, args.deferred, args.cell_id, args.architecture,
+            )
+            print(f"staged {args.owner}: {len(record['rpms'])} RPMs, deferred={record['deferred']}")
+        else:
+            result = collect(
+                plan, args.intermediate, args.out_dir, args.expect_parent_action_key
+            )
+            print(f"collected {result['rpms']} RPMs under {result['parent_action_key']}")
+            print(f"deferred={str(result['deferred']).lower()}")
+            if result["deferred_owners"]:
+                print("deferred_owners=" + ",".join(result["deferred_owners"]))
+    except (CollectError, OSError, ValueError, KeyError, yaml.YAMLError) as error:
+        print(f"cannot run the Hummingbird desktop fan-out: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

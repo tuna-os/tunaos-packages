@@ -1,0 +1,12 @@
+--- a/speakerguardd-v2.spec
++++ b/speakerguardd-v2.spec
+@@ -22,6 +22,9 @@
+ BuildRequires: cargo
+ BuildRequires: systemd-rpm-macros
+ BuildRequires: selinux-policy-devel make bzip2
++# EL10: %%{?selinux_requires} adds this only once the SELinux macros are
++# installed, which is after the build dependencies are resolved.
++BuildRequires: pkgconfig(systemd)
+ Requires: (%{name}-selinux = %{version}-%{release} if selinux-policy-%{selinuxtype})
+ Requires: pipewire-module-filter-chain-lv2
+ # Aurora's PipeWire build: it applies the volume once, on the voicing

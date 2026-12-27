@@ -60,6 +60,9 @@ def test_generate_workflow_basic(tmp_path):
     assert 'build-desktop' in jobs
     assert 'consolidate-desktop' in jobs
     assert 'publish' in jobs
+    assert jobs['seed-repo']['timeout-minutes'] == 60
+    assert jobs['consolidate-core']['timeout-minutes'] == 60
+    assert jobs['publish']['timeout-minutes'] == 60
 
 
 def test_generate_workflow_tier_order(tmp_path):

@@ -4,9 +4,26 @@
 #
 # Contract supplied by the orchestrator:
 #   globals: BUILD_IMAGE, DIST, FORCE, LOCAL_REPO, MOCK_CONFIG, REPO_ROOT,
-#            SCRIPT_DIR, SRPM_BCOND_ARGS, WITH_CHECKS, MOCK_BCOND_ARGS
-#   functions: check_package_exists, find_spec, prepare_sources,
-#              record_buildroot_manifest
+#            SCRIPT_DIR, SRPM_BCOND_ARGS, MOCK_BCOND_ARGS
+#   functions: _keep_failure_logs, check_package_exists, checks_run_for, find_spec, package_bcond_args,
+#              prepare_sources, record_buildroot_manifest
+
+# Install the key the [tunaos-*] repos name where host mock looks for it.
+# Mock copies /etc/pki/mock/RPM-GPG-KEY-* into the bootstrap chroot, where dnf
+# runs. The podman backend mounts the same file. Also used by `just build`.
+ensure_mock_key() {
+    local key="${1:-/etc/pki/mock/RPM-GPG-KEY-tunaos}"
+
+    cmp -s "${REPO_ROOT}/public.gpg" "$key" && return 0
+    if install -D -m 0644 "${REPO_ROOT}/public.gpg" "$key" 2>/dev/null; then
+        echo "==> Installed public.gpg as ${key}"
+        return 0
+    fi
+    echo "ERROR: mock needs the tunaOS signing key at ${key}, and this user cannot write it. Run:" >&2
+    echo "  sudo install -D -m 0644 ${REPO_ROOT}/public.gpg ${key}" >&2
+    return 1
+}
+
 # --- Mock backend ---
 build_package_mock() {
     local pkg_dir="$1"
@@ -28,10 +45,20 @@ build_package_mock() {
     trap "rm -rf '${builddir}'" RETURN
 
     prepare_sources "$builddir" "$spec" "$abs_pkg_dir"
+    # Reached after a failure only in the retry pass, where build_package runs
+    # as an if-condition and set -e is off.
+    local prepared=$?
+    if [[ $prepared -ne 0 ]]; then
+        _keep_failure_logs
+        return 1
+    fi
 
     # Build SRPM inside the container (to ensure macros like %autorelease are available)
     local spec_basename
     spec_basename="$(basename "$spec")"
+    # Both the SRPM build and mock take these: builddep reads the SRPM's header.
+    local pkg_bcond_args=()
+    read -ra pkg_bcond_args <<< "$(package_bcond_args "$pkg_name")"
     echo "==> [${pkg_name}] Building SRPM..."
     podman run --rm \
         --pull=always \
@@ -40,12 +67,13 @@ build_package_mock() {
         rpmbuild -bs "/builddir/SPECS/${spec_basename}" \
             --define "_topdir /builddir" \
             --define "dist ${DIST}" \
-            "${SRPM_BCOND_ARGS[@]}"
+            "${SRPM_BCOND_ARGS[@]}" "${pkg_bcond_args[@]}" 2>&1 | tee "${builddir}/srpm.log"
 
     local srpm
     srpm="$(find "${builddir}/SRPMS" -name "*.src.rpm" | head -1)"
     if [[ -z "$srpm" ]]; then
         echo "ERROR: No SRPM produced for ${pkg_name}" >&2
+        _keep_failure_logs "No SRPM produced for ${pkg_name}"
         return 1
     fi
 
@@ -58,7 +86,7 @@ build_package_mock() {
     flock "${LOCAL_REPO}/repo.lock" -c "createrepo_c --update \"${LOCAL_REPO}\""
 
     local mock_check_flag="--nocheck"
-    $WITH_CHECKS && mock_check_flag=""
+    checks_run_for "$pkg_name" && mock_check_flag=""
 
     flock "${LOCAL_REPO}/repo.lock" -c "
         mock -r \"${MOCK_CONFIG}\" \\
@@ -66,7 +94,7 @@ build_package_mock() {
             --rebuild \"$srpm\" \\
             --resultdir=\"$resultdir\" \\
             --define \"dist ${DIST}\" \\
-            ${mock_check_flag} ${MOCK_BCOND_ARGS} \\
+            ${mock_check_flag} ${MOCK_BCOND_ARGS} ${pkg_bcond_args[*]} \\
             --no-clean \\
             --no-cleanup-after || {
                 echo 'ERROR: mock failed. Printing build.log:';
@@ -88,6 +116,7 @@ build_package_mock() {
 
     if [[ $rpm_count -eq 0 ]]; then
         echo "ERROR: No RPMs produced for ${pkg_name}" >&2
+        _keep_failure_logs "No RPMs produced for ${pkg_name}"
         return 1
     fi
 

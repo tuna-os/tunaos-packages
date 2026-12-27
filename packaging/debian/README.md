@@ -29,8 +29,8 @@ They do not verify the archive signature.
 The complete Ubuntu `debian/` directory remains authoritative.
 Assembly does not regenerate `control`, `rules`, copyright, install files,
 the wrapper, maintainer behavior or the existing `unity-a11y.patch`.
-It only appends the maintained Tuna patch to quilt's series and prepends
-an entry to the downstream changelog.
+It appends a maintained Tuna patch to quilt's series when the recipe declares
+one, and prepends an entry to the downstream changelog.
 
 The renderer rejects an invalid mode for native sources before assembly can
 replace package files. Recipes that generate package files keep their existing behavior.
@@ -149,6 +149,93 @@ has closed.
 Retire the owned patch when the native source supplies the correction.
 Do not keep a runtime shim or force an unrelated backport.
 
+## Vala backport for Pantheon on Resolute
+
+`packages/vala/package.yaml` rebuilds Debian Vala 0.56.19-1 as
+`0.56.19-1+tuna1`, preserving its source packaging. The `valac` and GTK 4
+binding smoke checks prove that `InterfaceContrast`,
+`gtk_interface_color_scheme` and `class Svg` are available. Settings-daemon
+9.1.0 is unpinned on the backport. Wingpanel, the eight indicators,
+applications-menu and quick-settings require it too. The patches of the ten
+plugins also require `libwingpanel-9-dev (>= 8.0.4+git20261208)`, so a build
+cannot use a wingpanel without `Wingpanel.ServerType`.
+
+`io.elementary.panel.bluetooth` keeps packaging `52178a8`, because `0cb9d22`
+depends on `io.elementary.bluetooth-daemon (>= 8.0.0)`. This repo ships 1.1.0.
+
+### The gala 9 set
+
+gala 9 renamed its D-Bus interfaces from `org.pantheon.gala` to
+`io.elementary.gala`. It also replaced `io.elementary.gala.target` with
+`io.elementary.gala.service`. These packages use the names, so always move and
+publish them together (tunaos-packages#1450):
+
+| Package | Pin | Packaging | Uses |
+|---|---|---|---|
+| `gala` | tag 9.0.0 | `6c819dd` | exports the names |
+| `io.elementary.wingpanel` | `b8c8d69` | `b6c2c27` | `WingpanelInterface`, `PerformAction` |
+| `io.elementary.panel.keyboard` | `6e392db` | `1769268` | `DesktopIntegration` |
+| `io.elementary.panel.power` | `a05fcca` | `156e8d8` | `BrightnessManager` |
+| `io.elementary.dock` | `a035a72` | `828f9a9` | `DesktopIntegration`, `WindowDragProvider` |
+| `io.elementary.portals` | tag 9.0.0 | `8b554d5` | `DesktopIntegration` |
+| `io.elementary.session-settings` | tag 9.1.0 | `95b0289` | `io.elementary.gala.service` |
+
+`io.elementary.settings-daemon` 9.1.0 already uses the gala 9 names. No other
+recipe uses the old names.
+
+- Wingpanel stops at `b8c8d69`. `426ac8d` changes the `libwingpanel-9` soname
+  from 8 to 0 under the same package name. To move past it, rebuild every plugin
+  in the same change.
+- Wingpanel installs a gala plugin, so its patch requires
+  `libgala-dev (>= 9.0.0)`.
+- Wingpanel, the keyboard and power indicators, dock and session-settings depend
+  on `gala (>= 9.0.0)`. So do the Tumbleweed RPMs of portals and
+  settings-daemon. The set is published for `ubuntu` and `opensuse-tumbleweed`,
+  so their cells resolve the published gala 9.
+- Publish the set in one dispatch of `publish-tideforge-debs.yml`, for both
+  architectures. The publisher replaces the index once, so the served D-Bus names
+  always match:
+
+  ```text
+  packages: gala,io.elementary.wingpanel,io.elementary.panel.keyboard,io.elementary.panel.power,io.elementary.dock,io.elementary.portals,io.elementary.session-settings
+  distros:  ubuntu
+  ```
+
+  For openSUSE Tumbleweed, dispatch `publish-tideforge-rpms.yml` with
+  `gala,io.elementary.wingpanel,io.elementary.panel.keyboard,io.elementary.panel.power,io.elementary.dock,io.elementary.settings-daemon,io.elementary.portals,io.elementary.session-settings`.
+- If a future gala move breaks these names again, declare `ci.peers` in the
+  recipes that need the new gala until it is published (see "Peers: siblings that
+  are not published yet").
+
+The DEB buildroot keeps published packages at priority 100 by default; when an
+archive candidate misses a versioned `Build-Depends` and the published index
+has a matching version, `scripts/apt-version-gap-pins.sh` temporarily raises
+only that source package from the published host to priority 600 for the build.
+
+#### Tumbleweed's own builds
+
+openSUSE Tumbleweed ships its own builds of three of these. On 2026-12-22 we
+downloaded the six RPMs listed below, for both architectures, and searched their
+payloads (tunaos-packages#1462). Each one contains `org.pantheon.gala` and
+`org.pantheon.gala.DesktopIntegration`, which gala 9 does not export. The dock
+uses the new `io.elementary.gala` name only for window drags. The Factory specs
+carry no patches. We did not test these builds in a session.
+
+| Tumbleweed package | x86_64 | aarch64 | Replaced by |
+|---|---|---|---|
+| `pantheon-dock` | 8.3.3-1.4 | 8.3.3-1.2 | `io.elementary.dock` |
+| `pantheon-settings-daemon` | 8.5.0-1.6 | 8.5.0-1.4 | `io.elementary.settings-daemon` |
+| `xdg-desktop-portal-pantheon` | 8.2.0-1.5 | 8.2.0-1.3 | `io.elementary.portals` |
+
+- Our RPMs provide the Tumbleweed name, and obsolete and conflict with the
+  Tumbleweed package and its `-lang` package, because they own the same files.
+- Install our packages by their own names. Our repository has a lower priority
+  than Tumbleweed's, so a request for `pantheon-settings-daemon`, such as the
+  one from `io.elementary.greeter`, selects Tumbleweed's build unless ours is
+  installed or named in the same transaction.
+- When Tumbleweed ships versions that use the gala 9 names, drop the
+  `opensuse-tumbleweed` target from these recipes.
+
 ## Upstream packaging at a release tag
 
 Some upstream projects keep their own `debian/` directory.
@@ -157,10 +244,10 @@ Pantheon uses this shape on grouper (tunaOS#5433).
 Use `outputs.deb.upstream_packaging` to rebuild that packaging:
 
 ```yaml
-version: "8.6.2"
+version: "9.0.0"
 release: tuna1
 source:
-  url: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
+  url: https://github.com/elementary/gala/archive/refs/tags/9.0.0.tar.gz
 sources:
   - url: https://github.com/elementary/gala/archive/<full commit>.tar.gz
     filename: gala-deb-packaging-<commit>.tar.gz
@@ -216,6 +303,10 @@ outputs:
   The tilde makes that release sort above the snapshot when upstream tags it.
 - Pin the packaging branch head, because it tracks `main`.
   A tag build uses the release commit of the packaging instead.
+  Hold the packaging back when its head requires a newer companion package than
+  this repo ships. For example, `io.elementary.panel.bluetooth` stays at
+  `52178a8` because the next packaging commit depends on
+  `io.elementary.bluetooth-daemon (>= 8.0.0)`.
 - When upstream releases a tag that builds, change the recipe back to the tag.
 
 Use upstream's packages as they are.
@@ -267,3 +358,26 @@ The validator and assembly enforce these rules:
 A recipe can only use build dependencies from the target archive or a published index.
 Verify installs the package from its own build and the published index only.
 So publish the packages that other recipes build against or depend on first.
+If that order would break what the index serves, use peers.
+
+### Peers: siblings that are not published yet
+
+Some recipes must move together, so none of them can be published first.
+For these, name the sibling in the recipe that needs it:
+
+```yaml
+ci: {peers: [gala]}
+```
+
+The cell builds each peer from its recipe in this repository.
+The peer then outranks the archive and the published index, in the build and in verify.
+The PR gate, the push to `main` and the publishers use the same scripts, so they all do this.
+
+- Peers are for DEB targets and openSUSE Tumbleweed. The validator rejects other targets.
+- A peer must enable the same target, and cannot have peers of its own.
+- The peer's recipe is part of the action key of the cell.
+- The cell keeps the peer in `artifacts/peers/`. Publishers do not ship it from there:
+  add the peer to the wave as a package of its own.
+- The action cache restores the peer to the same directory. The SBOM and the
+  reproducibility check of the cell leave it out.
+- Each cell builds the peer again, so remove the key after the wave is published.

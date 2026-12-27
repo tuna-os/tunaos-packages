@@ -89,6 +89,13 @@ RAWHIDE = "https://dl.fedoraproject.org/pub/fedora/linux/development/rawhide/Eve
 RAWHIDE_SRC = "https://dl.fedoraproject.org/pub/fedora/linux/development/rawhide/Everything/source/tree/"
 F44 = "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Everything/$basearch/os/"
 F44_UPDATES = "https://dl.fedoraproject.org/pub/fedora/linux/updates/44/Everything/$basearch/"
+# Source indexes for `distgit_branch:` entries, oldest first.
+FEDORA_SRC = {
+    "f44": (
+        "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Everything/source/tree/",
+        "https://dl.fedoraproject.org/pub/fedora/linux/updates/44/Everything/source/tree/",
+    ),
+}
 METALINK_BASEURL = {
     "fedora-44": F44,
     "updates-released-f44": F44_UPDATES,
@@ -565,6 +572,48 @@ def order_sources(order_path: pathlib.Path) -> list[str]:
     return names
 
 
+def index_build_requires(primary: pathlib.Path, names: set[str]) -> dict[str, list]:
+    """BuildRequires of the source packages in `names`, from a source index."""
+    build_requires: dict[str, list] = {}
+    for _, element in ET.iterparse(str(primary), events=("end",)):
+        if element.tag != f"{COMMON}package":
+            continue
+        name = element.findtext(f"{COMMON}name")
+        if name in names:
+            reqs = []
+            for entry in element.findall(f"{COMMON}format/{RPM}requires/{RPM}entry"):
+                op = FLAG_OPS.get(entry.get("flags") or "")
+                ver = entry.get("ver")
+                evr = (f"{entry.get('epoch') or '0'}:{ver}"
+                       + (f"-{entry.get('rel')}" if entry.get("rel") else "")
+                       ) if ver else None
+                reqs.append((entry.get("name"), op if evr else None, evr))
+            build_requires[name] = reqs
+        element.clear()
+    return build_requires
+
+
+def source_build_requires(order_path: pathlib.Path, cache: pathlib.Path) -> dict[str, list]:
+    """BuildRequires per source in the order, from the branch each is imported
+    from: Rawhide, unless its entry says `distgit_branch:`."""
+    import yaml
+    spec = yaml.safe_load(order_path.read_text(encoding="utf-8"))
+    branches = {
+        pkg["distgit"]: pkg["distgit_branch"]
+        for tier in spec.get("tiers", []) for pkg in tier.get("packages", [])
+        if "distgit_branch" in pkg
+    }
+    found = index_build_requires(fetch_primary(RAWHIDE_SRC, cache),
+                                 set(order_sources(order_path)) - set(branches))
+    for branch in sorted(set(branches.values())):
+        if branch not in FEDORA_SRC:
+            raise SystemExit(f"no source index known for dist-git branch {branch}")
+        names = {name for name, wanted in branches.items() if wanted == branch}
+        for url in FEDORA_SRC[branch]:  # updates come last and win
+            found.update(index_build_requires(fetch_primary(url, cache), names))
+    return found
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--order", default="build-order-hummingbird-desktops.yml")
@@ -636,23 +685,7 @@ def main() -> int:
     br = Buildroot(instances, build_set)
     print(f"masked by priority: {br.masked} instances", file=sys.stderr)
 
-    src_primary = fetch_primary(RAWHIDE_SRC, cache)
-    build_requires: dict[str, list] = {}
-    for _, element in ET.iterparse(str(src_primary), events=("end",)):
-        if element.tag != f"{COMMON}package":
-            continue
-        name = element.findtext(f"{COMMON}name")
-        if name in build_set:
-            reqs = []
-            for entry in element.findall(f"{COMMON}format/{RPM}requires/{RPM}entry"):
-                op = FLAG_OPS.get(entry.get("flags") or "")
-                ver = entry.get("ver")
-                evr = (f"{entry.get('epoch') or '0'}:{ver}"
-                       + (f"-{entry.get('rel')}" if entry.get("rel") else "")
-                       ) if ver else None
-                reqs.append((entry.get("name"), op if evr else None, evr))
-            build_requires[name] = reqs
-        element.clear()
+    build_requires = source_build_requires(root / args.order, cache)
 
     blocked, unverified_only, missing_srpm = {}, {}, []
     for source in sources:

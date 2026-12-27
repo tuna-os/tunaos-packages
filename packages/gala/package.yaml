@@ -1,44 +1,124 @@
 schema: 1
 name: gala
-version: "8.6.2"
+version: "9.0.0"
 release: tuna1
 summary: Pantheon window manager and compositor
 description: >-
-  Gala, the mutter-based window manager of the Pantheon desktop, with libgala and its development files. Gala 8.6.2 supports mutter 50 (libmutter-18), which resolute ships.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Gala, the mutter-based window manager of the Pantheon desktop, with libgala and its development files.
+  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE Tumbleweed, tunaos-packages#1272).
 license: GPL-3.0-or-later
-# elementary's release tag 8.6.2. GitHub archives can be regenerated: the
+# elementary's release tag 9.0.0. GitHub archives can be regenerated: the
 # SHA-256 binds the bytes this recipe admitted.
 source:
-  url: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
-  sha256: 3d2234b91ccba0c9676f8a9d8cb186956f9e934578c16dd0f5375a0423ef8bed
-  filename: gala-8.6.2.tar.gz
-  directory: gala-8.6.2
-# Upstream's own Debian packaging for 8.6.2: the newest deb-packaging
+  url: https://github.com/elementary/gala/archive/refs/tags/9.0.0.tar.gz
+  sha256: 1493dc17b066fa6978cd63019f98a6515dbda9106177ae2ca9b310eaadcb5958
+  filename: gala-9.0.0.tar.gz
+  directory: gala-9.0.0
+# Upstream's own Debian packaging for 9.0.0: the newest deb-packaging
 # commit whose changelog names this release. It holds only debian/.
+# gala 9 renamed its D-Bus interfaces from org.pantheon.gala to
+# io.elementary.gala, and replaced io.elementary.gala.target with
+# io.elementary.gala.service. wingpanel, the keyboard and power indicators,
+# dock, portals and session-settings follow it, so move them with gala
+# (tunaos-packages#1450; tests/test_pantheon_valac_unpin.py).
+# The release supports mutter 50 (resolute) and mutter 51 (openSUSE Tumbleweed).
+# OpenSUSE Factory reference: https://src.opensuse.org/pool/gala (8.1.0, 956242b).
 sources:
-  - url: https://github.com/elementary/gala/archive/b99eb679d3eeb40870c3720cddbd3ddf1a3c2d62.tar.gz
-    sha256: 886248581475d5d1bb9a1127153af8bb2baa86ecf72b40250af6c0d74cefa337
-    filename: gala-deb-packaging-b99eb679d3ee.tar.gz
+  - url: https://github.com/elementary/gala/archive/6c819ddef54c4947f01861dc7aefe4d8145fa183.tar.gz
+    sha256: 97d9b8b3441fbdc5193255cc435f31731633b225a4cf76766592506a6c773750
+    filename: gala-deb-packaging-6c819ddef54c.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
+build:
+  # -Wno-error=return-type matches openSUSE Factory's Vala C flags.
+  prepare:
+    - export CFLAGS="%{optflags} -Wno-error=return-type"
+  meson_options: [-Ddocumentation=false, -Dsystemd=true]
+dependencies:
+  build:
+    targets:
+      opensuse-tumbleweed:
+        - gcc
+        - meson
+        - ninja
+        - pkgconf-pkg-config
+        - vala
+        - gettext-tools
+        - desktop-file-utils
+        - systemd-rpm-macros
+        - pkgconfig(atk-bridge-2.0)
+        - pkgconfig(gdk-pixbuf-2.0)
+        - pkgconfig(gtk4)
+        - pkgconfig(glib-2.0)
+        - pkgconfig(gobject-2.0)
+        - pkgconfig(gio-2.0)
+        - pkgconfig(gio-unix-2.0)
+        - pkgconfig(gmodule-2.0)
+        - pkgconfig(gee-0.8)
+        - pkgconfig(gnome-desktop-4)
+        - pkgconfig(gnome-bg-4)
+        - pkgconfig(ibus-1.0)
+        - pkgconfig(sqlite3)
+        - pkgconfig(libsystemd)
+        - pkgconfig(libmutter-51)
+        - pkgconfig(mutter-mtk-51)
+        - pkgconfig(mutter-cogl-51)
+        - pkgconfig(mutter-clutter-51)
+        - pkgconfig(glycin-2)
+        - pkgconfig(wayland-scanner)
+        - pkgconfig(wayland-server)
+        - pkgconfig(granite-7)
+        - pkgconfig(json-glib-1.0)
+        - pkgconfig(xext)
 outputs:
   deb:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: gala-deb-packaging-b99eb679d3ee.tar.gz
+      debian_tree: gala-deb-packaging-6c819ddef54c.tar.gz
       # gala.postinst runs gsettings, which upstream's Depends never names:
       # a minimal install (the factory's verify) failed on "gsettings: not found".
       patches:
         - path: packages/gala/patches/0001-depend-on-libglib2.0-bin-for-postinst.patch
           sha256: def987d9e61ac4bf3a1bbcae361ce6bbda2d0903f28ecd43c034f2f5e4a1b028
+  rpm:
+    files:
+      - usr/bin/gala
+      - usr/bin/gala-daemon
+      - usr/lib64/libgala.so.*
+      - usr/lib64/gala
+      - usr/lib/systemd/user/io.elementary.gala.service
+      - etc/xdg/io.elementary.desktop.wm.shell
+      - usr/share/applications/gala.desktop
+      - usr/share/applications/gala-multitaskingview.desktop
+      - usr/share/applications/gala-other.desktop
+      - usr/share/applications/gala-wayland.desktop
+      - usr/share/glib-2.0/schemas/20_elementary.pantheon.wm.gschema.override
+      - usr/share/glib-2.0/schemas/org.pantheon.desktop.gala.gschema.xml
+      - usr/share/metainfo/gala.metainfo.xml
+      - usr/share/locale/*/LC_MESSAGES/gala.mo
+    subpackages:
+      - name: devel
+        summary: Development files for gala
+        description: Headers, pkg-config metadata, and Vala bindings for building against libgala.
+        requires: ["%{name}%{?_isa} = %{version}-%{release}"]
+        files:
+          - usr/include/gala
+          - usr/lib64/libgala.so
+          - usr/lib64/pkgconfig/gala.pc
+          - usr/share/vala/vapi/gala.deps
+          - usr/share/vala/vapi/gala.vapi
 files:
   common:
     - usr/bin/gala
 verify:
   install_name: gala
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' gala)" = 8.6.2+tuna1 && test -x /usr/bin/gala
-targets: [ubuntu]
+    test "$(dpkg-query -W -f='${Version}' gala)" = 9.0.0+tuna1 && test -x /usr/bin/gala
+  targets:
+    opensuse-tumbleweed:
+      install_name: gala-devel
+      smoke: >-
+        test -x /usr/bin/gala && pkg-config --modversion gala && ldconfig -p | grep -q -F libgala.so.0
+targets: [ubuntu, opensuse-tumbleweed]

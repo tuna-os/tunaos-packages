@@ -1,0 +1,9 @@
+# Override Aurora Stage 2 inputs or disable automatic updates.
+# Unset values default to /usr/lib/aurora-boot/{aura,u-boot-nodtb}.bin
+# (with legacy fallbacks) and /etc/aura.conf (falling back to /etc/m1n1.conf).
+# AURA="/usr/lib/aurora-boot/aura.bin"
+# U_BOOT="/usr/lib/aurora-boot/u-boot-nodtb.bin"
+# A custom DTBS directory or glob is still checked against retained kernels.
+# DTBS="/boot/dtb"
+# CONFIG="/etc/aura.conf"
+# AURA_UPDATE_DISABLED=1

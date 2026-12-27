@@ -1,6 +1,8 @@
 #!/usr/bin/env -S python3 -I
 """Report-only before/after measurement of a CI job (default: Python Tests).
 
+--job '*' measures every job of the workflow.
+
 Reads workflow runs and jobs from the GitHub API (GITHUB_TOKEN), splits them
 into the N days before and after a cutover, and prints a markdown table.
 Stdlib only. Parsing/aggregation are pure functions over dicts.
@@ -13,10 +15,17 @@ import json
 import os
 import statistics
 import sys
+import time
+import urllib.error
 import urllib.request
 from datetime import UTC, datetime, timedelta
 
 API = "https://api.github.com"
+ALL_JOBS = "*"
+LIST_CAP = 1000  # GitHub returns at most this many runs per filtered listing
+MAX_RETRIES = 3  # per request
+MAX_SLEEP = 45 * 60  # seconds over the whole measurement; the CI job has 60 minutes
+_slept = 0.0
 
 
 def parse_ts(value):
@@ -78,7 +87,12 @@ def percentile(values, pct):
 
 def summarize(runs, jobs_by_run, job_name, days):
     """Aggregate one window. jobs_by_run maps run id -> list of job dicts."""
-    jobs = [j for run in runs for j in jobs_by_run.get(run["id"], []) if j.get("name") == job_name]
+    jobs = [
+        j
+        for run in runs
+        for j in jobs_by_run.get(run["id"], [])
+        if job_name == ALL_JOBS or j.get("name") == job_name
+    ]
     durations = [s for s in map(job_seconds, jobs) if s is not None]
     completed = [j for j in jobs if j.get("conclusion") in ("success", "failure")]
     failures = [j for j in completed if j["conclusion"] == "failure"]
@@ -138,7 +152,24 @@ def render(report):
     return "\n".join(lines) + "\n"
 
 
+def rate_limit_wait(err):
+    """Seconds to wait before retrying a rate-limited reply, None for other errors."""
+    if err.code not in (403, 429):
+        return None
+    retry_after = err.headers.get("Retry-After", "")
+    if retry_after.isdigit():
+        return int(retry_after) + 1
+    # Every reply carries x-ratelimit-reset, so a 403 is a rate limit only
+    # when nothing remains; otherwise it is a permission error.
+    reset = err.headers.get("x-ratelimit-reset", "")
+    if reset.isdigit() and (err.code == 429 or err.headers.get("x-ratelimit-remaining") == "0"):
+        return max(int(reset) - time.time(), 0) + 1
+    return None
+
+
 def api_get(url, token):
+    """GET JSON, waiting out rate limits; any other failure propagates."""
+    global _slept
     req = urllib.request.Request(
         url,
         headers={
@@ -147,8 +178,19 @@ def api_get(url, token):
             **({"Authorization": f"Bearer {token}"} if token else {}),
         },
     )
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        return json.load(resp)
+    retries = 0
+    while True:
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError as err:
+            wait = rate_limit_wait(err)
+            if wait is None or retries >= MAX_RETRIES or _slept + wait > MAX_SLEEP:
+                raise
+            print(f"rate limited (HTTP {err.code}), waiting {wait:.0f}s", file=sys.stderr)
+        time.sleep(wait)
+        _slept += wait
+        retries += 1
 
 
 def paged(url, key, token):
@@ -156,6 +198,8 @@ def paged(url, key, token):
     while True:
         sep = "&" if "?" in url else "?"
         data = api_get(f"{url}{sep}per_page=100&page={page}", token)
+        if key == "workflow_runs" and data.get("total_count", 0) > LIST_CAP:
+            raise RuntimeError(f"over {LIST_CAP} runs, listing would be truncated: {url}")
         batch = data.get(key, [])
         items.extend(batch)
         if len(batch) < 100:
@@ -167,15 +211,18 @@ def collect(repo, workflow, job_name, cutover, days, token):
     win = windows(cutover, days)
     runs = []
     for name in ("before", "after"):
-        lo, hi = win[name]
-        created = f"{fmt_ts(lo)}..{fmt_ts(hi)}"
-        runs.extend(
-            paged(
-                f"{API}/repos/{repo}/actions/workflows/{workflow}/runs?created={created}",
-                "workflow_runs",
-                token,
+        # One day per listing keeps a busy workflow under LIST_CAP. Days share
+        # their boundary second; the id check below drops the duplicates.
+        for day in range(days):
+            lo = win[name][0] + timedelta(days=day)
+            created = f"{fmt_ts(lo)}..{fmt_ts(lo + timedelta(days=1))}"
+            runs.extend(
+                paged(
+                    f"{API}/repos/{repo}/actions/workflows/{workflow}/runs?created={created}",
+                    "workflow_runs",
+                    token,
+                )
             )
-        )
     seen = set()
     runs = [r for r in runs if not (r["id"] in seen or seen.add(r["id"]))]
     split = split_runs(runs, cutover, days)

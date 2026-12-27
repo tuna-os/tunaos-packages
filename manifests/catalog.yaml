@@ -122,6 +122,23 @@ packages:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: accountsservice
+    family: gnome51
+    packaging:
+      rpm:
+        native: src/deps/accountsservice
+    upstream:
+      version: 26.27.3
+      source: https://gitlab.freedesktop.org/accountsservice/accountsservice/-/archive/%{version}/accountsservice-%{version}.tar.bz2
+      spec: src/deps/accountsservice/accountsservice.spec
+    targets:
+      - alma10
+      - alma10-kitten
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-gnome51.yml
+      - manifests/package-builds.yaml
+  - name: accountsservice
     family: hummingbird-desktops
     packaging:
       rpm:
@@ -238,6 +255,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: alsa-ucm-conf-aurora
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/alsa-ucm-conf-aurora
+    upstream:
+      version: '10'
+      source: https://codeload.github.com/aurora-silicon/alsa-ucm-conf-asahi/tar.gz/b1584eef19460f94f270f11e1302ca99cadba7e8#/alsa-ucm-conf-aurora-b1584eef19460f94f270f11e1302ca99cadba7e8.tar.gz
+      spec: src/aurora/alsa-ucm-conf-aurora/alsa-ucm-conf-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: alsa-ucm-conf-aurora
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/alsa-ucm-conf-aurora
+    upstream:
+      version: '10'
+      source: https://codeload.github.com/aurora-silicon/alsa-ucm-conf-asahi/tar.gz/b1584eef19460f94f270f11e1302ca99cadba7e8#/alsa-ucm-conf-aurora-b1584eef19460f94f270f11e1302ca99cadba7e8.tar.gz
+      spec: src/aurora/alsa-ucm-conf-aurora/alsa-ucm-conf-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: anaconda
     family: hummingbird-desktops
     packaging:
@@ -264,6 +310,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: apple-isp-kmod
+    family: asahi
+    packaging:
+      rpm:
+        native: src/asahi/apple-isp-kmod
+    upstream:
+      version: '%{kernel_version}'
+      source: https://gitlab.com/CentOS/Hyperscale/rpms/kernel/-/raw/%{distgit_commit}/patch-6.16-redhat.patch
+      spec: src/asahi/apple-isp-kmod/apple-isp-kmod.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: apple-isp-kmod
+    family: asahi-aarch64
+    packaging:
+      rpm:
+        native: src/asahi/apple-isp-kmod
+    upstream:
+      version: '%{kernel_version}'
+      source: https://gitlab.com/CentOS/Hyperscale/rpms/kernel/-/raw/%{distgit_commit}/patch-6.16-redhat.patch
+      spec: src/asahi/apple-isp-kmod/apple-isp-kmod.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
   - name: appstream
     family: hummingbird-desktops
     packaging:
@@ -355,6 +430,263 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: aura
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aura
+    upstream:
+      version: 1.0.0~b23.2
+      source: https://codeload.github.com/aurora-silicon/aura/tar.gz/c4de841f0bb7688824ddddbe892be85ed1edf91e#/aura-c4de841f0bb7688824ddddbe892be85ed1edf91e.tar.gz
+      spec: src/aurora/aura/aura.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aura
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aura
+    upstream:
+      version: 1.0.0~b23.2
+      source: https://codeload.github.com/aurora-silicon/aura/tar.gz/c4de841f0bb7688824ddddbe892be85ed1edf91e#/aura-c4de841f0bb7688824ddddbe892be85ed1edf91e.tar.gz
+      spec: src/aurora/aura/aura.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-audio
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-audio
+    upstream:
+      version: '4.1'
+      source: https://codeload.github.com/aurora-silicon/asahi-audio/tar.gz/7539339d63775dad4ef89108244961bd386d8e6d#/aurora-audio-7539339d63775dad4ef89108244961bd386d8e6d.tar.gz
+      spec: src/aurora/aurora-audio/aurora-audio.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-audio
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-audio
+    upstream:
+      version: '4.1'
+      source: https://codeload.github.com/aurora-silicon/asahi-audio/tar.gz/7539339d63775dad4ef89108244961bd386d8e6d#/aurora-audio-7539339d63775dad4ef89108244961bd386d8e6d.tar.gz
+      spec: src/aurora/aurora-audio/aurora-audio.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-bless
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-bless
+    upstream:
+      version: 0.4.4
+      source: https://codeload.github.com/aurora-silicon/aurora-bless/tar.gz/d395240bc16a6ca38567036e0f5ad2829763c6e8#/aurora-bless-d395240bc16a6ca38567036e0f5ad2829763c6e8.tar.gz
+      spec: src/aurora/aurora-bless/aurora-bless.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-bless
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-bless
+    upstream:
+      version: 0.4.4
+      source: https://codeload.github.com/aurora-silicon/aurora-bless/tar.gz/d395240bc16a6ca38567036e0f5ad2829763c6e8#/aurora-bless-d395240bc16a6ca38567036e0f5ad2829763c6e8.tar.gz
+      spec: src/aurora/aurora-bless/aurora-bless.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-firmware
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-firmware
+    upstream:
+      version: '44'
+      spec: src/aurora/aurora-firmware/aurora-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-firmware
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-firmware
+    upstream:
+      version: '44'
+      spec: src/aurora/aurora-firmware/aurora-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-firmware-refresh
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-firmware-refresh
+    upstream:
+      version: '20261221'
+      source: https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/8d200571a43064aa2e970727745671205d654729#/aurora-firmware-refresh-8d200571a43064aa2e970727745671205d654729.tar.gz
+      spec: src/aurora/aurora-firmware-refresh/aurora-firmware-refresh.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-firmware-refresh
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-firmware-refresh
+    upstream:
+      version: '20261221'
+      source: https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/8d200571a43064aa2e970727745671205d654729#/aurora-firmware-refresh-8d200571a43064aa2e970727745671205d654729.tar.gz
+      spec: src/aurora/aurora-firmware-refresh/aurora-firmware-refresh.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-speaker-upgrade
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-speaker-upgrade
+    upstream:
+      version: '0.1'
+      source: https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/2be6c1831cd503a1f8ff9d3e816c35935c02aeaa#/aurora-speaker-upgrade-2be6c1831cd503a1f8ff9d3e816c35935c02aeaa.tar.gz
+      spec: src/aurora/aurora-speaker-upgrade/aurora-speaker-upgrade.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-speaker-upgrade
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-speaker-upgrade
+    upstream:
+      version: '0.1'
+      source: https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/2be6c1831cd503a1f8ff9d3e816c35935c02aeaa#/aurora-speaker-upgrade-2be6c1831cd503a1f8ff9d3e816c35935c02aeaa.tar.gz
+      spec: src/aurora/aurora-speaker-upgrade/aurora-speaker-upgrade.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-stub-tools
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-stub-tools
+    upstream:
+      version: 0.1.0
+      source: https://codeload.github.com/aurora-silicon/apfs/tar.gz/16766a1fcda88c2c4d97c142f5379a317069de98#/aurora-stub-tools-16766a1fcda88c2c4d97c142f5379a317069de98.tar.gz
+      spec: src/aurora/aurora-stub-tools/aurora-stub-tools.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-stub-tools
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-stub-tools
+    upstream:
+      version: 0.1.0
+      source: https://codeload.github.com/aurora-silicon/apfs/tar.gz/16766a1fcda88c2c4d97c142f5379a317069de98#/aurora-stub-tools-16766a1fcda88c2c4d97c142f5379a317069de98.tar.gz
+      spec: src/aurora/aurora-stub-tools/aurora-stub-tools.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-vendor-firmware
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-vendor-firmware
+    upstream:
+      version: '20261207'
+      spec: src/aurora/aurora-vendor-firmware/aurora-vendor-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-vendor-firmware
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-vendor-firmware
+    upstream:
+      version: '20261207'
+      spec: src/aurora/aurora-vendor-firmware/aurora-vendor-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: aurora-wifi-firmware
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/aurora-wifi-firmware
+    upstream:
+      version: '0.3'
+      source: https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/8d200571a43064aa2e970727745671205d654729#/aurora-wifi-firmware-8d200571a43064aa2e970727745671205d654729.tar.gz
+      spec: src/aurora/aurora-wifi-firmware/aurora-wifi-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: aurora-wifi-firmware
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/aurora-wifi-firmware
+    upstream:
+      version: '0.3'
+      source: https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/8d200571a43064aa2e970727745671205d654729#/aurora-wifi-firmware-8d200571a43064aa2e970727745671205d654729.tar.gz
+      spec: src/aurora/aurora-wifi-firmware/aurora-wifi-firmware.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: aurorae
     family: hummingbird-desktops
     packaging:
@@ -436,6 +768,35 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: avd-fw
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/avd-fw
+    upstream:
+      version: '0.1'
+      source: https://codeload.github.com/aurora-silicon/avd-fw/tar.gz/23240ad07345073ae6e12a0323a23418e0664fe2#/avd-fw-23240ad07345073ae6e12a0323a23418e0664fe2.tar.gz
+      spec: src/aurora/avd-fw/avd-fw.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: avd-fw
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/avd-fw
+    upstream:
+      version: '0.1'
+      source: https://codeload.github.com/aurora-silicon/avd-fw/tar.gz/23240ad07345073ae6e12a0323a23418e0664fe2#/avd-fw-23240ad07345073ae6e12a0323a23418e0664fe2.tar.gz
+      spec: src/aurora/avd-fw/avd-fw.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: baloo-widgets
     family: hummingbird-desktops
     packaging:
@@ -449,6 +810,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: bankstown
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/bankstown
+    upstream:
+      version: 1.1.0
+      source: https://codeload.github.com/chadmed/bankstown/tar.gz/8e6f96f06d0e51c2a1dc513cf2fdf57ab32a2a64#/bankstown-8e6f96f06d0e51c2a1dc513cf2fdf57ab32a2a64.tar.gz
+      spec: src/aurora/bankstown/bankstown.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: bankstown
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/bankstown
+    upstream:
+      version: 1.1.0
+      source: https://codeload.github.com/chadmed/bankstown/tar.gz/8e6f96f06d0e51c2a1dc513cf2fdf57ab32a2a64#/bankstown-8e6f96f06d0e51c2a1dc513cf2fdf57ab32a2a64.tar.gz
+      spec: src/aurora/bankstown/bankstown.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: bazaar
     family: queue-gnome
     packaging:
@@ -521,13 +911,43 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: brightnessctl
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/brightnessctl
+    upstream:
+      version: 0.5.1
+      source: https://github.com/Hummer12007/brightnessctl/archive/0.5.1/brightnessctl-0.5.1.tar.gz
+      sha256: a68869e23f56ac4f2e28f1783002810ddbf10f95e1af9b48b2912fb169f46994
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: brightnessctl
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/brightnessctl
+    upstream:
+      version: 0.5.1
+      source: https://github.com/Hummer12007/brightnessctl/archive/0.5.1/brightnessctl-0.5.1.tar.gz
+      sha256: a68869e23f56ac4f2e28f1783002810ddbf10f95e1af9b48b2912fb169f46994
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: brltty
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: brltty
+        native: src/hummingbird/brltty
     upstream:
-      distgit: brltty
+      version: '6.9'
+      source: http://brltty.app/archive/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/brltty/brltty.spec
     targets:
       - hummingbird
     membership: runtime
@@ -607,6 +1027,25 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: cardwire
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/cardwire
+      pkg.tar.zst:
+        tideforge: packages/cardwire
+    upstream:
+      version: 0.12.5
+      source: https://github.com/OpenGamingCollective/cardwire/archive/refs/tags/v0.12.5.tar.gz
+      sha256: 7a935264d022b4d19150e4442cc850f5fca82fb245c00b3a85eb0834cb217ea2
+    targets:
+      - arch
+      - fedora
+      - opensuse-tumbleweed
+      - rawhide
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: cava
     family: hummingbird-desktops
     packaging:
@@ -1013,6 +1452,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1033,6 +1473,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1194,6 +1635,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1217,6 +1659,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1377,6 +1820,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1400,6 +1844,7 @@ packages:
       - debian
       - el10
       - gentoo
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1811,6 +2256,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -1831,6 +2277,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2119,6 +2566,20 @@ packages:
     referenced_by:
       - .github/workflows/package-factory.yml
   - name: cpptrace-devel
+    family: queue-niri
+    packaging:
+      deb:
+        tideforge: packages/cpptrace-devel
+    upstream:
+      version: 1.0.4
+      source: https://github.com/jeremy-rifkin/cpptrace/archive/refs/tags/v1.0.4.tar.gz
+      sha256: 5c9f5b301e903714a4d01f1057b9543fa540f7bfcc5e3f8bd1748e652e24f9ea
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: cpptrace-devel
     family: tideforge
     packaging:
       rpm:
@@ -2139,6 +2600,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2457,6 +2919,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2481,6 +2944,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2504,6 +2968,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2528,6 +2993,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2566,6 +3032,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2590,6 +3057,7 @@ packages:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -2881,6 +3349,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: fcft
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/fcft
+    upstream:
+      version: 3.3.3
+      source: https://codeberg.org/dnkl/fcft/archive/3.3.3.tar.gz
+      sha256: b0c0f4a599f43723736c8565b8b84337c4195077f07f1bb8bb3252bb13a2306a
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: fdk-aac-free
     family: hummingbird-desktops
     packaging:
@@ -3105,6 +3587,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: fuzzel
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/fuzzel
+    upstream:
+      version: 1.15.1
+      source: https://codeberg.org/dnkl/fuzzel/archive/1.15.1.tar.gz
+      sha256: c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: fuzzel
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/fuzzel
+    upstream:
+      version: 1.15.1
+      source: https://codeberg.org/dnkl/fuzzel/archive/1.15.1.tar.gz
+      sha256: c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: fwupd
     family: hummingbird-desktops
     packaging:
@@ -3149,11 +3659,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/gala
+      rpm:
+        tideforge: packages/gala
     upstream:
-      version: 8.6.2
-      source: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
-      sha256: 3d2234b91ccba0c9676f8a9d8cb186956f9e934578c16dd0f5375a0423ef8bed
+      version: 9.0.0
+      source: https://github.com/elementary/gala/archive/refs/tags/9.0.0.tar.gz
+      sha256: 1493dc17b066fa6978cd63019f98a6515dbda9106177ae2ca9b310eaadcb5958
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -3391,6 +3904,21 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: ghostty
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/ghostty
+    upstream:
+      version: 1.4.0
+      source: https://github.com/ghostty-org/ghostty/archive/refs/tags/v1.4.0.tar.gz
+      sha256: 2e2a2516f9bea89a4991ad7c9401b77682eed366387a5b1d7c629472b5d11a43
+    targets:
+      - fedora
+      - rawhide
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: gi-docgen
     family: gnome50
     packaging:
@@ -3429,9 +3957,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: giflib
+        native: src/hummingbird/giflib
     upstream:
-      distgit: giflib
+      version: 6.1.3
+      source: http://downloads.sourceforge.net/%{name}/%{name}-%{version}.tar.gz
+      spec: src/hummingbird/giflib/giflib.spec
     targets:
       - hummingbird
     membership: runtime
@@ -3544,19 +4074,6 @@ packages:
     membership: runtime
     referenced_by:
       - manifests/target-queues/gnome.yaml
-  - name: glibc
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: glibc
-    upstream:
-      distgit: glibc
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: glibmm2.4
     family: hummingbird-desktops
     packaging:
@@ -3805,6 +4322,21 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: gnome-initial-setup
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/gnome-51/gnome-initial-setup
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/%{name}/%{major_version}/%{name}-%{tarball_version}.tar.xz
+      spec: src/gnome-51/gnome-initial-setup/gnome-initial-setup.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: gnome-keyring
     family: hummingbird-desktops
     packaging:
@@ -4046,6 +4578,21 @@ packages:
         distgit: gnome-tweaks
     upstream:
       distgit: gnome-tweaks
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: gnome-user-share
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/hummingbird/gnome-user-share
+    upstream:
+      version: '48.3'
+      source: http://download.gnome.org/sources/%{name}/%{gnome_major_version}/%{name}-%{gnome_tarball_version}.tar.xz
+      spec: src/hummingbird/gnome-user-share/gnome-user-share.spec
     targets:
       - hummingbird
     membership: runtime
@@ -5052,8 +5599,14 @@ packages:
     packaging:
       rpm:
         implementation: native-spec
+        tideforge: packages/iio-niri
+    upstream:
+      version: 2.3.3
+      source: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.3.tar.gz
+      sha256: e3f69e5deba4902fe9262e38bf85a73ae1f1fe56b8aaf90c05d5f375bc8277b2
     targets:
       - el10
+      - eln
     membership: runtime
     referenced_by:
       - manifests/target-queues/niri.yaml
@@ -5067,16 +5620,19 @@ packages:
       pkg.tar.zst:
         tideforge: packages/iio-niri
     upstream:
-      version: 2.3.1
-      source: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.1.tar.gz
-      sha256: b30cb1934a9a0a8e1be3b0f89e37349b6b3f7f87d25a2a526d92dabf4a5a22b1
+      version: 2.3.3
+      source: https://github.com/Zhaith-Izaliel/iio-niri/archive/refs/tags/v2.3.3.tar.gz
+      sha256: e3f69e5deba4902fe9262e38bf85a73ae1f1fe56b8aaf90c05d5f375bc8277b2
     targets:
       - alma10
       - alma10-kitten
       - arch
       - debian
       - el10
+      - eln
+      - fedora
       - opensuse-tumbleweed
+      - rawhide
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5239,11 +5795,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.applications-menu
+      rpm:
+        tideforge: packages/io.elementary.applications-menu
     upstream:
-      version: 8.0.4+git20260813.6729fcd
-      source: https://github.com/elementary/applications-menu/archive/6729fcd2f8efa8688742221fb2fe9350d52ee946.tar.gz
-      sha256: c0ca976cb4393ccb060bbd88dc37115bb5e9fddfa4f27810a87f83fa5a9d7fdb
+      version: 8.0.4+git20261218.31fb53c
+      source: https://github.com/elementary/applications-menu/archive/31fb53c8a1f3e81cec4fcb74bbbe3d8c4423c873.tar.gz
+      sha256: b9ba7e80a93968e70349965a5be1eed3d6d586625b1353ad8822bb866769cff5
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5267,11 +5826,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.dock
+      rpm:
+        tideforge: packages/io.elementary.dock
     upstream:
-      version: 8.3.3
-      source: https://github.com/elementary/dock/archive/refs/tags/8.3.3.tar.gz
-      sha256: e397d49110a91ef352e17c78b423aa966b8b12ea67c60765eea540abcd8c5cd5
+      version: 9.0.0+git20261215.a035a72
+      source: https://github.com/elementary/dock/archive/a035a7296f044b396c41447f843d5ac6b4da1113.tar.gz
+      sha256: 5bb58896d1ab8d6c5e75b69368ab9be8477ec2ec13c4c2969b85c843c18683d6
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5281,11 +5843,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.greeter
+      rpm:
+        tideforge: packages/io.elementary.greeter
     upstream:
       version: 8.1.2+git20261122.824e755
       source: https://github.com/elementary/greeter/archive/824e7553d29a7437df18888f64446b86725e7728.tar.gz
       sha256: 6010ec52f0c696f933efb7a9974e42ee0cf1d0d9820378f872aa03466887ddbc
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5323,11 +5888,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.panel.bluetooth
+      rpm:
+        tideforge: packages/io.elementary.panel.bluetooth
     upstream:
-      version: 8.0.0+git20260822.daedfc2
-      source: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/daedfc2df36eb2476b3570a79cec12096425c156.tar.gz
-      sha256: aa6625c5ddf7204909932d2327efa2c20df580ea6d7c536348804dad93053cd5
+      version: 8.0.0+git20261210.c009a98
+      source: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/c009a9817dc4371d21cde1016cf6c836252cf2ab.tar.gz
+      sha256: 9e6eab3f205fa4aae189811f5f1c0b7c2e4d289cc1e3ba71e03282c6b2861ce7
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5337,11 +5905,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.panel.datetime
+      rpm:
+        tideforge: packages/io.elementary.panel.datetime
     upstream:
-      version: 2.4.2+git20260830.b29dd1d
-      source: https://github.com/elementary/wingpanel-indicator-datetime/archive/b29dd1d1e738996b8cf941db1b2904043d365034.tar.gz
-      sha256: 1fbbbdd5305df9553540da3f9872a9c16d9ef0213d560d8ec2db940f5299bea7
+      version: 2.4.2+git20261210.418dee4
+      source: https://github.com/elementary/wingpanel-indicator-datetime/archive/418dee41af8f8b7e13aef576352f65d299d035b5.tar.gz
+      sha256: 8d2e31ea478c8250835543dc749b53c5feacf47e5ddcf6d0c39fb9ec1354c837
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5351,11 +5922,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.panel.keyboard
+      rpm:
+        tideforge: packages/io.elementary.panel.keyboard
     upstream:
-      version: 2.4.2+git20260629.a1c6bed
-      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/a1c6bed89e9e7f5a94b4a0d877e42eb512871b1f.tar.gz
-      sha256: b200c155e6bb21de16faeaef4e5b62cd7295b4b2c8c04b31d817d832dea4b70f
+      version: 2.4.2+git20261215.6e392db
+      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/6e392db6865b75adaaa1fe8ef663f34460035398.tar.gz
+      sha256: 14e91839b8ee57cdb4b23a488e5d4de9f997f8b19bcc2c0f6366d1dd042940f6
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5365,11 +5939,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.panel.network
+      rpm:
+        tideforge: packages/io.elementary.panel.network
     upstream:
-      version: 8.0.1+git20260828.82cdad0
-      source: https://github.com/elementary/wingpanel-indicator-network/archive/82cdad09cd8f19adbe0097f8c4de8b4bd8f6b4cd.tar.gz
-      sha256: 57649b7e7857f3c11fd764bf548bbce786ae09beaa2049939145135f3f9e0c85
+      version: 8.0.1+git20261210.c267c47
+      source: https://github.com/elementary/wingpanel-indicator-network/archive/c267c47256d22820e6602a062b7147641c191472.tar.gz
+      sha256: a9183b1545519175a743ec8a8a6e36f94e2a744eccaad436698061091c883aa2
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5379,11 +5956,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.panel.nightlight
+      rpm:
+        tideforge: packages/io.elementary.panel.nightlight
     upstream:
-      version: 2.1.3+git20260822.f226c2e
-      source: https://github.com/elementary/wingpanel-indicator-nightlight/archive/f226c2e6f7b1a1d39018101e515c61af69260ebd.tar.gz
-      sha256: afed96b8559db6647ebc64fd977a69dfc669b21e49887502986fde041e90cff2
+      version: 2.1.3+git20261210.5027288
+      source: https://github.com/elementary/wingpanel-indicator-nightlight/archive/502728863e832623b8ec6e339e62e14acd70fb8b.tar.gz
+      sha256: 772f520781318ffc02ae7fd0f4e568f4ce1c8cb29d7c4709cc447d216ff9bfa2
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5393,11 +5973,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.panel.notifications
+      rpm:
+        tideforge: packages/io.elementary.panel.notifications
     upstream:
-      version: 7.1.1+git20260827.ec79297
-      source: https://github.com/elementary/wingpanel-indicator-notifications/archive/ec792973247144362d41db5bf7f0e95deb7e0e58.tar.gz
-      sha256: ee654ae850737f220ea03199f85bcb373ccbcbcc45db77cab19e05aaee3e9951
+      version: 7.1.1+git20261212.de9c26b
+      source: https://github.com/elementary/wingpanel-indicator-notifications/archive/de9c26b6f4bbdcba070421fa0db7be38d909e9d2.tar.gz
+      sha256: 9ef4bbebbe43a2c5af8082db9333825409462f40ba1df436afab3170b85c4711
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5407,11 +5990,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.panel.power
+      rpm:
+        tideforge: packages/io.elementary.panel.power
     upstream:
-      version: 8.0.2+git20260830.f8baf7a
-      source: https://github.com/elementary/wingpanel-indicator-power/archive/f8baf7a1d35d1a18a271dd752acbcbf23657ae8a.tar.gz
-      sha256: 7f5bf978d9c13f356af0003bfe2d41edd569c4c5a22bef057fb0698fbde38cb7
+      version: 8.0.2+git20261213.a05fcca
+      source: https://github.com/elementary/wingpanel-indicator-power/archive/a05fccab01492de8e3f938c92fe9c76e1ebea14c.tar.gz
+      sha256: d0117b6ef61f0e8fcf12d6099ca5e50e6506e3e6a3cd3836f5d5217fdb563272
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5421,11 +6007,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.panel.sound
+      rpm:
+        tideforge: packages/io.elementary.panel.sound
     upstream:
-      version: 8.0.3+git20260828.8377fd5
-      source: https://github.com/elementary/wingpanel-indicator-sound/archive/8377fd57b3e1e0d15626a020ff3492d0e63dc9c7.tar.gz
-      sha256: 8601ad656cd46b500d9da022fb64a6f687349a3965690d9421eea904d5865d12
+      version: 8.0.3+git20261218.8cedd76
+      source: https://github.com/elementary/wingpanel-indicator-sound/archive/8cedd76b05b79408efbb58510f78b2d9e4ba5599.tar.gz
+      sha256: ac19c3b61bceb5db7e497086f164541a85ff3520a22c82ac76feb85840f4e3ca
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5435,11 +6024,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.portals
+      rpm:
+        tideforge: packages/io.elementary.portals
     upstream:
-      version: 8.2.0
-      source: https://github.com/elementary/portals/archive/refs/tags/8.2.0.tar.gz
-      sha256: dd53105b93ae41e90ccdfe032366dc63ac245ac6dcda2479408033b732506223
+      version: 9.0.0
+      source: https://github.com/elementary/portals/archive/refs/tags/9.0.0.tar.gz
+      sha256: ae7331c927044b74712a4e7b207be410329ee602c9a3bda914744980f5b06c43
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5449,11 +6041,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.quick-settings
+      rpm:
+        tideforge: packages/io.elementary.quick-settings
     upstream:
-      version: 1.4.0+git20260901.34d4538
-      source: https://github.com/elementary/quick-settings/archive/34d4538176b751dc4fe2266e7cd646d26b927a46.tar.gz
-      sha256: a453382efff635bcb3b5439fab31e3259d4ec8efac814d109f739fddbf72abe7
+      version: 1.4.0+git20260922.fb721d4
+      source: https://github.com/elementary/quick-settings/archive/fb721d4b5640a2a25ae011370c8fe8aaff8d93f4.tar.gz
+      sha256: d3101cbcd3c2f470d0a6fd90be0d952c14b9471094700e28689866a3a99fd520
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5463,11 +6058,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.session-settings
+      rpm:
+        tideforge: packages/io.elementary.session-settings
     upstream:
-      version: 9.0.0~git20261119.467f5c5
-      source: https://github.com/elementary/session-settings/archive/467f5c56e3c74d3974a038635cde2b7a6bb16872.tar.gz
-      sha256: 577a24bdbe84657824768aeedac0fce09ac78eaf6dffadd700d9394c9d20fbeb
+      version: 9.1.0
+      source: https://github.com/elementary/session-settings/archive/refs/tags/9.1.0.tar.gz
+      sha256: 7f11be6cd6e73b09863f9015a47bcdea1d182faf861551276a6c0bf3fa6eb1bc
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5491,11 +6089,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.settings-daemon
+      rpm:
+        tideforge: packages/io.elementary.settings-daemon
     upstream:
-      version: 8.5.0
-      source: https://github.com/elementary/settings-daemon/archive/refs/tags/8.5.0.tar.gz
-      sha256: 6cff7ab2842f264e0f0b42093789de895fb28c0043a90f0fcaa2af84076ade03
+      version: 9.1.0
+      source: https://github.com/elementary/settings-daemon/archive/refs/tags/9.1.0.tar.gz
+      sha256: 2287c4c22f2c4234d1cef702ed7188123bf9239572670eb3c7913d55c488ba6d
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5547,11 +6148,14 @@ packages:
     packaging:
       deb:
         tideforge: packages/io.elementary.wingpanel
+      rpm:
+        tideforge: packages/io.elementary.wingpanel
     upstream:
-      version: 8.0.4+git20260902.9eda202
-      source: https://github.com/elementary/wingpanel/archive/9eda202f268adb70e89376063974a3f7895e095c.tar.gz
-      sha256: cd3851828811722b4c02db912cc5ce303b897f15f9423b15dd1d0571e0d34451
+      version: 8.0.4+git20261216.b8c8d69
+      source: https://github.com/elementary/wingpanel/archive/b8c8d69fd93d5b0b07f5432e1e77f069386759d6.tar.gz
+      sha256: 50b58652769c674803d3adbcf0b71695d19a6f7b0b0d04a15ca04642eaa00040
     targets:
+      - opensuse-tumbleweed
       - ubuntu
     membership: runtime
     referenced_by:
@@ -5833,6 +6437,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: kernel-aurora
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/kernel-aurora
+    upstream:
+      version: 7.3.0
+      source: https://codeload.github.com/aurora-silicon/linux/tar.gz/ecd83d78d58a70bf88fe002b3defbcd6675d9f55#/kernel-aurora-ecd83d78d58a70bf88fe002b3defbcd6675d9f55.tar.gz
+      spec: src/aurora/kernel-aurora/kernel-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: kernel-aurora
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/kernel-aurora
+    upstream:
+      version: 7.3.0
+      source: https://codeload.github.com/aurora-silicon/linux/tar.gz/ecd83d78d58a70bf88fe002b3defbcd6675d9f55#/kernel-aurora-ecd83d78d58a70bf88fe002b3defbcd6675d9f55.tar.gz
+      spec: src/aurora/kernel-aurora/kernel-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: kf5
     family: hummingbird-desktops
     packaging:
@@ -7845,11 +8478,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/deps/libfprint
+        distgit: libfprint
     upstream:
-      version: 1.94.8
-      source: https://gitlab.freedesktop.org/libfprint/libfprint/-/archive/v%{version}/libfprint-v%{version}.tar.gz
-      spec: src/deps/libfprint/libfprint.spec
+      distgit: libfprint
     targets:
       - hummingbird
     membership: runtime
@@ -7860,9 +8491,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: libfyaml
+        native: src/hummingbird/libfyaml
     upstream:
-      distgit: libfyaml
+      version: 0.9.6
+      source: '%{url}/releases/download/v%{version}/%{name}-%{version}.tar.gz'
+      spec: src/hummingbird/libfyaml/libfyaml.spec
     targets:
       - hummingbird
     membership: runtime
@@ -9134,9 +9767,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: libvorbis
+        native: src/hummingbird/libvorbis
     upstream:
-      distgit: libvorbis
+      version: 1.3.7
+      source: https://downloads.xiph.org/releases/vorbis/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/libvorbis/libvorbis.spec
     targets:
       - hummingbird
     membership: runtime
@@ -9498,6 +10133,35 @@ packages:
     referenced_by:
       - build-order-gnome51.yml
       - manifests/package-builds.yaml
+  - name: lightdm-pantheon-greeter
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/lightdm-pantheon-greeter
+    upstream:
+      version: 8.1.2^20260618.git08235bf
+      source: '%{url}/archive/%{commit}/%{name}-%{commit}.tar.gz'
+      spec: src/pantheon/lightdm-pantheon-greeter/lightdm-pantheon-greeter.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: lightdm-pantheon-greeter
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/lightdm-pantheon-greeter
+    upstream:
+      version: 8.1.2^20260618.git08235bf
+      source: '%{url}/archive/%{commit}/%{name}-%{commit}.tar.gz'
+      spec: src/pantheon/lightdm-pantheon-greeter/lightdm-pantheon-greeter.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
   - name: lilv
     family: hummingbird-desktops
     packaging:
@@ -9687,6 +10351,43 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: malcontent-bootstrap
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/hummingbird/malcontent-bootstrap
+    upstream:
+      version: 0.14.0
+      source: https://tecnocode.co.uk/downloads/%{name}/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/malcontent-bootstrap/malcontent-bootstrap.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: maple-mono-nf-fonts
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/maple-mono-nf-fonts
+      pkg.tar.zst:
+        tideforge: packages/maple-mono-nf-fonts
+    upstream:
+      version: '7.9'
+      source: https://github.com/subframe7536/maple-font/releases/download/v7.9/MapleMono-NF.zip
+      sha256: 59098b87c895d871635d37680e88000ae2b2b25b55428195b228ec589e35fb89
+    targets:
+      - alma10
+      - alma10-kitten
+      - arch
+      - el10
+      - fedora
+      - opensuse-tumbleweed
+      - rawhide
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: maya-calendar
     family: tideforge
     packaging:
@@ -9721,6 +10422,48 @@ packages:
         distgit: mesa
     upstream:
       distgit: mesa
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: mesa-aurora
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/mesa-aurora
+    upstream:
+      version: 27.0.0
+      source: https://codeload.github.com/aurora-silicon/mesa/tar.gz/6e98bc6c8765cdc25fcf0a51d140827123203449#/mesa-aurora-6e98bc6c8765cdc25fcf0a51d140827123203449.tar.gz
+      spec: src/aurora/mesa-aurora/mesa-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: mesa-aurora
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/mesa-aurora
+    upstream:
+      version: 27.0.0
+      source: https://codeload.github.com/aurora-silicon/mesa/tar.gz/6e98bc6c8765cdc25fcf0a51d140827123203449#/mesa-aurora-6e98bc6c8765cdc25fcf0a51d140827123203449.tar.gz
+      spec: src/aurora/mesa-aurora/mesa-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+  - name: mesa-demos
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: mesa-demos
+    upstream:
+      distgit: mesa-demos
     targets:
       - hummingbird
     membership: runtime
@@ -9865,7 +10608,7 @@ packages:
       rpm:
         native: src/deps/mozjs140
     upstream:
-      version: 140.13.0
+      version: 140.17.0
       source: https://ftp.mozilla.org/pub/firefox/releases/%{version}esr/source/firefox-%{version}esr.source.tar.xz
       spec: src/deps/mozjs140/mozjs140.spec
     targets:
@@ -9882,7 +10625,7 @@ packages:
       rpm:
         native: src/deps/mozjs140
     upstream:
-      version: 140.13.0
+      version: 140.17.0
       source: https://ftp.mozilla.org/pub/firefox/releases/%{version}esr/source/firefox-%{version}esr.source.tar.xz
       spec: src/deps/mozjs140/mozjs140.spec
     targets:
@@ -9899,7 +10642,7 @@ packages:
       rpm:
         native: src/deps/mozjs140
     upstream:
-      version: 140.13.0
+      version: 140.17.0
       source: https://ftp.mozilla.org/pub/firefox/releases/%{version}esr/source/firefox-%{version}esr.source.tar.xz
       spec: src/deps/mozjs140/mozjs140.spec
     targets:
@@ -10094,6 +10837,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: newt
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: newt
+    upstream:
+      distgit: newt
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: ninja-build
     family: tideforge
     packaging:
@@ -10154,6 +10910,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -10179,6 +10936,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -10304,9 +11062,24 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: openjph
+        native: src/hummingbird/openjph
     upstream:
-      distgit: openjph
+      version: 0.32.0
+      source: https://github.com/aous72/%{real_name}/archive/refs/tags/%{version}/%{real_name}-%{version}.tar.gz
+      spec: src/hummingbird/openjph/openjph.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: openpgm
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: openpgm
+    upstream:
+      distgit: openpgm
     targets:
       - hummingbird
     membership: runtime
@@ -10320,19 +11093,6 @@ packages:
         distgit: openrgb
     upstream:
       distgit: openrgb
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
-  - name: openssl
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: openssl
-    upstream:
-      distgit: openssl
     targets:
       - hummingbird
     membership: runtime
@@ -10356,9 +11116,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: opus
+        native: src/hummingbird/opus
     upstream:
-      distgit: opus
+      version: '1.6'
+      source: https://ftp.osuosl.org/pub/xiph/releases/%{name}/%{name}-%{version}%{?candidate:-%{candidate}}.tar.gz
+      spec: src/hummingbird/opus/opus.spec
     targets:
       - hummingbird
     membership: runtime
@@ -10563,6 +11325,35 @@ packages:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
   - name: pantheon-agent-polkit
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-agent-polkit
+    upstream:
+      version: 8.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-agent-polkit/pantheon-agent-polkit.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: pantheon-agent-polkit
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-agent-polkit
+    upstream:
+      version: 8.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-agent-polkit/pantheon-agent-polkit.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: pantheon-agent-polkit
     family: tideforge
     packaging:
       deb:
@@ -10576,17 +11367,135 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: pantheon-bluetooth-daemon
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-bluetooth-daemon
+    upstream:
+      version: 1.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-bluetooth-daemon/pantheon-bluetooth-daemon.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: pantheon-bluetooth-daemon
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-bluetooth-daemon
+    upstream:
+      version: 1.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-bluetooth-daemon/pantheon-bluetooth-daemon.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: pantheon-default-settings
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-default-settings
+    upstream:
+      version: 8.1.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-default-settings/pantheon-default-settings.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: pantheon-default-settings
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-default-settings
+    upstream:
+      version: 8.1.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-default-settings/pantheon-default-settings.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: pantheon-default-settings
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/pantheon-default-settings
+    upstream:
+      version: 8.1.1
+      source: https://github.com/elementary/default-settings/archive/refs/tags/8.1.1.tar.gz
+      sha256: cdfc8f21bd30544853f4af48ccf68f56b1271efcba8f34ea103665c8b593192e
+    targets:
+      - opensuse-tumbleweed
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: pantheon-files
     family: tideforge
     packaging:
       deb:
+        tideforge: packages/pantheon-files
+      rpm:
         tideforge: packages/pantheon-files
     upstream:
       version: 7.3.3
       source: https://github.com/elementary/files/archive/refs/tags/7.3.3.tar.gz
       sha256: 4a3f1c531fb595545a8b05691b22d132fb62c3067b835c37905529f1b7ea3471
     targets:
+      - opensuse-tumbleweed
       - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: pantheon-initial-setup
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-initial-setup
+    upstream:
+      version: 8.0.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-initial-setup/pantheon-initial-setup.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: pantheon-initial-setup
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-initial-setup
+    upstream:
+      version: 8.0.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-initial-setup/pantheon-initial-setup.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: pantheon-initial-setup
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/pantheon-initial-setup
+    upstream:
+      version: 8.0.1
+      source: https://github.com/elementary/initial-setup/archive/refs/tags/8.0.1.tar.gz
+      sha256: c380bafb4415ff0b04b892f3a3eb74c9c4c629c650debceaae553ed2f71b458d
+    targets:
+      - opensuse-tumbleweed
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -10604,6 +11513,93 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: pantheon-quick-settings
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-quick-settings
+    upstream:
+      version: 1.4.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-quick-settings/pantheon-quick-settings.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: pantheon-quick-settings
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-quick-settings
+    upstream:
+      version: 1.4.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-quick-settings/pantheon-quick-settings.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: pantheon-session
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-session
+    upstream:
+      version: 9.0.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-session/pantheon-session.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: pantheon-session
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-session
+    upstream:
+      version: 9.0.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-session/pantheon-session.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: pantheon-stylesheet
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-stylesheet
+    upstream:
+      version: 8.2.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-stylesheet/pantheon-stylesheet.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: pantheon-stylesheet
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/pantheon-stylesheet
+    upstream:
+      version: 8.2.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/pantheon-stylesheet/pantheon-stylesheet.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
   - name: pantheon-wayland-1
     family: tideforge
     packaging:
@@ -10631,6 +11627,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: papirus-icon-theme
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/papirus-icon-theme
+    upstream:
+      version: '20250501'
+      source: https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/archive/20250501/papirus-icon-theme-20250501.tar.gz
+      sha256: 3831a487f813479ad3224fdbfb0c7023f23056899bc78c93737f341aa655558e
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: papirus-icon-theme
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/papirus-icon-theme
+    upstream:
+      version: '20250501'
+      source: https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/archive/20250501/papirus-icon-theme-20250501.tar.gz
+      sha256: 3831a487f813479ad3224fdbfb0c7023f23056899bc78c93737f341aa655558e
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: parted
     family: hummingbird-desktops
     packaging:
@@ -10696,6 +11720,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: pipewire
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/pipewire
+    upstream:
+      version: '%{majorversion}.%{minorversion}.%{microversion}'
+      source: https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/%{gitcommit}/pipewire-%{shortcommit}.tar.gz
+      spec: src/aurora/pipewire/pipewire.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: pipewire
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/pipewire
+    upstream:
+      version: '%{majorversion}.%{minorversion}.%{microversion}'
+      source: https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/%{gitcommit}/pipewire-%{shortcommit}.tar.gz
+      spec: src/aurora/pipewire/pipewire.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: pipewire
     family: gnome50
     packaging:
@@ -10858,8 +11911,8 @@ packages:
         tideforge: packages/plasma-setup
     upstream:
       version: 6.7.3
-      source: https://invent.kde.org/plasma/plasma-setup/-/archive/v6.7.3/plasma-setup-v6.7.3.tar.gz
-      sha256: ae1b165ee4c3e6403f5c74b7b89da86cfe43308521534cbfe802a06a4da7a819
+      source: https://download.kde.org/stable/plasma/6.7.3/plasma-setup-6.7.3.tar.xz
+      sha256: b80bdeb20264fc7110f171670d7e684048cb58c061314dba1e551b02e3afbc26
     targets:
       - arch
     membership: runtime
@@ -10872,8 +11925,8 @@ packages:
         tideforge: packages/plasma-setup
     upstream:
       version: 6.7.3
-      source: https://invent.kde.org/plasma/plasma-setup/-/archive/v6.7.3/plasma-setup-v6.7.3.tar.gz
-      sha256: ae1b165ee4c3e6403f5c74b7b89da86cfe43308521534cbfe802a06a4da7a819
+      source: https://download.kde.org/stable/plasma/6.7.3/plasma-setup-6.7.3.tar.xz
+      sha256: b80bdeb20264fc7110f171670d7e684048cb58c061314dba1e551b02e3afbc26
     targets:
       - arch
     membership: runtime
@@ -10948,6 +12001,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: playerctl
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/playerctl
+    upstream:
+      version: 2.4.1
+      source: https://github.com/altdesktop/playerctl/archive/refs/tags/v2.4.1.tar.gz
+      sha256: 75957ad5071956f563542c7557af16a57e40b4a7f66bc9b6373d022ec5eef548
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: playerctl
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/playerctl
+    upstream:
+      version: 2.4.1
+      source: https://github.com/altdesktop/playerctl/archive/refs/tags/v2.4.1.tar.gz
+      sha256: 75957ad5071956f563542c7557af16a57e40b4a7f66bc9b6373d022ec5eef548
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: plymouth
     family: hummingbird-desktops
     packaging:
@@ -11137,6 +12218,21 @@ packages:
         distgit: powerdevil
     upstream:
       distgit: powerdevil
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: ppp
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/hummingbird/ppp
+    upstream:
+      version: 2.5.1
+      source: https://github.com/paulusmack/ppp/archive/ppp-%{version}.tar.gz
+      spec: src/hummingbird/ppp/ppp.spec
     targets:
       - hummingbird
     membership: runtime
@@ -12560,13 +13656,14 @@ packages:
       pkg.tar.zst:
         tideforge: packages/quickshell
     upstream:
-      version: 0.3.0
-      source: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.0.tar.gz
-      sha256: 5229069b0f1d375f34b0a04a4e6a69156e2f010995d9ec5a943793424e589b5d
+      version: 0.3.2
+      source: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz
+      sha256: 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7
     targets:
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -12582,15 +13679,16 @@ packages:
       pkg.tar.zst:
         tideforge: packages/quickshell
     upstream:
-      version: 0.3.0
-      source: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.0.tar.gz
-      sha256: 5229069b0f1d375f34b0a04a4e6a69156e2f010995d9ec5a943793424e589b5d
+      version: 0.3.2
+      source: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz
+      sha256: 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7
     targets:
       - alma10
       - alma10-kitten
       - arch
       - debian
       - el10
+      - eln
       - opensuse-tumbleweed
       - ubuntu
     membership: runtime
@@ -12799,6 +13897,25 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: satty
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/satty
+    upstream:
+      version: 0.23.1
+      source: https://github.com/gabm/Satty/archive/refs/tags/v0.23.1.tar.gz
+      sha256: 41c7b3848f7472edb10b1e81209ec2f3cba488698ceefd12e9a89fdb85f984dc
+    targets:
+      - alma10
+      - alma10-kitten
+      - el10
+      - fedora
+      - opensuse-tumbleweed
+      - rawhide
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: satyr
     family: hummingbird-desktops
     packaging:
@@ -13167,6 +14284,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: speakerguardd-v2
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/speakerguardd-v2
+    upstream:
+      version: 1.0.0~alpha.2
+      source: https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/2be6c1831cd503a1f8ff9d3e816c35935c02aeaa#/speakerguardd-v2-2be6c1831cd503a1f8ff9d3e816c35935c02aeaa.tar.gz
+      spec: src/aurora/speakerguardd-v2/speakerguardd-v2.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: speakerguardd-v2
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/speakerguardd-v2
+    upstream:
+      version: 1.0.0~alpha.2
+      source: https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/2be6c1831cd503a1f8ff9d3e816c35935c02aeaa#/speakerguardd-v2-2be6c1831cd503a1f8ff9d3e816c35935c02aeaa.tar.gz
+      spec: src/aurora/speakerguardd-v2/speakerguardd-v2.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: speech-dispatcher
     family: hummingbird-desktops
     packaging:
@@ -13193,6 +14339,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: spirv-llvm-translator
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora-deps/spirv-llvm-translator
+    upstream:
+      version: 23.1.4
+      source: https://codeload.github.com/KhronosGroup/SPIRV-LLVM-Translator/tar.gz/refs/tags/v%{version}#/%{name}-%{version}.tar.gz
+      spec: src/aurora-deps/spirv-llvm-translator/spirv-llvm-translator.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: spirv-llvm-translator
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora-deps/spirv-llvm-translator
+    upstream:
+      version: 23.1.4
+      source: https://codeload.github.com/KhronosGroup/SPIRV-LLVM-Translator/tar.gz/refs/tags/v%{version}#/%{name}-%{version}.tar.gz
+      spec: src/aurora-deps/spirv-llvm-translator/spirv-llvm-translator.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: spirv-tools
     family: hummingbird-desktops
     packaging:
@@ -13306,6 +14481,21 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: stoken
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        native: src/hummingbird/stoken
+    upstream:
+      version: '0.93'
+      source: '%{url}/archive/v%{version}.tar.gz#/%{name}-%{version}.tar.gz'
+      spec: src/hummingbird/stoken/stoken.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: swaybg
     family: hummingbird-desktops
     packaging:
@@ -13332,6 +14522,34 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: swayidle
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/swayidle
+    upstream:
+      version: 1.9.1
+      source: https://github.com/swaywm/swayidle/releases/download/v1.9.1/swayidle-1.9.1.tar.gz
+      sha256: 6e1655ecba30db14de3df1652ef9dd1db72784946fa65cb222404a87ac825d57
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: swayidle
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/swayidle
+    upstream:
+      version: 1.9.1
+      source: https://github.com/swaywm/swayidle/releases/download/v1.9.1/swayidle-1.9.1.tar.gz
+      sha256: 6e1655ecba30db14de3df1652ef9dd1db72784946fa65cb222404a87ac825d57
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: swaylock
     family: hummingbird-desktops
     packaging:
@@ -13345,6 +14563,643 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: swaylock
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/swaylock
+    upstream:
+      version: 1.8.6
+      source: https://github.com/swaywm/swaylock/releases/download/v1.8.6/swaylock-1.8.6.tar.gz
+      sha256: a15154348fef852fdb224112d137c393c826478b777f63479beb15e8d3812eaf
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: swaylock
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/swaylock
+    upstream:
+      version: 1.8.6
+      source: https://github.com/swaywm/swaylock/releases/download/v1.8.6/swaylock-1.8.6.tar.gz
+      sha256: a15154348fef852fdb224112d137c393c826478b777f63479beb15e8d3812eaf
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: switchboard
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard/switchboard.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard/switchboard.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-about
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-about
+    upstream:
+      version: 8.2.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-about/switchboard-plug-about.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-about
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-about
+    upstream:
+      version: 8.2.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-about/switchboard-plug-about.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-applications
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-applications
+    upstream:
+      version: 8.3.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-applications/switchboard-plug-applications.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-applications
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-applications
+    upstream:
+      version: 8.3.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-applications/switchboard-plug-applications.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-bluetooth
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-bluetooth
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-bluetooth/switchboard-plug-bluetooth.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-bluetooth
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-bluetooth
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-bluetooth/switchboard-plug-bluetooth.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-datetime
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-datetime
+    upstream:
+      version: 8.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-datetime/switchboard-plug-datetime.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-datetime
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-datetime
+    upstream:
+      version: 8.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-datetime/switchboard-plug-datetime.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-display
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-display
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-display/switchboard-plug-display.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-display
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-display
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-display/switchboard-plug-display.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-keyboard
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-keyboard
+    upstream:
+      version: 8.1.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-keyboard/switchboard-plug-keyboard.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-keyboard
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-keyboard
+    upstream:
+      version: 8.1.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-keyboard/switchboard-plug-keyboard.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-locale
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-locale
+    upstream:
+      version: 8.0.4
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-locale/switchboard-plug-locale.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-locale
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-locale
+    upstream:
+      version: 8.0.4
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-locale/switchboard-plug-locale.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-mouse-touchpad
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-mouse-touchpad
+    upstream:
+      version: 8.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-mouse-touchpad/switchboard-plug-mouse-touchpad.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-mouse-touchpad
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-mouse-touchpad
+    upstream:
+      version: 8.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-mouse-touchpad/switchboard-plug-mouse-touchpad.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-network
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-network
+    upstream:
+      version: 8.2.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-network/switchboard-plug-network.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-network
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-network
+    upstream:
+      version: 8.2.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-network/switchboard-plug-network.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-notifications
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-notifications
+    upstream:
+      version: 8.0.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-notifications/switchboard-plug-notifications.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-notifications
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-notifications
+    upstream:
+      version: 8.0.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-notifications/switchboard-plug-notifications.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-onlineaccounts
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-onlineaccounts
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-onlineaccounts/switchboard-plug-onlineaccounts.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-onlineaccounts
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-onlineaccounts
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-onlineaccounts/switchboard-plug-onlineaccounts.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-pantheon-shell
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-pantheon-shell
+    upstream:
+      version: 8.3.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-pantheon-shell/switchboard-plug-pantheon-shell.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-pantheon-shell
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-pantheon-shell
+    upstream:
+      version: 8.3.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-pantheon-shell/switchboard-plug-pantheon-shell.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-parental-controls
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-parental-controls
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-parental-controls/switchboard-plug-parental-controls.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-parental-controls
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-parental-controls
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-parental-controls/switchboard-plug-parental-controls.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-power
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-power
+    upstream:
+      version: 8.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-power/switchboard-plug-power.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-power
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-power
+    upstream:
+      version: 8.1.0
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-power/switchboard-plug-power.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-printers
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-printers
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-printers/switchboard-plug-printers.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-printers
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-printers
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-printers/switchboard-plug-printers.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-security-privacy
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-security-privacy
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-security-privacy/switchboard-plug-security-privacy.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-security-privacy
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-security-privacy
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-security-privacy/switchboard-plug-security-privacy.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-sharing
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-sharing
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-sharing/switchboard-plug-sharing.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-sharing
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-sharing
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-sharing/switchboard-plug-sharing.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-sound
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-sound
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-sound/switchboard-plug-sound.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-sound
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-sound
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-sound/switchboard-plug-sound.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-user-accounts
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-user-accounts
+    upstream:
+      version: 8.0.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-user-accounts/switchboard-plug-user-accounts.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-user-accounts
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-user-accounts
+    upstream:
+      version: 8.0.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-user-accounts/switchboard-plug-user-accounts.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: switchboard-plug-wacom
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-wacom
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-wacom/switchboard-plug-wacom.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: switchboard-plug-wacom
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/switchboard-plug-wacom
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/switchboard-plug-wacom/switchboard-plug-wacom.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
   - name: switcheroo-control
     family: hummingbird-desktops
     packaging:
@@ -13464,6 +15319,35 @@ packages:
     referenced_by:
       - build-order-xfce.yml
       - manifests/package-builds.yaml
+  - name: tiny-dfr
+    family: asahi
+    packaging:
+      rpm:
+        native: src/asahi/tiny-dfr
+    upstream:
+      version: 0.3.7
+      source: '%{url}/archive/%{commit}/tiny-dfr-%{commit}.tar.gz'
+      spec: src/asahi/tiny-dfr/tiny-dfr.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: tiny-dfr
+    family: asahi-aarch64
+    packaging:
+      rpm:
+        native: src/asahi/tiny-dfr
+    upstream:
+      version: 0.3.7
+      source: '%{url}/archive/%{commit}/tiny-dfr-%{commit}.tar.gz'
+      spec: src/asahi/tiny-dfr/tiny-dfr.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-asahi-aarch64.yml
   - name: tinysparql
     family: gnome50
     packaging:
@@ -13511,6 +15395,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: tllist
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/tllist
+    upstream:
+      version: 1.1.0
+      source: https://codeberg.org/dnkl/tllist/archive/1.1.0.tar.gz
+      sha256: 0e7b7094a02550dd80b7243bcffc3671550b0f1d8ba625e4dff52517827d5d23
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: totem-pl-parser
     family: hummingbird-desktops
     packaging:
@@ -13518,6 +15416,19 @@ packages:
         distgit: totem-pl-parser
     upstream:
       distgit: totem-pl-parser
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: tslib
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: tslib
+    upstream:
+      distgit: tslib
     targets:
       - hummingbird
     membership: runtime
@@ -13644,6 +15555,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: uboot-aurora
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/uboot-aurora
+    upstream:
+      version: '2026.07'
+      source: https://codeload.github.com/aurora-silicon/u-boot/tar.gz/e4210140203277a7bed9546da5e958fd53d15e81#/uboot-aurora-e4210140203277a7bed9546da5e958fd53d15e81.tar.gz
+      spec: src/aurora/uboot-aurora/uboot-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: uboot-aurora
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/uboot-aurora
+    upstream:
+      version: '2026.07'
+      source: https://codeload.github.com/aurora-silicon/u-boot/tar.gz/e4210140203277a7bed9546da5e958fd53d15e81#/uboot-aurora-e4210140203277a7bed9546da5e958fd53d15e81.tar.gz
+      spec: src/aurora/uboot-aurora/uboot-aurora.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: uchardet
     family: hummingbird-desktops
     packaging:
@@ -13717,6 +15657,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: update-aura
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora/update-aura
+    upstream:
+      version: '20261124'
+      source: update-aura
+      spec: src/aurora/update-aura/update-aura.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: update-aura
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora/update-aura
+    upstream:
+      version: '20261124'
+      source: update-aura
+      spec: src/aurora/update-aura/update-aura.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: update-m1n1-hook
     family: asahi
     packaging:
@@ -13724,7 +15693,7 @@ packages:
         native: src/asahi/update-m1n1-hook
     upstream:
       version: '1'
-      source: 60-update-m1n1.install
+      source: 15-update-m1n1.install
       spec: src/asahi/update-m1n1-hook/update-m1n1-hook.spec
     targets:
       - el10
@@ -13739,7 +15708,7 @@ packages:
         native: src/asahi/update-m1n1-hook
     upstream:
       version: '1'
-      source: 60-update-m1n1.install
+      source: 15-update-m1n1.install
       spec: src/asahi/update-m1n1-hook/update-m1n1-hook.spec
     targets:
       - el10
@@ -13797,6 +15766,42 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: vala
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/vala
+    upstream:
+      version: 0.56.19
+      source: https://deb.debian.org/debian/pool/main/v/vala/vala_0.56.19.orig.tar.xz
+      sha256: 5ad7cbbfcc0de61b403d6797c9ef60455bfbebd8e162aec33b5b0b097adfb9d5
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: valent
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/valent
+      pkg.tar.zst:
+        tideforge: packages/valent
+    upstream:
+      version: 1.0.0~alpha.49
+      source: https://github.com/andyholmes/valent/archive/refs/tags/v1.0.0.alpha.49.tar.gz
+      sha256: ae9aaa2fe6622dd74e32084e1bc8998e6c3347acf63620a72dc7375825daf6a0
+    targets:
+      - alma10
+      - alma10-kitten
+      - arch
+      - el10
+      - fedora
+      - opensuse-tumbleweed
+      - rawhide
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: vdirsyncer
     family: hummingbird-desktops
     packaging:
@@ -13950,6 +15955,51 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: waybar
+    family: queue-niri
+    packaging:
+      rpm:
+        tideforge: packages/waybar
+    upstream:
+      version: 0.16.0
+      source: https://github.com/Alexays/Waybar/archive/refs/tags/0.16.0.tar.gz
+      sha256: ce74962053002c35e80f569298baebd6887088c80454d0ce9a2c9ca5e21e97c7
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - manifests/target-queues/niri.yaml
+  - name: waybar
+    family: tideforge
+    packaging:
+      rpm:
+        tideforge: packages/waybar
+    upstream:
+      version: 0.16.0
+      source: https://github.com/Alexays/Waybar/archive/refs/tags/0.16.0.tar.gz
+      sha256: ce74962053002c35e80f569298baebd6887088c80454d0ce9a2c9ca5e21e97c7
+    targets:
+      - eln
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: wayland
+    family: gnome51
+    packaging:
+      rpm:
+        native: src/deps/wayland
+    upstream:
+      version: 1.26.0
+      source: https://gitlab.freedesktop.org/%{name}/%{name}/-/releases/%{version}/downloads/%{name}-%{version}.tar.xz
+      spec: src/deps/wayland/wayland.spec
+    targets:
+      - alma10
+      - alma10-kitten
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-gnome51.yml
+      - manifests/package-builds.yaml
   - name: wayland
     family: hummingbird-desktops
     packaging:
@@ -13963,6 +16013,35 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: wayland-protocols
+    family: aurora
+    packaging:
+      rpm:
+        native: src/aurora-deps/wayland-protocols
+    upstream:
+      version: '1.50'
+      source: https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/%{version}/downloads/%{name}-%{version}.tar.xz
+      spec: src/aurora-deps/wayland-protocols/wayland-protocols.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
+      - manifests/package-builds.yaml
+  - name: wayland-protocols
+    family: aurora-aarch64
+    packaging:
+      rpm:
+        native: src/aurora-deps/wayland-protocols
+    upstream:
+      version: '1.50'
+      source: https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/%{version}/downloads/%{name}-%{version}.tar.xz
+      spec: src/aurora-deps/wayland-protocols/wayland-protocols.spec
+    targets:
+      - el10
+    membership: runtime
+    referenced_by:
+      - build-order-aurora-aarch64.yml
   - name: wayland-protocols
     family: gnome50
     packaging:
@@ -14061,6 +16140,180 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: wingpanel
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel
+    upstream:
+      version: 8.0.4^20260127.gitcd4852e
+      source: '%{url}/archive/%{commit}/%{name}-%{commit}.tar.gz'
+      spec: src/pantheon/wingpanel/wingpanel.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: wingpanel
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel
+    upstream:
+      version: 8.0.4^20260127.gitcd4852e
+      source: '%{url}/archive/%{commit}/%{name}-%{commit}.tar.gz'
+      spec: src/pantheon/wingpanel/wingpanel.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: wingpanel-indicator-network
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-network
+    upstream:
+      version: 8.0.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-network/wingpanel-indicator-network.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: wingpanel-indicator-network
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-network
+    upstream:
+      version: 8.0.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-network/wingpanel-indicator-network.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: wingpanel-indicator-nightlight
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-nightlight
+    upstream:
+      version: 2.1.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-nightlight/wingpanel-indicator-nightlight.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: wingpanel-indicator-nightlight
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-nightlight
+    upstream:
+      version: 2.1.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-nightlight/wingpanel-indicator-nightlight.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: wingpanel-indicator-notifications
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-notifications
+    upstream:
+      version: 7.1.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-notifications/wingpanel-indicator-notifications.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: wingpanel-indicator-notifications
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-notifications
+    upstream:
+      version: 7.1.1
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-notifications/wingpanel-indicator-notifications.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: wingpanel-indicator-power
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-power
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-power/wingpanel-indicator-power.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: wingpanel-indicator-power
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-power
+    upstream:
+      version: 8.0.2
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-power/wingpanel-indicator-power.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+  - name: wingpanel-indicator-sound
+    family: pantheon
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-sound
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-sound/wingpanel-indicator-sound.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
+      - manifests/package-builds.yaml
+  - name: wingpanel-indicator-sound
+    family: pantheon-fedora
+    packaging:
+      rpm:
+        native: src/pantheon/wingpanel-indicator-sound
+    upstream:
+      version: 8.0.3
+      source: '%{url}/archive/%{version}/%{name}-%{version}.tar.gz'
+      spec: src/pantheon/wingpanel-indicator-sound/wingpanel-indicator-sound.spec
+    targets:
+      - fedora
+    membership: runtime
+    referenced_by:
+      - build-order-pantheon-fedora.yml
   - name: wireguard-tools
     family: hummingbird-desktops
     packaging:
@@ -14403,6 +16656,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: xdg-desktop-portal-gnome
+    family: tideforge
+    packaging:
+      pkg.tar.zst:
+        tideforge: packages/xdg-desktop-portal-gnome
+    upstream:
+      version: '51.0'
+      source: https://download.gnome.org/sources/xdg-desktop-portal-gnome/51/xdg-desktop-portal-gnome-51.0.tar.xz
+      sha256: ec228b305091b649c16c690e102aa1d66fc10e9834888d51e411913c82c1430d
+    targets:
+      - arch
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: xdg-desktop-portal-gtk
     family: hummingbird-desktops
     packaging:
@@ -15497,6 +17764,7 @@ packages:
       sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
     targets:
       - debian
+      - trixie
     membership: runtime
     referenced_by:
       - manifests/target-queues/niri.yaml
@@ -15511,6 +17779,7 @@ packages:
       sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
     targets:
       - debian
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml

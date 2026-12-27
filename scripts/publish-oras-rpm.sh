@@ -6,6 +6,8 @@ export LC_ALL=C
 : "${CELL:?}" "${ARCH:?}" "${BUILD_MANIFEST:?}" "${SEED_DIGEST:?}"
 : "${GITHUB_REPOSITORY:?}" "${GITHUB_RUN_ID:?}" "${GITHUB_RUN_ATTEMPT:?}"
 : "${ORAS_WORKDIR:?}" "${GITHUB_OUTPUT:?}"
+# scripts/plan-withdrawn-excludes.py's output (empty when nothing is withdrawn).
+: "${EXCLUDE_FILE:?}"
 [[ "$SEED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
 [[ "$CELL" =~ ^[a-z0-9][a-z0-9._-]{0,95}$ ]]
 [[ "$ARCH" = x86_64 || "$ARCH" = aarch64 ]]
@@ -45,7 +47,8 @@ done < <(find staged -name '*.rpm' ! -name '*.src.rpm' -print0)
 python3 scripts/hold-back-breaking-builds.py --repo repo --staged staged --held held
 python3 scripts/select-current-rpms.py prune --repo repo --staged staged
 # No foreign eviction in the ORAS lane; retain the verified accumulated tree.
-bash scripts/publish-rpm-wave.sh --staged staged --repo repo --subdir build-chain
+bash scripts/publish-rpm-wave.sh --staged staged --repo repo --subdir build-chain \
+  --exclude-file "$EXCLUDE_FILE"
 repo_bytes=$(du -sb repo | cut -f1)
 available=$(df -B1 --output=avail "$ORAS_WORKDIR" | tail -n 1)
 if ((available <= repo_bytes * 2 + 1073741824)); then

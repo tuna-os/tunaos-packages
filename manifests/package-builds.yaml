@@ -116,7 +116,7 @@ native_builds:
     image: ghcr.io/tuna-os/mock-runner:centos-stream-10-aarch64
     verify_image: quay.io/centos/centos:stream10
     manifest: build-order.yml
-    mock_config: centos-stream-10-ci-aarch64
+    mock_config: centos-stream-10-ci-gnome50-aarch64
     source_paths:
       - src/gnome-50/
       - src/deps/
@@ -272,6 +272,31 @@ native_builds:
     # 50m unfinished. hummingbird carried this from the start; the other
     # families were simply never given one.
     canary_tiers: xfce-core-libs
+  # Pantheon for bonito (#1262). Fedora 44 only: EL10 comes later, and Rawhide,
+  # wahoo and hummingbird are out of scope.
+  - id: pantheon-fedora-x86_64
+    family: pantheon
+    target: fedora
+    architecture: x86_64
+    image: ghcr.io/tuna-os/mock-runner:centos-stream-10
+    verify_image: registry.fedoraproject.org/fedora:44
+    manifest: build-order-pantheon-fedora.yml
+    mock_config: fedora-44-ci-pantheon
+    source_paths: [src/pantheon/]
+    r2_path: pantheon/44-x86_64
+    canary_tiers: pantheon-libs
+  - id: pantheon-fedora-aarch64
+    family: pantheon
+    target: fedora
+    architecture: aarch64
+    runner: ubuntu-24.04-arm
+    image: ghcr.io/tuna-os/mock-runner:centos-stream-10-aarch64
+    verify_image: registry.fedoraproject.org/fedora:44
+    manifest: build-order-pantheon-fedora.yml
+    mock_config: fedora-44-ci-pantheon-aarch64
+    source_paths: [src/pantheon/]
+    r2_path: pantheon/44-aarch64
+    canary_tiers: pantheon-libs
   - id: xfce-eln-x86_64
     family: xfce
     target: eln
@@ -300,9 +325,10 @@ native_builds:
     target: hummingbird
     architecture: x86_64
     image: ghcr.io/tuna-os/mock-runner:centos-stream-10
-    # The mock contract emits .bfin1 packages against Python 3.14. Verify the
-    # same ABI rather than rolling Rawhide, which has already moved to 3.15.
-    verify_image: registry.fedoraproject.org/fedora:43
+    # The Fedora release of the buildroot (mock/hummingbird-ci.cfg), for the
+    # same ABI: Python 3.14 and glibc 2.43. On fedora:43 (glibc 2.42) mutter
+    # could not install: nothing provides libm.so.6(GLIBC_2.43).
+    verify_image: registry.fedoraproject.org/fedora:44
     manifest: build-order-hummingbird-desktops.yml
     mock_config: hummingbird-ci
     # src/gnome-51/ is here because build-order-hummingbird-desktops.yml pulls
@@ -315,13 +341,17 @@ native_builds:
     source_paths: [src/hummingbird/, src/xfce-wayland/, src/gnome-51/, src/deps/]
     r2_path: hummingbird/20251124-x86_64
     canary_tiers: bootstrap-00
+    # This closure is several times larger than sibling build-chain cells.
+    # Five continuation shards give each attempt another resumable 360m job
+    # without increasing the continuation budget for other families.
+    continuation_shards: 5
   - id: hummingbird-aarch64
     family: hummingbird-desktops
     target: hummingbird
     architecture: aarch64
     runner: ubuntu-24.04-arm
     image: ghcr.io/tuna-os/mock-runner:centos-stream-10-aarch64
-    verify_image: registry.fedoraproject.org/fedora:43
+    verify_image: registry.fedoraproject.org/fedora:44
     manifest: build-order-hummingbird-desktops.yml
     mock_config: hummingbird-ci-aarch64
     # src/gnome-51/ is here because build-order-hummingbird-desktops.yml pulls
@@ -334,6 +364,7 @@ native_builds:
     source_paths: [src/hummingbird/, src/xfce-wayland/, src/gnome-51/, src/deps/]
     r2_path: hummingbird/20251124-aarch64
     canary_tiers: bootstrap-00
+    continuation_shards: 5
   - id: fprintd-el10-x86_64
     family: fprintd
     target: el10
@@ -385,6 +416,19 @@ native_builds:
     source_paths: [src/asahi/]
     r2_path: asahi/10-stream-aarch64
     canary_tiers: asahi-runtime
+
+  - id: aurora-el10-aarch64
+    family: aurora
+    target: el10
+    architecture: aarch64
+    runner: ubuntu-24.04-arm
+    image: ghcr.io/tuna-os/mock-runner:centos-stream-10-aarch64
+    verify_image: quay.io/centos/centos:stream10
+    manifest: build-order-aurora-aarch64.yml
+    mock_config: centos-stream-10-ci-aurora-aarch64
+    source_paths: [src/aurora/, src/aurora-deps/, packaging/aurora/]
+    r2_path: aurora/10-stream-aarch64
+    canary_tiers: aurora-boot
 
   # Alma native rebuilds use isolated, signed v2/ARM mock buildroots.
   - id: gnome50-alma10-x86_64

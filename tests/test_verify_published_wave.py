@@ -26,6 +26,10 @@ from __future__ import annotations
 import gzip
 import importlib.util
 import io
+import lzma
+import shutil
+import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -90,6 +94,12 @@ def test_plus_is_renamed_the_same_way_the_publisher_renames_it(tmp_path) -> None
     }
 
 
+def test_caret_is_renamed_the_same_way_the_publisher_renames_it(tmp_path) -> None:
+    """publish-rpm-wave.sh runs `tr '+^' '..'`: both characters move."""
+    d = stage(tmp_path, "xfwl4-0^20261001git1+x.el10.aarch64.rpm")
+    assert verify.published_names(d) == {"xfwl4-0.20261001git1.x.el10.aarch64.rpm"}
+
+
 # --- reading the served index -----------------------------------------------
 
 
@@ -107,6 +117,84 @@ def test_indexed_names_gunzips_and_takes_basenames(monkeypatch) -> None:
     assert verify.indexed_names("https://example.test/repo/") == {
         "a-1.el10.x86_64.rpm"
     }
+
+
+NAME = "a-1.el10.aarch64.rpm"
+DOCUMENT = gzip.decompress(primary_for(NAME))
+needs_zstd = pytest.mark.skipif(shutil.which("zstd") is None,
+                                reason="the zstd binary is absent")
+
+
+def zst(data: bytes) -> bytes:
+    # Through a pipe, like createrepo_c's stream: the frame has no content size.
+    return subprocess.run(["zstd", "-qc"], input=data, check=True,
+                          capture_output=True).stdout
+
+
+def serve(monkeypatch, href: str, body: bytes) -> None:
+    repomd = REPOMD.replace(b"repodata/bbb-primary.xml.gz", href.encode())
+    monkeypatch.setattr(
+        verify, "fetch",
+        lambda url: repomd if url.endswith("repomd.xml") else body)
+
+
+def only_the_zstd_binary(monkeypatch) -> None:
+    """An older runner Python: neither zstd module can be imported."""
+    for module in ("compression", "compression.zstd", "zstandard"):
+        monkeypatch.setitem(sys.modules, module, None)
+
+
+@needs_zstd
+def test_a_zst_primary_is_read(monkeypatch) -> None:
+    """Publish run 50875664237: createrepo_c wrote primary.xml.zst, and the
+    check reported '111 published, 0 in the served index'."""
+    serve(monkeypatch, "repodata/bbb-primary.xml.zst", zst(DOCUMENT))
+    assert verify.indexed_names("https://example.test/repo/") == {NAME}
+
+
+@needs_zstd
+def test_a_zst_primary_is_read_with_only_the_zstd_binary(monkeypatch) -> None:
+    only_the_zstd_binary(monkeypatch)
+    serve(monkeypatch, "repodata/bbb-primary.xml.zst", zst(DOCUMENT))
+    assert verify.indexed_names("https://example.test/repo/") == {NAME}
+
+
+def test_a_zst_primary_without_any_decoder_is_an_error(monkeypatch) -> None:
+    only_the_zstd_binary(monkeypatch)
+    monkeypatch.setenv("PATH", "")
+    serve(monkeypatch, "repodata/bbb-primary.xml.zst", b"\x28\xb5\x2f\xfd")
+    with pytest.raises(RuntimeError, match=r"no zstd decoder.*bbb-primary\.xml\.zst"):
+        verify.indexed_names("https://example.test/repo/")
+
+
+@pytest.mark.parametrize("suffix, body", [
+    (".xml", DOCUMENT), (".xml.xz", lzma.compress(DOCUMENT))])
+def test_plain_and_xz_primaries_are_read(monkeypatch, suffix, body) -> None:
+    serve(monkeypatch, f"repodata/bbb-primary{suffix}", body)
+    assert verify.indexed_names("https://example.test/repo/") == {NAME}
+
+
+def test_an_unknown_suffix_is_an_error_naming_the_href(monkeypatch) -> None:
+    serve(monkeypatch, "repodata/bbb-primary.xml.zck", DOCUMENT)
+    with pytest.raises(RuntimeError, match=r"bbb-primary\.xml\.zck"):
+        verify.indexed_names("https://example.test/repo/")
+
+
+def test_corrupt_bytes_are_an_error_naming_the_href(monkeypatch) -> None:
+    serve(monkeypatch, "repodata/bbb-primary.xml.gz", b"not gzip")
+    with pytest.raises(RuntimeError, match=r"bbb-primary\.xml\.gz"):
+        verify.indexed_names("https://example.test/repo/")
+
+
+def test_an_unreadable_index_is_not_reported_as_missing_packages(
+        tmp_path, monkeypatch, capsys) -> None:
+    d = stage(tmp_path, NAME)
+    serve(monkeypatch, "repodata/bbb-primary.xml", b"\x28\xb5\x2f\xfd garbage")
+    assert verify.main(["--served-url", "https://example.test/repo/",
+                        "--staged", str(d)]) == 1
+    err = capsys.readouterr().err
+    assert "unreadable" in err and "bbb-primary.xml" in err
+    assert "NOT in the served index" not in err
 
 
 # --- the verdict ------------------------------------------------------------

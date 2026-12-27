@@ -9,6 +9,7 @@ import html
 import json
 import pathlib
 
+import factory_contract
 import yaml
 
 # How old a measurement may be before the page stops presenting it as current.
@@ -241,3 +242,13 @@ def shell(title: str, description: str, body: str, *, depth: int = 0,
         '<a href="https://github.com/tuna-os/tunaos-packages">Source</a>.'
         f"</footer></div>{script}</body></html>"
     )
+
+
+def targets_map(contract) -> dict[str, dict]:
+    """Declared targets as plain reporting dicts, from a dict or a typed contract."""
+    if contract is None:
+        return {}
+    if isinstance(contract, factory_contract.FactoryContract):
+        return {name: tc.reporting.as_dict()
+                for name, tc in contract.targets.items()}
+    return contract.get("targets") or {}

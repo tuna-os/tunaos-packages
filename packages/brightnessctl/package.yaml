@@ -1,0 +1,39 @@
+schema: 1
+name: brightnessctl
+version: "0.5.1"
+release: 1
+summary: Read and control device brightness
+description: >-
+  Command-line tool that reads and sets the brightness of backlights and LEDs,
+  used by the TunaOS Niri session for its brightness keys.
+license: MIT
+source:
+  url: https://github.com/Hummer12007/brightnessctl/archive/0.5.1/brightnessctl-0.5.1.tar.gz
+  sha256: a68869e23f56ac4f2e28f1783002810ddbf10f95e1af9b48b2912fb169f46994
+  directory: brightnessctl-0.5.1
+# Upstream ships a plain Makefile.
+build_system: custom
+build:
+  commands:
+    # The Makefile appends to CFLAGS and links with LDFLAGS from the environment.
+    - "%{set_build_flags}"
+    - make ENABLE_SYSTEMD=1
+install:
+  # ENABLE_SYSTEMD writes brightness through logind, so an unprivileged session
+  # needs neither the udev rules nor upstream's setuid-root (4711) fallback.
+  commands:
+    - make install DESTDIR={destdir} PREFIX=/usr ENABLE_SYSTEMD=1 INSTALL_UDEV_RULES=0
+dependencies:
+  build:
+    targets:
+      # Everything here is in the ELN compose on both arches.
+      eln: [gcc, make, pkgconf-pkg-config, systemd-devel]
+files:
+  common:
+    - usr/bin/brightnessctl
+    - usr/share/man/man1/brightnessctl.1*
+verify:
+  # Listing devices fails in a container without a backlight; --version does not
+  # touch /sys.
+  smoke: "brightnessctl --version && test ! -u /usr/bin/brightnessctl"
+targets: [eln]

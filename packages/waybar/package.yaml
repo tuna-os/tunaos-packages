@@ -1,0 +1,89 @@
+schema: 1
+name: waybar
+version: "0.16.0"
+release: 1
+summary: Highly customizable Wayland bar
+description: >-
+  Wayland status bar for wlroots-style compositors, with modules for Niri
+  workspaces and windows, audio, network, power and the system tray. The
+  systemd user unit is shipped but not enabled, because DankMaterialShell
+  already supplies the bar of the TunaOS Niri session.
+# Waybar is MIT; the binary also compiles in clara.hpp (BSL-1.0), rfkill.cpp and
+# the river protocols (ISC), and the wlr-foreign-toplevel-management protocol
+# (HPND-sell-variant).
+license: MIT AND BSL-1.0 AND ISC AND HPND-sell-variant
+source:
+  url: https://github.com/Alexays/Waybar/archive/refs/tags/0.16.0.tar.gz
+  sha256: ce74962053002c35e80f569298baebd6887088c80454d0ce9a2c9ca5e21e97c7
+  directory: Waybar-0.16.0
+build_system: meson
+build:
+  # Fedora's %meson turns every `auto` feature on, so each one is set here.
+  # The disabled ones keep the build small; ELN has no provider for
+  # libmpdclient, sndio, cava or libgps.
+  meson_options:
+    - -Dlibinput=enabled
+    - -Dlibnl=enabled
+    - -Dlibudev=enabled
+    - -Dlibevdev=enabled
+    - -Dpulseaudio=enabled
+    - -Dupower_glib=enabled
+    - -Dpipewire=enabled
+    - -Dmpris=enabled
+    - -Dsystemd=enabled
+    - -Ddbusmenu-gtk=enabled
+    - -Dman-pages=enabled
+    - -Drfkill=enabled
+    - -Dlogind=enabled
+    - -Dwireplumber=enabled
+    - -Dniri=true
+    - -Dmpd=disabled
+    - -Dsndio=disabled
+    - -Djack=disabled
+    - -Dcava=disabled
+    - -Dgps=disabled
+    - -Dwwan=disabled
+    - -Dtests=disabled
+dependencies:
+  build:
+    targets:
+      # playerctl-devel resolves from the factory's published rpm/eln index.
+      # Everything else is in the ELN compose on both arches (some from CRB and
+      # Extras). `systemd` ships systemd.pc, which names the user unit directory;
+      # libxkbcommon-devel ships xkbregistry.pc.
+      eln:
+        - gcc
+        - gcc-c++
+        - meson
+        - ninja-build
+        - pkgconf-pkg-config
+        - scdoc
+        - systemd
+        - systemd-devel
+        - gtkmm3.0-devel
+        - gtk-layer-shell-devel
+        - libdbusmenu-gtk3-devel
+        - jsoncpp-devel
+        - fmt-devel
+        - spdlog-devel
+        - libsigc++20-devel
+        - libevdev-devel
+        - libinput-devel
+        - libnl3-devel
+        - upower-devel
+        - pipewire-devel
+        - pulseaudio-libs-devel
+        - wireplumber-devel
+        - playerctl-devel
+        - libxkbcommon-devel
+        - wayland-devel
+        - wayland-protocols-devel
+files:
+  common:
+    - usr/bin/waybar
+    - etc/xdg/waybar
+    - usr/lib/systemd/user/waybar.service
+    - usr/share/man/man5/waybar*.5*
+verify:
+  smoke: "waybar --version && test -f /etc/xdg/waybar/config.jsonc"
+targets: [eln]

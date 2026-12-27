@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import pathlib
+import subprocess
+import sys
+
+import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -118,6 +123,104 @@ def test_native_registry_change_selects_only_changed_row(tmp_path):
     assert [cell["id"] for cell in selected] == ["gnome"]
 
 
+SHARED_EDITS = [
+    "manifests/package-factory.yaml",
+    "manifests/package-builds.yaml",
+    "scripts/plan-package-factory.py",
+]
+
+
+def two_chains(tmp_path: pathlib.Path) -> pathlib.Path:
+    """Two chains on one contract, so a canary run keeps only one of them."""
+    root = repo(tmp_path)
+    (root / "order.yml").write_text(
+        "tiers: [{name: base, packages: [{path: src/gnome/tool}]}, {name: apps, packages: [{path: src/gnome/demo}]}]\n")
+    registry = root / "manifests" / "package-builds.yaml"
+    row = registry.read_text().splitlines()[1].replace("source_paths:", "canary_tiers: base, source_paths:")
+    registry.write_text("native_builds:\n" + row.replace("id: gnome", "id: first") + "\n" + row + "\n")
+    return root
+
+
+def chains_beside(root: pathlib.Path, *paths: str, canary_common: bool = True) -> list[tuple[str, str]]:
+    cells = [cell for cell in planner.all_cells(root) if cell["engine"] == "build-chain"]
+    selected = planner.select_cells(cells, list(paths), canary_common=canary_common, root=root,
+                                    changed_native_ids=set(), changed_targets=set())
+    return sorted((cell["id"], cell["tiers"]) for cell in selected)
+
+
+@pytest.mark.parametrize("beside", SHARED_EDITS)
+@pytest.mark.parametrize("changed, expected", [
+    # A later tier: the whole chain.
+    ("src/gnome/demo/demo.spec", [("first", ""), ("gnome", "")]),
+    # A canary tier: the bounded cell of every chain that owns the package.
+    ("src/gnome/tool/tool.spec", [("first-canary", "base"), ("gnome-canary", "base")]),
+    # The build order itself.
+    ("order.yml", [("first", ""), ("gnome", "")]),
+])
+def test_a_changed_chain_source_builds_beside_a_shared_edit(tmp_path, beside, changed, expected):
+    """A registry, contract or shared-code edit must not drop a changed chain.
+
+    Any of them beside a gnome51 change could deselect gnome51 cells, so the
+    gate would have passed without building the changed package (#1522).
+    """
+    root = two_chains(tmp_path)
+
+    assert chains_beside(root, beside, changed) == expected
+    # The shared edit alone keeps its own selection.
+    assert ("gnome", "") not in chains_beside(root, beside)
+    assert ("gnome-canary", "base") not in chains_beside(root, beside)
+
+
+@pytest.mark.parametrize("beside", SHARED_EDITS[:2])
+def test_a_push_builds_the_whole_changed_chain_beside_a_shared_edit(tmp_path, beside):
+    root = two_chains(tmp_path)
+
+    selected = chains_beside(root, beside, "src/gnome/tool/tool.spec", canary_common=False)
+
+    assert selected == [("first", ""), ("gnome", "")]
+
+
+@pytest.mark.parametrize("beside", SHARED_EDITS)
+def test_added_bootstrap_packages_build_beside_a_shared_edit(tmp_path, beside):
+    """The bounded cell of an extended build order is that chain's own change."""
+    root = two_chains(tmp_path)
+    cells = [cell for cell in planner.all_cells(root) if cell["engine"] == "build-chain"]
+
+    selected = planner.select_cells(
+        cells, [beside, "order.yml"], canary_common=True, root=root,
+        added_tiers={"order.yml": ["apps"]}, changed_native_ids=set(), changed_targets=set())
+
+    assert sorted((cell["id"], cell["tiers"]) for cell in selected) == [
+        ("first-canary", "base,apps"), ("gnome-canary", "base,apps")]
+
+
+@pytest.mark.parametrize("native_ids, expected", [
+    ({"gnome"}, ["gnome"]),
+    # Unreadable rows: everything.
+    (None, ["first", "gnome"]),
+])
+def test_registry_rows_build_beside_a_factory_contract_edit(tmp_path, native_ids, expected):
+    root = two_chains(tmp_path)
+    cells = [cell for cell in planner.all_cells(root) if cell["engine"] == "build-chain"]
+
+    selected = planner.select_cells(
+        cells, ["manifests/package-factory.yaml", "manifests/package-builds.yaml"],
+        canary_common=True, root=root, changed_native_ids=native_ids, changed_targets=set())
+
+    assert sorted(cell["id"] for cell in selected) == expected
+
+
+@pytest.mark.parametrize("beside", SHARED_EDITS)
+def test_a_changed_recipe_builds_beside_a_shared_edit(tmp_path, beside):
+    root = repo(tmp_path)
+
+    selected = planner.select_cells(
+        planner.all_cells(root), [beside, "packages/demo/package.yaml"], canary_common=True,
+        root=root, changed_native_ids=set(), changed_targets=set())
+
+    assert {cell["target"] for cell in selected if cell.get("package") == "demo"} == {"el10", "debian"}
+
+
 def test_dependency_catalog_change_selects_only_consumers_and_target(tmp_path):
     root = repo(tmp_path)
     cells = planner.all_cells(root)
@@ -213,6 +316,43 @@ def test_recipe_changed_with_shared_code_still_builds_its_cells(tmp_path):
     assert len({cell["id"] for cell in selected}) == len(selected)
 
 
+def test_renderer_backend_pr_uses_the_canaries_of_its_format(tmp_path):
+    # Run 51111122523: a backends/rpm.py edit put every RPM recipe in the
+    # rotation, which picked Alma cells whose toolchain is not published yet.
+    root = repo(tmp_path)
+    other = root / "packages" / "aaa" / "package.yaml"
+    other.parent.mkdir()
+    other.write_text("name: aaa\ntargets: [el10, debian]\n")
+    cells = planner.all_cells(root)
+    backend = "scripts/tideforge_compiler/backends/rpm.py"
+
+    selected = planner.select_cells(cells, [backend], canary_common=True)
+    assert selected == [cell for cell in planner.canary_cells(cells) if cell["format"] == "rpm"]
+    assert {cell["package"] for cell in selected if cell["engine"] == "tideforge"} == {"demo"}
+
+    # A recipe or native source changed in the same diff still builds all its cells.
+    selected = planner.select_cells(
+        cells,
+        [backend, "packages/aaa/package.yaml", "src/gnome/mutter/mutter.spec"],
+        canary_common=True,
+    )
+    ids = [cell["id"] for cell in selected]
+    assert len(ids) == len(set(ids))
+    assert {(cell["package"], cell["target"]) for cell in selected if cell["engine"] == "tideforge"} == {
+        ("aaa", "debian"), ("aaa", "el10"), ("demo", "el10")
+    }
+    assert "gnome" in ids
+
+    # A format script beside it still selects every cell of its own format.
+    selected = planner.select_cells(
+        cells, [backend, "scripts/assemble-deb-source-tree.py"], canary_common=True
+    )
+    assert {cell["id"] for cell in cells if cell["format"] == "deb"} <= {cell["id"] for cell in selected}
+
+    # Runs that do not ask for canaries keep the whole format.
+    assert planner.select_cells(cells, [backend]) == [cell for cell in cells if cell["format"] == "rpm"]
+
+
 def test_native_canary_scope_has_a_distinct_identity(tmp_path):
     root = repo(tmp_path)
     registry = root / "manifests" / "package-builds.yaml"
@@ -289,3 +429,147 @@ def test_recipe_architecture_admission_keeps_other_recipes_and_targets(tmp_path)
         ("demo", "arch", "x86_64"), ("demo", "arch", "aarch64"),
         ("gdm", "arch", "x86_64"), ("gdm", "debian", "amd64"),
     ]
+
+
+def test_native_input_inventory_covers_the_scripts_the_chain_runs():
+    assert planner.touches_native_inputs({"scripts/parse-build-order.py"})
+    assert planner.touches_native_inputs({"scripts/extract-buildroot-manifest.py"})
+
+
+def test_distgit_importer_remains_scoped_to_cells_that_declare_it():
+    assert not planner.touches_native_inputs({"scripts/import-fedora-distgit.py"})
+    assert planner.build_chain_inputs.touches_distgit({"scripts/import-fedora-distgit.py"})
+
+
+# A recipe diff that only adds a target builds only that target. PR #1486 added
+# `eln` to three recipes and planned 48 cells; the 24 that failed were all on
+# targets it did not change (#1489).
+OLD_RECIPE = """\
+name: demo
+dependencies:
+  build:
+    capabilities: [cmake]
+    targets: {debian: [libfoo-dev]}
+targets: [debian]
+"""
+EL10_ADDED = OLD_RECIPE.replace("{debian:", "{el10: [foo-devel], debian:").replace("[debian]", "[el10, debian]")
+CATALOG = "manifests/package-factory.yaml"
+
+
+def commit(root: pathlib.Path) -> str:
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q")
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "base", "--no-gpg-sign")
+    return git("rev-parse", "HEAD")
+
+
+def planned(root: pathlib.Path, base: str, *changed: str) -> set[str]:
+    """Targets of the demo cells the planner emits for a pull request."""
+    changed_files = root / "changed.txt"
+    changed_files.write_text("\n".join(changed) + "\n")
+    completed = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/plan-package-factory.py"), "--root", str(root),
+         "--changed-files", str(changed_files), "--base", base, "--canary-common"],
+        capture_output=True, text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
+    cells = json.loads(completed.stdout)["selection_inventory"]
+    return {cell["target"] for cell in cells if cell["package"] == "demo"}
+
+
+def recipe_repo(tmp_path: pathlib.Path, old: str = OLD_RECIPE) -> tuple[pathlib.Path, pathlib.Path, str]:
+    root = repo(tmp_path)
+    recipe = root / "packages/demo/package.yaml"
+    recipe.write_text(old)
+    return root, recipe, commit(root)
+
+
+@pytest.mark.parametrize("new", [
+    pytest.param(OLD_RECIPE.replace("[debian]", "[el10, debian]"), id="target-only"),
+    pytest.param(EL10_ADDED, id="target-and-build-dependencies"),
+    pytest.param(
+        EL10_ADDED.replace("targets: [el10", "  runtime: {targets: {el10: [foo]}}\ntargets: [el10"),
+        id="first-runtime-dependencies",
+    ),
+])
+def test_pure_target_addition_selects_only_the_added_target(tmp_path, new):
+    root, recipe, base = recipe_repo(tmp_path)
+    recipe.write_text(new)
+    assert planned(root, base, "packages/demo/package.yaml") == {"el10"}
+
+
+def test_target_added_with_its_catalog_mapping_selects_only_that_target(tmp_path):
+    root = repo(tmp_path)
+    catalog = root / CATALOG
+    mapped = catalog.read_text()
+    catalog.write_text(mapped.replace("cmake: {el10: [cmake], ", "cmake: {"))
+    recipe = root / "packages/demo/package.yaml"
+    recipe.write_text(OLD_RECIPE)
+    base = commit(root)
+    catalog.write_text(mapped)
+    recipe.write_text(EL10_ADDED)
+    assert planned(root, base, CATALOG, "packages/demo/package.yaml") == {"el10"}
+
+
+def test_target_addition_with_a_format_script_still_builds_that_format(tmp_path):
+    root, recipe, base = recipe_repo(tmp_path)
+    recipe.write_text(EL10_ADDED)
+    assert planned(
+        root, base, "packages/demo/package.yaml", "scripts/assemble-deb-source-tree.py"
+    ) == {"el10", "debian"}
+
+
+@pytest.mark.parametrize("new", [
+    pytest.param(EL10_ADDED + "version: 2\n", id="another-field"),
+    pytest.param(EL10_ADDED.replace("[libfoo-dev]", "[libfoo-dev, libbar-dev]"), id="existing-target-dependency"),
+    pytest.param(EL10_ADDED.replace("[cmake]", "[cmake, rust]"), id="shared-capability"),
+    pytest.param(EL10_ADDED + "verify: {targets: {el10: {smoke: 'true'}}}\n", id="other-per-target-key"),
+    pytest.param(OLD_RECIPE + "# comment\n", id="no-target-added"),
+])
+def test_mixed_recipe_change_selects_every_declared_target(tmp_path, new):
+    root, recipe, base = recipe_repo(tmp_path, OLD_RECIPE)
+    recipe.write_text(new)
+    assert planned(root, base, "packages/demo/package.yaml") == set(planner.load_yaml(recipe)["targets"])
+
+
+def test_target_replacement_selects_every_declared_target(tmp_path):
+    root, recipe, base = recipe_repo(tmp_path, OLD_RECIPE.replace("[debian]", "[debian, el10]"))
+    factory = root / CATALOG
+    factory.write_text(factory.read_text().replace(
+        "dependency_catalog:",
+        "  arch: {format: pkg.tar.zst, architectures: [x86_64], probe_image: example/arch@sha256:abc}\n"
+        "dependency_catalog:",
+    ))
+    recipe.write_text(OLD_RECIPE.replace("[debian]", "[debian, arch]"))
+    assert planned(root, base, "packages/demo/package.yaml") == {"debian", "arch"}
+
+
+def test_target_addition_with_another_recipe_file_selects_every_target(tmp_path):
+    root, recipe, base = recipe_repo(tmp_path)
+    recipe.write_text(EL10_ADDED)
+    assert planned(root, base, "packages/demo/package.yaml", "packages/demo/fix.patch") == {"el10", "debian"}
+
+
+def test_new_recipe_selects_every_declared_target(tmp_path):
+    root = repo(tmp_path)
+    recipe = root / "packages/demo/package.yaml"
+    recipe.unlink()
+    base = commit(root)
+    recipe.write_text(EL10_ADDED)
+    assert planned(root, base, "packages/demo/package.yaml") == {"el10", "debian"}
+
+
+@pytest.mark.parametrize("old", ["targets: [debian\n", "", "- not a mapping\n"])
+def test_unparsable_base_recipe_selects_every_declared_target(tmp_path, old):
+    root, recipe, base = recipe_repo(tmp_path, old)
+    recipe.write_text(EL10_ADDED)
+    assert planned(root, base, "packages/demo/package.yaml") == {"el10", "debian"}
+
+
+def test_unknown_base_revision_selects_every_declared_target(tmp_path):
+    root, recipe, _ = recipe_repo(tmp_path)
+    recipe.write_text(EL10_ADDED)
+    assert planned(root, "0" * 39 + "1", "packages/demo/package.yaml") == {"el10", "debian"}

@@ -1,0 +1,119 @@
+name: Check Pantheon Fedora install
+
+# Measures the acceptance of #1262: does all of Pantheon install on a clean
+# Fedora 44 from the published indices, with package and repodata signatures
+# checked, and which packages own the session and greeter files? It only reads.
+# A red leg is a measurement, not a broken build, so this must stay out of
+# pull_request and out of the required checks.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  install:
+    name: ${{ matrix.prefix }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - prefix: pantheon/44-x86_64
+            runner: ubuntu-24.04
+          - prefix: pantheon/44-aarch64
+            runner: ubuntu-24.04-arm
+    env:
+      PREFIX: ${{ matrix.prefix }}
+      # Stock Fedora needs neither EPEL nor CRB.
+      SYSTEM_REPOS: none
+      # Every package of build-order-pantheon-fedora.yml;
+      # tests/test_el10_aarch64_closure_check.py holds the two lists equal.
+      PACKAGES: >-
+        wingpanel
+        switchboard
+        lightdm-pantheon-greeter
+        pantheon-agent-polkit
+        pantheon-bluetooth-daemon
+        pantheon-default-settings
+        pantheon-initial-setup
+        pantheon-quick-settings
+        pantheon-session
+        pantheon-stylesheet
+        wingpanel-indicator-network
+        wingpanel-indicator-nightlight
+        wingpanel-indicator-notifications
+        wingpanel-indicator-power
+        wingpanel-indicator-sound
+        switchboard-plug-about
+        switchboard-plug-applications
+        switchboard-plug-bluetooth
+        switchboard-plug-datetime
+        switchboard-plug-display
+        switchboard-plug-keyboard
+        switchboard-plug-locale
+        switchboard-plug-mouse-touchpad
+        switchboard-plug-network
+        switchboard-plug-notifications
+        switchboard-plug-onlineaccounts
+        switchboard-plug-pantheon-shell
+        switchboard-plug-parental-controls
+        switchboard-plug-power
+        switchboard-plug-printers
+        switchboard-plug-security-privacy
+        switchboard-plug-sharing
+        switchboard-plug-sound
+        switchboard-plug-user-accounts
+        switchboard-plug-wacom
+      OWNED_FILES: >-
+        /usr/share/wayland-sessions/pantheon-wayland.desktop
+        /usr/share/gnome-session/sessions/pantheon-wayland.session
+        /usr/share/xgreeters/io.elementary.greeter.desktop
+        /usr/bin/io.elementary.greeter
+        /usr/share/lightdm/lightdm.conf.d/40-io.elementary.greeter.conf
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # repo.tunaos.org is gone: read its paths from GHCR through a local shim
+      # (docs/R2-GHCR-MIGRATION.md, "repo.tunaos.org is gone").
+      - name: Serve the tunaOS repositories from GHCR
+        run: bash scripts/ghcr-repo-shim.sh ensure
+      - name: Fetch the index and its signature
+        run: |
+          set -euo pipefail
+          for file in repomd.xml repomd.xml.asc; do
+            curl -fsS -o /dev/null -w "%{http_code} %{url_effective}\n" \
+              "http://127.0.0.1:8735/${PREFIX}/repodata/${file}"
+          done
+      # The report is the last output of this step, also after a failure, so that
+      # the tail of the job log holds the evidence.
+      - name: Install the packages from the served index
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/closure"
+          status=0
+          docker run --rm --network host \
+            --env PREFIX --env PACKAGES --env SYSTEM_REPOS --env OWNED_FILES \
+            --env REPORT=/closure/report.md \
+            --volume "${PWD}/scripts/check-el10-closure.sh:/check-el10-closure.sh:ro" \
+            --volume "${RUNNER_TEMP}/closure:/closure" \
+            registry.fedoraproject.org/fedora:44 bash /check-el10-closure.sh || status=$?
+          result=passed
+          ((status == 0)) || result=FAILED
+          {
+            echo "### ${PREFIX}: ${result}"
+            echo
+            echo "Repository: \`https://repo.tunaos.org/${PREFIX}/\`,"
+            echo "read from \`ghcr.io/tuna-os/tunaos-repo/${PREFIX//\//-}:current\`."
+            echo "Package and repodata signatures: both required."
+            echo
+            cat "${RUNNER_TEMP}/closure/report.md" 2>/dev/null ||
+              echo "No package was measured; see the log."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$status"

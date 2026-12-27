@@ -108,3 +108,22 @@ def test_the_base_os_still_outranks_our_rebuilds(config):
         "rebuilds; below Fedora would leave the build root's own packages "
         "winning over the desktop stack we exist to supply."
     )
+
+
+@pytest.mark.parametrize("config", CONFIGS, ids=lambda p: p.name)
+def test_glibc_never_comes_from_our_own_prefix(config):
+    """glibc is the target's ABI.
+
+    We still serve glibc 2.44.9000-12.bfin1, and builds made on 2026-12-25
+    require GLIBC_2.44 or GLIBC_2.45, which the target does not ship (#1252,
+    #1541). Only our own repo excludes it: the base OS has to supply glibc.
+    """
+    text = config.read_text(encoding="utf-8")
+    ours = repo_block(text, REPO_ID)
+
+    assert "glibc*" in (setting(ours, "exclude") or "").split(), (
+        f"{config.name}: [{REPO_ID}] does not exclude glibc*"
+    )
+    assert not re.search(r"(exclude|excludepkgs)=.*glibc", text.replace(ours, "")), (
+        f"{config.name}: glibc is also excluded outside [{REPO_ID}]"
+    )

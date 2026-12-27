@@ -332,3 +332,43 @@ def test_served_verification_uses_the_architecture_specific_planned_packages():
         assert step["env"]["PACKAGES"] == "${{ matrix.packages }}"
         assert "--env PACKAGES" in step["run"]
         assert "inputs.packages" not in step["run"]
+
+
+VERIFY_STUBS = {
+    "gpg": "echo fpr:::::::::4E5CC9F8B3B521793D95266E629BE6EA45188366:",
+    "pacman-key": "exit 0",
+    # arch-native-policy.sh is run through `bash`; answer for it and nothing else.
+    "bash": '[ "$2" != repositories ] || printf "core\\nextra\\n"',
+    "pacman": """printf '%s\\n' "$*" >> "$PACMAN_LOG"
+case "$*" in *-Si*) echo 'Repository      : tunaos' ;; esac""",
+}
+
+
+def test_served_verification_never_does_a_partial_upgrade(tmp_path):
+    """Run 50907228324: the aarch64 image carried openssl 3.6.5, which owns
+    libcrypto.so.3. `-Sy` then `-S tuna-desktop` pulled python's new openssl-3
+    dependency, which owns the same file, and left the image's openssl behind.
+    Every sync must upgrade, in the same transaction that installs the wave."""
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    for name, body in VERIFY_STUBS.items():
+        stub = stubs / name
+        stub.write_text(f"#!/bin/sh\n{body}\n")
+        stub.chmod(0o755)
+    log = tmp_path / "pacman.log"
+    result = subprocess.run(
+        ["/bin/bash", str(VERIFY)], capture_output=True, text=True, timeout=30,
+        env=dict(
+            os.environ, PATH=f"{stubs}:{os.environ['PATH']}", PACMAN_LOG=str(log),
+            URL="http://127.0.0.1/pacman/arch/aarch64/", REPO_NAME="tunaos",
+            PACKAGES="tuna-desktop,greetd",
+        ),
+    )
+    assert result.returncode == 0, result.stderr
+    transactions = [
+        line.split() for line in log.read_text().splitlines()
+        if "-Q" not in line and "-Si" not in line
+    ]
+    assert len(transactions) == 1, transactions
+    assert "-Syu" in transactions[0]
+    assert transactions[0][-2:] == ["tuna-desktop", "greetd"]

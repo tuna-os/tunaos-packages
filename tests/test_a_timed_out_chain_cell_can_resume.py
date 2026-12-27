@@ -35,6 +35,8 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CELL = ROOT / ".github" / "workflows" / "package-factory-cell.yml"
 SCRIPT = ROOT / "scripts" / "restore-partial-chain-output.py"
+# What the artifacts listing says about a run on this repository's own branch.
+OWN_RUN = {"id": 1, "repository_id": 100, "head_repository_id": 100}
 
 
 def steps() -> list[dict]:
@@ -266,6 +268,7 @@ def test_a_matching_partial_lands_in_the_local_repo(tmp_path, monkeypatch):
         archive.writestr("artifacts/repodata/repomd.xml", "<stale/>")
     _fake_api(module, {"artifacts": [{
         "expired": False, "created_at": "2026-08-23T14:52:00Z",
+        "workflow_run": OWN_RUN,
         "size_in_bytes": 1234, "archive_download_url": "https://example.invalid/z",
     }]}, blob.read_bytes())
 
@@ -303,6 +306,7 @@ def test_a_mismatched_partial_leaves_the_cell_directory_untouched(tmp_path, monk
         archive.writestr("artifacts/glib2-2.87.3-1.el10.x86_64.rpm", "rpm")
     _fake_api(module, {"artifacts": [{
         "expired": False, "created_at": "2026-08-01T00:00:00Z",
+        "workflow_run": OWN_RUN,
         "size_in_bytes": 1, "archive_download_url": "https://example.invalid/z",
     }]}, blob.read_bytes())
 
@@ -390,6 +394,7 @@ def test_an_expired_artifact_is_skipped(tmp_path, monkeypatch):
     module = load_module()
     _fake_api(module, {"artifacts": [
         {"expired": True, "created_at": "2026-05-01T00:00:00Z",
+         "workflow_run": OWN_RUN,
          "archive_download_url": "https://example.invalid/gone"},
     ]}, b"")
     monkeypatch.setenv("GITHUB_TOKEN", "t")
@@ -427,9 +432,11 @@ def test_an_empty_newer_partial_does_not_shadow_the_banked_one(
 
     _fake_api_by_url(module, {"artifacts": [
         {"expired": False, "created_at": "2026-08-25T21:52:27Z",
+         "workflow_run": OWN_RUN,
          "size_in_bytes": 6028,
          "archive_download_url": "https://example.invalid/empty"},
         {"expired": False, "created_at": "2026-08-25T21:26:09Z",
+         "workflow_run": OWN_RUN,
          "size_in_bytes": 247522035,
          "archive_download_url": "https://example.invalid/banked"},
     ]}, {"https://example.invalid/empty": empty.read_bytes(),
@@ -470,9 +477,11 @@ def test_the_walk_stops_rather_than_restoring_another_cells_key(
 
     _fake_api_by_url(module, {"artifacts": [
         {"expired": False, "created_at": "2026-08-25T21:52:27Z",
+         "workflow_run": OWN_RUN,
          "size_in_bytes": 6028,
          "archive_download_url": "https://example.invalid/empty"},
         {"expired": False, "created_at": "2026-08-25T20:00:00Z",
+         "workflow_run": OWN_RUN,
          "size_in_bytes": 999,
          "archive_download_url": "https://example.invalid/foreign"},
     ]}, {"https://example.invalid/empty": empty.read_bytes(),

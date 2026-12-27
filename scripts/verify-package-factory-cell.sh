@@ -13,13 +13,7 @@ test -d "$artifacts"
 # packages fail the gate on deps the image serves fine — run 32382594650
 # failed every cosmic el10 cell on EPEL-served gnome-icon-theme/libdav1d.so.7.
 # Empty for targets that declare none; only the dnf paths consume it today.
-system_repos="$(python3 - "${TARGET:-}" <<'PY'
-import pathlib, sys, yaml
-d = yaml.safe_load(pathlib.Path("manifests/package-factory.yaml").read_text()) or {}
-t = d.get("targets", {}).get(sys.argv[1]) or {}
-print(" ".join(t.get("system_repositories") or []))
-PY
-)"
+system_repos="$(python3 scripts/factory_contract.py field "${TARGET:-}" verification system_repositories --join --allow-missing)"
 
 # The target contract's `published_index` (served read URL, distinct from
 # `r2_path`) is added as a lower-priority repo so the local cell artifacts win
@@ -33,6 +27,10 @@ PY
 # factory builds and serves at rpm/el10/{arch} (#482). It had already been
 # hoisted once, past the rpm branch, for the same reason on deb.
 published_index="$(python3 scripts/published_index.py "$TARGET" "${ARCHITECTURE:-}" --join)"
+# repo.tunaos.org is gone: read the published indexes from GHCR through the
+# local shim (docs/R2-GHCR-MIGRATION.md). The containers below that read them
+# run with --network host to reach it.
+published_index="$(bash "$(dirname "${BASH_SOURCE[0]}")/ghcr-repo-shim.sh" map "$published_index")"
 
 if [[ ${ENGINE:?} == build-chain ]]; then
   mapfile -d '' rpms < <(find "$artifacts" -type f -name '*.rpm' ! -name '*.src.rpm' -print0)
@@ -40,7 +38,7 @@ if [[ ${ENGINE:?} == build-chain ]]; then
   docker run --rm --entrypoint /bin/bash --volume "$artifacts:/artifacts:ro" \
     --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
     /scripts/lint-generated-rpm.sh /artifacts
-  docker run --rm --entrypoint /bin/bash \
+  docker run --rm --network host --entrypoint /bin/bash \
     --env TARGET="${TARGET:?}" --env SYSTEM_REPOS="$system_repos" \
     --env PUBLISHED_INDEX="$published_index" \
     --volume "$artifacts:/artifacts:ro" "${IMAGE:?}" -lc '
@@ -190,6 +188,13 @@ print(recipe.get("name") or pathlib.Path(sys.argv[1]).parent.name)
 PY
 )
 fi
+deferred_runtime_dependencies=""
+if [[ ${FORMAT:-} == deb && -n ${RECIPE:-} ]]; then
+  deferred_runtime_dependencies=$(
+    python3 scripts/tideforge.py verify "$recipe" --target "$TARGET" \
+      --field deferred_runtime_dependencies
+  )
+fi
 
 # Opt-in semantic artifact contract (#944): when the recipe declares
 # `verify.artifact`, check the BUILT archives before any install runs. It reads
@@ -246,27 +251,48 @@ case ${FORMAT:?} in
     docker run --rm --entrypoint /bin/bash --volume "$artifacts:/artifacts:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
       /scripts/lint-generated-rpm.sh /artifacts
-    docker run --rm --entrypoint /bin/bash --env INSTALL_NAME="$install_name" \
+    # ci.alma_candidate: Alma has no published index, so build the siblings
+    # this package needs at runtime into a repository signed for this run.
+    candidate_args=()
+    if [[ $TARGET == alma10 || $TARGET == alma10-kitten ]]; then
+      candidate_repo=$(bash scripts/build-alma-cell-candidate.sh "$recipe" "$out/alma-candidate")
+      if [[ -n $candidate_repo ]]; then
+        candidate_args=(--volume "$candidate_repo:/candidate-repo:ro"
+                        --env TUNAOS_CANDIDATE_REPO=/candidate-repo)
+      fi
+    fi
+    docker run --rm --network host --entrypoint /bin/bash --env INSTALL_NAME="$install_name" \
       --env PUBLISHED_INDEX="$published_index" --env SYSTEM_REPOS="$system_repos" \
+      ${candidate_args[@]+"${candidate_args[@]}"} \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
+      --volume "$PWD/public.gpg:/keys/tunaos-public.gpg:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" -lc '
         set -euo pipefail
         mkdir /factory-repo
         cp /artifacts/*.rpm /factory-repo/
+        # ci.peers: unpublished siblings this cell built and resolved against.
+        if [ -d /artifacts/peers ]; then
+          # A glob, because the Tumbleweed image has no find.
+          cp -t /factory-repo /artifacts/peers/*/*.rpm
+        fi
         if command -v zypper >/dev/null; then
           bash /scripts/zypper-refresh-with-retry.sh
           zypper --non-interactive dup --no-allow-vendor-change
           zypper --non-interactive install createrepo_c
           createrepo_c /factory-repo
           zypper --non-interactive addrepo --no-gpgcheck --priority 1 file:///factory-repo tideforge
+          # Only the committed key is trusted for the published index:
+          # strict checking refuses unsigned or foreign metadata and packages.
+          rpm --import /keys/tunaos-public.gpg
+          export ZYPPER_GPG_AUTO_IMPORT=0
           published_n=0
           for published_url in ${PUBLISHED_INDEX:-}; do
-            zypper --non-interactive addrepo --no-gpgcheck --priority 50 \
+            zypper --non-interactive addrepo --gpgcheck-strict --priority 50 \
               "$published_url" "tunaos-published-${published_n}"
             published_n=$((published_n + 1))
           done
           bash /scripts/zypper-refresh-with-retry.sh
-          zypper --non-interactive --no-gpg-checks install "$INSTALL_NAME"
+          zypper --non-interactive install "$INSTALL_NAME"
         else
           for sysrepo in ${SYSTEM_REPOS:-}; do
             case $sysrepo in
@@ -285,13 +311,39 @@ case ${FORMAT:?} in
                              --enablerepo="tunaos${published_n}")
             published_n=$((published_n + 1))
           done
-          # ${a[@]+"${a[@]}"} and not "${a[@]}": under `set -u` an empty
-          # array expansion is an unbound-variable error on bash < 4.4, and
-          # the probe images are not all bash 5.
-          dnf -y install --nogpgcheck --repofrompath tideforge,file:///factory-repo \
-            --setopt=tideforge.priority=1 --enablerepo=tideforge \
-            ${published_args[@]+"${published_args[@]}"} \
-            "$INSTALL_NAME"
+          if [ -n "${TUNAOS_CANDIDATE_REPO:-}" ]; then
+            # Repo files and not --nogpgcheck, which would switch the
+            # signature check off for the candidate too. Only the output this
+            # cell just built is unsigned.
+            test -s /candidate-repo/candidate-public.gpg
+            test -s /candidate-repo/repodata/repomd.xml.asc
+            rpm --import /candidate-repo/candidate-public.gpg
+            cat > /etc/yum.repos.d/tunaos-cell.repo <<REPO
+[tideforge]
+name=Output of this cell
+baseurl=file:///factory-repo
+enabled=1
+gpgcheck=0
+priority=1
+[tunaos-candidate]
+name=Siblings built and signed in this run
+baseurl=file:///candidate-repo
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///candidate-repo/candidate-public.gpg
+priority=50
+REPO
+            dnf -y install "$INSTALL_NAME"
+          else
+            # ${a[@]+"${a[@]}"} and not "${a[@]}": under `set -u` an empty
+            # array expansion is an unbound-variable error on bash < 4.4, and
+            # the probe images are not all bash 5.
+            dnf -y install --nogpgcheck --repofrompath tideforge,file:///factory-repo \
+              --setopt=tideforge.priority=1 --enablerepo=tideforge \
+              ${published_args[@]+"${published_args[@]}"} \
+              "$INSTALL_NAME"
+          fi
         fi
         rpm -q "$INSTALL_NAME"
         bash /smoke.sh
@@ -301,9 +353,12 @@ case ${FORMAT:?} in
     docker run --rm --volume "$artifacts:/artifacts:ro" \
       --volume "$PWD/scripts:/scripts:ro" "${IMAGE:?}" \
       bash /scripts/lint-generated-deb.sh /artifacts
-    docker run --rm --env INSTALL_NAME="$install_name" \
+    docker run --rm --network host --env INSTALL_NAME="$install_name" \
+      --env DEFERRED_RUNTIME_DEPENDENCIES="$deferred_runtime_dependencies" \
       --env PUBLISHED_INDEX="$published_index" \
       --volume "$artifacts:/artifacts:ro" --volume "$out/smoke.sh:/smoke.sh:ro" \
+      --volume "$PWD/public.gpg:/keys/tunaos-public.asc:ro" \
+      --volume "$PWD/scripts:/scripts:ro" \
       "${IMAGE:?}" bash -lc '
         set -euo pipefail
         export DEBIAN_FRONTEND=noninteractive
@@ -314,6 +369,10 @@ case ${FORMAT:?} in
         # package a hundred lines later. Same ordering as the build container.
         apt-get install -y --no-install-recommends dpkg-dev pkg-config ca-certificates
         mkdir /repo && cp /artifacts/*.deb /repo/ && cd /repo
+        # ci.peers: unpublished siblings this cell built and resolved against.
+        if [ -d /artifacts/peers ]; then
+          find /artifacts/peers -type f -name "*.deb" -exec cp -t /repo {} +
+        fi
         dpkg-scanpackages . /dev/null | gzip -9c > Packages.gz
         printf "deb [trusted=yes] file:/repo ./\n" > /etc/apt/sources.list.d/tideforge.list
         printf "Package: *\nPin: origin \"\"\nPin-Priority: 1001\n" > /etc/apt/preferences.d/tideforge.pref
@@ -330,20 +389,79 @@ case ${FORMAT:?} in
         # outrank the artifact under test or the distro archive.
         published_n=0
         for published_url in ${PUBLISHED_INDEX:-}; do
-          printf "deb [trusted=yes] %s ./\n" "$published_url" \
+          printf "deb [signed-by=/keys/tunaos-public.asc] %s ./\n" "$published_url" \
             > "/etc/apt/sources.list.d/tunaos-published-${published_n}.list"
           published_host=$(printf "%s" "$published_url" | sed -E "s#^[a-z]+://([^/]+).*#\\1#")
           printf "Package: *\nPin: origin \"%s\"\nPin-Priority: 100\n" "$published_host" \
             > "/etc/apt/preferences.d/tunaos-published-${published_n}.pref"
           published_n=$((published_n + 1))
         done
-        apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
-        cat /tmp/apt-update.log
-        if grep -q "Failed to fetch" /tmp/apt-update.log; then
-          echo "ERROR: a declared published index could not be fetched (see above)." >&2
-          exit 1
+        if [ "$published_n" -gt 0 ]; then
+          # Retry transient or rate-limited fetches (a parallel wave hits
+          # repo.tunaos.org at once): 3 attempts, 10s then 30s apart. Same
+          # guard as run-package-factory-cell.sh.
+          published_attempt=1
+          while :; do
+            published_rc=0
+            apt-get update > /tmp/apt-update.log 2>&1 || published_rc=$?
+            cat /tmp/apt-update.log
+            if [ "$published_rc" -eq 0 ] && ! grep -q "Failed to fetch" /tmp/apt-update.log; then
+              break
+            fi
+            [ "$published_attempt" -ge 3 ] && break
+            published_wait=10
+            [ "$published_attempt" -eq 2 ] && published_wait=30
+            echo "WARN: published index fetch failed (attempt $published_attempt/3); retrying in ${published_wait}s" >&2
+            sleep "$published_wait"
+            published_attempt=$((published_attempt + 1))
+          done
+          if [ "$published_rc" -ne 0 ] || grep -q "Failed to fetch" /tmp/apt-update.log; then
+            echo "ERROR: a declared published index could not be fetched (see below)." >&2
+            echo "--- apt errors (/tmp/apt-update.log) ---" >&2
+            grep -E "Failed to fetch|Err:|W:|E:|Warning:|Error:" /tmp/apt-update.log >&2 || true
+            echo "--- apt version ---" >&2
+            apt --version >&2 || true
+            rm -f /tmp/probe-summary.log
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              for probe_file in InRelease Release; do
+                echo "--- probe: apt-helper download-file ${published_url%/}/${probe_file} ---" >&2
+                rm -f "/tmp/probe-${probe_file}"
+                probe_rc=0
+                /usr/lib/apt/apt-helper -o Debug::Acquire::https=true -o Debug::Acquire::http=true download-file "${published_url%/}/${probe_file}" "/tmp/probe-${probe_file}" > "/tmp/probe-${probe_file}.log" 2>&1 || probe_rc=$?
+                cat "/tmp/probe-${probe_file}.log" >&2 || true
+                echo "probe exit status: $probe_rc" >&2
+                probe_status=$(grep -E "^HTTP/[0-9.]+ [0-9]{3}" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+                probe_err=$(grep -E "^(Err|E):|Failed to fetch" "/tmp/probe-${probe_file}.log" | tail -n 1 | tr -d "\r" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*\$//") || true
+                printf "%s\n" "published-index probe summary: ${published_url%/}/${probe_file} rc=${probe_rc} status=${probe_status:-none} err=${probe_err:-none}" >> /tmp/probe-summary.log
+              done
+            done
+            for published_url in ${PUBLISHED_INDEX:-}; do
+              apt_err=$(grep -F "${published_url%/}" /tmp/apt-update.log | grep -E "^(Err|E):|Failed to fetch" | tail -n 1 | tr -d "\r") || true
+              printf "%s\n" "published-index apt summary: ${published_url%/} err=${apt_err:-none}" >> /tmp/probe-summary.log
+            done
+            cat /tmp/probe-summary.log >&2 || true
+            exit 1
+          fi
+        else
+          apt-get update > /tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log >&2; exit 1; }
+          cat /tmp/apt-update.log
         fi
-        apt-get install -y "$INSTALL_NAME"
+        install_rc=0
+        apt-get install -y "$INSTALL_NAME" > /tmp/apt-install.log 2>&1 || install_rc=$?
+        cat /tmp/apt-install.log
+        if [ "$install_rc" -ne 0 ]; then
+          if bash /scripts/check-deferred-deb-dependencies.sh \
+            /tmp/apt-install.log "${DEFERRED_RUNTIME_DEPENDENCIES:-}" \
+            > /tmp/deferred-dependencies.txt; then
+            # The publish verifier checks the complete runtime transaction
+            # once these same-wave peers are in the served index.
+            echo "WARN: verifying the package payload while unpublished queue peers are deferred:"
+            cat /tmp/deferred-dependencies.txt
+            dpkg --force-depends --install /artifacts/*.deb
+          else
+            exit "$install_rc"
+          fi
+        fi
         dpkg-query -W "$INSTALL_NAME"
         bash /smoke.sh
       '

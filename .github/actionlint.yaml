@@ -12,3 +12,6 @@ paths:
       # actionlint does not yet parse GitHub's same-repo `$/` uses: form.
       - 'reusable workflow call "\$/.+" at "uses" is not following the format'
       - 'specifying action "\$/.+" in invalid format because ref is missing'
+      # actionlint v1.7.12 does not know the `queue` concurrency key; drop
+      # this entry once a release supports it.
+      - 'unexpected key "queue" for "concurrency" section'

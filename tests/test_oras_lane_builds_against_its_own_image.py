@@ -37,7 +37,8 @@ def test_the_oras_leg_materialises_its_seed_before_it_lists_what_is_served():
 
 def test_served_nvrs_and_rebuild_names_read_the_seed_when_present():
     run = step('List what the published index already serves')['run']
-    assert '${SERVED_INDEX:-https://repo.tunaos.org/${R2_PATH}/}' in run
+    # repo.tunaos.org is gone; the default reads it through the GHCR shim.
+    assert '${SERVED_INDEX:-http://127.0.0.1:8735/${R2_PATH}/}' in run
     assert '--published-index "$SERVED_INDEX"' in run
 
 

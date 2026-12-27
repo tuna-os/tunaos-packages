@@ -1,0 +1,43 @@
+schema: 1
+name: xdg-desktop-portal-gnome
+version: "51.0"
+release: "2.1"
+summary: GNOME portal backend with inline notification replies on Tuna Desktop
+description: >-
+  Arch's native xdg-desktop-portal-gnome package plus one downstream patch: when
+  XDG_CURRENT_DESKTOP contains Tuna, the Notification backend keeps the
+  im.reply-with-text button purpose. GNOME sessions are unchanged.
+license: LGPL-2.1-or-later
+# Arch packaging b6dcd061bf763c01b2cf4867f6662502c5a83d22 (51.0-2):
+# https://gitlab.archlinux.org/archlinux/packaging/packages/xdg-desktop-portal-gnome/-/commit/b6dcd061bf763c01b2cf4867f6662502c5a83d22
+# Arch and Arch Linux ARM replace this build once they ship a newer pkgver or
+# pkgrel; rebase the recipe then.
+source:
+  url: https://download.gnome.org/sources/xdg-desktop-portal-gnome/51/xdg-desktop-portal-gnome-51.0.tar.xz
+  sha256: ec228b305091b649c16c690e102aa1d66fc10e9834888d51e411913c82c1430d
+  filename: xdg-desktop-portal-gnome-51.0.tar.xz
+  directory: xdg-desktop-portal-gnome-51.0
+build_system: meson
+dependencies:
+  runtime:
+    common: [xdg-desktop-portal]
+outputs:
+  arch:
+    native_pkgbuild:
+      path: packages/xdg-desktop-portal-gnome/PKGBUILD
+      sha256: 3cb8d942205efac00c37ac9a425af541bffa2acc14da72e7a9141b79cdea929a
+      packages: [xdg-desktop-portal-gnome]
+      optional_packages: [xdg-desktop-portal-gnome-debug]
+      files:
+        - path: packages/xdg-desktop-portal-gnome/patches/tuna-notification-reply-with-text.patch
+          sha256: 6e46a1d3f01d0ea4f3da9b172c33ed98352e28b6d374b6975608687e490b71af
+files:
+  common:
+    - usr/lib/xdg-desktop-portal-gnome
+    - usr/share/xdg-desktop-portal/portals/gnome.portal
+verify:
+  install_name: xdg-desktop-portal-gnome
+  smoke: >-
+    test "$(pacman -Q xdg-desktop-portal-gnome)" = 'xdg-desktop-portal-gnome 51.0-2.1'
+    && grep -q im.reply-with-text /usr/lib/xdg-desktop-portal-gnome
+targets: [arch]

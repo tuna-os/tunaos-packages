@@ -1,6 +1,6 @@
 Name:           xfce4-panel
 Version:        4.21.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Panel for the Xfce desktop environment (Wayland-ready)
 
 License:        GPL-2.0-or-later AND LGPL-2.1-or-later
@@ -9,9 +9,9 @@ Source0: https://archive.xfce.org/src/xfce/xfce4-panel/4.21/xfce4-panel-%{versio
 
 BuildRequires: gcc
 BuildRequires:  gtk3-devel
-BuildRequires:  libxfce4ui-devel
+BuildRequires:  libxfce4ui-devel >= 4.21.8
 BuildRequires:  libxfce4util-devel
-BuildRequires:  libxfce4windowing-devel
+BuildRequires:  libxfce4windowing-devel >= 4.20.6
 # libxfce4session-client-1 >= 4.21.2
 BuildRequires:  xfce4-session-devel >= 4.21.2
 BuildRequires:  garcon-devel
@@ -80,6 +80,9 @@ building xfce4-panel plugins.
 %{_datadir}/vala/vapi/*
 
 %changelog
+* Fri Dec 25 2026 TunaOS Bot <bot@tunaos.org> - 4.21.3-2
+- Declare the meson.build minimums of our XFCE libraries, so dnf picks builds that meet them (#1308)
+
 * Fri Nov 20 2026 James Reilly <jreilly1821@gmail.com> - 4.21.3-1
 - Update to the 4.21.3 release tarball (XFCE 4.21 tag set shared with tuna-os/brussels)
 

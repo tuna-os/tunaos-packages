@@ -42,6 +42,9 @@ import xml.etree.ElementTree as ET
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+import factory_contract  # noqa: E402
 
 COMMON = "{http://linux.duke.edu/metadata/common}"
 RPM = "{http://linux.duke.edu/metadata/rpm}"
@@ -64,7 +67,9 @@ def _load_rpm_vercmp():
 RPM_VERCMP = _load_rpm_vercmp()
 
 
-def target_measurement(factory: dict, target_id: str) -> dict:
+def target_measurement(
+    factory: dict | factory_contract.FactoryContract, target_id: str
+) -> dict:
     """Return one target's declared gap-measurement contract.
 
     The desktop manifest remains the target-specific *roots* declaration. Its
@@ -72,6 +77,29 @@ def target_measurement(factory: dict, target_id: str) -> dict:
     exactly the per-family drift RFC 011 removes. A target enabled through the
     generic entry point declares those inputs next to its target contract.
     """
+    if isinstance(factory, factory_contract.FactoryContract):
+        target_contract = factory.targets.get(target_id)
+        if target_contract is None:
+            raise SystemExit(f"unknown factory target: {target_id}")
+        reporting = target_contract.reporting
+        if reporting.repository != "rpm-md":
+            raise SystemExit(
+                f"{target_id}: gap measurement currently supports rpm-md only"
+            )
+        if reporting.gap_measurement is None:
+            raise SystemExit(
+                f"{target_id}: no gap_measurement contract; add roots_manifest, "
+                "target_index and reference_index before enabling this target"
+            )
+        measurement = reporting.gap_measurement.as_dict()
+        required = ("roots_manifest", "target_index", "reference_index")
+        missing = [key for key in required if not measurement.get(key)]
+        if missing:
+            raise SystemExit(
+                f"{target_id}: incomplete gap_measurement contract: missing "
+                f"{', '.join(missing)}"
+            )
+        return measurement
     target = factory.get("targets", {}).get(target_id)
     if target is None:
         raise SystemExit(f"unknown factory target: {target_id}")
@@ -95,6 +123,22 @@ def target_measurement(factory: dict, target_id: str) -> dict:
     return measurement
 
 
+SERVED_HOST = "https://repo.tunaos.org/"
+SHIM = "http://127.0.0.1:8735/"
+
+
+def via_shim(url: str) -> str:
+    """repo.tunaos.org is gone: read its paths from GHCR through the local
+    shim (docs/R2-GHCR-MIGRATION.md), starting it if needed."""
+    if not url.startswith(SERVED_HOST):
+        return url
+    import subprocess
+    import sys
+    subprocess.run(["bash", str(pathlib.Path(__file__).with_name("ghcr-repo-shim.sh")), "ensure"],
+                   check=True, stdout=sys.stderr)
+    return SHIM + url[len(SERVED_HOST):]
+
+
 def fetch(url: str, cache: pathlib.Path) -> bytes:
     # A local tree is never cached: the publish gate indexes `repo/` with
     # createrepo_c and then asks this engine about it in the same process
@@ -112,7 +156,7 @@ def fetch(url: str, cache: pathlib.Path) -> bytes:
     # with 403 while curl from the same host gets 200. Measured, not
     # assumed. Same agent string bump-github-release-recipe.py sends.
     request = urllib.request.Request(
-        url, headers={"User-Agent": "tunaos-package-factory"})
+        via_shim(url), headers={"User-Agent": "tunaos-package-factory"})
     with urllib.request.urlopen(request, timeout=300) as response:
         data = response.read()
     cache.mkdir(parents=True, exist_ok=True)
@@ -319,9 +363,16 @@ def choose_provider(capability: str, candidates: set[str]) -> str:
     An exact package-name match wins; otherwise the shortest name wins, ties
     broken alphabetically.  Recorded here rather than left implicit because the
     choice changes which source packages land in the build order.
+
+    Among SELinux policy variants the targeted one wins: the shortest name,
+    selinux-policy-mls, drags setransd into the closure (#1252).
     """
     if capability in candidates:
         return capability
+    if "selinux-policy-targeted" in candidates and all(
+        name.startswith("selinux-policy-") for name in candidates
+    ):
+        return "selinux-policy-targeted"
     return sorted(candidates, key=lambda name: (len(name), name))[0]
 
 
@@ -749,6 +800,9 @@ def consumed_indexes(measurement: dict | None, arch: str, cache: pathlib.Path) -
             **provenance,
             "binary_packages": len(index["packages"]),
             "serves": spec.get("serves"),
+            # Provenance for the installability check; index_serves() ignores it.
+            **({"installability_serves": spec["installability_serves"]}
+               if "installability_serves" in spec else {}),
             "_have": set(index["provides"]) | set(index["packages"]),
             "_have_evr": {
                 capability: set(evrs)
@@ -787,6 +841,7 @@ def measure_roots(roots: list[str], reference: dict, have: set[str],
                   have_evr: dict[str, set[str]] | None = None,
                   source_versioned_index: dict | None = None,
                   target_evr: dict[str, set[str]] | None = None,
+                  never_build: frozenset[str] = frozenset(),
                   ) -> tuple[dict, set[str]]:
     """Measure one declared package set and return its report and build set.
 
@@ -801,6 +856,10 @@ def measure_roots(roots: list[str], reference: dict, have: set[str],
     version-driven rebuilds.  A consumed package is never rebuilt here, so the
     EVR it carries (utah's gnome-shell 51~beta-1 against Rawhide's 51.1) is no
     reason to build it.
+
+    `never_build` holds the roots manifest's source names of that key.  They
+    are left out of the report as well as the build order, because the desktop
+    planners refuse a report that needs a source no tier builds.
     """
     roots = list(dict.fromkeys(roots))
     already = sorted(name for name in roots if name in target_packages)
@@ -837,6 +896,7 @@ def measure_roots(roots: list[str], reference: dict, have: set[str],
         name
         for name in reachable
         if needs_package(name) and name in reference["packages"]
+        and srpm_name(reference["packages"][name]["srpm"]) not in never_build
     )
     tiers, cycles = tier_sources(
         need, reference, have, source_index,
@@ -911,7 +971,10 @@ def main() -> None:
     # this replaces lasted long enough to name the engine after them).
     measurement = None
     if args.target:
-        factory = yaml.safe_load(args.factory.read_text(encoding="utf-8"))
+        try:
+            factory = factory_contract.load_contract(args.factory)
+        except factory_contract.ContractError as error:
+            raise SystemExit(str(error)) from error
         measurement = target_measurement(factory, args.target)
     if not measurement and not args.catalog:
         raise SystemExit(
@@ -1015,6 +1078,7 @@ def main() -> None:
         "desktops": {},
     }
     union_need: set[str] = set()
+    never_build = frozenset(catalog.get("never_build") or [])
 
     for desktop in wanted:
         definition = catalog["desktops"][desktop]
@@ -1032,6 +1096,7 @@ def main() -> None:
             have_evr=have_evr,
             source_versioned_index=source_versioned_index,
             target_evr=target_evr,
+            never_build=never_build,
         )
         union_need |= need
         report["desktops"][desktop] = measured
@@ -1053,6 +1118,7 @@ def main() -> None:
             have_evr=have_evr,
             source_versioned_index=source_versioned_index,
             target_evr=target_evr,
+            never_build=never_build,
         )
         union_need |= need
         report["retained_packages"] = measured
@@ -1151,6 +1217,17 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
     # so the shared directory cannot silently downgrade it.
     always_distgit = set(catalog.get("prefer_distgit") or [])
     cycles = {name for cycle in global_cycles for name in cycle}
+    # Imports that do not follow the importer's default branch, and packages
+    # that have to be built beside their user.
+    branches = catalog.get("distgit_branches") or {}
+    build_with = catalog.get("build_with") or {}
+
+    def declared(name):
+        """The entry keys the roots manifest declares for an imported package."""
+        if name in branches:
+            yield f"        distgit_branch: {branches[name]}"
+        if name in build_with:
+            yield f"        build_with: [{', '.join(build_with[name])}]"
 
     def locate(name):
         if name not in always_distgit:
@@ -1191,6 +1268,7 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
         "# `local-00`, when present, is the desktops' own `local:` spec",
         "# directories that Fedora does not carry (tuna-desktop); it comes",
         "# after every layer, so all of their dependencies are built first.",
+        "# The roots manifest's `after_layers:` directories close it too.",
         "#",
         "# `bootstrap: true` marks a member of a BuildRequires cycle — see",
         f"# docs/{target_id}-desktop-gap.json .buildrequires_cycles.  Those",
@@ -1222,6 +1300,7 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
             lines.append(f"      - path: {pkg['path']}")
             if "distgit" in pkg:
                 lines.append(f"        distgit: {pkg['distgit']}")
+                lines.extend(declared(pkg["distgit"]))
             seen.add(pkg.get("distgit") or pkg["path"].rsplit("/", 1)[-1])
         lines.append("")
 
@@ -1242,6 +1321,7 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
             lines.append(f"      - path: {location}")
             if imported:
                 lines.append(f"        distgit: {name}")
+                lines.extend(declared(name))
             if name in cycles:
                 lines.append("        bootstrap: true")
         lines.append("")
@@ -1266,10 +1346,20 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
                 continue
             seen.add(name)
             local.append(directory.rstrip("/"))
+    # `after_layers:` names spec directories of packages the measurement cannot
+    # list although images need them on some architecture, and whose
+    # BuildRequires are in the layers.
+    for directory in catalog.get("after_layers") or []:
+        name = directory.rstrip("/").rsplit("/", 1)[-1]
+        if name not in seen:
+            seen.add(name)
+            local.append(directory.rstrip("/"))
     if local:
         lines.append("  - name: local-00")
         lines.append("    packages:")
-        lines.extend(f"      - path: {directory}" for directory in local)
+        for directory in local:
+            lines.append(f"      - path: {directory}")
+            lines.extend(declared(directory.rsplit("/", 1)[-1]))
         lines.append("")
     path.write_text("\n".join(lines).rstrip() + "\n")
 

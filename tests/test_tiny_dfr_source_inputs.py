@@ -113,3 +113,62 @@ def test_native_container_inputs_survive_sudo_environment_filter():
     source = CAPTURE.read_text()
     for name in ("COMMIT", "CHILD", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         assert '-e "'+name+'=$'+name+'"' in source
+
+
+def test_source_publication_is_explicit_and_digest_checked_before_release():
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/tiny-dfr-source-publication.yml").read_text()
+    )
+    triggers = workflow.get("on") or workflow.get(True)
+    inputs = triggers["workflow_dispatch"]["inputs"]
+    assert inputs["producer_run"]["type"] == "string"
+    assert inputs["publish"]["type"] == "boolean"
+    assert inputs["publish"]["default"] is False
+
+    release = workflow["jobs"]["release"]
+    assert release["needs"] == "prepare"
+    assert release["if"] == "${{ inputs.publish }}"
+    assert release["permissions"] == {"contents": "write"}
+    prepare_upload = next(
+        step["with"]
+        for step in workflow["jobs"]["prepare"]["steps"]
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+    )
+    assert prepare_upload["include-hidden-files"] is True
+    release_script = "\n".join(step.get("run", "") for step in release["steps"])
+    assert release_script.index("sha256sum") < release_script.index("gh release create")
+    assert release_script.index('existing_digest" == "sha256:$EXPECTED_SHA"') < release_script.index(
+        "gh release create"
+    )
+    assert "gh release create" in release_script
+    assert "tiny-dfr-vendor-6267754535c16bd2c1006b946aa032561d8432b3" in release_script
+    # The digest comes from the archive that prepare verified, not from the inactive recipe.
+    assert workflow["jobs"]["prepare"]["outputs"].keys() == {"vendor_sha256"}
+    assert "needs.prepare.outputs.vendor_sha256" in str(release["steps"][-1]["env"])
+    recipe = yaml.safe_load((ROOT / "packaging/tiny-dfr/package.yaml").read_text())
+    assert recipe["sources"][0]["sha256"] not in release_script
+    assert "package.yaml" not in release_script
+
+
+def test_publication_prepare_uses_selected_run_and_authenticates_its_source():
+    source = (ROOT / "scripts/prepare-tiny-dfr-publication-ci.sh").read_text()
+    assert 'RUN="${PRODUCER_RUN:' in source
+    assert 'SHA="$(jq -er .head_sha "$OUT/producer-run.json")"' in source
+    assert '--source-digest "$SHA"' in source
+    assert "expected['producer']['runId'] = int(sys.argv[2])" in source
+    assert "expected['producer']['sourceRevision'] = sys.argv[4]" in source
+    assert ".event == \"workflow_dispatch\"" in source
+    assert '.path == ".github/workflows/tiny-dfr-source-inputs.yml"' in source
+    assert "gh attestation verify" in source
+    assert "receipt != expected" in source
+    assert "38085707264" not in source
+    assert "dd0c94685ca05e6232e8e85bc210713c66768155" not in source
+
+
+def test_tiny_dfr_operator_steps_wait_for_release_before_build_order():
+    doc = (ROOT / "docs/ASAHI-EL10-AARCH64.md").read_text()
+    assert "Dispatch `.github/workflows/tiny-dfr-source-inputs.yml`" in doc
+    assert "producer_run=<id>" in doc
+    assert "publish=true" in doc
+    repin = doc.index("re-pin the vendor hash from the published asset")
+    assert repin < doc.index("re-add `src/asahi/tiny-dfr` under the")

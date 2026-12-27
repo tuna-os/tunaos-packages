@@ -1,0 +1,48 @@
+--- a/avd-fw.spec
++++ b/avd-fw.spec
+@@ -4,14 +4,18 @@
+ %global __strip /usr/bin/true
+ Name: avd-fw
+ Version: 0.1
+-Release: 6%{?dist}.aurora
++Release: 7%{?dist}.aurora
+ Summary: Open Apple Video Decoder firmware from Aurora
+ License: MIT
+ URL: https://github.com/aurora-silicon/avd-fw
+ Source0: https://codeload.github.com/aurora-silicon/avd-fw/tar.gz/23240ad07345073ae6e12a0323a23418e0664fe2#/avd-fw-23240ad07345073ae6e12a0323a23418e0664fe2.tar.gz
+ Source1: check-firmware.py
++# EL10: its clang has no 32-bit ARM target, so these images cannot be built
++# here. They are taken byte for byte from Aurora's Fedora 45 build of the same
++# commit, and %%check holds them to the digests that recipe enforces.
++Source2: https://github.com/aurora-silicon/fedora-aurora/releases/download/testing-f45-20261224.6/avd-fw-0.1-7.fc45.aurora.aarch64.rpm
+ ExclusiveArch: aarch64
+-BuildRequires: clang llvm lld meson ninja-build python3
++BuildRequires: cpio python3
+ 
+ %description
+ Open replacement firmware for Apple Video Decoder generations v2 through v5,
+@@ -21,18 +25,17 @@
+ %autosetup -n avd-fw-%{commit}
+ 
+ %build
+-unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
+-meson setup --cross-file llvm.ini --prefix=%{_prefix} --libdir=lib \
+-  build
+-meson compile -C build
++mkdir build
++cd build
++rpm2cpio %{SOURCE2} | cpio -idm --quiet
++mv usr/lib/firmware/apple/avd-fw-*.bin usr/lib/debug/firmware/apple/avd-fw-*.elf .
+ 
+ %check
+ python3 %{SOURCE1} build
+ 
+ %install
+-DESTDIR=%{buildroot} meson install -C build
+-chmod 644 %{buildroot}%{_prefix}/lib/firmware/apple/*.bin
+-mkdir -p %{buildroot}%{_prefix}/lib/debug/firmware/apple
++mkdir -p %{buildroot}%{_prefix}/lib/firmware/apple %{buildroot}%{_prefix}/lib/debug/firmware/apple
++install -m644 build/avd-fw-*.bin %{buildroot}%{_prefix}/lib/firmware/apple/
+ install -m644 build/avd-fw-*.elf %{buildroot}%{_prefix}/lib/debug/firmware/apple/
+ 
+ %files

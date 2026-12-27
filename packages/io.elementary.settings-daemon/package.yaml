@@ -1,46 +1,117 @@
 schema: 1
 name: io.elementary.settings-daemon
-version: "8.5.0"
+version: "9.1.0"
 release: tuna1
 summary: Pantheon settings daemon
 description: >-
   The Pantheon settings daemon (accounts, housekeeping, system updates).
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute, tunaOS#5433), which lacks it, and sailfin
+  (openSUSE Tumbleweed, tunaos-packages#1462), whose own build needs gala 8.
 license: GPL-3.0-or-later
-# elementary's release tag 8.5.0. The SHA-256 binds the archive bytes admitted.
-# A main snapshot does not build on resolute: main uses Gtk.InterfaceContrast,
-# which resolute's valac 0.56.18 GTK 4 bindings lack (tunaos-packages#1181).
+# elementary's 9.1.0 release uses Gtk.InterfaceContrast. The Vala 0.56.19
+# backport from tunaos-packages#1196 provides this GTK binding.
 source:
-  url: https://github.com/elementary/settings-daemon/archive/refs/tags/8.5.0.tar.gz
-  sha256: 6cff7ab2842f264e0f0b42093789de895fb28c0043a90f0fcaa2af84076ade03
-  filename: io.elementary.settings-daemon-8.5.0.tar.gz
-  directory: settings-daemon-8.5.0
-# Upstream's packaging for 8.5.0: the newest deb-packaging commit whose
-# changelog names this release. It holds only debian/.
+  url: https://github.com/elementary/settings-daemon/archive/refs/tags/9.1.0.tar.gz
+  sha256: 2287c4c22f2c4234d1cef702ed7188123bf9239572670eb3c7913d55c488ba6d
+  filename: io.elementary.settings-daemon-9.1.0.tar.gz
+  directory: settings-daemon-9.1.0
+# The 9.1.0 release packaging tree.
+#
+# openSUSE Tumbleweed: the RPM follows Factory's spec,
+# https://src.opensuse.org/pool/pantheon-settings-daemon (8.5.0, commit
+# 46eb0e98987ed673f70ba8ad9787b7f8f7279017860bd12e4caa9d93467fc534). That
+# version calls org.pantheon.gala, which gala 9 does not export. Deltas:
+#   - 9.1.0 is the GTK 4 port, so it needs gtk4 and granite-7;
+#   - the firmware check runs upstream's unit: Factory's own copy still has
+#     the @busctl_path@ placeholder in ExecStart;
+#   - the translations stay in the main package, as in gala and wingpanel;
+#   - Requires gala 9 for application shortcuts, accountsservice, which it
+#     syncs settings to, and gnome-settings-daemon and
+#     gsettings-desktop-schemas, which own schemas it opens: GLib aborts the
+#     daemon when one is missing.
 sources:
-  - url: https://github.com/elementary/settings-daemon/archive/3d5fc2b07520f1e1e14095d693b9a32663ae9911.tar.gz
-    sha256: a4eb9c63a608fd79a03992d81ba22d1fe95bbfa56f125750b1aaa71e0b158aff
-    filename: io.elementary.settings-daemon-deb-packaging-3d5fc2b07520.tar.gz
+  - url: https://github.com/elementary/settings-daemon/archive/7d845ba6d1725c58b36f3d4e0909eb0a54918328.tar.gz
+    sha256: 02bbf1c306c9221ada47d35def26329e61ad625f8666fba6aac4ab9a49aa3308
+    filename: io.elementary.settings-daemon-deb-packaging-7d845ba6d172.tar.gz
     destination: .
     strip_components: 1
 build_system: meson
+build:
+  # The Ubuntu driver installer has no use on Tumbleweed. Only the RPM reads this.
+  meson_options: [-Dubuntu_drivers=false]
+dependencies:
+  build:
+    targets:
+      opensuse-tumbleweed:
+        - gcc
+        - meson
+        - ninja
+        - pkgconf-pkg-config
+        - vala
+        - gettext-tools
+        - pkgconfig(accountsservice)
+        - pkgconfig(dbus-1)
+        - pkgconfig(fwupd)
+        - pkgconfig(gdk-pixbuf-2.0)
+        - pkgconfig(gexiv2)
+        - pkgconfig(gio-2.0)
+        - pkgconfig(glib-2.0)
+        - pkgconfig(granite-7)
+        - pkgconfig(gtk4)
+        - pkgconfig(libgeoclue-2.0)
+        - pkgconfig(packagekit-glib2)
+        - pkgconfig(systemd)
+  runtime:
+    targets:
+      opensuse-tumbleweed:
+        - accountsservice
+        - gala >= 9.0.0
+        - gnome-settings-daemon
+        - gsettings-desktop-schemas
 outputs:
   deb:
     upstream_packaging:
       suite: resolute
       format: "3.0 (native)"
-      debian_tree: io.elementary.settings-daemon-deb-packaging-3d5fc2b07520.tar.gz
-      # resolute renamed libgdk-pixbuf2.0-dev, and systemd.pc (data/meson.build)
-      # is in systemd-dev, which no other build dependency pulls in there.
+      debian_tree: io.elementary.settings-daemon-deb-packaging-7d845ba6d172.tar.gz
       patches:
-        - path: packages/io.elementary.settings-daemon/patches/0001-build-depend-on-resolute-package-names.patch
-          sha256: 3091ebb3e685526912f0c2cb15af8e9632325ef1494fd4e22f6dadad5c4fd760
+        - path: packages/io.elementary.settings-daemon/patches/0001-require-vala-0.56.19.patch
+          sha256: b40886d88b22ff7f251425a39ddbd524c02582591d0553aca2d39a22927fb5cb
+  rpm:
+    # Replaces Tumbleweed's pantheon-settings-daemon, which owns the
+    # same files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts
+    # also covers a later Tumbleweed version, which Obsoletes does not match.
+    provides: ["pantheon-settings-daemon = %{version}-%{release}"]
+    obsoletes:
+      - "pantheon-settings-daemon < %{version}-%{release}"
+      - "pantheon-settings-daemon-lang < %{version}-%{release}"
+    conflicts: [pantheon-settings-daemon, pantheon-settings-daemon-lang]
+    files:
+      - usr/bin/io.elementary.settings-daemon
+      - usr/lib/systemd/system/io.elementary.settings-daemon.check-for-firmware-updates.service
+      - usr/lib/systemd/system/io.elementary.settings-daemon.check-for-firmware-updates.timer
+      - usr/lib/systemd/user/io.elementary.settings-daemon.service
+      - usr/lib/systemd/user/io.elementary.settings-daemon.system-update.service
+      - usr/lib/systemd/user/io.elementary.settings-daemon.system-update.timer
+      - usr/lib/systemd/user/io.elementary.settings-daemon.xdg-desktop-portal.service
+      - usr/libexec/io.elementary.settings-daemon.xdg-desktop-portal
+      - usr/share/accountsservice/interfaces/io.elementary.SettingsDaemon.AccountsService.xml
+      - usr/share/dbus-1/interfaces/io.elementary.SettingsDaemon.AccountsService.xml
+      - usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.elementary.settings-daemon.service
+      - usr/share/glib-2.0/schemas/io.elementary.settings-daemon.gschema.xml
+      - usr/share/locale/*/LC_MESSAGES/io.elementary.settings-daemon.mo
+      - usr/share/metainfo/io.elementary.settings-daemon.metainfo.xml
+      - usr/share/xdg-desktop-portal/portals/io.elementary.settings-daemon.portal
 files:
   common:
     - usr/share/doc/io.elementary.settings-daemon/copyright
 verify:
   install_name: io.elementary.settings-daemon
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.settings-daemon)" = 8.5.0+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings-daemon)" = 9.1.0+tuna1
     && dpkg -L io.elementary.settings-daemon | grep -q -F 'io.elementary.settings-daemon'
-targets: [ubuntu]
+  targets:
+    opensuse-tumbleweed:
+      install_name: io.elementary.settings-daemon
+      smoke: test -x /usr/bin/io.elementary.settings-daemon
+targets: [ubuntu, opensuse-tumbleweed]

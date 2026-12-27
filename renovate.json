@@ -424,6 +424,21 @@
     },
     {
       "customType": "regex",
+      "description": "accountsservice: tracks accountsservice/accountsservice (gitlab-tags).",
+      "fileMatch": [
+        "^src/deps/accountsservice/accountsservice\\.spec$"
+      ],
+      "matchStrings": [
+        "^Version:\\s*(?<currentValue>\\S+)\\s*\\nRelease:"
+      ],
+      "datasourceTemplate": "gitlab-tags",
+      "depNameTemplate": "accountsservice",
+      "packageNameTemplate": "accountsservice/accountsservice",
+      "depTypeTemplate": "upstream-source",
+      "registryUrlTemplate": "https://gitlab.freedesktop.org"
+    },
+    {
+      "customType": "regex",
       "description": "colord-gtk: tracks hughsie/colord-gtk (github-releases).",
       "fileMatch": [
         "^src/deps/colord-gtk/colord-gtk\\.spec$"

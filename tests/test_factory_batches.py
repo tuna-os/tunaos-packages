@@ -1,7 +1,7 @@
 """Complete factory selections must fit without dropping continuation work.
 
-Falsification: fill all three shards then add native continuations; the complete
-inventory must remain visible in explicit deterministic batches, never truncated.
+Falsification: fill the shard capacity then add native continuations; the
+complete inventory must remain visible in deterministic batches, never truncated.
 """
 import importlib.util
 from pathlib import Path
