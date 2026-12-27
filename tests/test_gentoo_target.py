@@ -729,3 +729,13 @@ def test_category_registration_writes_sorted_unique_categories(tmp_path):
             cmd = lines[0].replace("/etc/portage/categories", str(out))
             subprocess.run(["bash", "-c", f"atoms=({' '.join(atoms)}); {cmd}"], check=True)
             assert out.read_text().split() == sorted({a.split('/')[0] for a in atoms})
+    overlay_lines = [
+        ln.strip() for ln in (ROOT / "scripts/gentoo-build-cell.sh").read_text().splitlines()
+        if ln.startswith("printf") and "/work/overlay/profiles/categories" in ln
+    ]
+    assert overlay_lines
+    overlay_out = tmp_path / "overlay_categories"
+    overlay_out.write_text("cosmic-base\nx11-misc\n")
+    overlay_cmd = overlay_lines[0].replace("/work/overlay/profiles/categories", str(overlay_out))
+    subprocess.run(["bash", "-c", f"atoms=(gui-wm/b cosmic-base/a); {overlay_cmd}"], check=True)
+    assert overlay_out.read_text().splitlines() == ["cosmic-base", "gui-wm", "x11-misc"]
