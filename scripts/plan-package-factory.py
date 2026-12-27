@@ -1241,7 +1241,10 @@ def main() -> int:
     parser.add_argument(
         "--desktop-fanout",
         action="store_true",
-        help="route full-chain Hummingbird cells to the per-desktop fan-out job instead of build shards (#821)",
+        help=(
+            "route full-chain Hummingbird cells to the per-desktop fan-out job "
+            "instead of build shards (#821)"
+        ),
     )
     parser.add_argument("--expected-source-revision")
     parser.add_argument("--batch-index", type=int, default=0)

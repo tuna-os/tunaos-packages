@@ -98,8 +98,8 @@ def test_the_fanout_job_is_gated_and_grants_what_the_called_workflow_asks():
     assert called[True]["workflow_call"]["inputs"]["cell"]["required"] is True
     assert called["permissions"] == {"contents": "read"}
     jobs = called["jobs"]
-    assert jobs["shared"]["permissions"] == {"contents": "read", "actions": "read"}
-    assert jobs["owners"]["permissions"] == {"contents": "read"}
+    assert jobs["shared"]["permissions"] == {"contents": "read", "actions": "write"}
+    assert jobs["owners"]["permissions"] == {"contents": "read", "actions": "write"}
     assert jobs["collect"]["permissions"] == {
         "contents": "read", "actions": "write", "id-token": "write", "attestations": "write",
     }
@@ -160,6 +160,9 @@ def test_intermediates_survive_re_run_failed_jobs():
                 continue
             assert "github.run_attempt" not in with_["name"], (name, with_["name"])
             assert with_.get("overwrite") is True, (name, with_["name"])
+    for name, job in jobs.items():
+        if any(step.get("with", {}).get("overwrite") is True for step in upload_steps(job)):
+            assert job.get("permissions", {}).get("actions") == "write", name
     reads = [
         step["with"]
         for job in jobs.values()

@@ -46,7 +46,7 @@ jobs:
     name: ${{ fromJSON(inputs.cell).id }} shared
     permissions:
       contents: read
-      actions: read
+      actions: write
     runs-on: ${{ inputs.runner == 'runs-on' && fromJSON(inputs.cell).engine == 'build-chain' && github.event_name != 'pull_request'
       && format('runs-on={0}/runner={1}', github.run_id,
                 fromJSON(inputs.cell).architecture == 'aarch64' && 'chain-arm64' || 'chain-amd64')
@@ -276,6 +276,7 @@ jobs:
     needs: shared
     permissions:
       contents: read
+      actions: write
     # A shared closure that failed a package still staged what it built, and
     # the desktops can use it; only a cache hit or no staged output skips them.
     if: ${{ !cancelled() && needs.shared.outputs.hit != 'true' && needs.shared.outputs.staged == 'true' }}
