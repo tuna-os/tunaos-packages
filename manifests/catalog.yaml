@@ -16593,6 +16593,8 @@ packages:
         tideforge: packages/xdg-desktop-portal-cosmic
       deb:
         tideforge: packages/xdg-desktop-portal-cosmic
+      gpkg:
+        tideforge: packages/xdg-desktop-portal-cosmic
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/xdg-desktop-portal-cosmic/archive/epoch-1.9.0.tar.gz
@@ -16602,6 +16604,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
