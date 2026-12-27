@@ -170,6 +170,13 @@ desktop owner, then a `collect` job that is the only writer of the cell's
 requires the fan-out job to pass. Owner stages pass `--exclude-intermediate` so
 seeded shared RPMs are not re-reported.
 
+Intermediates are named `hummingbird-fanout-<id>-<unit>-<run_id>` with no attempt
+number and are uploaded with `overwrite: true`, so "Re-run failed jobs" re-runs
+only the failed owner and `collect`, and `collect` still finds the other owners'
+intermediates from the first attempt. A failed or cancelled `shared` or owner job
+also uploads `hummingbird-fanout-logs-<id>-<unit>-<run_id>-<attempt>` (mock failure
+logs and buildroot manifests), because the intermediates carry RPMs only.
+
 ## Upstream source policy
 
 Bluefin, Aurora, Fedora dist-git, and other upstream projects are inputs for

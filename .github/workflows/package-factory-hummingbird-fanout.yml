@@ -176,7 +176,8 @@ jobs:
         if: steps.verdict.outputs.hit != 'true' && steps.partial_resume.outputs.owner_resume == 'true'
         with:
           retention-days: 7
-          name: hummingbird-fanout-resume-${{ fromJSON(inputs.cell).id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: hummingbird-fanout-resume-${{ fromJSON(inputs.cell).id }}-${{ github.run_id }}
+          overwrite: true
           path: ${{ runner.temp }}/owner-resume/
           if-no-files-found: error
       - name: Install native build tools
@@ -251,9 +252,24 @@ jobs:
         if: always() && steps.stage.outputs.staged == 'true'
         with:
           retention-days: 7
-          name: hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-shared-${{ github.run_id }}-${{ github.run_attempt }}
+          name: hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-shared-${{ github.run_id }}
+          overwrite: true
           path: ${{ runner.temp }}/intermediate/
           if-no-files-found: error
+      # The intermediate above holds only RPMs. What a person debugging a red
+      # build needs (mock logs, buildroot manifests) stays in the cell tree and
+      # would be discarded with the runner, so keep it as package-factory-cell.yml
+      # does. Named `hummingbird-fanout-logs-...` so the collector's
+      # `hummingbird-fanout-<id>-*` pattern never picks it up as an intermediate.
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure() || cancelled()
+        with:
+          retention-days: 7
+          name: hummingbird-fanout-logs-${{ fromJSON(inputs.cell).id }}-shared-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .factory/${{ fromJSON(inputs.cell).id }}/artifacts/failure-logs/
+            .factory/${{ fromJSON(inputs.cell).id }}/artifacts/buildroots/
+          if-no-files-found: ignore
 
   owners:
     name: ${{ fromJSON(inputs.cell).id }} ${{ matrix.owner }}
@@ -286,12 +302,12 @@ jobs:
         run: scripts/pull-container-image.sh "${BUILD_IMAGE}" "${VERIFY_IMAGE}"
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-shared-${{ github.run_id }}-${{ github.run_attempt }}
+          name: hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-shared-${{ github.run_id }}
           path: ${{ runner.temp }}/shared
       - uses: actions/download-artifact@v8.0.2
         if: needs.shared.outputs.owner_resume == 'true'
         with:
-          name: hummingbird-fanout-resume-${{ fromJSON(inputs.cell).id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: hummingbird-fanout-resume-${{ fromJSON(inputs.cell).id }}-${{ github.run_id }}
           path: ${{ runner.temp }}/owner-resume
       - name: Seed the shared RPMs into the local repo
         run: |
@@ -387,9 +403,20 @@ jobs:
         if: always() && steps.stage.outputs.staged == 'true'
         with:
           retention-days: 7
-          name: hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-${{ matrix.owner }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-${{ matrix.owner }}-${{ github.run_id }}
+          overwrite: true
           path: ${{ runner.temp }}/intermediate/
           if-no-files-found: error
+      # See the shared job: the intermediate carries RPMs only.
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure() || cancelled()
+        with:
+          retention-days: 7
+          name: hummingbird-fanout-logs-${{ fromJSON(inputs.cell).id }}-${{ matrix.owner }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .factory/${{ fromJSON(inputs.cell).id }}/artifacts/failure-logs/
+            .factory/${{ fromJSON(inputs.cell).id }}/artifacts/buildroots/
+          if-no-files-found: ignore
 
   collect:
     name: ${{ fromJSON(inputs.cell).id }} collect
@@ -445,7 +472,10 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         if: needs.shared.outputs.hit != 'true'
         with:
-          pattern: hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-*-${{ github.run_id }}-${{ github.run_attempt }}
+          # Attempt-independent on purpose: "Re-run failed jobs" re-runs only the
+          # failed owner and this job, so the other owners' intermediates from
+          # the first attempt must still be found here.
+          pattern: hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-*-${{ github.run_id }}
           path: ${{ runner.temp }}/intermediates
       - id: merge
         name: Verify and merge every owner's output

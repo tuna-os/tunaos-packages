@@ -141,14 +141,57 @@ def test_the_fanout_jobs_keep_the_cell_clock_and_runner():
     assert "hit != 'true'" not in jobs["collect"]["if"]
 
 
-def test_shared_and_owners_intermediates_are_attempt_scoped_without_overwrite():
+def upload_steps(job: dict) -> list[dict]:
+    return [s for s in job["steps"] if s.get("uses", "").startswith("actions/upload-artifact")]
+
+
+def test_intermediates_survive_re_run_failed_jobs():
+    """Re-run failed jobs starts attempt 2 for the failed jobs only.
+
+    The shared artifact and the passing owners' intermediates stay under the
+    first attempt, so no name a later job reads may carry the attempt, and a
+    re-uploaded one must replace the first attempt's.
+    """
     jobs = workflow(FANOUT)["jobs"]
     for name in ("shared", "owners"):
-        for step in jobs[name]["steps"]:
-            if step.get("uses", "").startswith("actions/upload-artifact"):
-                with_ = step["with"]
-                assert "github.run_attempt" in with_["name"], (name, with_["name"])
-                assert "overwrite" not in with_, (name, with_)
+        for step in upload_steps(jobs[name]):
+            with_ = step["with"]
+            if with_["name"].startswith("hummingbird-fanout-logs-"):
+                continue
+            assert "github.run_attempt" not in with_["name"], (name, with_["name"])
+            assert with_.get("overwrite") is True, (name, with_["name"])
+    reads = [
+        step["with"]
+        for job in jobs.values()
+        for step in job["steps"]
+        if step.get("uses", "").startswith("actions/download-artifact")
+    ]
+    assert len(reads) == 3
+    for with_ in reads:
+        assert "run_attempt" not in with_.get("name", "") + with_.get("pattern", ""), with_
+
+
+def test_a_failed_shared_or_owner_job_keeps_its_logs():
+    jobs = workflow(FANOUT)["jobs"]
+    pattern = next(
+        s["with"]["pattern"] for s in jobs["collect"]["steps"]
+        if s.get("uses", "").startswith("actions/download-artifact")
+    )
+    prefix = pattern.split("*")[0]
+    assert prefix == "hummingbird-fanout-${{ fromJSON(inputs.cell).id }}-"
+    for name, unit in (("shared", "shared"), ("owners", "${{ matrix.owner }}")):
+        logs = [
+            s for s in upload_steps(jobs[name])
+            if s["with"]["name"].startswith("hummingbird-fanout-logs-")
+        ]
+        assert len(logs) == 1, name
+        step = logs[0]
+        assert "failure()" in step["if"] and "cancelled()" in step["if"]
+        assert "artifacts/failure-logs/" in step["with"]["path"]
+        assert step["with"]["if-no-files-found"] == "ignore"
+        assert f"-{unit}-" in step["with"]["name"]
+        # The collector must never read a log artifact as an intermediate.
+        assert not step["with"]["name"].startswith(prefix)
 
 
 def test_collect_runs_on_cache_hit_and_writes_action_inputs():

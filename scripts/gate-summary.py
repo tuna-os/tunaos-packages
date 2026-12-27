@@ -789,7 +789,7 @@ def run_summary(env: dict[str, str] | None = None) -> str:
             cancelled.extend(data["cancelled"])
             superseded.extend(data["superseded_failures"])
         else:
-            passed += max(0, total_planned - fanout_count)
+            passed += sum(counts)
 
         if any_fanout_bad:
             fanout_data = collect_fanout_failures(repo, fanout_cells, jobs, classifier)
