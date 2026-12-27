@@ -765,3 +765,23 @@ def test_xdg_desktop_portal_cosmic_renders_as_a_gentoo_cargo_leaf():
         assert unused not in ebuild
     rdepend = ebuild.split("RDEPEND=", 1)[1].split("\nDEPEND=", 1)[0]
     assert "media-libs/gstreamer" not in rdepend
+
+
+def test_xdg_desktop_portal_cosmic_gentoo_build_finds_libclang_for_bindgen():
+    # libspa-sys/pipewire-sys run bindgen, whose clang-sys does not search
+    # Gentoo's slotted /usr/lib/llvm/<N>/lib64; the CI cell died with
+    # "Unable to find libclang". The fix is Gentoo-only: other targets render
+    # without it.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/xdg-desktop-portal-cosmic/package.yaml").read_text(encoding="utf-8")
+    )
+    ebuild = tideforge.render(recipe, "gentoo")[
+        "cosmic-base/xdg-desktop-portal-cosmic/xdg-desktop-portal-cosmic-1.9.0.ebuild"
+    ]
+    assert "llvm-core/clang" in ebuild.split("BDEPEND=", 1)[1]
+    assert "export LIBCLANG_PATH=" in ebuild
+    assert "/usr/lib/llvm/" in ebuild
+    assert ebuild.index("export LIBCLANG_PATH=") < ebuild.index("cargo build --release")
+    for target in ("el10", "alma10", "alma10-kitten", "debian", "ubuntu", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any("LIBCLANG_PATH" in text for text in rendered.values()), target

@@ -31,6 +31,16 @@ build:
     VERGEN_GIT_SHA: 2f41161176368840c67e2de9b8a24786accb100c
     VERGEN_GIT_COMMIT_DATE: "2026-09-15 21:52:46 +0200"
   commands: [cargo build --release --offline --frozen]
+  targets:
+    gentoo:
+      # libspa-sys and pipewire-sys run bindgen, and clang-sys does not look in
+      # Gentoo's slotted /usr/lib/llvm/<N>/lib64, so the cell failed with
+      # "Unable to find libclang". Point it at the newest installed slot.
+      commands:
+        - |
+          libclang=$(ls /usr/lib/llvm/*/lib64/libclang.so* | sort -V | tail -n 1) \
+            || { echo "libclang not found under /usr/lib/llvm" >&2; exit 1; }
+          export LIBCLANG_PATH=${libclang%/*}
 dependencies:
   build:
     capabilities: [rust, pkg-config]
