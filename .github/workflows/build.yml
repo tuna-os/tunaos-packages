@@ -31,6 +31,8 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Provisional cap per timeout policy (0 runs in the last 30 days).
+    timeout-minutes: 60
     permissions:
       contents: read
       # repo-store.sh writes a GHCR-routed prefix: packages: write for the

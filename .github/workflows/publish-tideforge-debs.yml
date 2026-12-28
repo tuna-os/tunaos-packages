@@ -95,6 +95,7 @@ jobs:
     if: inputs.verify_run_id == ''
     name: ${{ matrix.package }} (${{ matrix.distro }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}

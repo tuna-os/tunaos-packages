@@ -32,6 +32,7 @@ concurrency:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: write
@@ -74,6 +75,7 @@ jobs:
   # workflows already depend on.
   build-and-push-aarch64:
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: write
