@@ -355,6 +355,12 @@ The validator and assembly enforce these rules:
 - The patch can change only files in `debian/`. Do not patch the upstream source.
 - The patch must apply with `patch -p1` from the root of the extracted source.
 
+A patch of the upstream source cannot go in `patches`, and a `3.0 (native)` tree has no quilt.
+`io.elementary.greeter` shows how to carry one anyway:
+the `debian/` patch adds the source patch as `debian/tuna-patches/*.patch`
+and makes `debian/rules` apply it before configure, once per tree
+(`tests/test_greeter_user_card_guard.py`).
+
 A recipe can only use build dependencies from the target archive or a published index.
 Verify installs the package from its own build and the published index only.
 So publish the packages that other recipes build against or depend on first.
