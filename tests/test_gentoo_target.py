@@ -785,3 +785,28 @@ def test_xdg_desktop_portal_cosmic_gentoo_build_finds_libclang_for_bindgen():
     for target in ("el10", "alma10", "alma10-kitten", "debian", "ubuntu", "trixie"):
         rendered = tideforge.render(recipe, target)
         assert not any("LIBCLANG_PATH" in text for text in rendered.values()), target
+
+
+def test_cosmic_comp_renders_as_a_gentoo_cargo_leaf():
+    # #1253: Wayland compositor of the COSMIC stack, built from vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-comp/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-comp/cosmic-comp-1.9.0.ebuild"]
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    assert "sys-auth/seatd" in ebuild
+    assert "x11-base/xwayland" in ebuild
+    assert "make install" in ebuild
+    assert "cosmic-icon-theme" not in ebuild
+    assert ebuild.index("unset CARGO_BUILD_TARGET") < ebuild.index("cargo build --release")
+    assert ebuild.index("export CARGO_TARGET_DIR=") < ebuild.index("cargo build --release")
+    assert ebuild.index("export LIBCLANG_PATH=") < ebuild.index("cargo build --release")
+    for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any(
+            "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
+            for text in rendered.values()
+        ), target

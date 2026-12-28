@@ -1464,6 +1464,8 @@ packages:
         tideforge: packages/cosmic-comp
       deb:
         tideforge: packages/cosmic-comp
+      gpkg:
+        tideforge: packages/cosmic-comp
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-comp/archive/epoch-1.9.0.tar.gz
@@ -1473,6 +1475,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
