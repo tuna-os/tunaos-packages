@@ -22,10 +22,25 @@ sources:
     extract: false
 build_system: custom
 build:
+  # The portal's own Cargo.toml (epoch-1.9.0) has no rust-version, but its
+  # locked git dependencies libcosmic, cosmic-files and cosmic-bg each
+  # declare rust-version = "1.93". Gentoo takes it as RUST_MIN_VER; the EL/deb
+  # fields are unchanged.
+  rust_version: "1.93"
   environment:
     VERGEN_GIT_SHA: 2f41161176368840c67e2de9b8a24786accb100c
     VERGEN_GIT_COMMIT_DATE: "2026-09-15 21:52:46 +0200"
   commands: [cargo build --release --offline --frozen]
+  targets:
+    gentoo:
+      # libspa-sys and pipewire-sys run bindgen, and clang-sys does not look in
+      # Gentoo's slotted /usr/lib/llvm/<N>/lib64, so the cell failed with
+      # "Unable to find libclang". Point it at the newest installed slot.
+      commands:
+        - |
+          libclang=$(ls /usr/lib/llvm/*/lib64/libclang.so* | sort -V | tail -n 1) \
+            || { echo "libclang not found under /usr/lib/llvm" >&2; exit 1; }
+          export LIBCLANG_PATH=${libclang%/*}
 dependencies:
   build:
     capabilities: [rust, pkg-config]
@@ -43,6 +58,13 @@ dependencies:
       ubuntu: [cargo, lld, just, util-linux, libxkbcommon-dev, libwayland-dev, libpipewire-0.3-dev, clang, libegl1-mesa-dev, libgbm-dev, libgstreamer1.0-dev, libglib2.0-dev]
       debian: [cargo, lld, just, util-linux, libxkbcommon-dev, libwayland-dev, libpipewire-0.3-dev, clang, libegl1-mesa-dev, libgbm-dev, libgstreamer1.0-dev, libglib2.0-dev]
       trixie: [pkg-config, lld, just, util-linux, libxkbcommon-dev, libwayland-dev, libpipewire-0.3-dev, clang, libegl1-mesa-dev, libgbm-dev, libgstreamer1.0-dev, libglib2.0-dev]
+      # Only what the Cargo.lock graph links: xkbcommon-dl, wayland-sys,
+      # libspa-sys/pipewire-sys (bindgen needs clang), gbm-sys (mesa), and
+      # glib-sys/gio-sys. gstreamer is only a dev-dependency (examples) and
+      # not built by `cargo build --release`; it stays here because every
+      # other target's build list carries it. There is no libudev or libinput
+      # crate in the lock.
+      gentoo: [llvm-core/clang, llvm-core/lld, dev-build/just, sys-apps/util-linux, virtual/pkgconfig, x11-libs/libxkbcommon, dev-libs/wayland, media-video/pipewire, media-libs/mesa, media-libs/gstreamer, dev-libs/glib:2]
   runtime:
     targets:
       # cosmic-icon-theme is TunaOS-built and ships in neither deb archive;
@@ -54,6 +76,12 @@ dependencies:
       ubuntu: []
       debian: []
       trixie: []
+      # cosmic-icon-theme is a separate wave member; omit it here like deb so
+      # this standalone leaf cell resolves cleanly.
+      # Shared libraries the release binary links: xkbcommon, wayland,
+      # pipewire, gbm (mesa) and glib/gio. gstreamer is dev-only, so it is
+      # not a runtime dependency.
+      gentoo: [x11-libs/libxkbcommon, dev-libs/wayland, media-video/pipewire, media-libs/mesa, dev-libs/glib:2]
 files:
   common:
     - usr/libexec/xdg-desktop-portal-cosmic
@@ -68,4 +96,9 @@ install:
   commands: ["just rootdir={destdir} prefix=/usr install"]
 verify:
   smoke: "test -x /usr/libexec/xdg-desktop-portal-cosmic && test -f /usr/share/xdg-desktop-portal/portals/cosmic.portal"
-targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten]
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base
