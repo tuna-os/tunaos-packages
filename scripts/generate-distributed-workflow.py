@@ -118,8 +118,10 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
                 **({} if prev_consolidate_job == 'seed-repo'
                    else {'if': '${{ !cancelled() }}'}),
                 'runs-on': 'ubuntu-latest',
-                # Provisional cap per timeout policy (0 runs in the last 30 days).
-                'timeout-minutes': 60,
+                # Per-package matrix builds include heavy packages (e.g. mozjs140) and timeout
+                # blocks downstream tiers; 0 recent runs, keeps package-factory-cell.yml 360m
+                # ceiling (#1360).
+                'timeout-minutes': 360,
                 'strategy': {
                     'fail-fast': False,
                     'matrix': {

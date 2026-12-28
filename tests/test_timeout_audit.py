@@ -67,7 +67,7 @@ def test_check_mode_fails_until_every_non_reusable_job_has_timeout(tmp_path):
     assert passed.returncode == 0
 
 
-def test_max_enforces_integer_cap_and_exempts_expressions(tmp_path):
+def test_max_enforces_numeric_caps_and_exempts_expressions(tmp_path):
     workflows = tmp_path / ".github" / "workflows"
     workflows.mkdir(parents=True)
     workflow = workflows / "sample.yml"
@@ -75,8 +75,18 @@ def test_max_enforces_integer_cap_and_exempts_expressions(tmp_path):
         "jobs:\n"
         "  within-default:\n"
         "    timeout-minutes: 60\n"
+        "  within-float:\n"
+        "    timeout-minutes: 60.0\n"
+        "  within-string:\n"
+        "    timeout-minutes: \"60\"\n"
         "  oversized:\n"
         "    timeout-minutes: 61\n"
+        "  float-oversized:\n"
+        "    timeout-minutes: 400.0\n"
+        "  str-oversized:\n"
+        "    timeout-minutes: \"400\"\n"
+        "  str-float-oversized:\n"
+        "    timeout-minutes: \"400.5\"\n"
         "  expression:\n"
         "    timeout-minutes: \"${{ inputs.runner != 'runs-on' && 360 || 660 }}\"\n"
     )
@@ -88,8 +98,10 @@ def test_max_enforces_integer_cap_and_exempts_expressions(tmp_path):
         check=False,
     )
     assert report_only.returncode == 0
-    assert ".github/workflows/sample.yml::oversized" in report_only.stdout
-    assert "expression" not in report_only.stdout
+    for name in ("oversized", "float-oversized", "str-oversized", "str-float-oversized"):
+        assert f".github/workflows/sample.yml::{name}" in report_only.stdout
+    for name in ("within-default", "within-float", "within-string", "expression"):
+        assert name not in report_only.stdout
 
     failed_default = subprocess.run(
         [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--check"],
@@ -98,16 +110,63 @@ def test_max_enforces_integer_cap_and_exempts_expressions(tmp_path):
         check=False,
     )
     assert failed_default.returncode == 1
-    assert ".github/workflows/sample.yml::oversized" in failed_default.stdout
-    assert "expression" not in failed_default.stdout
+    for name in ("oversized", "float-oversized", "str-oversized", "str-float-oversized"):
+        assert f".github/workflows/sample.yml::{name}" in failed_default.stdout
+    for name in ("within-default", "within-float", "within-string", "expression"):
+        assert name not in failed_default.stdout
+
+    failed_360 = subprocess.run(
+        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--max", "360", "--check"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert failed_360.returncode == 1
+    for name in ("float-oversized", "str-oversized", "str-float-oversized"):
+        assert f".github/workflows/sample.yml::{name}" in failed_360.stdout
+    assert "oversized\n" not in failed_360.stdout
+    assert "::oversized " not in failed_360.stdout
+    assert "expression" not in failed_360.stdout
 
     passed_raised = subprocess.run(
-        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--max", "61", "--check"],
+        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--max", "401", "--check"],
         capture_output=True,
         text=True,
         check=False,
     )
     assert passed_raised.returncode == 0
+
+
+def test_max_rejects_non_numeric_string_without_expression(tmp_path):
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "sample.yml").write_text(
+        "jobs:\n"
+        "  non-numeric:\n"
+        "    timeout-minutes: \"unlimited\"\n"
+        "  empty-str:\n"
+        "    timeout-minutes: \"\"\n"
+    )
+
+    report_only = subprocess.run(
+        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--max", "360"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert report_only.returncode == 0
+    assert ".github/workflows/sample.yml::non-numeric" in report_only.stdout
+    assert ".github/workflows/sample.yml::empty-str" in report_only.stdout
+
+    failed = subprocess.run(
+        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--max", "360", "--check"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert failed.returncode == 1
+    assert ".github/workflows/sample.yml::non-numeric" in failed.stdout
+    assert ".github/workflows/sample.yml::empty-str" in failed.stdout
 
 
 def test_max_ignores_boolean_timeout_minutes(tmp_path):

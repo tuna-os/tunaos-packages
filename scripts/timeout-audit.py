@@ -2,6 +2,7 @@
 """Report workflow jobs missing timeout-minutes or exceeding a max cap."""
 
 import argparse
+import math
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -29,22 +30,56 @@ def _iter_non_reusable_jobs(root: Path) -> Iterator[tuple[Path, str, dict]]:
                 yield path, name, job
 
 
+def _parse_numeric_timeout(timeout: object) -> tuple[bool, float | None]:
+    """Classify a non-None timeout-minutes value.
+
+    Returns (True, None) for booleans and GitHub Actions expressions (${{ ... }}).
+    Returns (False, value) for numeric values (int, float, numeric str).
+    Returns (False, None) for invalid/non-numeric non-expression values.
+    """
+    if isinstance(timeout, bool):
+        return True, None
+    if isinstance(timeout, str):
+        if "${{" in timeout:
+            return True, None
+        try:
+            value = float(timeout.strip())
+        except ValueError:
+            return False, None
+        return (False, None) if math.isnan(value) else (False, value)
+    if isinstance(timeout, (int, float)):
+        value = float(timeout)
+        return (False, None) if math.isnan(value) else (False, value)
+    return False, None
+
+
 def audit_timeouts(
     root: Path, max_minutes: int = 60
-) -> tuple[list[tuple[Path, str]], list[tuple[Path, str, int]]]:
+) -> tuple[
+    list[tuple[Path, str]],
+    list[tuple[Path, str, object]],
+    list[tuple[Path, str, object]],
+]:
     missing: list[tuple[Path, str]] = []
-    oversized: list[tuple[Path, str, int]] = []
+    oversized: list[tuple[Path, str, object]] = []
+    invalid: list[tuple[Path, str, object]] = []
     for path, name, job in _iter_non_reusable_jobs(root):
         timeout = job.get("timeout-minutes")
         if timeout is None:
             missing.append((path, name))
-        elif isinstance(timeout, int) and not isinstance(timeout, bool) and timeout > max_minutes:
+            continue
+        exempt, numeric = _parse_numeric_timeout(timeout)
+        if exempt:
+            continue
+        if numeric is None:
+            invalid.append((path, name, timeout))
+        elif numeric > max_minutes:
             oversized.append((path, name, timeout))
-    return missing, oversized
+    return missing, oversized, invalid
 
 
 def find_jobs_without_timeouts(root: Path) -> list[tuple[Path, str]]:
-    missing, _ = audit_timeouts(root)
+    missing, _, _ = audit_timeouts(root)
     return missing
 
 
@@ -60,18 +95,18 @@ def main() -> int:
         "--max",
         type=int,
         default=60,
-        help="maximum allowed integer timeout-minutes (default: 60)",
+        help="maximum allowed numeric timeout-minutes (default: 60)",
     )
     parser.add_argument(
         "--check",
         action="store_true",
-        help="exit non-zero when jobs are missing timeouts or exceed --max",
+        help="exit non-zero when jobs are missing timeouts, invalid, or exceed --max",
     )
     args = parser.parse_args()
     root = args.dir.resolve()
 
     try:
-        missing, oversized = audit_timeouts(root, args.max)
+        missing, oversized, invalid = audit_timeouts(root, args.max)
     except (OSError, yaml.YAMLError, ValueError) as error:
         print(f"timeout audit: {error}", file=sys.stderr)
         return 2
@@ -87,12 +122,19 @@ def main() -> int:
         )
         for path, job, timeout in oversized:
             print(f"  {path.relative_to(root)}::{job} ({timeout})")
-    if not missing and not oversized:
+    if invalid:
+        print(
+            f"timeout audit: {len(invalid)} non-reusable job(s) "
+            "have non-numeric timeout-minutes without an expression:"
+        )
+        for path, job, timeout in invalid:
+            print(f"  {path.relative_to(root)}::{job} ({timeout!r})")
+    if not missing and not oversized and not invalid:
         print(
             f"timeout audit: all non-reusable jobs declare timeout-minutes "
             f"(max {args.max}m)"
         )
-    return 1 if args.check and (missing or oversized) else 0
+    return 1 if args.check and (missing or oversized or invalid) else 0
 
 
 if __name__ == "__main__":
