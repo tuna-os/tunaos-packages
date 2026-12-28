@@ -41,7 +41,7 @@ jobs:
   build-base-tools:
     needs: seed-repo
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -126,7 +126,7 @@ jobs:
   build-build-tools:
     needs: consolidate-base-tools
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -209,7 +209,7 @@ jobs:
   build-glib2-bootstrap:
     needs: consolidate-build-tools
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -288,7 +288,7 @@ jobs:
   build-bootstrap-libs:
     needs: consolidate-glib2-bootstrap
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -370,7 +370,7 @@ jobs:
   build-cairo-layer:
     needs: consolidate-bootstrap-libs
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -449,7 +449,7 @@ jobs:
   build-gi-bootstrap:
     needs: consolidate-cairo-layer
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -528,7 +528,7 @@ jobs:
   build-glib2-full:
     needs: consolidate-gi-bootstrap
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -607,7 +607,7 @@ jobs:
   build-gi-full:
     needs: consolidate-glib2-full
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -686,7 +686,7 @@ jobs:
   build-core-libraries:
     needs: consolidate-gi-full
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -769,7 +769,7 @@ jobs:
   build-system-tools:
     needs: consolidate-core-libraries
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -851,7 +851,7 @@ jobs:
   build-gtk-core:
     needs: consolidate-system-tools
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -934,7 +934,7 @@ jobs:
   build-desktop-foundations:
     needs: consolidate-gtk-core
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -1016,7 +1016,7 @@ jobs:
   build-parental-controls:
     needs: consolidate-desktop-foundations
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -1095,7 +1095,7 @@ jobs:
   build-shell-foundations:
     needs: consolidate-parental-controls
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -1175,7 +1175,7 @@ jobs:
   build-gnome-shell:
     needs: consolidate-shell-foundations
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -1256,7 +1256,7 @@ jobs:
   build-session-layer:
     needs: consolidate-gnome-shell
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -1337,7 +1337,7 @@ jobs:
   build-post-session:
     needs: consolidate-session-layer
     runs-on: ubuntu-latest
-    # Per-tier matrix includes heavy packages (e.g. mozjs140); 0 recent runs, keeps package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     strategy:
       fail-fast: false

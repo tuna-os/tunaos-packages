@@ -95,8 +95,8 @@ jobs:
     if: inputs.verify_run_id == ''
     name: ${{ matrix.package }} (${{ matrix.distro }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    # 30-day run data (#1360): 36 runs, sampled jobs 1-5.8m with cosmic-comp at 15.7m; 1.5x 15.7m = 23.6m, rounded up to 30m.
-    timeout-minutes: 30
+    # p95 unknown; provisional 60m cap per timeout policy (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}

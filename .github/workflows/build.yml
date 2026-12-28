@@ -31,7 +31,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Builds all 61 build-order.yml packages (including mozjs140, gjs) sequentially before signing/publishing; 0 recent runs, matches package-factory-cell.yml 360m ceiling (#1360).
+    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
     timeout-minutes: 360
     permissions:
       contents: read
