@@ -560,3 +560,55 @@ def test_the_partial_still_uploads_when_the_job_is_torn_down():
 def test_the_partial_is_confined_to_the_chain_engine():
     cond = _partial_upload_step()["if"]
     assert "build-chain" in cond, cond
+
+
+def test_a_matching_fanout_partial_restores_fanout_owners_json(tmp_path, monkeypatch):
+    module = load_module()
+    blob = tmp_path / "partial.zip"
+    owners_payload = '{"schema": 1, "parent_action_key": "matching-key", "owners": {"shared": ["a.rpm"]}}\n'
+    with zipfile.ZipFile(blob, "w") as archive:
+        archive.writestr("action-key.txt", "matching-key\n")
+        archive.writestr("fanout-owners.json", owners_payload)
+        archive.writestr("artifacts/shared-1.0-1.el10.x86_64.rpm", "rpm")
+    _fake_api(module, {"artifacts": [{
+        "expired": False, "created_at": "2026-08-23T14:52:00Z",
+        "workflow_run": OWN_RUN,
+        "size_in_bytes": 1234, "archive_download_url": "https://example.invalid/z",
+    }]}, blob.read_bytes())
+
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "tuna-os/tunaos-packages")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    out = tmp_path / "cell"
+    monkeypatch.setattr(sys, "argv", [
+        "restore", "--cell-id", "hummingbird-x86_64",
+        "--action-key", "matching-key", "--out-dir", str(out)])
+    assert module.main() == 0
+    assert (out / "fanout-owners.json").read_text(encoding="utf-8") == owners_payload
+    assert sorted(p.name for p in (out / "artifacts").iterdir()) == ["shared-1.0-1.el10.x86_64.rpm"]
+    assert not list(tmp_path.glob(".*-partial-staging"))
+
+
+def test_a_mismatched_fanout_partial_drops_fanout_owners_json(tmp_path, monkeypatch):
+    module = load_module()
+    blob = tmp_path / "partial.zip"
+    with zipfile.ZipFile(blob, "w") as archive:
+        archive.writestr("action-key.txt", "older-key\n")
+        archive.writestr("fanout-owners.json", '{"schema": 1, "owners": {"shared": ["a.rpm"]}}\n')
+        archive.writestr("artifacts/shared-1.0-1.el10.x86_64.rpm", "rpm")
+    _fake_api(module, {"artifacts": [{
+        "expired": False, "created_at": "2026-08-01T00:00:00Z",
+        "workflow_run": OWN_RUN,
+        "size_in_bytes": 1, "archive_download_url": "https://example.invalid/z",
+    }]}, blob.read_bytes())
+
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "tuna-os/tunaos-packages")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    out = tmp_path / "cell"
+    monkeypatch.setattr(sys, "argv", [
+        "restore", "--cell-id", "hummingbird-x86_64",
+        "--action-key", "current-key", "--out-dir", str(out)])
+    assert module.main() == 0
+    assert not out.exists()
+    assert not (out / "fanout-owners.json").exists()

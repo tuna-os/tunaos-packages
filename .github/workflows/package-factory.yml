@@ -201,6 +201,8 @@ jobs:
       count_3: ${{ steps.plan.outputs.count_3 }}
       count_4: ${{ steps.plan.outputs.count_4 }}
       count_5: ${{ steps.plan.outputs.count_5 }}
+      hummingbird_fanout: ${{ steps.plan.outputs.hummingbird_fanout }}
+      hummingbird_fanout_count: ${{ steps.plan.outputs.hummingbird_fanout_count }}
       batch_index: ${{ steps.plan.outputs.batch_index }}
       batch_count: ${{ steps.plan.outputs.batch_count }}
       selection_digest: ${{ steps.plan.outputs.selection_digest }}
@@ -266,6 +268,8 @@ jobs:
               echo "count_4=0"
               echo 'matrix_5={"include":[]}'
               echo "count_5=0"
+              echo 'hummingbird_fanout={"include":[]}'
+              echo "hummingbird_fanout_count=0"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -288,6 +292,11 @@ jobs:
             echo "::error::single_attempt must be a boolean"
             exit 2
           fi
+          # A full-chain Hummingbird cell builds as per-desktop owner jobs
+          # (#821, #1409) instead of six serial continuation shards. A single
+          # attempt is one exact six-hour job by definition, so it keeps the
+          # cell path.
+          [ "$SINGLE_ATTEMPT" = true ] || args+=(--desktop-fanout)
           args+=(--batch-index "$BATCH_INDEX")
           [ -z "$SELECTION_DIGEST" ] || args+=(--selection-digest "$SELECTION_DIGEST")
           [ ! -f changed-files.txt ] || args+=(--changed-files changed-files.txt)
@@ -388,7 +397,7 @@ jobs:
       actions: write
       id-token: write
       attestations: write
-    if: ${{ fromJSON(needs.plan.outputs.count) > 0 }}
+    if: ${{ fromJSON(needs.plan.outputs.count_0 || '0') > 0 }}
     uses: $/.github/workflows/package-factory-cell.yml
     with:
       runner: ${{ needs.plan.outputs.runner }}
@@ -470,10 +479,29 @@ jobs:
       runner: ${{ needs.plan.outputs.runner }}
       matrix: ${{ needs.plan.outputs.matrix_5 }}
 
+  # One job per full-chain Hummingbird cell: a shared closure, seven parallel
+  # owner jobs and one collector, each under the 6 h job limit (#821). The
+  # permission grant mirrors build-0 for the same reason.
+  hummingbird-fanout:
+    needs: plan
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+      attestations: write
+    if: ${{ fromJSON(needs.plan.outputs.hummingbird_fanout_count || '0') > 0 }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.hummingbird_fanout) }}
+    uses: $/.github/workflows/package-factory-hummingbird-fanout.yml
+    with:
+      runner: ${{ needs.plan.outputs.runner }}
+      cell: ${{ toJSON(matrix) }}
+
   gate:
     name: Package factory gate
     if: ${{ always() }}
-    needs: [plan, build-0, build-1, build-2, build-3, build-4, build-5]
+    needs: [plan, build-0, build-1, build-2, build-3, build-4, build-5, hummingbird-fanout]
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
@@ -545,6 +573,16 @@ jobs:
             --count-3 "$COUNT_3" --result-3 "$SHARD_3" --matrix-3 "$MATRIX_3" \
             --count-4 "$COUNT_4" --result-4 "$SHARD_4" --matrix-4 "$MATRIX_4" \
             --count-5 "$COUNT_5" --result-5 "$SHARD_5" --matrix-5 "$MATRIX_5"
+      - name: Require every Hummingbird fan-out cell to pass
+        env:
+          FANOUT_COUNT: ${{ needs.plan.outputs.hummingbird_fanout_count || '0' }}
+          FANOUT_RESULT: ${{ needs.hummingbird-fanout.result }}
+        run: |
+          set -euo pipefail
+          if [ "$FANOUT_COUNT" != 0 ] && [ "$FANOUT_RESULT" != success ]; then
+            echo "::error::Hummingbird fan-out result is ${FANOUT_RESULT}, expected success for ${FANOUT_COUNT} cell(s)"
+            exit 1
+          fi
       - name: Summarize gate results
         if: always()
         env:
@@ -572,6 +610,9 @@ jobs:
           BATCH_COUNT: ${{ needs.plan.outputs.batch_count || '1' }}
           BATCH_INDEX: ${{ needs.plan.outputs.batch_index || '0' }}
           BATCH_VERIFY_OUTCOME: ${{ steps.verify_batches.outcome }}
+          FANOUT_COUNT: ${{ needs.plan.outputs.hummingbird_fanout_count || '0' }}
+          FANOUT_RESULT: ${{ needs.hummingbird-fanout.result }}
+          FANOUT_MATRIX: ${{ needs.plan.outputs.hummingbird_fanout }}
         run: python3 scripts/gate-summary.py
       - name: Retain batch result
         if: always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'

@@ -318,8 +318,20 @@ def catalog_packages(catalog: pathlib.Path) -> list[tuple[str, pathlib.Path]]:
     return result
 
 
+def read_packages_file(path: pathlib.Path) -> set[str]:
+    """Read build-order package paths from a --packages-file, ignoring comments."""
+    wanted: set[str] = set()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            wanted.add(pathlib.PurePosixPath(line).as_posix())
+    return wanted
+
+
 def build_order_packages(
-    manifest: pathlib.Path, tiers: list[str] | None = None
+    manifest: pathlib.Path,
+    tiers: list[str] | None = None,
+    packages_file: pathlib.Path | None = None,
 ) -> list[tuple[str, pathlib.Path]]:
     data = yaml.safe_load(manifest.read_text())
     known = {tier["name"] for tier in data.get("tiers", [])}
@@ -327,6 +339,7 @@ def build_order_packages(
         unknown = sorted(set(tiers) - known)
         if unknown:
             raise SystemExit(f"no such tier(s) in {manifest}: {unknown}")
+    allowed_paths = read_packages_file(packages_file) if packages_file is not None else None
     result: list[tuple[str, pathlib.Path]] = []
     seen: set[str] = set()
     for tier in data.get("tiers", []):
@@ -334,9 +347,18 @@ def build_order_packages(
             continue
         for package in tier.get("packages", []):
             name = package.get("distgit")
+            raw_path = package.get("path")
+            if allowed_paths is not None:
+                normalized = (
+                    pathlib.PurePosixPath(str(raw_path)).as_posix()
+                    if raw_path
+                    else ""
+                )
+                if normalized not in allowed_paths:
+                    continue
             if name and name not in seen:
                 seen.add(name)
-                result.append((name, pathlib.Path(package["path"])))
+                result.append((name, pathlib.Path(raw_path)))
     return result
 
 
@@ -380,6 +402,10 @@ def main() -> None:
         help="Restrict --build-order to these tiers. Repeatable. Importing "
              "the whole manifest is 599 dist-git clones; a tiered run needs "
              "only its own.",
+    )
+    parser.add_argument(
+        "--packages-file", type=pathlib.Path,
+        help="Restrict --build-order to entries whose path appears in this file.",
     )
     parser.add_argument("--branch", default="rawhide")
     parser.add_argument(
@@ -428,10 +454,12 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    if args.packages_file is not None and (args.packages or not args.build_order):
+        parser.error("--packages-file requires --build-order without --package")
     if args.packages:
         wanted = [(name, args.dest / name) for name in args.packages]
     elif args.build_order:
-        wanted = build_order_packages(args.build_order, args.tiers)
+        wanted = build_order_packages(args.build_order, args.tiers, args.packages_file)
     elif args.catalog:
         wanted = catalog_packages(args.catalog)
     else:

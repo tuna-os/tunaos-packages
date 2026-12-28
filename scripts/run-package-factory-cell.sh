@@ -45,6 +45,9 @@ if [[ $engine == build-chain ]]; then
         IFS=',' read -ra selected_tiers <<< "$TIERS"
         for tier in "${selected_tiers[@]}"; do tier_args+=(--tier "$tier"); done
       fi
+      if [[ -n ${CHAIN_PACKAGES_FILE:-} ]]; then
+        tier_args+=(--packages-file "$CHAIN_PACKAGES_FILE")
+      fi
       python3 scripts/import-fedora-distgit.py \
         --build-order "$MANIFEST" "${tier_args[@]}" \
         --branch rawhide --state "$out/import-state.json" \

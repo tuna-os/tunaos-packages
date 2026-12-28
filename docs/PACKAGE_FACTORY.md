@@ -160,8 +160,22 @@ assigns every build-order entry to one owner, and
 package list (`owner-packages`), records an owner's output
 (`stage-intermediate`) and is the single collector (`collect`). The collector
 fails closed on a missing owner, a differing parent action key or owner
-digest, or an RPM filename shared by two owners. The workflow does not call
-either script yet.
+digest, or an RPM filename shared by two owners. The planner's opt-in
+`--desktop-fanout` flag (passed by `package-factory.yml` except for single-attempt
+runs) removes full-chain Hummingbird cells from the `-cN` continuation shards and
+emits them as `hummingbird_fanout`. The `hummingbird-fanout` job runs
+`package-factory-hummingbird-fanout.yml` for each: a `shared` job, one job per
+desktop owner, then a `collect` job that is the only writer of the cell's
+`<id>` artifact and, on failure, `<id>-partial` (so resume still works). The gate
+requires the fan-out job to pass. Owner stages pass `--exclude-intermediate` so
+seeded shared RPMs are not re-reported.
+
+Intermediates are named `hummingbird-fanout-<id>-<unit>-<run_id>` with no attempt
+number and are uploaded with `overwrite: true`, so "Re-run failed jobs" re-runs
+only the failed owner and `collect`, and `collect` still finds the other owners'
+intermediates from the first attempt. A failed or cancelled `shared` or owner job
+also uploads `hummingbird-fanout-logs-<id>-<unit>-<run_id>-<attempt>` (mock failure
+logs and buildroot manifests), because the intermediates carry RPMs only.
 
 ## Upstream source policy
 

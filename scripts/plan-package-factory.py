@@ -1156,6 +1156,10 @@ def is_full_chain_cell(cell: dict) -> bool:
     )
 
 
+def is_hummingbird_full_chain(cell: dict) -> bool:
+    return cell.get("family") == "hummingbird-desktops" and is_full_chain_cell(cell)
+
+
 def continuation_count(cell: dict) -> int:
     if not is_full_chain_cell(cell):
         return 0
@@ -1234,6 +1238,14 @@ def main() -> int:
         help="pull requests: build a Hummingbird chain's canary tiers and changed packages only",
     )
     parser.add_argument("--single-attempt", action="store_true")
+    parser.add_argument(
+        "--desktop-fanout",
+        action="store_true",
+        help=(
+            "route full-chain Hummingbird cells to the per-desktop fan-out job "
+            "instead of build shards (#821)"
+        ),
+    )
     parser.add_argument("--expected-source-revision")
     parser.add_argument("--batch-index", type=int, default=0)
     parser.add_argument("--selection-digest")
@@ -1384,6 +1396,13 @@ def main() -> int:
         cont["id"] = f"{cell['id']}-{suffix}"
         return cont
 
+    # The per-desktop fan-out (#1409) builds these as one cell split across
+    # parallel owner jobs, so they take no build shard and no continuation.
+    fanout = [
+        cell for cell in shards[0]
+        if args.desktop_fanout and not args.single_attempt and is_hummingbird_full_chain(cell)
+    ]
+    shards[0] = [cell for cell in shards[0] if cell not in fanout]
     # selection_batches reserves room in every continuation shard.
     full_chain = [
         cell for cell in shards[0]
@@ -1418,6 +1437,7 @@ def main() -> int:
               "selection_digest": batch_plan["selection_digest"], "selection_inventory": selection,
               "planned_batches": batch_plan["planned_batches"], "pending_batches": pending,
               "pending_cells": [cell for batch in pending for cell in batch["cells"]],
+              "hummingbird_fanout": fanout, "hummingbird_fanout_count": len(fanout),
               "readiness": False}
 
     if consumer_plan is not None:
@@ -1430,6 +1450,9 @@ def main() -> int:
                 output.write(f"{field}={result[field]}\n")
             for field in ("pending_cells", "pending_batches", "planned_batches"):
                 output.write(f"{field}={json.dumps(result[field], separators=(',', ':'))}\n")
+            fanout_matrix = json.dumps({"include": fanout}, separators=(",", ":"))
+            output.write(f"hummingbird_fanout={fanout_matrix}\n")
+            output.write(f"hummingbird_fanout_count={len(fanout)}\n")
             for index, matrix in enumerate(matrices):
                 output.write(f"matrix_{index}={matrix}\n")
                 # Shard occupancy drives each later build job's condition:
