@@ -3165,9 +3165,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: enchant2
+        native: src/hummingbird/enchant2
     upstream:
-      distgit: enchant2
+      version: 2.8.22
+      source: https://github.com/rrthomas/enchant/releases/download/v%{version}/enchant-%{version}.tar.gz
+      spec: src/hummingbird/enchant2/enchant2.spec
     targets:
       - hummingbird
     membership: runtime
@@ -13411,6 +13413,19 @@ packages:
         distgit: qt6-qtimageformats
     upstream:
       distgit: qt6-qtimageformats
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: qt6-qtlanguageserver
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: qt6-qtlanguageserver
+    upstream:
+      distgit: qt6-qtlanguageserver
     targets:
       - hummingbird
     membership: runtime

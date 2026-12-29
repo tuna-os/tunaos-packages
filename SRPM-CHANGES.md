@@ -2,6 +2,17 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird enchant2 vendored without nuspell (2026-12-29)
+
+`src/hummingbird/enchant2/` is Fedora Rawhide's 2.8.22 packaging with its Aspell
+`pkg-config` patch (`0001-Use-pkg-config-to-configure-Aspell.patch`), Release
+`1.1`, `%bcond nuspell 0`, and `--without-nuspell` (#821). Fedora 44's `nuspell`
+and `nuspell-devel` require `libicuuc.so.77` while Hummingbird ships ICU 78
+(seen in `package-factory.yml` run 52396353363). With the `nuspell` bcond off,
+the spec drops the `nuspell-devel` / `mingw*-nuspell` `BuildRequires` and the
+`enchant2-nuspell` subpackage. `build-order-hummingbird-desktops.yml` no longer
+imports `enchant2` from dist-git.
+
 ## Hummingbird brltty vendored without the linuxdoc manuals (2026-12-26)
 
 `src/hummingbird/brltty/` is Fedora 44's packaging (dist-git branch `f44`, 6.9),
