@@ -32,7 +32,7 @@ dependencies:
       trixie:
         - make
       gentoo:
-        - sys-devel/make
+        - dev-build/make
 files:
   common:
     - usr/share/backgrounds/cosmic
