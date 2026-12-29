@@ -3,7 +3,7 @@
 # merge; `required-checks` on GitHub stays the gate.
 version: 1
 environment:
-  packages: [bash, binutils, ca-certificates-bundle, coreutils, cpio, dpkg, dpkg-dev, findutils, gawk, gcc, git, glib-dev, glibc-dev, gnupg, grep, make, patch, pkgconf, py3.15-pip, python-3.15, qemu-user, rpm, rpm2cpio, sed, tar, zstd]
+  packages: [bash, binutils, ca-certificates-bundle, coreutils, cpio, dpkg, dpkg-dev, findutils, gawk, gcc, git, glib-dev, glibc-dev, gnupg, grep, make, patch, pkgconf, py3.15-pip, python-3.15, qemu-user, rpm, rpm2cpio, sed, zstd]
 checks:
   python-tests:
     advisory: true
