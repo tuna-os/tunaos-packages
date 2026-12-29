@@ -22,6 +22,9 @@ sources:
     extract: false
 build_system: custom
 build:
+  # Upstream Cargo.toml (epoch-1.9.0) declares rust-version = "1.93"; the
+  # Gentoo ebuild renderer takes it as RUST_MIN_VER without affecting EL/deb.
+  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -32,6 +35,18 @@ build:
     VERGEN_GIT_COMMIT_DATE: "2026-09-22 17:12:28 -0600"
     GIT_HASH: 0fbd4574ef4caf74769a617d205fd1fc909ac9b1
   commands: [cargo build --release --offline --frozen]
+  targets:
+    gentoo:
+      # Clear any target triple set by cargo_env and point CARGO_TARGET_DIR at
+      # $PWD/target so `make install` finds target/release/cosmic-comp. Also
+      # point clang-sys/bindgen at Gentoo's newest slotted libclang.
+      commands:
+        - unset CARGO_BUILD_TARGET
+        - export CARGO_TARGET_DIR="$PWD/target"
+        - |
+          libclang=$(ls /usr/lib/llvm/*/lib64/libclang.so* | sort -V | tail -n 1) \
+            || { echo "libclang not found under /usr/lib/llvm" >&2; exit 1; }
+          export LIBCLANG_PATH=${libclang%/*}
 dependencies:
   build:
     # The #197 capabilities resolve the -dev names per target; rust carries
@@ -47,6 +62,7 @@ dependencies:
       ubuntu: [lld, make, libegl1-mesa-dev, libseat-dev]
       debian: [lld, make, libegl1-mesa-dev, libseat-dev]
       trixie: [lld, make, libegl1-mesa-dev, libseat-dev]
+      gentoo: [llvm-core/clang, llvm-core/lld, media-libs/libglvnd, sys-auth/seatd, virtual/libudev]
   runtime:
     targets:
       el10: [libseat, libwayland-server, xorg-x11-server-Xwayland, cosmic-icon-theme >= 1.9.0]
@@ -57,6 +73,9 @@ dependencies:
       ubuntu: [libseat1, libwayland-server0, xwayland, cosmic-icon-theme]
       debian: [libseat1, libwayland-server0, xwayland, cosmic-icon-theme]
       trixie: [libseat1, libwayland-server0, xwayland, cosmic-icon-theme]
+      # cosmic-icon-theme is a separate wave member; omit it here so this
+      # standalone leaf cell resolves cleanly.
+      gentoo: [sys-auth/seatd, dev-libs/wayland, x11-base/xwayland, x11-libs/libxkbcommon, dev-libs/libinput, media-libs/mesa, x11-libs/pixman, media-libs/libdisplay-info, media-libs/libglvnd, virtual/libudev]
 files:
   common:
     - usr/bin/cosmic-comp
@@ -69,4 +88,9 @@ verify:
   targets:
     trixie:
       deferred_runtime_dependencies: [cosmic-icon-theme]
-targets: [el10, ubuntu, debian, alma10, alma10-kitten, trixie]
+targets: [el10, ubuntu, debian, alma10, alma10-kitten, trixie, gentoo]
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base
