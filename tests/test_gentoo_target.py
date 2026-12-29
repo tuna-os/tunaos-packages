@@ -854,10 +854,24 @@ def test_cosmic_settings_renders_as_a_gentoo_cargo_leaf():
     # Sibling COSMIC packages stay out until the cosmic-session wave.
     for sibling in ("cosmic-icon-theme", "cosmic-settings-daemon", "cosmic-randr"):
         assert sibling not in ebuild, sibling
+    # Ordinary ::gentoo packages providing what the app launches or reads.
+    runtime = recipe["dependencies"]["runtime"]["targets"]["gentoo"]
+    for atom in (
+        "net-misc/networkmanager",
+        "gnome-extra/nm-applet",  # nm-connection-editor
+        "net-vpn/networkmanager-openvpn",
+        "sys-power/power-profiles-daemon",  # EL's ppd-service
+        "x11-misc/xkeyboard-config",
+        "sys-auth/polkit",  # pkexec
+        "sys-apps/pciutils",  # lspci
+        "dev-util/desktop-file-utils",  # update-desktop-database
+        "dev-libs/glib",  # gsettings
+    ):
+        assert atom in runtime, atom
+        assert atom in ebuild, atom
     for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
         rendered = tideforge.render(recipe, target)
         assert not any(
             "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
             for text in rendered.values()
         ), target
-

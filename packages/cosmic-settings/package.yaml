@@ -71,7 +71,9 @@ dependencies:
       trixie: [accountsservice, gettext, iso-codes]
       # cosmic-icon-theme, cosmic-settings-daemon and cosmic-randr are left out
       # so this standalone leaf cell resolves until the cosmic-session wave.
-      gentoo: [dev-libs/libinput, dev-libs/wayland, x11-libs/libxkbcommon, sys-apps/systemd, virtual/libudev, media-video/pipewire, media-libs/dav1d, sys-apps/accountsservice, sys-devel/gettext, app-text/iso-codes]
+      # The rest covers what the app launches or reads at runtime: nm-applet
+      # ships nm-connection-editor, power-profiles-daemon is EL's ppd-service.
+      gentoo: [dev-libs/libinput, dev-libs/wayland, x11-libs/libxkbcommon, sys-apps/systemd, virtual/libudev, media-video/pipewire, media-libs/dav1d, sys-apps/accountsservice, sys-devel/gettext, app-text/iso-codes, net-misc/networkmanager, gnome-extra/nm-applet, net-vpn/networkmanager-openvpn, sys-power/power-profiles-daemon, x11-misc/xkeyboard-config, sys-auth/polkit, sys-apps/pciutils, dev-util/desktop-file-utils, dev-libs/glib]
 files:
   common:
     - usr/bin/cosmic-settings
