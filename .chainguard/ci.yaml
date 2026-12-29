@@ -3,7 +3,7 @@
 # merge; `required-checks` on GitHub stays the gate.
 version: 1
 environment:
-  packages: [bash, binutils, ca-certificates-bundle, coreutils, cpio, dpkg, dpkg-dev, findutils, gawk, gcc, git, glib-dev, glibc-dev, gnupg, grep, make, patch, pkgconf, py3.15-pip, python-3.15, qemu-user, rpm, sed, zstd]
+  packages: [bash, binutils, ca-certificates-bundle, coreutils, cpio, dpkg, dpkg-dev, findutils, gawk, gcc, git, glib-dev, glibc-dev, gnupg, gpg, gpg-agent, grep, make, patch, pkgconf, py3.15-pip, python-3.15, qemu-user, rpm, sed, zstd]
 checks:
   python-tests:
     advisory: true
@@ -25,4 +25,4 @@ checks:
       export PYTHONPATH=scripts:. PYTHONDONTWRITEBYTECODE=1
       export TUNAOS_CONSUMER_ROOT=/var/tmp/tunaos
       export DOC_REFS_BASE="${CHAINGUARD_BASE_REVISION:-$(git rev-parse HEAD^)}"
-      python3 -m pytest tests/ -n auto -q -rs --tb=short -p no:cacheprovider
+      python3 -m pytest tests/ -n auto -q -rfEs --tb=short -p no:cacheprovider
