@@ -337,8 +337,63 @@ def test_cosmic_wallpapers_renders_as_a_gentoo_leaf():
     tideforge.validate(recipe, "gentoo")
     files = tideforge.render(recipe, "gentoo")
     ebuild = files["cosmic-base/cosmic-wallpapers/cosmic-wallpapers-1.9.0.ebuild"]
-    assert "sys-devel/make" in ebuild
+    assert "dev-build/make" in ebuild
+    assert "sys-devel/make" not in ebuild
     assert "pop-os/cosmic-wallpapers" in ebuild
+
+
+def _stage_cell(tmp_path, package, gpkgs):
+    """Run the publisher's staging script over dummy gpkgs, as a cell leaves them."""
+    artifacts, stage = tmp_path / "artifacts", tmp_path / "stage"
+    artifacts.mkdir()
+    for gpkg in gpkgs:
+        (artifacts / gpkg).write_bytes(gpkg.encode())
+    result = subprocess.run(
+        [sys.executable, "scripts/stage-gentoo-cell.py",
+         f"packages/{package}/package.yaml", str(artifacts), str(stage)],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    return result, sorted(p.relative_to(stage).as_posix() for p in stage.rglob("*.gpkg.tar"))
+
+
+def test_publish_stages_each_wave_member_under_its_own_atom(tmp_path):
+    # Portage's bintree skips a multi-instance gpkg outside its own category/name.
+    result, staged = _stage_cell(
+        tmp_path, "cosmic-icon-theme",
+        ["cosmic-icons-1.10.0-1.gpkg.tar", "pop-icon-theme-3.5.0-1.gpkg.tar"],
+    )
+    assert result.returncode == 0, result.stderr
+    assert staged == [
+        "cosmic-base/cosmic-icons/cosmic-icons-1.10.0-1.gpkg.tar",
+        "cosmic-base/pop-icon-theme/pop-icon-theme-3.5.0-1.gpkg.tar",
+    ]
+
+
+def test_publish_stages_a_single_recipe_under_its_atom(tmp_path):
+    result, staged = _stage_cell(tmp_path, "cosmic-wallpapers", ["cosmic-wallpapers-1.9.0-1.gpkg.tar"])
+    assert result.returncode == 0, result.stderr
+    assert staged == ["cosmic-base/cosmic-wallpapers/cosmic-wallpapers-1.9.0-1.gpkg.tar"]
+
+
+@pytest.mark.parametrize(
+    ("gpkgs", "message"),
+    [
+        (["cosmic-icons-1.10.0-1.gpkg.tar"], "no gpkg for cosmic-base/pop-icon-theme"),
+        (
+            ["cosmic-icons-1.10.0-1.gpkg.tar", "pop-icon-theme-3.5.0-1.gpkg.tar", "stray-1.0-1.gpkg.tar"],
+            "unstaged gpkg(s): stray-1.0-1.gpkg.tar",
+        ),
+    ],
+)
+def test_publish_staging_refuses_a_missing_or_unexpected_gpkg(tmp_path, gpkgs, message):
+    result, _ = _stage_cell(tmp_path, "cosmic-icon-theme", gpkgs)
+    assert result.returncode != 0
+    assert message in result.stderr
+
+
+def test_publish_workflow_stages_through_the_wave_aware_script():
+    workflow = (ROOT / ".github/workflows/publish-tideforge-gentoo.yml").read_text(encoding="utf-8")
+    assert 'python3 scripts/stage-gentoo-cell.py "$RECIPE" .factory/"$CELL_ID"/artifacts stage' in workflow
 
 
 def test_clean_install_accepts_a_wave_of_atoms():

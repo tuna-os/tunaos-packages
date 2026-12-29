@@ -114,12 +114,10 @@ jobs:
           image: ${{ matrix.image }}
       - name: Stage under the binhost layout
         # binpkg-multi-instance: <category>/<name>/<name>-<version>-<build-id>.gpkg.tar
-        env:
-          MATRIX_ATOM: ${{ matrix.atom }}
+        # A wave cell holds several packages; each goes under its own atom.
         run: |
           set -euo pipefail
-          mkdir -p "stage/${MATRIX_ATOM}"
-          cp .factory/"$CELL_ID"/artifacts/*.gpkg.tar "stage/${MATRIX_ATOM}/"
+          python3 scripts/stage-gentoo-cell.py "$RECIPE" .factory/"$CELL_ID"/artifacts stage
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: publish-gentoo-${{ matrix.arch }}-${{ matrix.package }}
