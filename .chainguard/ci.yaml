@@ -3,10 +3,10 @@
 # merge; `required-checks` on GitHub stays the gate.
 version: 1
 environment:
-  # The runner's Ubuntu, not Wolfi packages: the tests need fakeroot,
+  # Ubuntu 26.04, what ubuntu-latest runs (rpm 6), not Wolfi packages: the tests need fakeroot,
   # debhelper and createrepo-c, which Wolfi lacks, and a sleep that works
   # under another argv[0], which Wolfi's multi-call coreutils does not.
-  image: docker.io/library/ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+  image: docker.io/library/ubuntu@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 checks:
   python-tests:
     advisory: true
@@ -15,7 +15,7 @@ checks:
     network:
       egress: [archive.ubuntu.com, security.ubuntu.com, github.com, release-assets.githubusercontent.com, pypi.org, files.pythonhosted.org]
     script: |
-      set -eu # sh here is dash, which has no pipefail
+      set -eu
       # The packages lint.yml installs, plus what the GitHub runner preinstalls.
       apt-get update -qq
       DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends \
