@@ -220,3 +220,71 @@ def test_cli_emits_deterministic_json():
     ).stdout
     assert first == second
     assert json.loads(first)["owners"]["shared"]["digest"].startswith("sha256:")
+
+
+def test_shared_build_dependencies_and_build_edges_promote_to_shared():
+    planner = load_planner()
+    order, catalog, report = tiny_inputs()
+    order["tiers"][1]["packages"].extend([
+        {"path": "src/overlay/overlay-build-dep", "distgit": "overlay-build-dep"},
+        {"path": "src/kde/kde-transitive-dep", "distgit": "kde-transitive-dep"},
+        {"path": "src/kde/kde-edge-dep", "distgit": "kde-edge-dep"},
+    ])
+    report["desktops"]["bluefin"]["source_packages_to_build"].extend(
+        ["overlay-build-dep"]
+    )
+    report["desktops"]["kde"]["source_packages_to_build"].extend(
+        ["kde-transitive-dep", "kde-edge-dep"]
+    )
+    catalog["shared_build_dependencies"] = ["overlay-build-dep", "absent-pkg"]
+    catalog["build_with"] = {"shared-lib": ["kde-edge-dep"]}
+    report["build_order"] = {
+        "edges": {"overlay-build-dep": ["kde-transitive-dep"]}
+    }
+
+    plan = planner.build_plan(order, catalog, report)
+    owners_by_name = {}
+    for owner in OWNERS:
+        for entry in plan["owners"][owner]["entries"]:
+            name = entry["package"].get("distgit") or entry["package"]["path"].rsplit("/", 1)[-1]
+            owners_by_name.setdefault(name, set()).add(owner)
+
+    assert owners_by_name["overlay-build-dep"] == {"shared"}
+    assert owners_by_name["kde-transitive-dep"] == {"shared"}
+    assert owners_by_name["kde-edge-dep"] == {"shared"}
+
+
+def test_real_manifest_promotes_shared_and_cross_owner_build_deps():
+    planner = load_planner()
+    order = yaml.safe_load(ORDER.read_text(encoding="utf-8"))
+    catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    report = json.loads(REPORT.read_text(encoding="utf-8"))
+    plan = planner.build_plan(order, catalog, report)
+
+    owners_by_name = {}
+    for owner in OWNERS:
+        for entry in plan["owners"][owner]["entries"]:
+            name = entry["package"].get("distgit") or entry["package"]["path"].rsplit("/", 1)[-1]
+            owners_by_name.setdefault(name, set()).add(owner)
+
+    for required_shared in (
+        "ghc-pandoc",
+        "pandoc-cli",
+        "qt6-qttools",
+        "qt6-qtdeclarative",
+        "qt6-qtshadertools",
+        "qt6-qtlanguageserver",
+        "docbook-dtds",
+        "docbook-style-xsl",
+        "python-lxml",
+        "rust-just",
+        "xmlrpc-c",
+    ):
+        assert owners_by_name.get(required_shared) == {"shared"}, (
+            f"{required_shared} must be owned by shared, got {owners_by_name.get(required_shared)}"
+        )
+
+    declared_shared = catalog.get("shared_build_dependencies") or []
+    assert declared_shared
+    missing = sorted(set(declared_shared) - set(owners_by_name))
+    assert not missing, f"shared_build_dependencies entries absent from build order: {missing}"
