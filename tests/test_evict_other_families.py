@@ -50,7 +50,8 @@ def publish(tmp_path):
         "createrepo_c": 'for last; do :; done; mkdir -p "$last/repodata"; '
                         'echo "<repomd/>" > "$last/repodata/repomd.xml"',
         # Only the SOURCERPM query is answered; an unknown file is unreadable.
-        "rpm": 'case "$*" in *SOURCERPM*) ;; *) exit 0 ;; esac\n'
+        "rpm": 'case "$*" in --querytags) echo PAYLOADSHA256; exit 0 ;; '
+               '*SOURCERPM*) ;; *) exit 0 ;; esac\n'
                'for last; do :; done\ncase "$(basename "$last")" in\n'
                + "".join(f"{name}) printf '%s\\n' '{src}' ;;\n" for name, src in SOURCES.items())
                + "*) exit 1 ;;\nesac",
