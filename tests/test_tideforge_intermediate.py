@@ -1,8 +1,13 @@
+import hashlib
 import importlib.util
+import io
 import json
+import os
+import stat
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -366,3 +371,344 @@ def test_portable_arch_carriers_use_the_exact_native_child(tmp_path: Path):
         assert carrier['image'] == child
         assert carrier['architecture'] == architecture
         assert carrier['format'] == 'pkg.tar.zst'
+
+
+def _seed_source_cache(cache_dir: Path, payload: bytes) -> str:
+    digest = hashlib.sha256(payload).hexdigest()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    (cache_dir / digest).write_bytes(payload)
+    return digest
+
+
+def _write_zip_recipe(path: Path, digest: str, *, archive_name: str = "canary.zip") -> None:
+    path.write_text(
+        f"""schema: 1
+name: payload-canary
+version: '1.0'
+release: 1
+summary: canary
+description: canary
+license: MIT
+source:
+  url: https://example.invalid/{archive_name}
+  sha256: {digest}
+  directory: "."
+build_system: data
+files: {{common: [usr/share/payload-canary]}}
+install:
+  files:
+    - {{source: hello.txt, destination: usr/share/payload-canary/hello.txt}}
+  directories:
+    - {{source: nested, destination: usr/share/payload-canary/nested}}
+targets: [ubuntu, debian]
+"""
+    )
+
+
+def test_build_extracts_zip_source_without_top_directory(tmp_path: Path):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.mkdir("nested")
+        archive.writestr("hello.txt", b"hello from zip\n")
+        archive.writestr("nested/note.txt", b"nested entry\n")
+    digest = _seed_source_cache(tmp_path / "cache", buffer.getvalue())
+
+    recipe = tmp_path / "package.yaml"
+    _write_zip_recipe(recipe, digest)
+    intermediate = tmp_path / "payload.tfi.tar"
+
+    run("build", "--recipe", str(recipe), "--architecture", "noarch", "--build-contract", "theory-sdk-v0", "--cache-dir", str(tmp_path / "cache"), "--output", str(intermediate))
+    verified = json.loads(run("verify", str(intermediate)).stdout)
+    extracted = tmp_path / "extracted"
+    manifest = intermediate_module().extract_payload(intermediate, extracted)
+
+    assert verified["package"] == "payload-canary"
+    assert manifest["architecture"] == "noarch"
+    assert (extracted / "payload/usr/share/payload-canary/hello.txt").read_text() == "hello from zip\n"
+    assert (extracted / "payload/usr/share/payload-canary/nested/note.txt").read_text() == "nested entry\n"
+
+
+@pytest.mark.parametrize(
+    ("member_name", "external_attr", "payload", "expected_error"),
+    [
+        ("../outside", (stat.S_IFREG | 0o644) << 16, b"escape\n", "unsafe zip member path"),
+        ("sub/../../outside", (stat.S_IFREG | 0o644) << 16, b"escape\n", "unsafe zip member path"),
+        ("/etc/passwd", (stat.S_IFREG | 0o644) << 16, b"absolute\n", "unsafe zip member path"),
+        ("..\\outside", (stat.S_IFREG | 0o644) << 16, b"backslash\n", "unsafe zip member path"),
+        ("foo\x00bar", (stat.S_IFREG | 0o644) << 16, b"nul\n", "unsafe zip member path"),
+        ("C:foo", (stat.S_IFREG | 0o644) << 16, b"drive\n", "unsafe zip member path"),
+        (".", (stat.S_IFREG | 0o644) << 16, b"dot\n", "unsafe zip member path"),
+        ("a/.", (stat.S_IFREG | 0o644) << 16, b"dot\n", "unsafe zip member path"),
+        ("link", (stat.S_IFLNK | 0o777) << 16, b"/etc/passwd", "unsupported zip member type"),
+        ("fifo", (stat.S_IFIFO | 0o644) << 16, b"", "unsupported zip member type"),
+        ("bad_dir/", (stat.S_IFREG | 0o644) << 16, b"", "inconsistent zip member type"),
+        ("bad_file", (stat.S_IFDIR | 0o755) << 16, b"", "inconsistent zip member type"),
+        ("setuid", (stat.S_IFREG | 0o4755) << 16, b"suid\n", "unsupported zip member mode"),
+        ("setgid/", (stat.S_IFDIR | 0o2755) << 16, b"", "unsupported zip member mode"),
+        ("sticky", (stat.S_IFREG | 0o1755) << 16, b"sticky\n", "unsupported zip member mode"),
+        ("hello.txt", (stat.S_IFREG | 0o644) << 16, b"dup\n", "duplicate zip member"),
+        ("hello.txt/child", (stat.S_IFREG | 0o644) << 16, b"child\n", "zip member collides with existing path"),
+    ],
+)
+def test_build_rejects_unsafe_zip_members(
+    tmp_path: Path, member_name: str, external_attr: int, payload: bytes, expected_error: str,
+):
+    buffer = io.BytesIO()
+    placeholder = None
+    actual_name = member_name
+    if "\x00" in member_name:
+        placeholder = b"__NUL_PLACEHOLDER__"[: len(member_name.encode())]
+        assert len(placeholder) == len(member_name.encode())
+        actual_name = placeholder.decode()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.mkdir("nested")
+        archive.writestr("hello.txt", b"ok\n")
+        archive.writestr("nested/note.txt", b"ok\n")
+        info = zipfile.ZipInfo(actual_name)
+        info.external_attr = external_attr
+        archive.writestr(info, payload)
+    raw_zip = buffer.getvalue()
+    if placeholder is not None:
+        raw_zip = raw_zip.replace(placeholder, member_name.encode())
+    digest = _seed_source_cache(tmp_path / "cache", raw_zip)
+
+    recipe = tmp_path / "package.yaml"
+    _write_zip_recipe(recipe, digest)
+    intermediate = tmp_path / "rejected.tfi.tar"
+
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "build", "--recipe", str(recipe), "--architecture", "noarch", "--build-contract", "theory-sdk-v0", "--cache-dir", str(tmp_path / "cache"), "--output", str(intermediate)],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    assert proc.returncode != 0
+    assert expected_error in proc.stderr
+    assert not intermediate.exists()
+
+
+def test_build_extracts_tar_source_with_data_filter(tmp_path: Path):
+    tar_buffer = io.BytesIO()
+    with tarfile.open(fileobj=tar_buffer, mode="w:gz") as archive:
+        for name, data in (
+            ("payload-canary-1.0/hello.txt", b"hello from tar\n"),
+            ("payload-canary-1.0/nested/note.txt", b"nested tar\n"),
+        ):
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mode = 0o644
+            archive.addfile(info, io.BytesIO(data))
+    digest = _seed_source_cache(tmp_path / "cache", tar_buffer.getvalue())
+
+    recipe = tmp_path / "package.yaml"
+    recipe.write_text(
+        f"""schema: 1
+name: payload-canary
+version: '1.0'
+release: 1
+summary: canary
+description: canary
+license: MIT
+source:
+  url: https://example.invalid/payload-canary-1.0.tar.gz
+  sha256: {digest}
+build_system: data
+files: {{common: [usr/share/payload-canary]}}
+install:
+  files:
+    - {{source: hello.txt, destination: usr/share/payload-canary/hello.txt}}
+  directories:
+    - {{source: nested, destination: usr/share/payload-canary/nested}}
+targets: [ubuntu, debian]
+"""
+    )
+    intermediate = tmp_path / "payload.tfi.tar"
+    run("build", "--recipe", str(recipe), "--architecture", "noarch", "--build-contract", "theory-sdk-v0", "--cache-dir", str(tmp_path / "cache"), "--output", str(intermediate))
+    extracted = tmp_path / "extracted"
+    intermediate_module().extract_payload(intermediate, extracted)
+    assert (extracted / "payload/usr/share/payload-canary/hello.txt").read_text() == "hello from tar\n"
+    assert (extracted / "payload/usr/share/payload-canary/nested/note.txt").read_text() == "nested tar\n"
+
+
+@pytest.mark.parametrize(
+    ("entries", "expected_error"),
+    [
+        (
+            [("a", (stat.S_IFREG | 0o644) << 16, b"file\n"), ("a", (stat.S_IFREG | 0o644) << 16, b"dup\n")],
+            "duplicate zip member",
+        ),
+        (
+            [("a", (stat.S_IFREG | 0o644) << 16, b"file\n"), ("a/", (stat.S_IFDIR | 0o755) << 16, b"")],
+            "duplicate zip member",
+        ),
+        (
+            [("a/", (stat.S_IFDIR | 0o755) << 16, b""), ("a", (stat.S_IFREG | 0o644) << 16, b"file\n")],
+            "duplicate zip member",
+        ),
+        (
+            [("a", (stat.S_IFREG | 0o644) << 16, b"file\n"), ("a/b", (stat.S_IFREG | 0o644) << 16, b"child\n")],
+            "zip member collides with existing path",
+        ),
+        (
+            [("a", (stat.S_IFREG | 0o644) << 16, b"file\n"), ("a/b/", (stat.S_IFDIR | 0o755) << 16, b"")],
+            "zip member collides with existing path",
+        ),
+        (
+            [("a/b", (stat.S_IFREG | 0o644) << 16, b"child\n"), ("a", (stat.S_IFREG | 0o644) << 16, b"file\n")],
+            "zip member collides with existing path",
+        ),
+        (
+            [("a/b/", (stat.S_IFDIR | 0o755) << 16, b""), ("a", (stat.S_IFREG | 0o644) << 16, b"file\n")],
+            "zip member collides with existing path",
+        ),
+    ],
+)
+def test_extract_zip_rejects_colliding_and_duplicate_members(
+    tmp_path: Path, entries: list[tuple[str, int, bytes]], expected_error: str,
+):
+    archive_path = tmp_path / "colliding.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, external_attr, data in entries:
+            info = zipfile.ZipInfo(name)
+            info.external_attr = external_attr
+            archive.writestr(info, data)
+    extracted = tmp_path / "extracted"
+    with pytest.raises(SystemExit) as exc:
+        intermediate_module().extract_zip(archive_path, extracted)
+    assert expected_error in str(exc.value)
+    assert list(extracted.iterdir()) == []
+
+
+def test_extract_zip_allows_child_before_parent_dir_and_root_dot(tmp_path: Path):
+    archive_path = tmp_path / "valid.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, external_attr, data in (
+            ("./", (stat.S_IFDIR | 0o755) << 16, b""),
+            ("a/b.txt", (stat.S_IFREG | 0o644) << 16, b"child\n"),
+            ("a/", (stat.S_IFDIR | 0o755) << 16, b""),
+            ("a/", (stat.S_IFDIR | 0o755) << 16, b""),
+        ):
+            info = zipfile.ZipInfo(name)
+            info.external_attr = external_attr
+            archive.writestr(info, data)
+    extracted = tmp_path / "extracted"
+    intermediate_module().extract_zip(archive_path, extracted)
+    assert (extracted / "a/b.txt").read_text() == "child\n"
+
+
+def test_extract_zip_sanitizes_modes(tmp_path: Path):
+    archive_path = tmp_path / "modes.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, external_attr, data in (
+            ("dir777/", (stat.S_IFDIR | 0o777) << 16, b""),
+            ("dir555/", (stat.S_IFDIR | 0o555) << 16, b""),
+            ("dir770/", (stat.S_IFDIR | 0o770) << 16, b""),
+            ("exec777", (stat.S_IFREG | 0o777) << 16, b"#!/bin/sh\n"),
+            ("no_owner_exec655", (stat.S_IFREG | 0o655) << 16, b"no owner exec\n"),
+            ("world_write666", (stat.S_IFREG | 0o666) << 16, b"writable\n"),
+            ("readonly400", (stat.S_IFREG | 0o400) << 16, b"ro\n"),
+            ("dos_zero", 0x20, b"dos\n"),
+            ("dos_dir/", 0x10, b""),
+        ):
+            info = zipfile.ZipInfo(name)
+            info.external_attr = external_attr
+            archive.writestr(info, data)
+    extracted = tmp_path / "extracted"
+    intermediate_module().extract_zip(archive_path, extracted)
+
+    assert stat.S_IMODE((extracted / "dir777").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "dir555").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "dir770").stat().st_mode) == 0o750
+    assert stat.S_IMODE((extracted / "exec777").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "no_owner_exec655").stat().st_mode) == 0o644
+    assert stat.S_IMODE((extracted / "world_write666").stat().st_mode) == 0o644
+    assert stat.S_IMODE((extracted / "readonly400").stat().st_mode) == 0o600
+    assert stat.S_IMODE((extracted / "dos_zero").stat().st_mode) == 0o644
+    assert stat.S_IMODE((extracted / "dos_dir").stat().st_mode) == 0o755
+
+
+@pytest.mark.parametrize("member_name", ["a/", "a/b"])
+def test_extract_zip_rejects_existing_destination_collision(tmp_path: Path, member_name: str):
+    archive_path = tmp_path / "existing.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        info = zipfile.ZipInfo(member_name)
+        info.external_attr = (stat.S_IFDIR | 0o755 if member_name.endswith("/") else stat.S_IFREG | 0o644) << 16
+        archive.writestr(info, b"" if member_name.endswith("/") else b"child\n")
+    extracted = tmp_path / "extracted"
+    extracted.mkdir()
+    (extracted / "a").write_text("existing file\n")
+    with pytest.raises(SystemExit) as exc:
+        intermediate_module().extract_zip(archive_path, extracted)
+    assert "zip member collides with existing path" in str(exc.value)
+
+
+@pytest.mark.parametrize("umask_value", [0o077, 0o002])
+def test_extract_zip_normalizes_implicit_parent_modes_across_umasks(
+    tmp_path: Path, umask_value: int,
+):
+    archive_path = tmp_path / "implicit.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        info = zipfile.ZipInfo("x/y/f.txt")
+        info.external_attr = (stat.S_IFREG | 0o644) << 16
+        archive.writestr(info, b"nested\n")
+    extracted = tmp_path / "extracted"
+    previous = os.umask(umask_value)
+    try:
+        intermediate_module().extract_zip(archive_path, extracted)
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE((extracted / "x").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "x/y").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "x/y/f.txt").stat().st_mode) == 0o644
+
+
+@pytest.mark.parametrize("umask_value", [0o077, 0o002])
+def test_extract_zip_normalizes_implicit_parent_for_nested_dir_entry(
+    tmp_path: Path, umask_value: int,
+):
+    archive_path = tmp_path / "implicit-dir.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        info = zipfile.ZipInfo("x/y/")
+        info.external_attr = (stat.S_IFDIR | 0o750) << 16
+        archive.writestr(info, b"")
+    extracted = tmp_path / "extracted"
+    previous = os.umask(umask_value)
+    try:
+        intermediate_module().extract_zip(archive_path, extracted)
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE((extracted / "x").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "x/y").stat().st_mode) == 0o750
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        [
+            ("x/y/f.txt", (stat.S_IFREG | 0o644) << 16, b"nested\n"),
+            ("x/", (stat.S_IFDIR | 0o750) << 16, b""),
+        ],
+        [
+            ("x/", (stat.S_IFDIR | 0o750) << 16, b""),
+            ("x/y/f.txt", (stat.S_IFREG | 0o644) << 16, b"nested\n"),
+        ],
+    ],
+)
+def test_extract_zip_explicit_dir_mode_preserved_with_implicit_children(
+    tmp_path: Path, entries: list[tuple[str, int, bytes]],
+):
+    archive_path = tmp_path / "ordered.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, external_attr, data in entries:
+            info = zipfile.ZipInfo(name)
+            info.external_attr = external_attr
+            archive.writestr(info, data)
+    extracted = tmp_path / "extracted"
+    previous = os.umask(0o077)
+    try:
+        intermediate_module().extract_zip(archive_path, extracted)
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE((extracted / "x").stat().st_mode) == 0o750
+    assert stat.S_IMODE((extracted / "x/y").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "x/y/f.txt").stat().st_mode) == 0o644
