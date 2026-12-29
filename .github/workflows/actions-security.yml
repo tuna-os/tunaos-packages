@@ -80,7 +80,7 @@ jobs:
         with:
           python-version: '3.15'
       - run: python3 -m pip install PyYAML==6.0.4
-      - run: python3 scripts/timeout-audit.py --dir . --max 360 --check
+      - run: python3 scripts/timeout-audit.py --dir . --check
 
   # Security lint for workflows. Fails on any finding.
   zizmor:

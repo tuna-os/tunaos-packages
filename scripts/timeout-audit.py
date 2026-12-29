@@ -31,16 +31,55 @@ def _iter_non_reusable_jobs(root: Path) -> Iterator[tuple[Path, str, dict]]:
                 yield path, name, job
 
 
-# Jobs that are justified above the global --max, as "workflow::job": ceiling.
-# Keep this list short; each entry needs its reason next to it.
+# Jobs justified above --max (default 60), as "workflow::job": ceiling.
 JUSTIFIED_CEILINGS = {
-    # Self-hosted AWS pool has no 6h hosted-runner limit; the job sets
-    # 360 on hosted runners and 660 on the pool (see the comment there).
+    # Grandfathered pre-existing >60m cap (4.5h CHAIN_BUDGET_SECONDS); pending p95 tuning (#1360).
+    ".github/workflows/alma-recipe-chain-ci.yml::native": 360,
+    # Workflow cites 360m factory ceiling (run 32652552159); pending p95 tuning (#1360).
+    ".github/workflows/backport-deb-chain.yml::chain": 360,
+    # Grandfathered pre-existing >60m cap (GHCR prefix publish); pending p95 tuning (#1360).
+    ".github/workflows/build-chain-fanout.yml::publish": 120,
+    # Grandfathered pre-existing >60m cap (concurrent band-shard RPMs); pending p95 tuning (#1360).
+    ".github/workflows/chain-band.yml::shard": 300,
+    # Workflow pins 360m on hosted & AWS paths (#480 partial resume); pending p95 tuning (#1360).
+    ".github/workflows/package-factory-cell.yml::build": 360,
+    # Workflow cites #821 6h limit for Hummingbird fan-out (#1409); pending p95 tuning (#1360).
+    ".github/workflows/package-factory-hummingbird-fanout.yml::shared": 360,
+    # Workflow cites #821 6h limit for Hummingbird fan-out (#1409); pending p95 tuning (#1360).
+    ".github/workflows/package-factory-hummingbird-fanout.yml::owners": 360,
+    # Grandfathered pre-existing >60m cap (fan-out collector, #1409); pending p95 tuning (#1360).
+    ".github/workflows/package-factory-hummingbird-fanout.yml::collect": 360,
+    # Self-hosted AWS pool has no 6h limit; workflow documents 360/660 split (run 46895998535).
     ".github/workflows/publish-build-chain-rpms.yml::build": 660,
+    # Workflow cites run 51010366112 (~50m for 23 GB OCI upload); pending p95 tuning (#1360).
+    ".github/workflows/publish-build-chain-rpms.yml::publish": 120,
+    # Grandfathered pre-existing >60m cap (immutable ORAS publish); pending p95 tuning (#1360).
+    ".github/workflows/publish-build-chain-rpms.yml::publish-oras": 180,
+    # Grandfathered pre-existing >60m cap (ORAS seed bootstrap); pending p95 tuning (#1360).
+    ".github/workflows/publish-build-chain-rpms.yml::bootstrap-oras": 180,
+    # Grandfathered pre-existing >60m cap (OCI candidate rehearsal); pending p95 tuning (#1360).
+    ".github/workflows/publish-oci-candidate.yml::candidate": 120,
+    # Grandfathered pre-existing >60m cap (Arch package publish build); pending p95 tuning (#1360).
+    ".github/workflows/publish-tideforge-arch.yml::build": 180,
+    # Grandfathered pre-existing >60m cap (Gentoo gpkg publish build); pending p95 tuning (#1360).
+    ".github/workflows/publish-tideforge-gentoo.yml::build": 240,
+    # Grandfathered pre-existing >60m cap (Tideforge RPM publish build); pending p95 tuning (#1360).
+    ".github/workflows/publish-tideforge-rpms.yml::build": 180,
+    # Grandfathered pre-existing >60m cap (reproducibility rebuilds); pending p95 tuning (#1360).
+    ".github/workflows/reproducibility-verifier.yml::rebuild": 180,
+    # Grandfathered pre-existing >60m cap (upstream drift remeasure); pending p95 tuning (#1360).
+    ".github/workflows/upstream-drift.yml::remeasure": 90,
+    # Grandfathered pre-existing >60m cap (Wolfi OCI publish; run 47040056100); p95 TBD (#1360).
+    ".github/workflows/wolfi-publish.yml::publish": 360,
+    # Workflow cites 300m limit for KF6/Qt melange builds (#1123); pending p95 tuning (#1360).
+    ".github/workflows/wolfi-recipes.yml::build": 300,
 }
 
 _STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
 _NUMBER_LITERAL = re.compile(r"(?<![\w.-])\d+(?:\.\d+)?(?![\w.-])")
+_NEGATIVE_LITERAL = re.compile(r"(?<![\w.])-\s*\d+(?:\.\d+)?")
+_HEX_LITERAL = re.compile(r"(?<![\w.])0[xX][0-9a-fA-F]+")
+_SCI_LITERAL = re.compile(r"(?<![\w.])\d+(?:\.\d+)?[eE][+-]?\d+")
 
 
 def _timeout_values(timeout: object) -> list[float] | None:
@@ -49,13 +88,26 @@ def _timeout_values(timeout: object) -> list[float] | None:
     A number or numeric string gives one value. A GitHub Actions expression
     (${{ ... }}) gives every numeric literal in it, so each branch of
     `cond && 360 || 660` is checked. Returns None when the value is not a
-    usable cap: booleans, non-numeric strings, NaN/inf, zero and negatives.
+    usable cap: booleans, non-numeric strings, NaN/inf, zero, negatives,
+    or expressions with negative, hex, scientific or zero numeric literals.
     """
     if isinstance(timeout, bool):
         return None
     if isinstance(timeout, str) and "${{" in timeout:
         expression = _STRING_LITERAL.sub("", timeout)
-        return [float(n) for n in _NUMBER_LITERAL.findall(expression)]
+        if (
+            _NEGATIVE_LITERAL.search(expression)
+            or _HEX_LITERAL.search(expression)
+            or _SCI_LITERAL.search(expression)
+        ):
+            return None
+        literals = _NUMBER_LITERAL.findall(expression)
+        if not literals:
+            return None
+        values = [float(n) for n in literals]
+        if any(not math.isfinite(v) or v <= 0 for v in values):
+            return None
+        return values
     if isinstance(timeout, str):
         try:
             value = float(timeout.strip())

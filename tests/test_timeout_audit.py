@@ -134,8 +134,6 @@ def test_expression_literals_are_checked_against_max(tmp_path):
         "    timeout-minutes: ${{ inputs.fast && 30 || 90 }}\n"
         "  within:\n"
         "    timeout-minutes: ${{ inputs.fast && 30 || 45 }}\n"
-        "  no-literals:\n"
-        "    timeout-minutes: ${{ fromJSON(inputs.minutes) }}\n"
         "  digits-in-names:\n"
         "    timeout-minutes: ${{ matrix.ubuntu-24 && 30 || 45 }}\n",
     )
@@ -145,6 +143,38 @@ def test_expression_literals_are_checked_against_max(tmp_path):
     assert failed.returncode == 1
     assert _reported_lines(failed) == [f"{prefix}branchy (${{{{ inputs.fast && 30 || 90 }}}})"]
     assert _run(tmp_path, "--max", "90", "--check").returncode == 0
+
+
+def test_unbounded_and_malformed_expression_literals_are_invalid(tmp_path):
+    _write_workflow(
+        tmp_path,
+        "jobs:\n"
+        "  no-literals:\n"
+        "    timeout-minutes: ${{ fromJSON(inputs.minutes) }}\n"
+        "  neg-literal:\n"
+        "    timeout-minutes: ${{ inputs.fast && -5 || 30 }}\n"
+        "  neg-spaced:\n"
+        "    timeout-minutes: ${{ inputs.fast && - 10 || 30 }}\n"
+        "  hex-literal:\n"
+        "    timeout-minutes: ${{ 0x1F4 }}\n"
+        "  sci-literal:\n"
+        "    timeout-minutes: ${{ 1e3 }}\n"
+        "  identifier-hyphen:\n"
+        "    timeout-minutes: ${{ matrix.ubuntu-24 && 30 || 45 }}\n"
+        "  quoted-literals:\n"
+        "    timeout-minutes: ${{ inputs.env != '0x1F4-5e2' && 30 || 45 }}\n",
+    )
+    prefix = ".github/workflows/sample.yml::"
+
+    failed = _run(tmp_path, "--check")
+    assert failed.returncode == 1
+    assert _reported_lines(failed) == [
+        f"{prefix}no-literals ('${{{{ fromJSON(inputs.minutes) }}}}')",
+        f"{prefix}neg-literal ('${{{{ inputs.fast && -5 || 30 }}}}')",
+        f"{prefix}neg-spaced ('${{{{ inputs.fast && - 10 || 30 }}}}')",
+        f"{prefix}hex-literal ('${{{{ 0x1F4 }}}}')",
+        f"{prefix}sci-literal ('${{{{ 1e3 }}}}')",
+    ]
 
 
 def test_justified_ceiling_allows_listed_job_only(tmp_path):
@@ -238,11 +268,12 @@ def test_booleans_zero_and_negative_timeouts_are_invalid(tmp_path):
     assert _run(tmp_path, "--max", "360").returncode == 0
 
 
-def test_all_non_reusable_jobs_are_capped_within_360_minutes():
+def test_all_non_reusable_jobs_pass_default_timeout_audit():
     assert timeout_audit.find_jobs_without_timeouts(ROOT) == []
+    assert len(timeout_audit.JUSTIFIED_CEILINGS) == 20
 
     result = subprocess.run(
-        [sys.executable, str(SCRIPT), "--dir", str(ROOT), "--max", "360", "--check"],
+        [sys.executable, str(SCRIPT), "--dir", str(ROOT), "--check"],
         capture_output=True,
         text=True,
         check=False,
@@ -276,8 +307,8 @@ def test_build_distributed_tier_jobs_have_provisional_60_minute_cap():
     assert {job["timeout-minutes"] for job in build_jobs.values()} == {60}
 
 
-def test_ci_timeout_audit_enforces_max_360():
-    expected_cmd = "python3 scripts/timeout-audit.py --dir . --max 360 --check"
+def test_ci_timeout_audit_enforces_default_max():
+    expected_cmd = "python3 scripts/timeout-audit.py --dir . --check"
 
     workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "actions-security.yml").read_text())
     audit_job = workflow["jobs"]["timeout-audit"]
@@ -293,3 +324,4 @@ def test_ci_timeout_audit_enforces_max_360():
     )
     script_body = scripts_task["taskSpec"]["steps"][0]["script"]
     assert expected_cmd in script_body
+    assert "--max 360" not in script_body
