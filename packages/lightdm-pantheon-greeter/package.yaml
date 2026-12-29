@@ -1,0 +1,40 @@
+schema: 1
+name: lightdm-pantheon-greeter
+version: "8.1.2"
+release: "3.1"
+summary: Pantheon greeter for LightDM
+description: >-
+  Arch's native lightdm-pantheon-greeter with one change: a user who already has
+  a card gets no second one. load_users runs again on every user_added signal
+  and Arch extra's build adds every card again (tuna-os/tunaos#5977). Drop this
+  recipe when upstream guards add_card.
+license: GPL-3.0-or-later
+source:
+  url: https://github.com/elementary/greeter/archive/22e1b9a55af314d75bad54154c1a7a66763e2f2f.tar.gz
+  sha256: 8a7abfdb3b040deff62406fb45952b9eee0ee22a2642b398ac2138ac058d7466
+  filename: greeter-22e1b9a55af314d75bad54154c1a7a66763e2f2f.tar.gz
+  directory: greeter-22e1b9a55af314d75bad54154c1a7a66763e2f2f
+build_system: meson
+outputs:
+  arch:
+    native_pkgbuild:
+      path: packages/lightdm-pantheon-greeter/PKGBUILD
+      sha256: fa2df1fdd4dc85c7940139d5097aaa1b2650a02a7994d8dc2f5f66ed4bb20017
+      packages: [lightdm-pantheon-greeter]
+      optional_packages: [lightdm-pantheon-greeter-debug]
+      files:
+        - path: packages/lightdm-pantheon-greeter/patches/0001-skip-users-that-already-have-a-card.patch
+          sha256: 587af361cc351d43448d7fbba87cc17d828f5f253f9ee0318904496ac0484748
+files:
+  common:
+    - usr/bin/io.elementary.greeter
+    - usr/share/xgreeters/io.elementary.greeter.desktop
+verify:
+  install_name: lightdm-pantheon-greeter
+  smoke: >-
+    test "$(pacman -Q lightdm-pantheon-greeter)" = "lightdm-pantheon-greeter 8.1.2-3.1"
+    && test -f /usr/share/xgreeters/io.elementary.greeter.desktop
+targets: [arch]
+# Arch extra builds this package for x86_64 only.
+architectures:
+  arch: [x86_64]

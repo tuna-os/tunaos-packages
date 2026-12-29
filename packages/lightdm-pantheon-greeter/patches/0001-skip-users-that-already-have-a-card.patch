@@ -1,0 +1,43 @@
+From: TunaOS Package Factory <packages@tunaos.org>
+Subject: [PATCH] MainWindow: skip a user who already has a card
+
+load_users lists every user and adds a card for each, and it runs at
+startup and again on every Act.UserManager user_added signal. It never
+removes the old cards or checks for a duplicate, so one user_added that
+arrives after startup doubles every card. tuna-os/tunaos#5977 showed two
+identical cards for the single uid 1000 account after a bootc switch and a
+rollback (marlin:pantheon, image-installer run 50838111534).
+
+Check for an existing card for the same user name in add_card, so each
+account has one card however often load_users runs.
+
+Upstream elementary/greeter 8.1.2 and main (824e755) have the same shape
+and no fix. Drop this patch when upstream lands a guard.
+Refs: tuna-os/tunaos-packages#1598
+---
+--- a/src/MainWindow.vala
++++ b/src/MainWindow.vala
+@@ -361,7 +361,23 @@
+         }
+     }
+ 
++    private bool has_card (Act.User user) {
++        for (uint i = 0; i < user_cards.get_length (); i++) {
++            if (user_cards.peek_nth (i).user.user_name == user.user_name) {
++                return true;
++            }
++        }
++
++        return false;
++    }
++
+     private void add_card (Act.User user) {
++        // load_users runs at startup and again on every user_added signal, and
++        // lists every user each time. Skip a user who already has a card.
++        if (has_card (user)) {
++            return;
++        }
++
+         var user_card = new Greeter.UserCard (user);
+ 
+         var click_gesture = new Gtk.GestureClick ();

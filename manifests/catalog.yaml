@@ -10168,6 +10168,20 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-pantheon-fedora.yml
+  - name: lightdm-pantheon-greeter
+    family: tideforge
+    packaging:
+      pkg.tar.zst:
+        tideforge: packages/lightdm-pantheon-greeter
+    upstream:
+      version: 8.1.2
+      source: https://github.com/elementary/greeter/archive/22e1b9a55af314d75bad54154c1a7a66763e2f2f.tar.gz
+      sha256: 8a7abfdb3b040deff62406fb45952b9eee0ee22a2642b398ac2138ac058d7466
+    targets:
+      - arch
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: lilv
     family: hummingbird-desktops
     packaging:
