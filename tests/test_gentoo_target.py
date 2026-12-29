@@ -810,3 +810,27 @@ def test_cosmic_comp_renders_as_a_gentoo_cargo_leaf():
             "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
             for text in rendered.values()
         ), target
+
+
+def test_cosmic_settings_daemon_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC settings daemon leaf cell, built from vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-settings-daemon/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-settings-daemon/cosmic-settings-daemon-1.9.0.ebuild"]
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    assert "sys-power/acpid" in ebuild
+    assert "x11-themes/sound-theme-freedesktop" in ebuild
+    assert "make install" in ebuild
+    assert ebuild.index("unset CARGO_BUILD_TARGET") < ebuild.index("cargo build --release")
+    assert ebuild.index("export CARGO_TARGET_DIR=") < ebuild.index("cargo build --release")
+    assert ebuild.index("export LIBCLANG_PATH=") < ebuild.index("cargo build --release")
+    for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any(
+            "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
+            for text in rendered.values()
+        ), target

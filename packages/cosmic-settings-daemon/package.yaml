@@ -29,6 +29,9 @@ sources:
     extract: false
 build_system: custom
 build:
+  # Upstream Cargo.toml (epoch-1.9.0) pins libcosmic requiring Rust 1.93; the
+  # Gentoo ebuild renderer takes it as RUST_MIN_VER without affecting EL/deb.
+  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -39,6 +42,18 @@ build:
     VERGEN_GIT_SHA: f97bee648c579b5fe2f2000bf3d129f1a7b08f17
     VERGEN_GIT_COMMIT_DATE: "2026-09-23 21:33:28 +0200"
   commands: [cargo build --release --offline --frozen --bin cosmic-settings-daemon]
+  targets:
+    gentoo:
+      # Clear any target triple set by cargo_env and point CARGO_TARGET_DIR at
+      # $PWD/target so `make install` finds target/release/cosmic-settings-daemon.
+      # Also point clang-sys/bindgen at Gentoo's newest slotted libclang.
+      commands:
+        - unset CARGO_BUILD_TARGET
+        - export CARGO_TARGET_DIR="$PWD/target"
+        - |
+          libclang=$(ls /usr/lib/llvm/*/lib64/libclang.so* | sort -V | tail -n 1) \
+            || { echo "libclang not found under /usr/lib/llvm" >&2; exit 1; }
+          export LIBCLANG_PATH=${libclang%/*}
 dependencies:
   build:
     capabilities: [rust, pkg-config, pam-dev]
@@ -53,6 +68,7 @@ dependencies:
       ubuntu: [cargo, lld, just, make, patch, libsystemd-dev, libudev-dev, libinput-dev, libwayland-dev, clang, libxkbcommon-dev, pulseaudio-utils, libpipewire-0.3-dev, libssl-dev]
       debian: [cargo, lld, just, make, patch, libsystemd-dev, libudev-dev, libinput-dev, libwayland-dev, clang, libxkbcommon-dev, pulseaudio-utils, libpipewire-0.3-dev, libssl-dev]
       trixie: [pkg-config, lld, just, make, patch, libsystemd-dev, libudev-dev, libinput-dev, libwayland-dev, clang, libxkbcommon-dev, pulseaudio-utils, libpipewire-0.3-dev, libssl-dev]
+      gentoo: [llvm-core/clang, llvm-core/lld, sys-apps/systemd, virtual/libudev, dev-libs/libinput, dev-libs/wayland, x11-libs/libxkbcommon, media-libs/libpulse, media-video/pipewire, dev-libs/openssl]
   runtime:
     targets:
       # adw-gtk3-theme has no provider on any target (#169): EPEL 10 does
@@ -65,6 +81,7 @@ dependencies:
       ubuntu: [acpid, sound-theme-freedesktop]
       debian: [acpid, sound-theme-freedesktop]
       trixie: [acpid, sound-theme-freedesktop]
+      gentoo: [sys-power/acpid, x11-themes/sound-theme-freedesktop, sys-apps/systemd, virtual/libudev, dev-libs/libinput, dev-libs/wayland, x11-libs/libxkbcommon, media-libs/libpulse, media-video/pipewire, dev-libs/openssl, sys-libs/pam]
 files:
   common:
     - usr/bin/cosmic-settings-daemon
@@ -74,4 +91,9 @@ install:
   commands: ["make install DESTDIR={destdir} prefix=/usr"]
 verify:
   smoke: "test -x /usr/bin/cosmic-settings-daemon && test -f /usr/share/polkit-1/rules.d/cosmic-settings-daemon.rules"
-targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten]
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base
