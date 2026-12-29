@@ -1588,6 +1588,7 @@ tiers:
       - path: src/hummingbird/polkit-kde
         distgit: polkit-kde
       - path: src/hummingbird/xdg-desktop-portal-kde
+        distgit: xdg-desktop-portal-kde
 
   - name: layer-17
     packages:
@@ -1635,12 +1636,15 @@ tiers:
   - name: layer-20
     packages:
       - path: src/hummingbird/plasma-workspace
+        distgit: plasma-workspace
 
   - name: layer-21
     packages:
       - path: src/hummingbird/kde-cli-tools
       - path: src/hummingbird/plasma-desktop
+        distgit: plasma-desktop
       - path: src/hummingbird/plasma-systemsettings
+        distgit: plasma-systemsettings
       - path: src/hummingbird/powerdevil
         distgit: powerdevil
 

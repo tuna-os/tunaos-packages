@@ -13,6 +13,15 @@ the spec drops the `nuspell-devel` / `mingw*-nuspell` `BuildRequires` and the
 `enchant2-nuspell` subpackage. `build-order-hummingbird-desktops.yml` no longer
 imports `enchant2` from dist-git.
 
+## Hummingbird Plasma 6.7.3 specs replaced by Rawhide dist-git (2026-12-28)
+
+The `xdg-desktop-portal-kde`, `plasma-workspace`, `plasma-desktop` and
+`plasma-systemsettings` directories under `src/hummingbird` were unmodified Plasma 6.7.3 copies. The Qt 6.12 wave
+(#1600) needs Plasma 6.8 like `kwin` and `libplasma`, so the directories are
+removed and their `build-order-hummingbird-desktops.yml` entries now carry
+`distgit:` and import Rawhide at build time. `manifests/catalog.yaml` is
+regenerated with `scripts/build-catalog.py`. No mock build was run.
+
 ## Hummingbird brltty vendored without the linuxdoc manuals (2026-12-26)
 
 `src/hummingbird/brltty/` is Fedora 44's packaging (dist-git branch `f44`, 6.9),

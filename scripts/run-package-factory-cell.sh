@@ -83,7 +83,9 @@ if [[ $engine == build-chain ]]; then
     if [[ -n ${CHAIN_PACKAGES_FILE:-} ]]; then
       args+=(--packages-file "$CHAIN_PACKAGES_FILE")
     fi
-    if [[ -n ${CHAIN_SERVED_NVRS:-} ]]; then
+    # Not for a named wave: the packages are an explicit rebuild request, so
+    # an NVR that is already served must still build (the Qt 6.12 move).
+    if [[ -n ${CHAIN_SERVED_NVRS:-} && -z ${PACKAGES:-} ]]; then
       args+=(--served-nvrs "$CHAIN_SERVED_NVRS")
     fi
     # Soft deadline inside the job's hard ceiling (#480, and the 08-19..08-24
