@@ -3,31 +3,34 @@
 # merge; `required-checks` on GitHub stays the gate.
 version: 1
 environment:
-  # Debian, not Wolfi packages: the tests need fakeroot, debhelper and
-  # createrepo-c, which Wolfi lacks, and a sleep that works under another
-  # argv[0], which Wolfi's multi-call coreutils does not.
-  image: docker.io/library/python@sha256:75ff2c421ef26d5a83ea3bfa5296d8fb66942745325809744f930547dc74067d
+  # The runner's Ubuntu, not Wolfi packages: the tests need fakeroot,
+  # debhelper and createrepo-c, which Wolfi lacks, and a sleep that works
+  # under another argv[0], which Wolfi's multi-call coreutils does not.
+  image: docker.io/library/ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 checks:
   python-tests:
     advisory: true
     resources: medium-amd64 # 4 vCPU x86_64, like the GitHub runner
     timeout: 20m
     network:
-      egress: [deb.debian.org, github.com, pypi.org, files.pythonhosted.org]
+      egress: [archive.ubuntu.com, security.ubuntu.com, github.com, release-assets.githubusercontent.com, pypi.org, files.pythonhosted.org]
     script: |
       set -euo pipefail
       # The packages lint.yml installs, plus what the GitHub runner preinstalls.
       apt-get update -qq
       DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends \
         rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c debhelper fakeroot \
-        dpkg-dev make libglib2.0-dev pkg-config jq cargo zstd patch dbus >/dev/null
+        dpkg-dev make libglib2.0-dev pkg-config jq cargo zstd patch dbus git curl ca-certificates \
+        python3-venv >/dev/null
       # The pinned tunaOS schemas and validators some tests read.
       rev=$(python3 -c 'import json; print(json.load(open("tests/consumer-source.json"))["revision"])')
       git init -q /var/tmp/tunaos
       git -C /var/tmp/tunaos fetch -q --depth 1 --filter=blob:none https://github.com/tuna-os/tunaOS "$rev"
       git -C /var/tmp/tunaos sparse-checkout set --no-cone /schemas/ /scripts/contracts/ /required-targets.json /.github/build-config.yml
       git -C /var/tmp/tunaos checkout -q "$rev"
-      python3 -m venv /var/tmp/venv
+      # Python 3.15, as setup-python gives the GitHub job.
+      python3 -m venv /var/tmp/uv && /var/tmp/uv/bin/pip install -q uv
+      UV_PYTHON_INSTALL_DIR=/var/tmp/python /var/tmp/uv/bin/uv venv -q --seed -p 3.15 /var/tmp/venv
       . /var/tmp/venv/bin/activate
       pip install -q -r requirements-ci.txt
       export PYTHONPATH=scripts:. PYTHONDONTWRITEBYTECODE=1
