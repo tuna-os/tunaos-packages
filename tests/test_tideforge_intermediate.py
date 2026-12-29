@@ -2,6 +2,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import stat
 import subprocess
 import sys
@@ -639,3 +640,75 @@ def test_extract_zip_rejects_existing_destination_collision(tmp_path: Path, memb
     with pytest.raises(SystemExit) as exc:
         intermediate_module().extract_zip(archive_path, extracted)
     assert "zip member collides with existing path" in str(exc.value)
+
+
+@pytest.mark.parametrize("umask_value", [0o077, 0o002])
+def test_extract_zip_normalizes_implicit_parent_modes_across_umasks(
+    tmp_path: Path, umask_value: int,
+):
+    archive_path = tmp_path / "implicit.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        info = zipfile.ZipInfo("x/y/f.txt")
+        info.external_attr = (stat.S_IFREG | 0o644) << 16
+        archive.writestr(info, b"nested\n")
+    extracted = tmp_path / "extracted"
+    previous = os.umask(umask_value)
+    try:
+        intermediate_module().extract_zip(archive_path, extracted)
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE((extracted / "x").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "x/y").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "x/y/f.txt").stat().st_mode) == 0o644
+
+
+@pytest.mark.parametrize("umask_value", [0o077, 0o002])
+def test_extract_zip_normalizes_implicit_parent_for_nested_dir_entry(
+    tmp_path: Path, umask_value: int,
+):
+    archive_path = tmp_path / "implicit-dir.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        info = zipfile.ZipInfo("x/y/")
+        info.external_attr = (stat.S_IFDIR | 0o750) << 16
+        archive.writestr(info, b"")
+    extracted = tmp_path / "extracted"
+    previous = os.umask(umask_value)
+    try:
+        intermediate_module().extract_zip(archive_path, extracted)
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE((extracted / "x").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "x/y").stat().st_mode) == 0o750
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        [
+            ("x/y/f.txt", (stat.S_IFREG | 0o644) << 16, b"nested\n"),
+            ("x/", (stat.S_IFDIR | 0o750) << 16, b""),
+        ],
+        [
+            ("x/", (stat.S_IFDIR | 0o750) << 16, b""),
+            ("x/y/f.txt", (stat.S_IFREG | 0o644) << 16, b"nested\n"),
+        ],
+    ],
+)
+def test_extract_zip_explicit_dir_mode_preserved_with_implicit_children(
+    tmp_path: Path, entries: list[tuple[str, int, bytes]],
+):
+    archive_path = tmp_path / "ordered.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, external_attr, data in entries:
+            info = zipfile.ZipInfo(name)
+            info.external_attr = external_attr
+            archive.writestr(info, data)
+    extracted = tmp_path / "extracted"
+    previous = os.umask(0o077)
+    try:
+        intermediate_module().extract_zip(archive_path, extracted)
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE((extracted / "x").stat().st_mode) == 0o750
+    assert stat.S_IMODE((extracted / "x/y").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "x/y/f.txt").stat().st_mode) == 0o644

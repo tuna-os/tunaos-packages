@@ -271,6 +271,17 @@ def _reject_non_dir_path(path: Path, member_name: str) -> None:
         raise SystemExit(f"zip member collides with existing path: {member_name!r}")
 
 
+def _ensure_zip_parent_dirs(destination: Path, rel: Path, member_name: str) -> None:
+    for parent in reversed(rel.parents):
+        if parent == Path("."):
+            continue
+        parent_path = destination / parent
+        _reject_non_dir_path(parent_path, member_name)
+        if not parent_path.exists():
+            parent_path.mkdir()
+            parent_path.chmod(0o755)
+
+
 def extract_zip(archive_path: Path, destination: Path) -> None:
     """Safely extract a .zip source archive without symlinks, traversals, or special modes."""
     destination.mkdir(parents=True, exist_ok=True)
@@ -303,17 +314,14 @@ def extract_zip(archive_path: Path, destination: Path) -> None:
                 ancestors.add(parent)
             planned.append((member, target, perm, is_dir))
         for member, target, perm, is_dir in planned:
-            for parent in target.relative_to(destination).parents:
-                if parent != Path("."):
-                    _reject_non_dir_path(destination / parent, member.filename)
+            _ensure_zip_parent_dirs(destination, target.relative_to(destination), member.filename)
             if is_dir:
                 _reject_non_dir_path(target, member.filename)
-                target.mkdir(parents=True, exist_ok=True)
+                target.mkdir(exist_ok=True)
                 target.chmod(((perm & 0o755) | 0o700) if perm else 0o755)
                 continue
             if target.exists() or target.is_symlink():
                 raise SystemExit(f"zip member collides with existing path: {member.filename!r}")
-            target.parent.mkdir(parents=True, exist_ok=True)
             with archive.open(member) as src, target.open("xb") as dst:
                 shutil.copyfileobj(src, dst, length=1024 * 1024)
             if perm:
