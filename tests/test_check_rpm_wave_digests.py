@@ -6,6 +6,7 @@ import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,7 @@ def _install_rpm_stub(bin_dir: Path, metadata_of: dict[Path, str], *, bad_paths:
     rpm = bin_dir / "rpm"
     rpm.write_text(
         "#!/bin/sh\n"
+        'if [ "$1" = --querytags ]; then echo SHA256HEADER; echo PAYLOADSHA256; exit 0; fi\n'
         "rc=0\n"
         "while [ $# -gt 0 ]; do\n"
         '  case "$1" in\n'
@@ -50,6 +52,71 @@ def _install_rpm_stub(bin_dir: Path, metadata_of: dict[Path, str], *, bad_paths:
         "exit $rc\n"
     )
     rpm.chmod(0o755)
+
+
+def _install_versioned_rpm(bin_dir: Path, tags: tuple[str, ...], *, querytags_rc: int = 0) -> None:
+    """Fake an rpm that rejects any query format naming a tag it does not list."""
+    rpm = bin_dir / "rpm"
+    rpm.write_text(
+        f"#!{sys.executable}\n"
+        "import pathlib, re, sys\n"
+        f"tags = {list(tags)!r}\n"
+        "args = sys.argv[1:]\n"
+        "if args == ['--querytags']:\n"
+        "    print('\\n'.join(tags))\n"
+        f"    sys.exit({querytags_rc})\n"
+        "qf = args[args.index('--qf') + 1]\n"
+        "for tag in re.findall(r'%\\{([A-Z0-9_]+)', qf):\n"
+        "    if tag not in tags + ['NAME', 'EPOCHNUM', 'VERSION', 'RELEASE', 'ARCH']:\n"
+        "        sys.exit(f'error: incorrect format: unknown tag: \"{tag}\"')\n"
+        "for path in args[args.index('--qf') + 2:]:\n"
+        "    digest = pathlib.Path(path).read_text() * 64\n"
+        "    print('foo', '0:1.0-1.el10', 'x86_64', digest, digest, sep='\\t')\n"
+    )
+    rpm.chmod(0o755)
+
+
+def _conflicting_pair(tmp_path: Path, monkeypatch) -> tuple[Path, Path, Path]:
+    repo = tmp_path / "repo"
+    staged = tmp_path / "staged"
+    bin_dir = tmp_path / "bin"
+    for directory in (repo, staged, bin_dir):
+        directory.mkdir()
+    (repo / "foo-1.0-1.el10.x86_64.rpm").write_text("a")
+    (staged / "foo-1.0-1.el10.x86_64.rpm").write_text("b")
+    monkeypatch.setenv("PATH", str(bin_dir))
+    return staged, repo, bin_dir
+
+
+@pytest.mark.parametrize("payload_tag", ["PAYLOADDIGEST", "PAYLOADSHA256"], ids=["rpm4", "rpm6"])
+def test_queries_the_payload_tag_the_local_rpm_supports(tmp_path, monkeypatch, capsys, payload_tag) -> None:
+    staged, repo, bin_dir = _conflicting_pair(tmp_path, monkeypatch)
+    _install_versioned_rpm(bin_dir, ("SHA256HEADER", payload_tag))
+
+    conflicts, rc = checker.check_wave_digests(staged, repo)
+    assert rc == 0
+    assert len(conflicts) == 1
+    assert f"payload={'b' * 64}" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("tags", "querytags_rc"),
+    [
+        (("SHA256HEADER",), 0),
+        (("SHA256HEADER", "PAYLOADSHA256"), 1),
+        (("PAYLOADSHA256",), 0),
+    ],
+    ids=["no-payload-tag", "querytags-fails", "query-format-rejected"],
+)
+def test_unusable_rpm_is_an_error_not_a_skip(tmp_path, monkeypatch, capsys, tags, querytags_rc) -> None:
+    staged, repo, bin_dir = _conflicting_pair(tmp_path, monkeypatch)
+    _install_versioned_rpm(bin_dir, tags, querytags_rc=querytags_rc)
+
+    rc = checker.main(["--staged", str(staged), "--repo", str(repo)])
+    captured = capsys.readouterr()
+    assert rc != 0
+    assert "ERROR: digest check:" in captured.err
+    assert "skipped" not in captured.out
 
 
 def test_fail_on_conflict_exits_nonzero_and_emits_error(tmp_path, monkeypatch, capsys) -> None:

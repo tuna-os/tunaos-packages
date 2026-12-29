@@ -3,11 +3,13 @@
 
 Evaluated in tuna-os/tunaos-packages#942: `rpmsign --addsign` changes an RPM's
 whole-file digest without changing its immutable header or payload. Comparing
-`SHA256HEADER` and `PAYLOADSHA256` makes exact re-publication idempotent while
-detecting changed bytes published under an existing NEVRA.
+`SHA256HEADER` and the payload digest (`PAYLOADSHA256`, or `PAYLOADDIGEST` on
+rpm 4.x) makes exact re-publication idempotent while detecting changed bytes
+published under an existing NEVRA.
 
 Runs in report-only mode by default (logs WARNING lines to stderr and exits 0).
 Pass `--fail-on-conflict` to exit non-zero when conflicts are found.
+An rpm that cannot answer the digest query is an error in both modes.
 """
 from __future__ import annotations
 
@@ -25,9 +27,11 @@ if str(HERE) not in sys.path:
 from module_loader import load_script  # noqa: E402
 
 QUERY_FORMAT = (
-    "%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{ARCH}"
-    "\\t%{SHA256HEADER}\\t%{PAYLOADSHA256}\\n"
+    "%{{NAME}}\\t%{{EPOCHNUM}}:%{{VERSION}}-%{{RELEASE}}\\t%{{ARCH}}"
+    "\\t%{{SHA256HEADER}}\\t%{{{payload_tag}}}\\n"
 )
+# Same header tag, two names: rpm 6 calls it PAYLOADSHA256, rpm 4.x PAYLOADDIGEST.
+_PAYLOAD_TAGS = ("PAYLOADSHA256", "PAYLOADDIGEST")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _BATCH_SIZE = 200
 
@@ -74,24 +78,50 @@ def _parse_rpm_line(
     return RpmRecord(path=path, ident=ident, header_digest=hdr, payload_digest=pay)
 
 
-def _run_rpm_query(paths: list[pathlib.Path]) -> subprocess.CompletedProcess[str] | None:
+class RpmQueryError(RuntimeError):
+    """The local rpm cannot answer the digest query at all."""
+
+
+def _run_rpm(args: list[str]) -> subprocess.CompletedProcess[str] | None:
     try:
-        return subprocess.run(
-            ["rpm", "-qp", "--nosignature", "--qf", QUERY_FORMAT, *(str(p) for p in paths)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        return subprocess.run(["rpm", *args], capture_output=True, text=True, check=False)
     except FileNotFoundError:
         return None
+
+
+def _query_format() -> str | None:
+    """Build the query format for the local rpm; None when rpm is not installed."""
+    proc = _run_rpm(["--querytags"])
+    if proc is None:
+        return None
+    if proc.returncode != 0:
+        raise RpmQueryError(f"rpm --querytags failed: {proc.stderr.strip()}")
+    supported = set(proc.stdout.split())
+    for tag in _PAYLOAD_TAGS:
+        if tag in supported:
+            return QUERY_FORMAT.format(payload_tag=tag)
+    raise RpmQueryError(f"rpm supports none of the payload digest tags {_PAYLOAD_TAGS}")
+
+
+def _run_rpm_query(
+    query_format: str, paths: list[pathlib.Path]
+) -> subprocess.CompletedProcess[str] | None:
+    proc = _run_rpm(["-qp", "--nosignature", "--qf", query_format, *(str(p) for p in paths)])
+    # A rejected format fails every file alike; it is not an unreadable RPM.
+    if proc is not None and proc.returncode != 0 and "incorrect format" in proc.stderr:
+        raise RpmQueryError(f"rpm rejected the query format: {proc.stderr.strip()}")
+    return proc
 
 
 def query_rpms(paths: list[pathlib.Path], target: str, pi: object) -> list[RpmRecord]:
     """Query NEVRA and header/payload digests for RPM files, skipping unreadable ones."""
     records: list[RpmRecord] = []
+    query_format = _query_format()
+    if query_format is None:
+        return []
     for offset in range(0, len(paths), _BATCH_SIZE):
         chunk = paths[offset:offset + _BATCH_SIZE]
-        proc = _run_rpm_query(chunk)
+        proc = _run_rpm_query(query_format, chunk)
         if proc is None:
             return []
         lines = proc.stdout.splitlines()
@@ -106,7 +136,7 @@ def query_rpms(paths: list[pathlib.Path], target: str, pi: object) -> list[RpmRe
         if len(chunk) == 1:
             continue
         for path in chunk:
-            single = _run_rpm_query([path])
+            single = _run_rpm_query(query_format, [path])
             if single is None:
                 return []
             if single.returncode != 0:
@@ -220,11 +250,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Exit non-zero if a staged RPM changes payload/header under an existing NEVRA.",
     )
     args = parser.parse_args(argv)
-    _, rc = check_wave_digests(
-        args.staged,
-        args.repo,
-        fail_on_conflict=args.fail_on_conflict,
-    )
+    try:
+        _, rc = check_wave_digests(
+            args.staged,
+            args.repo,
+            fail_on_conflict=args.fail_on_conflict,
+        )
+    except RpmQueryError as exc:
+        # Fatal even in report-only mode: nothing was checked.
+        print(f"ERROR: digest check: {exc}", file=sys.stderr)
+        return 2
     return rc
 
 
