@@ -1,8 +1,12 @@
+import hashlib
 import importlib.util
+import io
 import json
+import stat
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -366,3 +370,143 @@ def test_portable_arch_carriers_use_the_exact_native_child(tmp_path: Path):
         assert carrier['image'] == child
         assert carrier['architecture'] == architecture
         assert carrier['format'] == 'pkg.tar.zst'
+
+
+def _seed_source_cache(cache_dir: Path, payload: bytes) -> str:
+    digest = hashlib.sha256(payload).hexdigest()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    (cache_dir / digest).write_bytes(payload)
+    return digest
+
+
+def _write_zip_recipe(path: Path, digest: str, *, archive_name: str = "canary.zip") -> None:
+    path.write_text(
+        f"""schema: 1
+name: payload-canary
+version: '1.0'
+release: 1
+summary: canary
+description: canary
+license: MIT
+source:
+  url: https://example.invalid/{archive_name}
+  sha256: {digest}
+  directory: "."
+build_system: data
+files: {{common: [usr/share/payload-canary]}}
+install:
+  files:
+    - {{source: hello.txt, destination: usr/share/payload-canary/hello.txt}}
+  directories:
+    - {{source: nested, destination: usr/share/payload-canary/nested}}
+targets: [ubuntu, debian]
+"""
+    )
+
+
+def test_build_extracts_zip_source_without_top_directory(tmp_path: Path):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.mkdir("nested")
+        archive.writestr("hello.txt", b"hello from zip\n")
+        archive.writestr("nested/note.txt", b"nested entry\n")
+    digest = _seed_source_cache(tmp_path / "cache", buffer.getvalue())
+
+    recipe = tmp_path / "package.yaml"
+    _write_zip_recipe(recipe, digest)
+    intermediate = tmp_path / "payload.tfi.tar"
+
+    run("build", "--recipe", str(recipe), "--architecture", "noarch", "--build-contract", "theory-sdk-v0", "--cache-dir", str(tmp_path / "cache"), "--output", str(intermediate))
+    verified = json.loads(run("verify", str(intermediate)).stdout)
+    extracted = tmp_path / "extracted"
+    manifest = intermediate_module().extract_payload(intermediate, extracted)
+
+    assert verified["package"] == "payload-canary"
+    assert manifest["architecture"] == "noarch"
+    assert (extracted / "payload/usr/share/payload-canary/hello.txt").read_text() == "hello from zip\n"
+    assert (extracted / "payload/usr/share/payload-canary/nested/note.txt").read_text() == "nested entry\n"
+
+
+@pytest.mark.parametrize(
+    ("member_name", "external_attr", "payload", "expected_error"),
+    [
+        ("../outside", (stat.S_IFREG | 0o644) << 16, b"escape\n", "unsafe zip member path"),
+        ("sub/../../outside", (stat.S_IFREG | 0o644) << 16, b"escape\n", "unsafe zip member path"),
+        ("/etc/passwd", (stat.S_IFREG | 0o644) << 16, b"absolute\n", "unsafe zip member path"),
+        ("..\\outside", (stat.S_IFREG | 0o644) << 16, b"backslash\n", "unsafe zip member path"),
+        ("link", (stat.S_IFLNK | 0o777) << 16, b"/etc/passwd", "unsupported zip member type"),
+        ("fifo", (stat.S_IFIFO | 0o644) << 16, b"", "unsupported zip member type"),
+        ("setuid", (stat.S_IFREG | 0o4755) << 16, b"suid\n", "unsupported zip member mode"),
+        ("setgid/", (stat.S_IFDIR | 0o2755) << 16, b"", "unsupported zip member mode"),
+        ("sticky", (stat.S_IFREG | 0o1755) << 16, b"sticky\n", "unsupported zip member mode"),
+    ],
+)
+def test_build_rejects_unsafe_zip_members(
+    tmp_path: Path, member_name: str, external_attr: int, payload: bytes, expected_error: str,
+):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.mkdir("nested")
+        archive.writestr("hello.txt", b"ok\n")
+        archive.writestr("nested/note.txt", b"ok\n")
+        info = zipfile.ZipInfo(member_name)
+        info.external_attr = external_attr
+        archive.writestr(info, payload)
+    digest = _seed_source_cache(tmp_path / "cache", buffer.getvalue())
+
+    recipe = tmp_path / "package.yaml"
+    _write_zip_recipe(recipe, digest)
+    intermediate = tmp_path / "rejected.tfi.tar"
+
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "build", "--recipe", str(recipe), "--architecture", "noarch", "--build-contract", "theory-sdk-v0", "--cache-dir", str(tmp_path / "cache"), "--output", str(intermediate)],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    assert proc.returncode != 0
+    assert expected_error in proc.stderr
+    assert not intermediate.exists()
+
+
+def test_build_extracts_tar_source_with_data_filter(tmp_path: Path):
+    tar_buffer = io.BytesIO()
+    with tarfile.open(fileobj=tar_buffer, mode="w:gz") as archive:
+        for name, data in (
+            ("payload-canary-1.0/hello.txt", b"hello from tar\n"),
+            ("payload-canary-1.0/nested/note.txt", b"nested tar\n"),
+        ):
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mode = 0o644
+            archive.addfile(info, io.BytesIO(data))
+    digest = _seed_source_cache(tmp_path / "cache", tar_buffer.getvalue())
+
+    recipe = tmp_path / "package.yaml"
+    recipe.write_text(
+        f"""schema: 1
+name: payload-canary
+version: '1.0'
+release: 1
+summary: canary
+description: canary
+license: MIT
+source:
+  url: https://example.invalid/payload-canary-1.0.tar.gz
+  sha256: {digest}
+build_system: data
+files: {{common: [usr/share/payload-canary]}}
+install:
+  files:
+    - {{source: hello.txt, destination: usr/share/payload-canary/hello.txt}}
+  directories:
+    - {{source: nested, destination: usr/share/payload-canary/nested}}
+targets: [ubuntu, debian]
+"""
+    )
+    intermediate = tmp_path / "payload.tfi.tar"
+    run("build", "--recipe", str(recipe), "--architecture", "noarch", "--build-contract", "theory-sdk-v0", "--cache-dir", str(tmp_path / "cache"), "--output", str(intermediate))
+    extracted = tmp_path / "extracted"
+    intermediate_module().extract_payload(intermediate, extracted)
+    assert (extracted / "payload/usr/share/payload-canary/hello.txt").read_text() == "hello from tar\n"
+    assert (extracted / "payload/usr/share/payload-canary/nested/note.txt").read_text() == "nested tar\n"

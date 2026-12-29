@@ -18,7 +18,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-from pathlib import Path, PurePosixPath
+import zipfile
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import tideforge
 import yaml
@@ -222,6 +223,90 @@ def stage_declared_installs(recipe: dict, source_root: Path, stage: Path) -> Non
         destination.chmod(int(str(item.get("mode", "0644")), 8))
 
 
+def _validated_zip_mode(member: zipfile.ZipInfo) -> tuple[int, bool]:
+    mode = member.external_attr >> 16
+    file_type = stat.S_IFMT(mode)
+    if file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
+        raise SystemExit(f"unsupported zip member type {file_type:06o}: {member.filename!r}")
+    is_dir = member.is_dir()
+    if (file_type == stat.S_IFDIR and not is_dir) or (file_type == stat.S_IFREG and is_dir):
+        raise SystemExit(f"inconsistent zip member type: {member.filename!r}")
+    perm = stat.S_IMODE(mode)
+    if perm & ~0o777:
+        raise SystemExit(f"unsupported zip member mode {perm:04o}: {member.filename!r}")
+    return perm, is_dir
+
+
+def _zip_member_target(member: zipfile.ZipInfo, destination: Path, dest_root: Path) -> Path | None:
+    raw_name = member.filename
+    if (
+        not raw_name
+        or "\x00" in raw_name
+        or "\\" in raw_name
+        or raw_name.startswith("/")
+        or PureWindowsPath(raw_name).drive
+    ):
+        raise SystemExit(f"unsafe zip member path: {raw_name!r}")
+    if raw_name in {".", "./"} and member.is_dir():
+        return None
+    parts = PurePosixPath(raw_name).parts
+    if not parts or ".." in parts or any(part.startswith("/") for part in parts):
+        raise SystemExit(f"unsafe zip member path: {raw_name!r}")
+    target = destination.joinpath(*parts)
+    resolved = target.resolve()
+    if resolved == dest_root or not resolved.is_relative_to(dest_root):
+        raise SystemExit(f"unsafe zip member path: {raw_name!r}")
+    return target
+
+
+def extract_zip(archive_path: Path, destination: Path) -> None:
+    """Safely extract a .zip source archive without symlinks, traversals, or special modes."""
+    destination.mkdir(parents=True, exist_ok=True)
+    dest_root = destination.resolve()
+    planned: list[tuple[zipfile.ZipInfo, Path, int, bool]] = []
+    seen: dict[Path, bool] = {}
+    with zipfile.ZipFile(archive_path) as archive:
+        for member in archive.infolist():
+            perm, is_dir = _validated_zip_mode(member)
+            target = _zip_member_target(member, destination, dest_root)
+            if target is None:
+                continue
+            if target in seen:
+                if not (is_dir and seen[target]):
+                    raise SystemExit(f"duplicate zip member: {member.filename!r}")
+                continue
+            seen[target] = is_dir
+            planned.append((member, target, perm, is_dir))
+        for member, target, perm, is_dir in planned:
+            if is_dir:
+                target.mkdir(parents=True, exist_ok=True)
+                if perm:
+                    target.chmod((perm & 0o755) | 0o700)
+                continue
+            if target.exists() or target.is_symlink():
+                raise SystemExit(f"zip member collides with existing path: {member.filename!r}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(member) as src, target.open("xb") as dst:
+                shutil.copyfileobj(src, dst, length=1024 * 1024)
+            if perm:
+                file_mode = perm & 0o755
+                if not (file_mode & 0o100):
+                    file_mode &= ~0o111
+                file_mode |= 0o600
+            else:
+                file_mode = 0o644
+            target.chmod(file_mode)
+
+
+def extract_source(archive_path: Path, destination: Path) -> None:
+    """Extract an upstream source archive (.zip or tar) into destination."""
+    if archive_path.suffix.lower() == ".zip" or zipfile.is_zipfile(archive_path):
+        extract_zip(archive_path, destination)
+        return
+    with tarfile.open(archive_path, "r:*") as archive:
+        archive.extractall(destination, filter="data")
+
+
 def build(args: argparse.Namespace) -> None:
     recipe = yaml.safe_load(args.recipe.read_text())
     contract = reuse_contract(recipe)
@@ -238,8 +323,7 @@ def build(args: argparse.Namespace) -> None:
         extracted = root / "source"
         extracted.mkdir()
         archive_path = downloads / tideforge.source_filename(recipe["source"], 0)
-        with tarfile.open(archive_path, "r:*") as archive:
-            archive.extractall(extracted, filter="data")
+        extract_source(archive_path, extracted)
         source_directory = recipe["source"].get("directory", f"{recipe['name']}-{recipe['version']}")
         source_root = extracted if source_directory == "." else extracted / normalized_path(source_directory)
         if not source_root.is_dir():
