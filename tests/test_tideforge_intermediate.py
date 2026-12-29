@@ -434,25 +434,42 @@ def test_build_extracts_zip_source_without_top_directory(tmp_path: Path):
         ("sub/../../outside", (stat.S_IFREG | 0o644) << 16, b"escape\n", "unsafe zip member path"),
         ("/etc/passwd", (stat.S_IFREG | 0o644) << 16, b"absolute\n", "unsafe zip member path"),
         ("..\\outside", (stat.S_IFREG | 0o644) << 16, b"backslash\n", "unsafe zip member path"),
+        ("foo\x00bar", (stat.S_IFREG | 0o644) << 16, b"nul\n", "unsafe zip member path"),
+        ("C:foo", (stat.S_IFREG | 0o644) << 16, b"drive\n", "unsafe zip member path"),
+        (".", (stat.S_IFREG | 0o644) << 16, b"dot\n", "unsafe zip member path"),
+        ("a/.", (stat.S_IFREG | 0o644) << 16, b"dot\n", "unsafe zip member path"),
         ("link", (stat.S_IFLNK | 0o777) << 16, b"/etc/passwd", "unsupported zip member type"),
         ("fifo", (stat.S_IFIFO | 0o644) << 16, b"", "unsupported zip member type"),
+        ("bad_dir/", (stat.S_IFREG | 0o644) << 16, b"", "inconsistent zip member type"),
+        ("bad_file", (stat.S_IFDIR | 0o755) << 16, b"", "inconsistent zip member type"),
         ("setuid", (stat.S_IFREG | 0o4755) << 16, b"suid\n", "unsupported zip member mode"),
         ("setgid/", (stat.S_IFDIR | 0o2755) << 16, b"", "unsupported zip member mode"),
         ("sticky", (stat.S_IFREG | 0o1755) << 16, b"sticky\n", "unsupported zip member mode"),
+        ("hello.txt", (stat.S_IFREG | 0o644) << 16, b"dup\n", "duplicate zip member"),
+        ("hello.txt/child", (stat.S_IFREG | 0o644) << 16, b"child\n", "zip member collides with existing path"),
     ],
 )
 def test_build_rejects_unsafe_zip_members(
     tmp_path: Path, member_name: str, external_attr: int, payload: bytes, expected_error: str,
 ):
     buffer = io.BytesIO()
+    placeholder = None
+    actual_name = member_name
+    if "\x00" in member_name:
+        placeholder = b"__NUL_PLACEHOLDER__"[: len(member_name.encode())]
+        assert len(placeholder) == len(member_name.encode())
+        actual_name = placeholder.decode()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.mkdir("nested")
         archive.writestr("hello.txt", b"ok\n")
         archive.writestr("nested/note.txt", b"ok\n")
-        info = zipfile.ZipInfo(member_name)
+        info = zipfile.ZipInfo(actual_name)
         info.external_attr = external_attr
         archive.writestr(info, payload)
-    digest = _seed_source_cache(tmp_path / "cache", buffer.getvalue())
+    raw_zip = buffer.getvalue()
+    if placeholder is not None:
+        raw_zip = raw_zip.replace(placeholder, member_name.encode())
+    digest = _seed_source_cache(tmp_path / "cache", raw_zip)
 
     recipe = tmp_path / "package.yaml"
     _write_zip_recipe(recipe, digest)
@@ -510,3 +527,115 @@ targets: [ubuntu, debian]
     intermediate_module().extract_payload(intermediate, extracted)
     assert (extracted / "payload/usr/share/payload-canary/hello.txt").read_text() == "hello from tar\n"
     assert (extracted / "payload/usr/share/payload-canary/nested/note.txt").read_text() == "nested tar\n"
+
+
+@pytest.mark.parametrize(
+    ("entries", "expected_error"),
+    [
+        (
+            [("a", (stat.S_IFREG | 0o644) << 16, b"file\n"), ("a", (stat.S_IFREG | 0o644) << 16, b"dup\n")],
+            "duplicate zip member",
+        ),
+        (
+            [("a", (stat.S_IFREG | 0o644) << 16, b"file\n"), ("a/", (stat.S_IFDIR | 0o755) << 16, b"")],
+            "duplicate zip member",
+        ),
+        (
+            [("a/", (stat.S_IFDIR | 0o755) << 16, b""), ("a", (stat.S_IFREG | 0o644) << 16, b"file\n")],
+            "duplicate zip member",
+        ),
+        (
+            [("a", (stat.S_IFREG | 0o644) << 16, b"file\n"), ("a/b", (stat.S_IFREG | 0o644) << 16, b"child\n")],
+            "zip member collides with existing path",
+        ),
+        (
+            [("a", (stat.S_IFREG | 0o644) << 16, b"file\n"), ("a/b/", (stat.S_IFDIR | 0o755) << 16, b"")],
+            "zip member collides with existing path",
+        ),
+        (
+            [("a/b", (stat.S_IFREG | 0o644) << 16, b"child\n"), ("a", (stat.S_IFREG | 0o644) << 16, b"file\n")],
+            "zip member collides with existing path",
+        ),
+        (
+            [("a/b/", (stat.S_IFDIR | 0o755) << 16, b""), ("a", (stat.S_IFREG | 0o644) << 16, b"file\n")],
+            "zip member collides with existing path",
+        ),
+    ],
+)
+def test_extract_zip_rejects_colliding_and_duplicate_members(
+    tmp_path: Path, entries: list[tuple[str, int, bytes]], expected_error: str,
+):
+    archive_path = tmp_path / "colliding.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, external_attr, data in entries:
+            info = zipfile.ZipInfo(name)
+            info.external_attr = external_attr
+            archive.writestr(info, data)
+    extracted = tmp_path / "extracted"
+    with pytest.raises(SystemExit) as exc:
+        intermediate_module().extract_zip(archive_path, extracted)
+    assert expected_error in str(exc.value)
+    assert list(extracted.iterdir()) == []
+
+
+def test_extract_zip_allows_child_before_parent_dir_and_root_dot(tmp_path: Path):
+    archive_path = tmp_path / "valid.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, external_attr, data in (
+            ("./", (stat.S_IFDIR | 0o755) << 16, b""),
+            ("a/b.txt", (stat.S_IFREG | 0o644) << 16, b"child\n"),
+            ("a/", (stat.S_IFDIR | 0o755) << 16, b""),
+            ("a/", (stat.S_IFDIR | 0o755) << 16, b""),
+        ):
+            info = zipfile.ZipInfo(name)
+            info.external_attr = external_attr
+            archive.writestr(info, data)
+    extracted = tmp_path / "extracted"
+    intermediate_module().extract_zip(archive_path, extracted)
+    assert (extracted / "a/b.txt").read_text() == "child\n"
+
+
+def test_extract_zip_sanitizes_modes(tmp_path: Path):
+    archive_path = tmp_path / "modes.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, external_attr, data in (
+            ("dir777/", (stat.S_IFDIR | 0o777) << 16, b""),
+            ("dir555/", (stat.S_IFDIR | 0o555) << 16, b""),
+            ("dir770/", (stat.S_IFDIR | 0o770) << 16, b""),
+            ("exec777", (stat.S_IFREG | 0o777) << 16, b"#!/bin/sh\n"),
+            ("no_owner_exec655", (stat.S_IFREG | 0o655) << 16, b"no owner exec\n"),
+            ("world_write666", (stat.S_IFREG | 0o666) << 16, b"writable\n"),
+            ("readonly400", (stat.S_IFREG | 0o400) << 16, b"ro\n"),
+            ("dos_zero", 0x20, b"dos\n"),
+            ("dos_dir/", 0x10, b""),
+        ):
+            info = zipfile.ZipInfo(name)
+            info.external_attr = external_attr
+            archive.writestr(info, data)
+    extracted = tmp_path / "extracted"
+    intermediate_module().extract_zip(archive_path, extracted)
+
+    assert stat.S_IMODE((extracted / "dir777").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "dir555").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "dir770").stat().st_mode) == 0o750
+    assert stat.S_IMODE((extracted / "exec777").stat().st_mode) == 0o755
+    assert stat.S_IMODE((extracted / "no_owner_exec655").stat().st_mode) == 0o644
+    assert stat.S_IMODE((extracted / "world_write666").stat().st_mode) == 0o644
+    assert stat.S_IMODE((extracted / "readonly400").stat().st_mode) == 0o600
+    assert stat.S_IMODE((extracted / "dos_zero").stat().st_mode) == 0o644
+    assert stat.S_IMODE((extracted / "dos_dir").stat().st_mode) == 0o755
+
+
+@pytest.mark.parametrize("member_name", ["a/", "a/b"])
+def test_extract_zip_rejects_existing_destination_collision(tmp_path: Path, member_name: str):
+    archive_path = tmp_path / "existing.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        info = zipfile.ZipInfo(member_name)
+        info.external_attr = (stat.S_IFDIR | 0o755 if member_name.endswith("/") else stat.S_IFREG | 0o644) << 16
+        archive.writestr(info, b"" if member_name.endswith("/") else b"child\n")
+    extracted = tmp_path / "extracted"
+    extracted.mkdir()
+    (extracted / "a").write_text("existing file\n")
+    with pytest.raises(SystemExit) as exc:
+        intermediate_module().extract_zip(archive_path, extracted)
+    assert "zip member collides with existing path" in str(exc.value)

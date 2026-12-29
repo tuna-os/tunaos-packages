@@ -237,26 +237,38 @@ def _validated_zip_mode(member: zipfile.ZipInfo) -> tuple[int, bool]:
     return perm, is_dir
 
 
-def _zip_member_target(member: zipfile.ZipInfo, destination: Path, dest_root: Path) -> Path | None:
+def _zip_member_target(
+    member: zipfile.ZipInfo, destination: Path, dest_root: Path
+) -> tuple[PurePosixPath, Path] | None:
     raw_name = member.filename
-    if (
-        not raw_name
-        or "\x00" in raw_name
-        or "\\" in raw_name
-        or raw_name.startswith("/")
-        or PureWindowsPath(raw_name).drive
-    ):
-        raise SystemExit(f"unsafe zip member path: {raw_name!r}")
+    orig_name = getattr(member, "orig_filename", raw_name)
+    for name in (raw_name, orig_name):
+        if (
+            not name
+            or "\x00" in name
+            or "\\" in name
+            or name.startswith("/")
+            or PureWindowsPath(name).drive
+        ):
+            raise SystemExit(f"unsafe zip member path: {orig_name!r}")
     if raw_name in {".", "./"} and member.is_dir():
         return None
+    if raw_name.endswith("/."):
+        raise SystemExit(f"unsafe zip member path: {orig_name!r}")
     parts = PurePosixPath(raw_name).parts
     if not parts or ".." in parts or any(part.startswith("/") for part in parts):
-        raise SystemExit(f"unsafe zip member path: {raw_name!r}")
+        raise SystemExit(f"unsafe zip member path: {orig_name!r}")
+    rel = PurePosixPath(*parts)
     target = destination.joinpath(*parts)
     resolved = target.resolve()
     if resolved == dest_root or not resolved.is_relative_to(dest_root):
-        raise SystemExit(f"unsafe zip member path: {raw_name!r}")
-    return target
+        raise SystemExit(f"unsafe zip member path: {orig_name!r}")
+    return rel, target
+
+
+def _reject_non_dir_path(path: Path, member_name: str) -> None:
+    if path.is_symlink() or (path.exists() and not path.is_dir()):
+        raise SystemExit(f"zip member collides with existing path: {member_name!r}")
 
 
 def extract_zip(archive_path: Path, destination: Path) -> None:
@@ -264,24 +276,40 @@ def extract_zip(archive_path: Path, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     dest_root = destination.resolve()
     planned: list[tuple[zipfile.ZipInfo, Path, int, bool]] = []
-    seen: dict[Path, bool] = {}
+    seen: dict[PurePosixPath, bool] = {}
+    ancestors: set[PurePosixPath] = set()
     with zipfile.ZipFile(archive_path) as archive:
         for member in archive.infolist():
             perm, is_dir = _validated_zip_mode(member)
-            target = _zip_member_target(member, destination, dest_root)
-            if target is None:
+            located = _zip_member_target(member, destination, dest_root)
+            if located is None:
                 continue
-            if target in seen:
-                if not (is_dir and seen[target]):
+            rel, target = located
+            for parent in rel.parents:
+                if parent == PurePosixPath("."):
+                    break
+                if seen.get(parent) is False:
+                    raise SystemExit(f"zip member collides with existing path: {member.filename!r}")
+            if not is_dir and rel in ancestors:
+                raise SystemExit(f"zip member collides with existing path: {member.filename!r}")
+            if rel in seen:
+                if not (is_dir and seen[rel]):
                     raise SystemExit(f"duplicate zip member: {member.filename!r}")
                 continue
-            seen[target] = is_dir
+            seen[rel] = is_dir
+            for parent in rel.parents:
+                if parent == PurePosixPath("."):
+                    break
+                ancestors.add(parent)
             planned.append((member, target, perm, is_dir))
         for member, target, perm, is_dir in planned:
+            for parent in target.relative_to(destination).parents:
+                if parent != Path("."):
+                    _reject_non_dir_path(destination / parent, member.filename)
             if is_dir:
+                _reject_non_dir_path(target, member.filename)
                 target.mkdir(parents=True, exist_ok=True)
-                if perm:
-                    target.chmod((perm & 0o755) | 0o700)
+                target.chmod(((perm & 0o755) | 0o700) if perm else 0o755)
                 continue
             if target.exists() or target.is_symlink():
                 raise SystemExit(f"zip member collides with existing path: {member.filename!r}")
