@@ -19,7 +19,7 @@ checks:
       # The packages lint.yml installs, plus what the GitHub runner preinstalls.
       apt-get update -qq
       DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends \
-        rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c debhelper fakeroot \
+        rpm rpm2cpio gnupg gnupg2 binutils gcc libc6-dev qemu-user createrepo-c debhelper fakeroot \
         dpkg-dev make libglib2.0-dev pkg-config jq cargo zstd patch dbus git curl ca-certificates \
         python3-venv >/dev/null
       # The pinned tunaOS schemas and validators some tests read.
