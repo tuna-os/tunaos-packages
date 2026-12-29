@@ -1352,3 +1352,54 @@ Held back, and why:
   provide it; no build has confirmed that, and no mock root is available to
   check. No in-repo change is made, and `vdirsyncer` is dispatched alone
   after the Qt wave: `packages=vdirsyncer`.
+
+## x86_64 baseline refresh (2026-12-29)
+
+`scripts/check-hummingbird-installability.py --arch x86_64 --write-baseline`,
+with a fresh empty `--cache` and the default indexes. It replaces the x86_64
+baseline of 2026-11-14. The aarch64 baseline does not change.
+
+| Index | Revision |
+|---|---|
+| served (`repo.tunaos.org/hummingbird/20251124-x86_64`) | `1794696001` |
+| target (`public-hummingbird/x86_64`) | `1798425579` |
+| utah-packages (`sha256:fc3c1f34…`) | `1794632272` |
+
+Counts are unresolved capabilities / absent roots.
+
+| Set | 2026-11-14 | 2026-12-29 |
+|---|---|---|
+| `gnome` | 1 / 0 | 1 / 0 |
+| `kde` | 9 / 0 | 23 / 2 |
+| `cosmic` | 1 / 0 | 0 / 0 |
+| `niri` | 7 / 1 | 21 / 3 |
+| `xfce` | 1 / 3 | 14 / 6 |
+| `tuna` | 0 / 0 | 0 / 0 |
+| `retained` | 1 / 0 | 1 / 0 |
+
+`cosmic` now resolves because of #1581. `selinux-policy-any` now selects
+`selinux-policy-targeted`, not `selinux-policy-mls`, which needs `setransd`.
+With `gap_engine.py` from before #1581, the same indexes still report
+`setransd`.
+
+`tuna` and `cosmic` count `utah-packages` through `installability_serves`
+(#1580). `serves` stays `[gnome]`, so the build order does not change.
+
+### The default served index is not the published image
+
+x86_64 publishes to GHCR (section 13), but the default `published_index.x86_64`
+is still the earlier HTTP prefix. CI passes the GHCR image with
+`--published-index`, so its results differ from this baseline for `kde`,
+`niri`, `xfce` and `retained`.
+
+The publish gate compares a wave with this baseline. On the same day, the gate
+ran against the image `sha256:8c0812d7…`:
+
+- With the 2026-11-14 baseline, it reported 46 new blockers.
+- With this baseline, it reports 5: `libcdio.so.21` (two capabilities) in
+  `niri` and in `xfce`, and `libcanberra-gtk3.so.0` in `xfce`. A wave that
+  still has them fails the gate.
+
+This baseline also records blockers that only the HTTP prefix has, such as
+`libm.so.6(GLIBC_2.44)` in `retained`. The gate does not stop a wave that adds
+one of these to the image.
