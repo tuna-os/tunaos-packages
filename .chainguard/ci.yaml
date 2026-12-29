@@ -15,7 +15,7 @@ checks:
     network:
       egress: [archive.ubuntu.com, security.ubuntu.com, github.com, release-assets.githubusercontent.com, pypi.org, files.pythonhosted.org]
     script: |
-      set -euo pipefail
+      set -eu # sh here is dash, which has no pipefail
       # The packages lint.yml installs, plus what the GitHub runner preinstalls.
       apt-get update -qq
       DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends \
