@@ -1301,7 +1301,7 @@ builds cannot sit next to them.
 aarch64:
 
 ```text
-packages=kf6-kguiaddons,qt6-qt5compat,qt6-qtdeclarative,qt6-qttools,kf6-bluez-qt,kf6-kcoreaddons,kf6-kirigami,kf6-kquickcharts,kf6-kuserfeedback,kf6-kwidgetsaddons,qca,qt6-qtquicktimeline,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kunitconversion,kpipewire,qcoro,qt6-qtpositioning,qt6-qtwebchannel,kf6-kjobwidgets,qt6-qtlocation,qt6-qtquick3d,qt6-qtmultimedia,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6-qtspeech,qt6-qtwebview,qt6ct,kf6-kcmutils,kf6-kdeclarative,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,kwin,plasma-union,plasma-workspace,plasma-desktop,plasma-systemsettings,powerdevil
+packages=kf6-kguiaddons,qt6-qt5compat,qt6-qtdeclarative,qt6-qtshadertools,qt6-qttools,kf6-bluez-qt,kf6-kcoreaddons,kf6-kirigami,kf6-kquickcharts,kf6-kuserfeedback,kf6-kwidgetsaddons,qca,qt6-qtquicktimeline,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kunitconversion,kpipewire,qcoro,qt6-qtpositioning,qt6-qtwebchannel,kf6-kjobwidgets,qt6-qtlocation,qt6-qtquick3d,qt6-qtmultimedia,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6-qtspeech,qt6-qtwebview,qt6ct,kf6-kcmutils,kf6-kdeclarative,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,kwin,plasma-union,plasma-workspace,plasma-desktop,plasma-systemsettings,powerdevil
 ```
 
 x86_64 (the first slice's sources are in it, because they feed the same

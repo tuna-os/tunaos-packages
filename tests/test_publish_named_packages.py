@@ -251,6 +251,22 @@ def test_without_packages_the_other_modes_are_unchanged(cell, tmp_path):
     assert f"--stream --tiers one --packages-file {shard}" in cell.read("chain.log")
 
 
+def test_a_named_wave_ignores_the_served_nvr_list(cell):
+    # A named wave is an explicit rebuild (the Qt 6.12 move): skipping the NVRs
+    # already served left 4 of 51 packages unbuilt in run 52397837625.
+    done = cell(PACKAGES="nautilus,satyr", CHAIN_SERVED_NVRS="/tmp/served.txt")
+    assert done.returncode == 0, done.stderr
+    assert "--served-nvrs" not in cell.read("chain.log")
+
+
+def test_a_fanout_shard_still_passes_the_served_nvr_list(cell, tmp_path):
+    shard = tmp_path / "shard"
+    shard.write_text("src/deps/fprintd\n")
+    done = cell(CHAIN_PACKAGES_FILE=str(shard), TIERS="one", CHAIN_SERVED_NVRS="/tmp/served.txt")
+    assert done.returncode == 0, done.stderr
+    assert "--served-nvrs /tmp/served.txt" in cell.read("chain.log")
+
+
 # --- the workflow ------------------------------------------------------------
 
 @pytest.fixture(scope="module")
