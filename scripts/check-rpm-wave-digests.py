@@ -108,7 +108,8 @@ def _run_rpm_query(
 ) -> subprocess.CompletedProcess[str] | None:
     proc = _run_rpm(["-qp", "--nosignature", "--qf", query_format, *(str(p) for p in paths)])
     # A rejected format fails every file alike; it is not an unreadable RPM.
-    if proc is not None and proc.returncode != 0 and "incorrect format" in proc.stderr:
+    # rpm exits 0 when it rejects one, so only stderr tells.
+    if proc is not None and "incorrect format" in proc.stderr:
         raise RpmQueryError(f"rpm rejected the query format: {proc.stderr.strip()}")
     return proc
 
