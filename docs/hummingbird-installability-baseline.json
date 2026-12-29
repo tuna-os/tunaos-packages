@@ -223,6 +223,11 @@
           "binary_packages": 2615,
           "id": "utah-packages",
           "image_digest": "sha256:fc3c1f34d74d321eb5c3e5412cad92d8d384832d7b711c5a22f693f7932cde6b",
+          "installability_serves": [
+            "gnome",
+            "tuna",
+            "cosmic"
+          ],
           "layers": [
             "sha256:39d28471e835d894e140731b345bd9eeb59f6e8b232c6fd04b76ffe22a0283b6",
             "sha256:628e676a7bfa91ec666ec2f6ca2111704fb3dad17ce6402c11ad2323b95f9d68"
@@ -231,17 +236,18 @@
           "primary_href": "repodata/e5b0b6bc266780fc3692924d0519311a06616ef425a20d1e40974234713b1856-primary.xml.gz",
           "primary_sha256": "e5b0b6bc266780fc3692924d0519311a06616ef425a20d1e40974234713b1856",
           "primary_sha256_declared": "e5b0b6bc266780fc3692924d0519311a06616ef425a20d1e40974234713b1856",
-          "revision": "1794632272"
+          "revision": "1794632272",
+          "serves": [
+            "gnome"
+          ]
         }
       ],
       "desktops": {
         "cosmic": {
           "leaks": [],
-          "resolvable": false,
+          "resolvable": true,
           "roots_absent": [],
-          "unresolved": [
-            "setransd"
-          ]
+          "unresolved": []
         },
         "gnome": {
           "leaks": [],
@@ -253,37 +259,72 @@
         },
         "kde": {
           "leaks": [
-            "libjsoncpp.so.26()(64bit)"
+            "libjsoncpp.so.26()(64bit)",
+            "libm.so.6(GLIBC_2.44)(64bit)"
           ],
           "resolvable": false,
-          "roots_absent": [],
+          "roots_absent": [
+            "qca-qt6",
+            "qca-qt6-ossl"
+          ],
           "unresolved": [
-            "libIex-3_2.so.31()(64bit)",
-            "libOpenEXR-3_2.so.31()(64bit)",
+            "glx-utils",
             "libQt6WebEngineCore.so.6()(64bit)",
             "libQt6WebEngineCore.so.6(Qt_6)(64bit)",
             "libQt6WebEngineQuick.so.6()(64bit)",
             "libQt6WebEngineQuick.so.6(Qt_6)(64bit)",
             "libQt6WebEngineQuick.so.6(Qt_6.11_PRIVATE_API)(64bit)",
+            "libcanberra.so.0()(64bit)",
+            "libdouble-conversion.so.3()(64bit)",
             "libgps.so.32()(64bit)",
-            "libjsoncpp.so.26()(64bit)"
+            "libgstphotography-1.0.so.0()(64bit)",
+            "libgstplay-1.0.so.0()(64bit)",
+            "libjsoncpp.so.26()(64bit)",
+            "libm.so.6(GLIBC_2.44)(64bit)",
+            "libpgm-5.3.so.0()(64bit)",
+            "librist.so.4()(64bit)",
+            "libsmbclient.so.0()(64bit)",
+            "libsmbclient.so.0(SMBCLIENT_0.1.0)(64bit)",
+            "libsmbclient.so.0(SMBCLIENT_0.2.3)(64bit)",
+            "libsmbclient.so.0(SMBCLIENT_0.6.0)(64bit)",
+            "libts.so.0()(64bit)",
+            "libvorbis.so.0()(64bit)",
+            "libvorbisenc.so.2()(64bit)",
+            "libvorbisfile.so.3()(64bit)"
           ]
         },
         "niri": {
           "leaks": [
-            "libjsoncpp.so.26()(64bit)"
+            "libjsoncpp.so.26()(64bit)",
+            "libm.so.6(GLIBC_2.44)(64bit)"
           ],
           "resolvable": false,
           "roots_absent": [
-            "dms-greeter"
+            "dms-greeter",
+            "granite",
+            "papirus-icon-theme"
           ],
           "unresolved": [
-            "libIex-3_2.so.31()(64bit)",
-            "libOpenEXR-3_2.so.31()(64bit)",
+            "glx-utils",
+            "gstreamer1-plugins-bad-free-libs(x86-64)",
+            "libcanberra.so.0()(64bit)",
+            "libdouble-conversion.so.3()(64bit)",
             "libffado.so.2()(64bit)",
             "libgps.so.32()(64bit)",
             "libgranite.so.6()(64bit)",
+            "libgstphotography-1.0.so.0()(64bit)",
+            "libgstplay-1.0.so.0()(64bit)",
             "libjsoncpp.so.26()(64bit)",
+            "libm.so.6(GLIBC_2.44)(64bit)",
+            "libpgm-5.3.so.0()(64bit)",
+            "libreport-filesystem",
+            "librist.so.4()(64bit)",
+            "libsmbclient.so.0()(64bit)",
+            "libsmbclient.so.0(SMBCLIENT_0.1.0)(64bit)",
+            "libts.so.0()(64bit)",
+            "libvorbis.so.0()(64bit)",
+            "libvorbisenc.so.2()(64bit)",
+            "libvorbisfile.so.3()(64bit)",
             "vdirsyncer"
           ]
         },
@@ -304,34 +345,52 @@
           "unresolved": []
         },
         "xfce": {
-          "leaks": [],
+          "leaks": [
+            "libm.so.6(GLIBC_2.44)(64bit)"
+          ],
           "resolvable": false,
           "roots_absent": [
+            "xfce4-appfinder",
+            "xfce4-notifyd",
+            "xfce4-power-manager",
             "xfce4-settings",
             "xfdesktop",
             "xfwl4"
           ],
           "unresolved": [
-            "libxfce4util.so.7()(64bit)"
+            "gnome50-el10-compat",
+            "gstreamer1-plugins-bad-free-libs(x86-64)",
+            "libcanberra.so.0()(64bit)",
+            "libecal-2.0.so.3()(64bit)",
+            "libedataserver-1.2.so.28()(64bit)",
+            "libgstplay-1.0.so.0()(64bit)",
+            "libm.so.6(GLIBC_2.44)(64bit)",
+            "libreport-filesystem",
+            "libsmbclient.so.0()(64bit)",
+            "libsmbclient.so.0(SMBCLIENT_0.1.0)(64bit)",
+            "libvorbis.so.0()(64bit)",
+            "libvorbisenc.so.2()(64bit)",
+            "libxfce4util.so.7()(64bit)",
+            "webkitgtk6.0(x86-64)"
           ]
         }
       },
-      "measured_at": "2026-11-14T19:36:31.203106+00:00",
+      "measured_at": "2026-12-29T16:20:53.186440+00:00",
       "published_index": {
         "baseurl": "https://repo.tunaos.org/hummingbird/20251124-x86_64/",
-        "primary_bytes": 3892446,
-        "primary_href": "repodata/0dd17055d09dbee9b4ad1545f093da50b8a06e4a6506992fa2424fd277922499-primary.xml.gz",
-        "primary_sha256": "0dd17055d09dbee9b4ad1545f093da50b8a06e4a6506992fa2424fd277922499",
-        "primary_sha256_declared": "0dd17055d09dbee9b4ad1545f093da50b8a06e4a6506992fa2424fd277922499",
-        "revision": "1792146347"
+        "primary_bytes": 3885053,
+        "primary_href": "repodata/ac1fe47c8769f456ddd2d535f058709829c0c5fcb992fd5b7647a33546ece340-primary.xml.gz",
+        "primary_sha256": "ac1fe47c8769f456ddd2d535f058709829c0c5fcb992fd5b7647a33546ece340",
+        "primary_sha256_declared": "ac1fe47c8769f456ddd2d535f058709829c0c5fcb992fd5b7647a33546ece340",
+        "revision": "1794696001"
       },
       "target_index": {
         "baseurl": "https://packages.redhat.com/api/pulp-content/public-hummingbird/x86_64/",
-        "primary_bytes": 7990999,
-        "primary_href": "repodata/233bf2f041b55408ff0f23e935962562cc17892a2db5237a607c1776fb810888-primary.xml.gz",
-        "primary_sha256": "233bf2f041b55408ff0f23e935962562cc17892a2db5237a607c1776fb810888",
-        "primary_sha256_declared": "233bf2f041b55408ff0f23e935962562cc17892a2db5237a607c1776fb810888",
-        "revision": "1794628158"
+        "primary_bytes": 10114445,
+        "primary_href": "repodata/afdb0a680e15947566d0ecb2bcea133eecf7568dfae37731d436e9ee382b3b3b-primary.xml.gz",
+        "primary_sha256": "afdb0a680e15947566d0ecb2bcea133eecf7568dfae37731d436e9ee382b3b3b",
+        "primary_sha256_declared": "afdb0a680e15947566d0ecb2bcea133eecf7568dfae37731d436e9ee382b3b3b",
+        "revision": "1798425579"
       }
     }
   }
