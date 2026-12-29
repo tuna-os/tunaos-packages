@@ -11844,11 +11844,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/hummingbird/plasma-desktop
+        distgit: plasma-desktop
     upstream:
-      version: 6.7.3
-      source: https://download.kde.org/%{stable_kf6}/plasma/%{maj_ver_kf6}.%{min_ver_kf6}.%{bug_ver_kf6}/%{name}-%{version}.tar.xz
-      spec: src/hummingbird/plasma-desktop/plasma-desktop.spec
+      distgit: plasma-desktop
     targets:
       - hummingbird
     membership: runtime
@@ -11939,11 +11937,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/hummingbird/plasma-systemsettings
+        distgit: plasma-systemsettings
     upstream:
-      version: 6.7.3
-      source: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{base_name}-%{version}.tar.xz
-      spec: src/hummingbird/plasma-systemsettings/plasma-systemsettings.spec
+      distgit: plasma-systemsettings
     targets:
       - hummingbird
     membership: runtime
@@ -11967,11 +11963,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/hummingbird/plasma-workspace
+        distgit: plasma-workspace
     upstream:
-      version: 6.7.3
-      source: https://download.kde.org/%{stable_kf6}/plasma/%{maj_ver_kf6}.%{min_ver_kf6}.%{bug_ver_kf6}/%{name}-%{version}.tar.xz
-      spec: src/hummingbird/plasma-workspace/plasma-workspace.spec
+      distgit: plasma-workspace
     targets:
       - hummingbird
     membership: runtime
@@ -16693,11 +16687,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/hummingbird/xdg-desktop-portal-kde
+        distgit: xdg-desktop-portal-kde
     upstream:
-      version: 6.7.3
-      source: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz
-      spec: src/hummingbird/xdg-desktop-portal-kde/xdg-desktop-portal-kde.spec
+      distgit: xdg-desktop-portal-kde
     targets:
       - hummingbird
     membership: runtime
