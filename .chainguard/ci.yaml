@@ -1,0 +1,28 @@
+# Chainguard Checks: a copy of the pytest step of .github/workflows/lint.yml,
+# run next to it to compare time-to-result. Advisory, so it never blocks a
+# merge; `required-checks` on GitHub stays the gate.
+version: 1
+environment:
+  packages: [bash, binutils, ca-certificates-bundle, coreutils, cpio, dpkg, dpkg-dev, findutils, gawk, gcc, git, glib-dev, glibc-dev, gnupg, grep, make, patch, pkgconf, py3.15-pip, python-3.15, qemu-user, rpm, rpm2cpio, sed, tar, zstd]
+checks:
+  python-tests:
+    advisory: true
+    resources: medium-amd64 # 4 vCPU x86_64, like the GitHub runner
+    timeout: 20m
+    network:
+      egress: [github.com, pypi.org, files.pythonhosted.org]
+    script: |
+      set -euo pipefail
+      # The pinned tunaOS schemas and validators some tests read.
+      rev=$(python3 -c 'import json; print(json.load(open("tests/consumer-source.json"))["revision"])')
+      git init -q /var/tmp/tunaos
+      git -C /var/tmp/tunaos fetch -q --depth 1 --filter=blob:none https://github.com/tuna-os/tunaOS "$rev"
+      git -C /var/tmp/tunaos sparse-checkout set --no-cone /schemas/ /scripts/contracts/ /required-targets.json /.github/build-config.yml
+      git -C /var/tmp/tunaos checkout -q "$rev"
+      python3 -m venv /var/tmp/venv
+      . /var/tmp/venv/bin/activate
+      pip install -q -r requirements-ci.txt
+      export PYTHONPATH=scripts:. PYTHONDONTWRITEBYTECODE=1
+      export TUNAOS_CONSUMER_ROOT=/var/tmp/tunaos
+      export DOC_REFS_BASE="${CHAINGUARD_BASE_REVISION:-$(git rev-parse HEAD^)}"
+      python3 -m pytest tests/ -n auto -q -rs --tb=short -p no:cacheprovider
