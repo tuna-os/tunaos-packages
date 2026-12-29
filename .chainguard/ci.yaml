@@ -3,16 +3,24 @@
 # merge; `required-checks` on GitHub stays the gate.
 version: 1
 environment:
-  packages: [bash, binutils, ca-certificates-bundle, coreutils, cpio, curl, dbus, dpkg, dpkg-dev, findutils, gawk, gcc, git, glib-dev, glibc-dev, gnupg, gpg, gpg-agent, grep, jq, make, patch, pkgconf, py3.15-pip, python-3.15, qemu-user, rpm, rust-1.99, sed, util-linux, zstd]
+  # Debian, not Wolfi packages: the tests need fakeroot, debhelper and
+  # createrepo-c, which Wolfi lacks, and a sleep that works under another
+  # argv[0], which Wolfi's multi-call coreutils does not.
+  image: docker.io/library/python@sha256:75ff2c421ef26d5a83ea3bfa5296d8fb66942745325809744f930547dc74067d
 checks:
   python-tests:
     advisory: true
     resources: medium-amd64 # 4 vCPU x86_64, like the GitHub runner
     timeout: 20m
     network:
-      egress: [github.com, pypi.org, files.pythonhosted.org]
+      egress: [deb.debian.org, github.com, pypi.org, files.pythonhosted.org]
     script: |
       set -euo pipefail
+      # The packages lint.yml installs, plus what the GitHub runner preinstalls.
+      apt-get update -qq
+      DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends \
+        rpm rpm2cpio gnupg binutils gcc libc6-dev qemu-user createrepo-c debhelper fakeroot \
+        dpkg-dev make libglib2.0-dev pkg-config jq cargo zstd patch dbus >/dev/null
       # The pinned tunaOS schemas and validators some tests read.
       rev=$(python3 -c 'import json; print(json.load(open("tests/consumer-source.json"))["revision"])')
       git init -q /var/tmp/tunaos
