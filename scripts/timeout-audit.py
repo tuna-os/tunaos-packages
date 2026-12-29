@@ -3,7 +3,6 @@
 
 import argparse
 import math
-import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -75,40 +74,302 @@ JUSTIFIED_CEILINGS = {
     ".github/workflows/wolfi-recipes.yml::build": 300,
 }
 
-_STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
-_NUMBER_LITERAL = re.compile(r"(?<![\w.-])\d+(?:\.\d+)?(?![\w.-])")
-_NEGATIVE_LITERAL = re.compile(r"(?<![\w.])-\s*\d+(?:\.\d+)?")
-_HEX_LITERAL = re.compile(r"(?<![\w.])0[xX][0-9a-fA-F]+")
-_SCI_LITERAL = re.compile(r"(?<![\w.])\d+(?:\.\d+)?[eE][+-]?\d+")
+
+class _NumberLit:
+    def __init__(self, value: float) -> None:
+        self.value = value
+
+
+class _ParenExpr:
+    def __init__(self, inner: _Expr) -> None:
+        self.inner = inner
+
+
+class _AndExpr:
+    def __init__(self, left: _Expr, right: _Expr) -> None:
+        self.left = left
+        self.right = right
+
+
+class _OrExpr:
+    def __init__(self, left: _Expr, right: _Expr) -> None:
+        self.left = left
+        self.right = right
+
+
+class _OtherExpr:
+    pass
+
+
+_Expr = _NumberLit | _ParenExpr | _AndExpr | _OrExpr | _OtherExpr
+_TWO_CHAR_OPS = ("&&", "||", "==", "!=", "<=", ">=")
+_ONE_CHAR_OPS = frozenset("!<>()[].*,")
+_KEYWORDS = frozenset({"true", "false", "null"})
+
+
+class _ParseError(Exception):
+    pass
+
+
+def _skip_string(text: str, start: int) -> int | None:
+    """Return the index after a single-quoted GitHub Actions string, or None if unclosed."""
+    i = start + 1
+    n = len(text)
+    while i < n:
+        if text[i] == "'":
+            if i + 1 < n and text[i + 1] == "'":
+                i += 2
+                continue
+            return i + 1
+        i += 1
+    return None
+
+
+def _extract_single_expression(text: str) -> str | None:
+    """Return the inner body of a standalone `${{ ... }}` expression, or None."""
+    stripped = text.strip()
+    if not stripped.startswith("${{"):
+        return None
+    i = 3
+    n = len(stripped)
+    while i < n:
+        if stripped[i] == "'":
+            end = _skip_string(stripped, i)
+            if end is None:
+                return None
+            i = end
+        elif stripped.startswith("}}", i):
+            return stripped[3:i] if i + 2 == n else None
+        else:
+            i += 1
+    return None
+
+
+def _tokenize_expression(expr: str) -> list[tuple[str, str]] | None:
+    """Tokenize a GitHub Actions expression, rejecting hex, scientific, and negative literals."""
+    tokens: list[tuple[str, str]] = []
+    i = 0
+    n = len(expr)
+    while i < n:
+        ch = expr[i]
+        if ch.isspace():
+            i += 1
+        elif ch == "'":
+            end = _skip_string(expr, i)
+            if end is None:
+                return None
+            tokens.append(("STRING", expr[i:end]))
+            i = end
+        elif expr[i : i + 2] in _TWO_CHAR_OPS:
+            tokens.append(("OP", expr[i : i + 2]))
+            i += 2
+        elif ch in _ONE_CHAR_OPS:
+            tokens.append(("OP", ch))
+            i += 1
+        elif ch.isalpha() or ch == "_":
+            start = i
+            while i < n and (expr[i].isalnum() or expr[i] in "_-"):
+                i += 1
+            tokens.append(("IDENT", expr[start:i]))
+        elif ch.isdigit():
+            if ch == "0" and i + 1 < n and expr[i + 1] in "xX":
+                return None
+            start = i
+            while i < n and expr[i].isdigit():
+                i += 1
+            if i < n and expr[i] == ".":
+                if i + 1 >= n or not expr[i + 1].isdigit():
+                    return None
+                i += 1
+                while i < n and expr[i].isdigit():
+                    i += 1
+            if i < n and (expr[i].isalpha() or expr[i] in "_."):
+                return None
+            tokens.append(("NUMBER", expr[start:i]))
+        else:
+            return None
+    return tokens
+
+
+class _ExprParser:
+    """Recursive-descent parser for GitHub Actions expressions."""
+
+    def __init__(self, tokens: list[tuple[str, str]]) -> None:
+        self.tokens = tokens
+        self.pos = 0
+
+    def _peek(self) -> tuple[str, str] | None:
+        return self.tokens[self.pos] if self.pos < len(self.tokens) else None
+
+    def _consume(self, kind: str | None = None, val: str | None = None) -> tuple[str, str]:
+        tok = self._peek()
+        if (
+            tok is None
+            or (kind is not None and tok[0] != kind)
+            or (val is not None and tok[1] != val)
+        ):
+            raise _ParseError()
+        self.pos += 1
+        return tok
+
+    def parse(self) -> _Expr:
+        node = self._parse_or()
+        if self._peek() is not None:
+            raise _ParseError()
+        return node
+
+    def _parse_or(self) -> _Expr:
+        node = self._parse_and()
+        while self._peek() == ("OP", "||"):
+            self._consume()
+            node = _OrExpr(node, self._parse_and())
+        return node
+
+    def _parse_and(self) -> _Expr:
+        node = self._parse_eq()
+        while self._peek() == ("OP", "&&"):
+            self._consume()
+            node = _AndExpr(node, self._parse_eq())
+        return node
+
+    def _parse_eq(self) -> _Expr:
+        node = self._parse_cmp()
+        while (tok := self._peek()) is not None and tok[0] == "OP" and tok[1] in ("==", "!="):
+            self._consume()
+            self._parse_cmp()
+            node = _OtherExpr()
+        return node
+
+    def _parse_cmp(self) -> _Expr:
+        node = self._parse_unary()
+        while (tok := self._peek()) is not None and tok in (
+            ("OP", "<"),
+            ("OP", "<="),
+            ("OP", ">"),
+            ("OP", ">="),
+        ):
+            self._consume()
+            self._parse_unary()
+            node = _OtherExpr()
+        return node
+
+    def _parse_unary(self) -> _Expr:
+        if self._peek() == ("OP", "!"):
+            self._consume()
+            self._parse_unary()
+            return _OtherExpr()
+        return self._parse_postfix()
+
+    def _parse_postfix(self) -> _Expr:
+        node = self._parse_primary()
+        while (tok := self._peek()) is not None:
+            if tok == ("OP", "."):
+                self._consume()
+                nxt = self._peek()
+                if nxt is None or (nxt[0] != "IDENT" and nxt != ("OP", "*")):
+                    raise _ParseError()
+                self._consume()
+                node = _OtherExpr()
+            elif tok == ("OP", "["):
+                self._consume()
+                self._parse_or()
+                self._consume("OP", "]")
+                node = _OtherExpr()
+            else:
+                break
+        return node
+
+    def _parse_primary(self) -> _Expr:
+        tok = self._peek()
+        if tok is None:
+            raise _ParseError()
+        kind, val = tok
+        if kind == "NUMBER":
+            self._consume()
+            return _NumberLit(float(val))
+        if kind == "STRING":
+            self._consume()
+            return _OtherExpr()
+        if kind == "IDENT":
+            self._consume()
+            if self._peek() == ("OP", "("):
+                if val.lower() in _KEYWORDS:
+                    raise _ParseError()
+                self._consume()
+                if self._peek() != ("OP", ")"):
+                    self._parse_or()
+                    while self._peek() == ("OP", ","):
+                        self._consume()
+                        self._parse_or()
+                self._consume("OP", ")")
+            return _OtherExpr()
+        if tok == ("OP", "("):
+            self._consume()
+            inner = self._parse_or()
+            self._consume("OP", ")")
+            return _ParenExpr(inner)
+        raise _ParseError()
+
+
+def _eval_literal_branches(node: _Expr) -> tuple[list[float], bool] | None:
+    """Return (possible positive literal values, can_be_falsy), or None if unverifiable."""
+    if isinstance(node, _NumberLit):
+        if not math.isfinite(node.value) or node.value <= 0:
+            return None
+        return [node.value], False
+    if isinstance(node, _ParenExpr):
+        return _eval_literal_branches(node.inner)
+    if isinstance(node, _AndExpr):
+        right_res = _eval_literal_branches(node.right)
+        if right_res is None:
+            return None
+        right_vals, _ = right_res
+        return right_vals, True
+    if isinstance(node, _OrExpr):
+        left_res = _eval_literal_branches(node.left)
+        right_res = _eval_literal_branches(node.right)
+        if left_res is None or right_res is None:
+            return None
+        left_vals, left_can_be_falsy = left_res
+        right_vals, right_can_be_falsy = right_res
+        return left_vals + right_vals, left_can_be_falsy and right_can_be_falsy
+    return None
 
 
 def _timeout_values(timeout: object) -> list[float] | None:
     """Return the minutes a non-None timeout-minutes value can take.
 
     A number or numeric string gives one value. A GitHub Actions expression
-    (${{ ... }}) gives every numeric literal in it, so each branch of
-    `cond && 360 || 660` is checked. Returns None when the value is not a
-    usable cap: booleans, non-numeric strings, NaN/inf, zero, negatives,
-    or expressions with negative, hex, scientific or zero numeric literals.
+    (${{ ... }}) returns every numeric literal branch when every branch that
+    can be returned is a positive finite decimal literal (for example
+    `cond && 360 || 660`). Returns None when the value is not a verifiable
+    cap: booleans, non-numeric strings, NaN/inf, zero, negatives, string
+    interpolation around `${{ ... }}`, or expressions with unverifiable
+    non-literal branches or malformed/hex/scientific/negative literals.
     """
     if isinstance(timeout, bool):
         return None
-    if isinstance(timeout, str) and "${{" in timeout:
-        expression = _STRING_LITERAL.sub("", timeout)
-        if (
-            _NEGATIVE_LITERAL.search(expression)
-            or _HEX_LITERAL.search(expression)
-            or _SCI_LITERAL.search(expression)
-        ):
+    if isinstance(timeout, str) and ("${{" in timeout or "}}" in timeout):
+        expr = _extract_single_expression(timeout)
+        if expr is None:
             return None
-        literals = _NUMBER_LITERAL.findall(expression)
-        if not literals:
+        tokens = _tokenize_expression(expr)
+        if not tokens:
             return None
-        values = [float(n) for n in literals]
-        if any(not math.isfinite(v) or v <= 0 for v in values):
+        try:
+            ast = _ExprParser(tokens).parse()
+        except _ParseError:
+            return None
+        res = _eval_literal_branches(ast)
+        if res is None:
+            return None
+        values, can_be_falsy = res
+        if can_be_falsy or not values:
             return None
         return values
     if isinstance(timeout, str):
+        if "_" in timeout:
+            return None
         try:
             value = float(timeout.strip())
         except ValueError:
@@ -194,7 +455,8 @@ def main() -> int:
     if invalid:
         print(
             f"timeout audit: {len(invalid)} non-reusable job(s) "
-            "have an unusable timeout-minutes (boolean, non-numeric, zero or negative):"
+            "have an unusable timeout-minutes "
+            "(boolean, non-numeric, zero, negative or unverifiable expression):"
         )
         for path, job, timeout in invalid:
             print(f"  {path.relative_to(root)}::{job} ({timeout!r})")

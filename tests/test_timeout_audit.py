@@ -151,6 +151,10 @@ def test_unbounded_and_malformed_expression_literals_are_invalid(tmp_path):
         "jobs:\n"
         "  no-literals:\n"
         "    timeout-minutes: ${{ fromJSON(inputs.minutes) }}\n"
+        "  var-or-literal:\n"
+        "    timeout-minutes: ${{ matrix.timeout || 60 }}\n"
+        "  call-or-literal:\n"
+        "    timeout-minutes: ${{ fromJSON(inputs.minutes) || 10 }}\n"
         "  neg-literal:\n"
         "    timeout-minutes: ${{ inputs.fast && -5 || 30 }}\n"
         "  neg-spaced:\n"
@@ -170,11 +174,112 @@ def test_unbounded_and_malformed_expression_literals_are_invalid(tmp_path):
     assert failed.returncode == 1
     assert _reported_lines(failed) == [
         f"{prefix}no-literals ('${{{{ fromJSON(inputs.minutes) }}}}')",
+        f"{prefix}var-or-literal ('${{{{ matrix.timeout || 60 }}}}')",
+        f"{prefix}call-or-literal ('${{{{ fromJSON(inputs.minutes) || 10 }}}}')",
         f"{prefix}neg-literal ('${{{{ inputs.fast && -5 || 30 }}}}')",
         f"{prefix}neg-spaced ('${{{{ inputs.fast && - 10 || 30 }}}}')",
         f"{prefix}hex-literal ('${{{{ 0x1F4 }}}}')",
         f"{prefix}sci-literal ('${{{{ 1e3 }}}}')",
     ]
+
+
+def test_expression_non_literal_branches_and_interpolation_are_invalid(tmp_path):
+    _write_workflow(
+        tmp_path,
+        "jobs:\n"
+        "  var-in-and:\n"
+        "    timeout-minutes: ${{ inputs.fast && matrix.timeout || 60 }}\n"
+        "  var-in-or-fallback:\n"
+        "    timeout-minutes: ${{ inputs.fast && 60 || matrix.timeout }}\n"
+        "  unguarded-and:\n"
+        "    timeout-minutes: ${{ inputs.fast && 60 }}\n"
+        "  missing-final-fallback:\n"
+        "    timeout-minutes: ${{ inputs.a && 30 || inputs.b && 45 }}\n"
+        "  string-branch:\n"
+        "    timeout-minutes: ${{ inputs.fast && 30 || '60' }}\n"
+        "  string-and-branch:\n"
+        "    timeout-minutes: ${{ inputs.fast && '30' || 60 }}\n"
+        "  bool-branch:\n"
+        "    timeout-minutes: ${{ inputs.fast && 30 || true }}\n"
+        "  null-branch:\n"
+        "    timeout-minutes: ${{ inputs.fast && 30 || null }}\n"
+        "  zero-and-branch:\n"
+        "    timeout-minutes: ${{ inputs.fast && 0 || 60 }}\n"
+        "  zero-or-branch:\n"
+        "    timeout-minutes: ${{ inputs.fast && 60 || 0 }}\n"
+        "  or-precedence-leak:\n"
+        "    timeout-minutes: ${{ inputs.a == 'x' || inputs.b && 30 || 60 }}\n"
+        "  literal-or-var:\n"
+        "    timeout-minutes: ${{ 60 || matrix.timeout }}\n"
+        "  trailing-text:\n"
+        "    timeout-minutes: ${{ 30 }}0\n"
+        "  leading-text:\n"
+        "    timeout-minutes: 1${{ 30 }}\n"
+        "  multiple-exprs:\n"
+        "    timeout-minutes: ${{ 30 }}${{ 60 }}\n"
+        "  unclosed-expr:\n"
+        "    timeout-minutes: ${{ 30 }\n"
+        "  valid-chained:\n"
+        "    timeout-minutes: ${{ inputs.a && 30 || inputs.b && 45 || 60 }}\n"
+        "  valid-grouped-cond:\n"
+        "    timeout-minutes: ${{ (inputs.a == 'x' || inputs.b) && 30 || 45 }}\n"
+        "  valid-cmp-zero:\n"
+        "    timeout-minutes: ${{ matrix.shards > 0 && 30 || 45 }}\n"
+        "  valid-quoted-braces:\n"
+        "    timeout-minutes: ${{ inputs.x == '}}' && 30 || 45 }}\n"
+        "  valid-not-cond:\n"
+        "    timeout-minutes: ${{ !inputs.slow && 30 || 60 }}\n"
+        "  valid-call-cond:\n"
+        "    timeout-minutes: ${{ contains(inputs.tags, 'fast') && 30 || 45 }}\n",
+    )
+    prefix = ".github/workflows/sample.yml::"
+
+    failed = _run(tmp_path, "--check")
+    assert failed.returncode == 1
+    assert _reported_lines(failed) == [
+        f"{prefix}var-in-and ('${{{{ inputs.fast && matrix.timeout || 60 }}}}')",
+        f"{prefix}var-in-or-fallback ('${{{{ inputs.fast && 60 || matrix.timeout }}}}')",
+        f"{prefix}unguarded-and ('${{{{ inputs.fast && 60 }}}}')",
+        f"{prefix}missing-final-fallback ('${{{{ inputs.a && 30 || inputs.b && 45 }}}}')",
+        f"{prefix}string-branch (\"${{{{ inputs.fast && 30 || '60' }}}}\")",
+        f"{prefix}string-and-branch (\"${{{{ inputs.fast && '30' || 60 }}}}\")",
+        f"{prefix}bool-branch ('${{{{ inputs.fast && 30 || true }}}}')",
+        f"{prefix}null-branch ('${{{{ inputs.fast && 30 || null }}}}')",
+        f"{prefix}zero-and-branch ('${{{{ inputs.fast && 0 || 60 }}}}')",
+        f"{prefix}zero-or-branch ('${{{{ inputs.fast && 60 || 0 }}}}')",
+        f"{prefix}or-precedence-leak (\"${{{{ inputs.a == 'x' || inputs.b && 30 || 60 }}}}\")",
+        f"{prefix}literal-or-var ('${{{{ 60 || matrix.timeout }}}}')",
+        f"{prefix}trailing-text ('${{{{ 30 }}}}0')",
+        f"{prefix}leading-text ('1${{{{ 30 }}}}')",
+        f"{prefix}multiple-exprs ('${{{{ 30 }}}}${{{{ 60 }}}}')",
+        f"{prefix}unclosed-expr ('${{{{ 30 }}')",
+    ]
+
+    _write_workflow(
+        tmp_path,
+        "jobs:\n"
+        "  chained-oversized:\n"
+        "    timeout-minutes: ${{ inputs.a && 30 || inputs.b && 45 || 70 }}\n"
+        "  nested-oversized:\n"
+        "    timeout-minutes: ${{ inputs.a && (inputs.b && 30 || 90) || 45 }}\n"
+        "  cmp-zero-oversized:\n"
+        "    timeout-minutes: ${{ matrix.shards > 0 && 30 || 90 }}\n",
+        name="oversized.yml",
+    )
+    oversized = _run(tmp_path, "--check")
+    assert oversized.returncode == 1
+    assert (
+        ".github/workflows/oversized.yml::chained-oversized (${{ inputs.a && 30 || inputs.b && 45 || 70 }})"
+        in oversized.stdout
+    )
+    assert (
+        ".github/workflows/oversized.yml::nested-oversized (${{ inputs.a && (inputs.b && 30 || 90) || 45 }})"
+        in oversized.stdout
+    )
+    assert (
+        ".github/workflows/oversized.yml::cmp-zero-oversized (${{ matrix.shards > 0 && 30 || 90 }})"
+        in oversized.stdout
+    )
 
 
 def test_justified_ceiling_allows_listed_job_only(tmp_path):
