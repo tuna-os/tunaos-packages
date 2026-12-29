@@ -41,8 +41,8 @@ jobs:
   build-base-tools:
     needs: seed-repo
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -126,8 +126,8 @@ jobs:
   build-build-tools:
     needs: consolidate-base-tools
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -209,8 +209,8 @@ jobs:
   build-glib2-bootstrap:
     needs: consolidate-build-tools
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -288,8 +288,8 @@ jobs:
   build-bootstrap-libs:
     needs: consolidate-glib2-bootstrap
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -370,8 +370,8 @@ jobs:
   build-cairo-layer:
     needs: consolidate-bootstrap-libs
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -449,8 +449,8 @@ jobs:
   build-gi-bootstrap:
     needs: consolidate-cairo-layer
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -528,8 +528,8 @@ jobs:
   build-glib2-full:
     needs: consolidate-gi-bootstrap
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -607,8 +607,8 @@ jobs:
   build-gi-full:
     needs: consolidate-glib2-full
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -686,8 +686,8 @@ jobs:
   build-core-libraries:
     needs: consolidate-gi-full
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -769,8 +769,8 @@ jobs:
   build-system-tools:
     needs: consolidate-core-libraries
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -851,8 +851,8 @@ jobs:
   build-gtk-core:
     needs: consolidate-system-tools
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -934,8 +934,8 @@ jobs:
   build-desktop-foundations:
     needs: consolidate-gtk-core
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -1016,8 +1016,8 @@ jobs:
   build-parental-controls:
     needs: consolidate-desktop-foundations
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -1095,8 +1095,8 @@ jobs:
   build-shell-foundations:
     needs: consolidate-parental-controls
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -1175,8 +1175,8 @@ jobs:
   build-gnome-shell:
     needs: consolidate-shell-foundations
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -1256,8 +1256,8 @@ jobs:
   build-session-layer:
     needs: consolidate-gnome-shell
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -1337,8 +1337,8 @@ jobs:
   build-post-session:
     needs: consolidate-session-layer
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

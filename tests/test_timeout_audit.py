@@ -24,11 +24,7 @@ def test_report_only_mode_reports_missing_timeouts_without_failing(tmp_path):
         "  reusable:\n"
         "    uses: ./.github/workflows/reusable.yml\n"
     )
-    (workflows / "sample.yaml").write_text(
-        "jobs:\n"
-        "  yaml-uncapped:\n"
-        "    runs-on: ubuntu-latest\n"
-    )
+    (workflows / "sample.yaml").write_text("jobs:\n  yaml-uncapped:\n    runs-on: ubuntu-latest\n")
 
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--dir", str(tmp_path)],
@@ -67,74 +63,112 @@ def test_check_mode_fails_until_every_non_reusable_job_has_timeout(tmp_path):
     assert passed.returncode == 0
 
 
-def test_max_enforces_numeric_caps_and_exempts_expressions(tmp_path):
+def _run(tmp_path, *args):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _write_workflow(tmp_path, body, name="sample.yml"):
     workflows = tmp_path / ".github" / "workflows"
-    workflows.mkdir(parents=True)
-    workflow = workflows / "sample.yml"
-    workflow.write_text(
+    workflows.mkdir(parents=True, exist_ok=True)
+    (workflows / name).write_text(body)
+
+
+def _reported_lines(result):
+    return [line.strip() for line in result.stdout.splitlines() if "::" in line]
+
+
+def test_max_enforces_numeric_caps(tmp_path):
+    _write_workflow(
+        tmp_path,
         "jobs:\n"
         "  within-default:\n"
         "    timeout-minutes: 60\n"
         "  within-float:\n"
         "    timeout-minutes: 60.0\n"
         "  within-string:\n"
-        "    timeout-minutes: \"60\"\n"
+        '    timeout-minutes: "60"\n'
         "  oversized:\n"
         "    timeout-minutes: 61\n"
         "  float-oversized:\n"
         "    timeout-minutes: 400.0\n"
         "  str-oversized:\n"
-        "    timeout-minutes: \"400\"\n"
+        '    timeout-minutes: "400"\n'
         "  str-float-oversized:\n"
-        "    timeout-minutes: \"400.5\"\n"
-        "  expression:\n"
-        "    timeout-minutes: \"${{ inputs.runner != 'runs-on' && 360 || 660 }}\"\n"
+        '    timeout-minutes: "400.5"\n',
     )
+    prefix = ".github/workflows/sample.yml::"
 
-    report_only = subprocess.run(
-        [sys.executable, str(SCRIPT), "--dir", str(tmp_path)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    report_only = _run(tmp_path)
     assert report_only.returncode == 0
-    for name in ("oversized", "float-oversized", "str-oversized", "str-float-oversized"):
-        assert f".github/workflows/sample.yml::{name}" in report_only.stdout
-    for name in ("within-default", "within-float", "within-string", "expression"):
-        assert name not in report_only.stdout
+    assert _reported_lines(report_only) == [
+        f"{prefix}oversized (61)",
+        f"{prefix}float-oversized (400.0)",
+        f"{prefix}str-oversized (400)",
+        f"{prefix}str-float-oversized (400.5)",
+    ]
 
-    failed_default = subprocess.run(
-        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--check"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert failed_default.returncode == 1
-    for name in ("oversized", "float-oversized", "str-oversized", "str-float-oversized"):
-        assert f".github/workflows/sample.yml::{name}" in failed_default.stdout
-    for name in ("within-default", "within-float", "within-string", "expression"):
-        assert name not in failed_default.stdout
+    assert _run(tmp_path, "--check").returncode == 1
 
-    failed_360 = subprocess.run(
-        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--max", "360", "--check"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    failed_360 = _run(tmp_path, "--max", "360", "--check")
     assert failed_360.returncode == 1
-    for name in ("float-oversized", "str-oversized", "str-float-oversized"):
-        assert f".github/workflows/sample.yml::{name}" in failed_360.stdout
-    assert "oversized\n" not in failed_360.stdout
-    assert "::oversized " not in failed_360.stdout
-    assert "expression" not in failed_360.stdout
+    assert _reported_lines(failed_360) == [
+        f"{prefix}float-oversized (400.0)",
+        f"{prefix}str-oversized (400)",
+        f"{prefix}str-float-oversized (400.5)",
+    ]
+    assert f"{prefix}oversized (61)" not in failed_360.stdout
 
-    passed_raised = subprocess.run(
-        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--max", "401", "--check"],
-        capture_output=True,
-        text=True,
-        check=False,
+    assert _run(tmp_path, "--max", "401", "--check").returncode == 0
+
+
+def test_expression_literals_are_checked_against_max(tmp_path):
+    _write_workflow(
+        tmp_path,
+        "jobs:\n"
+        "  branchy:\n"
+        "    timeout-minutes: ${{ inputs.fast && 30 || 90 }}\n"
+        "  within:\n"
+        "    timeout-minutes: ${{ inputs.fast && 30 || 45 }}\n"
+        "  no-literals:\n"
+        "    timeout-minutes: ${{ fromJSON(inputs.minutes) }}\n"
+        "  digits-in-names:\n"
+        "    timeout-minutes: ${{ matrix.ubuntu-24 && 30 || 45 }}\n",
     )
-    assert passed_raised.returncode == 0
+    prefix = ".github/workflows/sample.yml::"
+
+    failed = _run(tmp_path, "--max", "60", "--check")
+    assert failed.returncode == 1
+    assert _reported_lines(failed) == [f"{prefix}branchy (${{{{ inputs.fast && 30 || 90 }}}})"]
+    assert _run(tmp_path, "--max", "90", "--check").returncode == 0
+
+
+def test_justified_ceiling_allows_listed_job_only(tmp_path):
+    body = "jobs:\n  build:\n    timeout-minutes: ${{ inputs.r != 'x' && 360 || 660 }}\n"
+    _write_workflow(tmp_path, body, "publish-build-chain-rpms.yml")
+    assert _run(tmp_path, "--max", "360", "--check").returncode == 0
+
+    _write_workflow(tmp_path, body, "other.yml")
+    failed = _run(tmp_path, "--max", "360", "--check")
+    assert failed.returncode == 1
+    assert _reported_lines(failed) == [
+        ".github/workflows/other.yml::build (${{ inputs.r != 'x' && 360 || 660 }})"
+    ]
+
+
+def test_justified_ceiling_does_not_allow_more_than_listed(tmp_path):
+    _write_workflow(
+        tmp_path,
+        "jobs:\n  build:\n    timeout-minutes: 700\n",
+        "publish-build-chain-rpms.yml",
+    )
+    failed = _run(tmp_path, "--max", "360", "--check")
+    assert failed.returncode == 1
+    assert "publish-build-chain-rpms.yml::build (700)" in failed.stdout
 
 
 def test_max_rejects_non_numeric_string_without_expression(tmp_path):
@@ -143,9 +177,9 @@ def test_max_rejects_non_numeric_string_without_expression(tmp_path):
     (workflows / "sample.yml").write_text(
         "jobs:\n"
         "  non-numeric:\n"
-        "    timeout-minutes: \"unlimited\"\n"
+        '    timeout-minutes: "unlimited"\n'
         "  empty-str:\n"
-        "    timeout-minutes: \"\"\n"
+        '    timeout-minutes: ""\n'
     )
 
     report_only = subprocess.run(
@@ -169,22 +203,39 @@ def test_max_rejects_non_numeric_string_without_expression(tmp_path):
     assert ".github/workflows/sample.yml::empty-str" in failed.stdout
 
 
-def test_max_ignores_boolean_timeout_minutes(tmp_path):
-    workflows = tmp_path / ".github" / "workflows"
-    workflows.mkdir(parents=True)
-    (workflows / "sample.yml").write_text(
+def test_booleans_zero_and_negative_timeouts_are_invalid(tmp_path):
+    _write_workflow(
+        tmp_path,
         "jobs:\n"
-        "  bool-val:\n"
+        "  bool-true:\n"
         "    timeout-minutes: true\n"
+        "  bool-false:\n"
+        "    timeout-minutes: false\n"
+        "  zero:\n"
+        "    timeout-minutes: 0\n"
+        "  negative:\n"
+        "    timeout-minutes: -5\n"
+        "  negative-str:\n"
+        '    timeout-minutes: "-5"\n'
+        "  infinite:\n"
+        "    timeout-minutes: .inf\n"
+        "  ok:\n"
+        "    timeout-minutes: 5\n",
     )
+    prefix = ".github/workflows/sample.yml::"
+    expected = [
+        f"{prefix}bool-true (True)",
+        f"{prefix}bool-false (False)",
+        f"{prefix}zero (0)",
+        f"{prefix}negative (-5)",
+        f"{prefix}negative-str ('-5')",
+        f"{prefix}infinite (inf)",
+    ]
 
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), "--dir", str(tmp_path), "--max", "0", "--check"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0
+    failed = _run(tmp_path, "--max", "360", "--check")
+    assert failed.returncode == 1
+    assert _reported_lines(failed) == expected
+    assert _run(tmp_path, "--max", "360").returncode == 0
 
 
 def test_all_non_reusable_jobs_are_capped_within_360_minutes():
@@ -199,22 +250,46 @@ def test_all_non_reusable_jobs_are_capped_within_360_minutes():
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_ruled_caps_on_previously_uncapped_jobs():
+    expected = {
+        "build-mock-runner.yml": {"build-and-push": 10, "build-and-push-aarch64": 10},
+        "publish-tideforge-debs.yml": {"build": 30},
+        "tideforge-portable-experiment.yml": {
+            "native-package": 25,
+            "native-baseline": 30,
+            "benchmark": 5,
+        },
+        "build.yml": {"build": 60},
+    }
+    for filename, caps in expected.items():
+        workflow = yaml.safe_load((ROOT / ".github" / "workflows" / filename).read_text())
+        for job, cap in caps.items():
+            assert workflow["jobs"][job]["timeout-minutes"] == cap, (filename, job)
+
+
+def test_build_distributed_tier_jobs_have_provisional_60_minute_cap():
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "build-distributed.yml").read_text()
+    )
+    build_jobs = {name: job for name, job in workflow["jobs"].items() if name.startswith("build-")}
+    assert len(build_jobs) == 17
+    assert {job["timeout-minutes"] for job in build_jobs.values()} == {60}
+
+
 def test_ci_timeout_audit_enforces_max_360():
     expected_cmd = "python3 scripts/timeout-audit.py --dir . --max 360 --check"
 
-    workflow = yaml.safe_load(
-        (ROOT / ".github" / "workflows" / "actions-security.yml").read_text()
-    )
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "actions-security.yml").read_text())
     audit_job = workflow["jobs"]["timeout-audit"]
     assert audit_job["timeout-minutes"] == 60
-    command = next(step["run"] for step in audit_job["steps"]
-                   if "timeout-audit.py" in step.get("run", ""))
+    command = next(
+        step["run"] for step in audit_job["steps"] if "timeout-audit.py" in step.get("run", "")
+    )
     assert command == expected_cmd
 
     tekton = yaml.safe_load((ROOT / ".tekton" / "actions-security.yaml").read_text())
     scripts_task = next(
-        task for task in tekton["spec"]["pipelineSpec"]["tasks"]
-        if task["name"] == "scripts"
+        task for task in tekton["spec"]["pipelineSpec"]["tasks"] if task["name"] == "scripts"
     )
     script_body = scripts_task["taskSpec"]["steps"][0]["script"]
     assert expected_cmd in script_body

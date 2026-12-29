@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Report workflow jobs missing timeout-minutes or exceeding a max cap."""
+"""Report workflow jobs with a missing, invalid or oversized timeout-minutes."""
 
 import argparse
 import math
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -30,27 +31,43 @@ def _iter_non_reusable_jobs(root: Path) -> Iterator[tuple[Path, str, dict]]:
                 yield path, name, job
 
 
-def _parse_numeric_timeout(timeout: object) -> tuple[bool, float | None]:
-    """Classify a non-None timeout-minutes value.
+# Jobs that are justified above the global --max, as "workflow::job": ceiling.
+# Keep this list short; each entry needs its reason next to it.
+JUSTIFIED_CEILINGS = {
+    # Self-hosted AWS pool has no 6h hosted-runner limit; the job sets
+    # 360 on hosted runners and 660 on the pool (see the comment there).
+    ".github/workflows/publish-build-chain-rpms.yml::build": 660,
+}
 
-    Returns (True, None) for booleans and GitHub Actions expressions (${{ ... }}).
-    Returns (False, value) for numeric values (int, float, numeric str).
-    Returns (False, None) for invalid/non-numeric non-expression values.
+_STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
+_NUMBER_LITERAL = re.compile(r"(?<![\w.-])\d+(?:\.\d+)?(?![\w.-])")
+
+
+def _timeout_values(timeout: object) -> list[float] | None:
+    """Return the minutes a non-None timeout-minutes value can take.
+
+    A number or numeric string gives one value. A GitHub Actions expression
+    (${{ ... }}) gives every numeric literal in it, so each branch of
+    `cond && 360 || 660` is checked. Returns None when the value is not a
+    usable cap: booleans, non-numeric strings, NaN/inf, zero and negatives.
     """
     if isinstance(timeout, bool):
-        return True, None
+        return None
+    if isinstance(timeout, str) and "${{" in timeout:
+        expression = _STRING_LITERAL.sub("", timeout)
+        return [float(n) for n in _NUMBER_LITERAL.findall(expression)]
     if isinstance(timeout, str):
-        if "${{" in timeout:
-            return True, None
         try:
             value = float(timeout.strip())
         except ValueError:
-            return False, None
-        return (False, None) if math.isnan(value) else (False, value)
-    if isinstance(timeout, (int, float)):
+            return None
+    elif isinstance(timeout, (int, float)):
         value = float(timeout)
-        return (False, None) if math.isnan(value) else (False, value)
-    return False, None
+    else:
+        return None
+    if not math.isfinite(value) or value <= 0:
+        return None
+    return [value]
 
 
 def audit_timeouts(
@@ -68,12 +85,12 @@ def audit_timeouts(
         if timeout is None:
             missing.append((path, name))
             continue
-        exempt, numeric = _parse_numeric_timeout(timeout)
-        if exempt:
-            continue
-        if numeric is None:
+        values = _timeout_values(timeout)
+        if values is None or any(v <= 0 for v in values):
             invalid.append((path, name, timeout))
-        elif numeric > max_minutes:
+            continue
+        limit = max(max_minutes, JUSTIFIED_CEILINGS.get(f"{path.relative_to(root)}::{name}", 0))
+        if any(v > limit for v in values):
             oversized.append((path, name, timeout))
     return missing, oversized, invalid
 
@@ -125,15 +142,12 @@ def main() -> int:
     if invalid:
         print(
             f"timeout audit: {len(invalid)} non-reusable job(s) "
-            "have non-numeric timeout-minutes without an expression:"
+            "have an unusable timeout-minutes (boolean, non-numeric, zero or negative):"
         )
         for path, job, timeout in invalid:
             print(f"  {path.relative_to(root)}::{job} ({timeout!r})")
     if not missing and not oversized and not invalid:
-        print(
-            f"timeout audit: all non-reusable jobs declare timeout-minutes "
-            f"(max {args.max}m)"
-        )
+        print(f"timeout audit: all non-reusable jobs declare timeout-minutes (max {args.max}m)")
     return 1 if args.check and (missing or oversized or invalid) else 0
 
 

@@ -31,8 +31,8 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # p95 unknown; same builds run under package-factory-cell's 360m cap (#1360).
-    timeout-minutes: 360
+    # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+    timeout-minutes: 60
     permissions:
       contents: read
       # repo-store.sh writes a GHCR-routed prefix: packages: write for the
