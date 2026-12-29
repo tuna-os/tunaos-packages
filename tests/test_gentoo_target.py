@@ -930,3 +930,56 @@ def test_cosmic_settings_renders_as_a_gentoo_cargo_leaf():
             "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
             for text in rendered.values()
         ), target
+
+
+def test_cosmic_workspaces_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC workspaces overview leaf cell, built from vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-workspaces/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-workspaces/cosmic-workspaces-1.9.0.ebuild"]
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    assert "pop-os/cosmic-workspaces-epoch" in ebuild
+    assert "dev-build/make" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "make install" in ebuild
+    build = ebuild.index("cargo build --release")
+    assert ebuild.index("unset CARGO_BUILD_TARGET") < build
+    assert ebuild.index("export CARGO_TARGET_DIR=") < build
+    for sibling in ("cosmic-comp", "cosmic-icon-theme"):
+        assert f"cosmic-base/{sibling}" not in ebuild and f"\t{sibling}" not in ebuild
+    for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any("CARGO_TARGET_DIR" in text for text in rendered.values()), target
+
+
+def test_cosmic_applets_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC panel applets leaf cell, built from vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-applets/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-applets/cosmic-applets-1.9.0.ebuild"]
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    assert "pop-os/cosmic-applets" in ebuild
+    assert "media-libs/libpulse" in ebuild
+    assert "sys-apps/dbus" in ebuild
+    assert "just rootdir=" in ebuild
+    build = ebuild.index("cargo build --release")
+    assert ebuild.index("unset CARGO_BUILD_TARGET") < build
+    assert ebuild.index("export CARGO_TARGET_DIR=") < build
+    assert ebuild.index("export LIBCLANG_PATH=") < build
+    assert ebuild.index("patch -p1 < patches/cosmic-applets-relative-symlink.patch") < build
+    for sibling in ("cosmic-panel", "cosmic-icon-theme"):
+        assert f"cosmic-base/{sibling}" not in ebuild and f"\t{sibling} " not in ebuild
+    for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any(
+            "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
+            for text in rendered.values()
+        ), target

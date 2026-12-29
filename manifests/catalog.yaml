@@ -1349,6 +1349,8 @@ packages:
         tideforge: packages/cosmic-applets
       deb:
         tideforge: packages/cosmic-applets
+      gpkg:
+        tideforge: packages/cosmic-applets
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-applets/archive/epoch-1.9.0.tar.gz
@@ -1358,6 +1360,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -2560,6 +2563,8 @@ packages:
         tideforge: packages/cosmic-workspaces
       deb:
         tideforge: packages/cosmic-workspaces
+      gpkg:
+        tideforge: packages/cosmic-workspaces
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-workspaces-epoch/archive/epoch-1.9.0.tar.gz
@@ -2569,6 +2574,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
