@@ -2,6 +2,22 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird Plasma Qt5 builds turned off, and kde-cli-tools (2026-12-30)
+
+`src/hummingbird/plasma-breeze` and `src/hummingbird/plasma-integration` are
+Rawhide dist-git packaging (6.8.4) with the `kf5` bcond off, Release `1.1` and
+`2.1`, and an `Obsoletes:` for the `-qt5` subpackage they no longer build
+(#1600). Their KF5 BuildRequires need Fedora 44's `libxml2.so.2`, which cannot
+install next to the base's `libxml2`.
+
+`src/hummingbird/kde-cli-tools`, an unmodified 6.7.3 copy, is removed; its entry
+imports Rawhide with `distgit:`.
+
+`extra-cmake-modules` and `plasma-wayland-protocols` are new `distgit:` entries.
+The build order and `docs/hummingbird-desktop-gap.json` were edited by hand: the
+two tools are in the `kde` and `niri` closures, and KF6 and Plasma packages moved
+to later layers, up to `layer-25`. No mock build was run.
+
 ## Hummingbird KF6 specs without PySide6 bindings (2026-12-30)
 
 `kf6-kcoreaddons`, `kf6-kguiaddons`, `kf6-kjobwidgets`, `kf6-knotifications`,

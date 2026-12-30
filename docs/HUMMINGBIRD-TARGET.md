@@ -1299,6 +1299,21 @@ ships it and our build is withdrawn), and so are `qt6-qtwebengine` and
 Rawhide `kwin`, `libplasma` and `plasma-workspace` need; the served Plasma 6.7
 builds cannot sit next to them.
 
+The list also carries every KF6 framework and Plasma source whose served
+version is behind Rawhide's (6.33.0 and 6.8.4). Their CMake files ask for
+KF6 and Plasma dependencies at the same version, which the RPM BuildRequires do
+not say, and the served prefix (priority 12) hides Fedora 44's newer builds. On
+x86_64 it also carries `extra-cmake-modules` (served 6.29) and
+`plasma-wayland-protocols` (served 1.21), which hide Fedora 44's 6.33 and 1.23
+the same way. Both are BuildRequires-only tools, added to the build order and the
+gap report by hand.
+
+`plasma-breeze` and `plasma-integration` are local specs with the Qt5 build off:
+their KF5 BuildRequires need Fedora 44's `libxml2.so.2`, which cannot install
+next to the base's `libxml2`. They obsolete their old `-qt5` subpackages, so Qt5
+applications no longer get the Breeze style or the Plasma platform theme.
+`kde-cli-tools` now imports Rawhide (6.8.4) instead of a local 6.7.3 copy.
+
 Run 52634750547 built only `qt6-qtshadertools` of the earlier list. A second
 pass over the BuildRequires (Rawhide source index of 2026-12-30, resolved
 against the base, served and Fedora 44 aarch64 indexes) added these:
@@ -1315,8 +1330,7 @@ against the base, served and Fedora 44 aarch64 indexes) added these:
   `layer-shell-qt`, `libkscreen`, `plasma-integration`.
 
 `qt6-qtwebview` left both lists: it BuildRequires `qt6-qtwebengine-devel`, which
-is held back, and Fedora 44's WebEngine cannot install next to Qt 6.12. The
-x86_64 list got the same changes, but its indexes were not resolved again.
+is held back, and Fedora 44's WebEngine cannot install next to Qt 6.12.
 
 The eight KF6 specs that BuildRequired PySide6 are local specs under
 `src/hummingbird` without the Python bindings. The build order places each
@@ -1324,17 +1338,23 @@ package after its BuildRequires. A regeneration with
 `scripts/measure-target-gap.py` condenses the Qt modules into one tier again;
 `tests/test_hummingbird_qt612_wave.py` fails if it does.
 
+The wave buildrequires of both architectures were resolved again in an
+approximate model of the buildroot, not with mock. What it could not settle: on
+x86_64, several BuildRequires chains of `gstreamer1-plugins-bad-free` and the
+XFCE prerequisites did not resolve in the model. CMake dependencies of sources
+outside KF6 and Plasma were not read.
+
 aarch64:
 
 ```text
-packages=qt6-qtlanguageserver,qt6-qtshadertools,qt6-qtdeclarative,kf6-kquickcharts,layer-shell-qt,qt6-qt5compat,qt6-qtcharts,qt6-qtpositioning,qt6-qtquicktimeline,qt6-qttools,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,gstreamer1-plugins-good,kf6-bluez-qt,kf6-kcoreaddons,kf6-kdbusaddons,kf6-kguiaddons,kf6-kirigami,kf6-knotifications,kf6-kunitconversion,kf6-kuserfeedback,kf6-kwidgetsaddons,kf6-kwindowsystem,kwayland,libkscreen,qca,qcoro,qt6-qtlocation,qt6-qtquick3d,qt6-qtwebchannel,kf6-kcolorscheme,kf6-kjobwidgets,kf6-kstatusnotifieritem,kpipewire,qt6-qtmultimedia,kf6-kconfigwidgets,kf6-kglobalaccel,qt6-qtspeech,kf6-kiconthemes,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6ct,kf6-kio,kf6-kcmutils,kf6-kdeclarative,baloo-widgets,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,dolphin,kate,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,plasma-breeze,kwin,plasma-integration,plasma-union,plasma-workspace,kde-cli-tools,plasma-desktop,plasma-systemsettings,powerdevil
+packages=qt6-qtlanguageserver,qt6-qtshadertools,qt6-qtdeclarative,qt6-qt5compat,qt6-qtcharts,qt6-qtpositioning,qt6-qtquicktimeline,qt6-qttools,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,gstreamer1-plugins-good,qca,qcoro,qt6-qtlocation,qt6-qtquick3d,qt6-qtwebchannel,kf6-attica,kf6-breeze-icons,kf6-karchive,ocean-sound-theme,kf6-kconfig,kf6-ki18n,kf6-kitemmodels,kf6-kquickcharts,kf6-networkmanager-qt,kf6-syntax-highlighting,kf6-bluez-qt,kf6-kcodecs,kf6-kcoreaddons,kf6-kdbusaddons,kf6-kdnssd,kf6-kholidays,kf6-kirigami,kf6-kitemviews,kf6-kuserfeedback,kf6-kwidgetsaddons,kf6-solid,kf6-sonnet,qt6-qtmultimedia,kf6-kidletime,kf6-kimageformats,layer-shell-qt,kf6-kdoctools,kf6-kguiaddons,kf6-knotifications,kf6-kunitconversion,kf6-kwindowsystem,kwayland,libkscreen,kdecoration,kf6-kcompletion,kf6-kfilemetadata,kf6-kpty,knighttime,kpipewire,kf6-prison,qt6-qtspeech,kf6-kauth,kf6-kcolorscheme,kf6-kcrash,kf6-kjobwidgets,kf6-kpackage,kf6-kstatusnotifieritem,plasma-activities,kwrited,kf6-kconfigwidgets,kf6-kglobalaccel,kf6-kservice,kf6-ksvg,plasma-activities-stats,kf6-kded,kf6-kdesu,kf6-kiconthemes,kf6-ktextwidgets,kf6-kwallet,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,ksshaskpass,qqc2-breeze-style,qt6ct,kf6-kbookmarks,kf6-kio,kactivitymanagerd,kf6-baloo,kf6-kcmutils,kf6-kdeclarative,kf6-knotifyconfig,kf6-kparts,kf6-krunner,kf6-syndication,kglobalacceld,kmenuedit,baloo-widgets,kf6-knewstuff,kf6-ktexteditor,libplasma,polkit-kde,xdg-desktop-portal-kde,aurorae,dolphin,kate,kf6-frameworkintegration,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,plasma-integration,ksystemstats,plasma-breeze,plasma5support,kwin,plasma-union,plasma-workspace,kde-cli-tools,plasma-desktop,plasma-systemsettings,powerdevil
 ```
 
 x86_64 (the first slice's sources are in it, because they feed the same
 roots; `vdirsyncer`, `webkitgtk` and `evolution-data-server` are not):
 
 ```text
-packages=librist,libvorbis,libxfce4util,samba,libffado,gstreamer1-plugins-bad-free,libcanberra,qt6-qtlanguageserver,qt6-qtshadertools,gpsd,granite,libreport,libxfce4ui,qt6-qtdeclarative,qt6-qtimageformats,qt6-qtserialport,kf6-kquickcharts,layer-shell-qt,libxfce4windowing,qt6-qt5compat,qt6-qtcharts,qt6-qtpositioning,qt6-qtquicktimeline,qt6-qttools,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,gstreamer1-plugins-good,kf6-bluez-qt,kf6-kcoreaddons,kf6-kdbusaddons,kf6-kguiaddons,kf6-kirigami,kf6-knotifications,kf6-kunitconversion,kf6-kuserfeedback,kf6-kwidgetsaddons,kf6-kwindowsystem,kwayland,libkscreen,qca,qcoro,qt6-qtlocation,qt6-qtquick3d,qt6-qtwebchannel,xfce4-session,xfce4-settings,kf6-kcolorscheme,kf6-kjobwidgets,kf6-kstatusnotifieritem,kpipewire,qt6-qtmultimedia,kf6-kconfigwidgets,kf6-kglobalaccel,qt6-qtspeech,xfdesktop,kf6-kiconthemes,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6ct,kf6-kio,kf6-kcmutils,kf6-kdeclarative,baloo-widgets,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,dolphin,kate,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,plasma-breeze,kwin,plasma-integration,plasma-union,plasma-workspace,kde-cli-tools,plasma-desktop,plasma-systemsettings,powerdevil,xfce4-power-manager
+packages=kf6,librist,libvorbis,libxfce4util,samba,libffado,libcanberra,qt6-qtlanguageserver,qt6-qtshadertools,gpsd,granite,libreport,libxfce4ui,qt6-qtdeclarative,qt6-qtimageformats,qt6-qtserialport,gstreamer1-plugins-bad-free,libxfce4windowing,qt6-qt5compat,qt6-qtcharts,qt6-qtpositioning,qt6-qtquicktimeline,qt6-qttools,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,extra-cmake-modules,gstreamer1-plugins-good,qca,qcoro,qt6-qtlocation,qt6-qtquick3d,qt6-qtwebchannel,xfce4-session,xfce4-settings,plasma-wayland-protocols,kf6-attica,kf6-breeze-icons,kf6-karchive,ocean-sound-theme,kf6-kconfig,kf6-ki18n,kf6-kitemmodels,kf6-kquickcharts,kf6-networkmanager-qt,kf6-syntax-highlighting,kf6-bluez-qt,kf6-kcodecs,kf6-kcoreaddons,kf6-kdbusaddons,kf6-kdnssd,kf6-kholidays,kf6-kirigami,kf6-kitemviews,kf6-kuserfeedback,kf6-kwidgetsaddons,kf6-solid,kf6-sonnet,qt6-qtmultimedia,kf6-kidletime,kf6-kimageformats,layer-shell-qt,kf6-kdoctools,kf6-kguiaddons,kf6-knotifications,kf6-kunitconversion,kf6-kwindowsystem,kwayland,libkscreen,kdecoration,kf6-kcompletion,kf6-kfilemetadata,kf6-kpty,knighttime,kpipewire,kf6-prison,qt6-qtspeech,xfdesktop,kf6-kauth,kf6-kcolorscheme,kf6-kcrash,kf6-kjobwidgets,kf6-kpackage,kf6-kstatusnotifieritem,plasma-activities,kwrited,kf6-kconfigwidgets,kf6-kglobalaccel,kf6-kservice,kf6-ksvg,plasma-activities-stats,kf6-kded,kf6-kdesu,kf6-kiconthemes,kf6-ktextwidgets,kf6-kwallet,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,ksshaskpass,qqc2-breeze-style,qt6ct,kf6-kbookmarks,kf6-kio,kactivitymanagerd,kf6-baloo,kf6-kcmutils,kf6-kdeclarative,kf6-knotifyconfig,kf6-kparts,kf6-krunner,kf6-syndication,kglobalacceld,kmenuedit,baloo-widgets,kf6-knewstuff,kf6-ktexteditor,libplasma,polkit-kde,xdg-desktop-portal-kde,aurorae,dolphin,kate,kf6-frameworkintegration,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,plasma-integration,ksystemstats,plasma-breeze,plasma5support,kwin,plasma-union,plasma-workspace,kde-cli-tools,plasma-desktop,plasma-systemsettings,powerdevil,xfce4-power-manager
 ```
 
 The list carries the XFCE prerequisites from "Some XFCE specs need newer
@@ -1345,8 +1365,8 @@ sequence. The simulation did not add them, because the check only reads the
 published index; if the served x86_64 builds already satisfy the minimums, the
 rebuild is harmless. aarch64 needs none of them: its xfce resolves already.
 
-Simulation: Rawhide's builds of every source in the list were put in place of
-the served ones and the check was run again.
+Simulation, run on the earlier and shorter list: Rawhide's builds of every
+source in it were put in place of the served ones and the check was run again.
 
 | Arch | Desktop | Absent roots | Unresolved capabilities | What is left |
 |---|---|---|---|---|
@@ -1367,6 +1387,8 @@ Held back, and why:
 
 - `qt6-qtwebengine`, `qt6-qtwebview` (it needs WebEngine) and `webkitgtk`, with
   `evolution-data-server`: large builds.
+- `plasma-discover`: 6.8 BuildRequires Qt WebView, which is held back. The
+  served 6.7.4 stays.
 - `qt6-qt3d`, `qt6-qtconnectivity`, `qt6-qtgraphs` and `python-pyside6` on
   x86_64: served, pinned to Qt 6.11, but not in the build order, and no kde,
   niri or xfce root needs them.

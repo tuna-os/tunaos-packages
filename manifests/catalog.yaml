@@ -3334,6 +3334,19 @@ packages:
     referenced_by:
       - build-order-xfce.yml
       - manifests/package-builds.yaml
+  - name: extra-cmake-modules
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: extra-cmake-modules
+    upstream:
+      distgit: extra-cmake-modules
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: f45-backgrounds
     family: hummingbird-desktops
     packaging:
@@ -6359,11 +6372,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/hummingbird/kde-cli-tools
+        distgit: kde-cli-tools
     upstream:
-      version: 6.7.3
-      source: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz
-      spec: src/hummingbird/kde-cli-tools/kde-cli-tools.spec
+      distgit: kde-cli-tools
     targets:
       - hummingbird
     membership: runtime
@@ -11882,9 +11893,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: plasma-breeze
+        native: src/hummingbird/plasma-breeze
     upstream:
-      distgit: plasma-breeze
+      version: 6.8.4
+      source: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{base_name}-%{version}.tar.xz
+      spec: src/hummingbird/plasma-breeze/plasma-breeze.spec
     targets:
       - hummingbird
     membership: runtime
@@ -11921,9 +11934,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: plasma-integration
+        native: src/hummingbird/plasma-integration
     upstream:
-      distgit: plasma-integration
+      version: 6.8.4
+      source: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/plasma-integration/plasma-integration.spec
     targets:
       - hummingbird
     membership: runtime
@@ -12004,6 +12019,19 @@ packages:
         distgit: plasma-union
     upstream:
       distgit: plasma-union
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: plasma-wayland-protocols
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: plasma-wayland-protocols
+    upstream:
+      distgit: plasma-wayland-protocols
     targets:
       - hummingbird
     membership: runtime

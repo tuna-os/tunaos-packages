@@ -1,115 +1,206 @@
-Name:    kde-cli-tools
-Version: 6.7.3
-Release: 2%{?dist}
+%global  base_name breeze
+# Hummingbird: the Qt5 build cannot resolve. Its KF5 BuildRequires need
+# Fedora 44's libxml2.so.2, which cannot install next to the base's libxml2.
+%bcond_with kf5
 
-Summary: Tools based on KDE Frameworks 5 to better interact with the system
+Name:    plasma-breeze
+Version: 6.8.4
+Release: 1.1%{?dist}
+Summary: Artwork, styles and assets for the Breeze visual style for the Plasma Desktop
 
-License: Artistic-2.0 AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.0-only AND LGPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-only AND LGPL-3.0-only AND (GPL-2.0-only OR GPL-3.0-only) AND (LGPL-2.1-only OR LGPL-3.0-only)
-URL:     https://invent.kde.org/plasma/%{name}
+License: BSD-3-Clause AND CC0-1.0 AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND (GPL-2.0-only OR GPL-3.0-only) AND MIT
+URL:     https://invent.kde.org/plasma/%{base_name}.git
+Source0: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{base_name}-%{version}.tar.xz
+Source1: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{base_name}-%{version}.tar.xz.sig
 
-Source0: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz
-Source1: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz.sig
+# Upstream Patches
 
-## upstream patches
-
-BuildRequires:  qt6-qtbase-devel
-BuildRequires:  qt6-qtbase-private-devel
-BuildRequires:  cmake(Qt6Qml)
-BuildRequires:  cmake(Qt6Svg)
-
-BuildRequires:  kf6-rpm-macros
-
+# Misc
 BuildRequires:  extra-cmake-modules
+BuildRequires:  gettext
+
+%if %{with kf5}
+# Qt5
+BuildRequires:  kf5-rpm-macros
+BuildRequires:  cmake(KF5Config)
+BuildRequires:  cmake(KF5CoreAddons)
+BuildRequires:  cmake(KF5FrameworkIntegration)
+BuildRequires:  cmake(KF5GuiAddons)
+BuildRequires:  cmake(KF5Kirigami2)
+BuildRequires:  cmake(KF5WindowSystem)
+
+BuildRequires:  cmake(Qt5DBus)
+BuildRequires:  cmake(Qt5Quick)
+BuildRequires:  cmake(Qt5Widgets)
+BuildRequires:  cmake(Qt5X11Extras)
+
+Requires:       (%{name}-qt5 if qt5-qtbase-gui)
+%endif
+
+# Qt6
+BuildRequires:  kf6-rpm-macros
+BuildRequires:  cmake(KDecoration3)
+BuildRequires:  cmake(KF6ColorScheme)
 BuildRequires:  cmake(KF6Config)
-BuildRequires:  cmake(KF6DocTools)
-BuildRequires:  cmake(KF6IconThemes)
+BuildRequires:  cmake(KF6CoreAddons)
+BuildRequires:  cmake(KF6FrameworkIntegration)
+BuildRequires:  cmake(KF6GuiAddons)
 BuildRequires:  cmake(KF6I18n)
 BuildRequires:  cmake(KF6KCMUtils)
-BuildRequires:  cmake(KF6Su)
-BuildRequires:  cmake(KF6KIO)
+BuildRequires:  cmake(KF6KirigamiPlatform)
 BuildRequires:  cmake(KF6WindowSystem)
-BuildRequires:  cmake(KF6Parts)
-BuildRequires:  cmake(KF6XmlGui)
-BuildRequires:  cmake(KF6GuiAddons)
-BuildRequires:  plasma-workspace-devel >= %{version}
-Requires:       libkworkspace6%{?_isa} >= %{version}
 
-# upgrade path, from when this wasn't split out
-Requires:       kdesu = 1:%{version}-%{release}
+BuildRequires:  cmake(Qt6Core)
+BuildRequires:  cmake(Qt6DBus)
+BuildRequires:  cmake(Qt6Quick)
+BuildRequires:  cmake(Qt6Widgets)
+BuildRequires:  cmake(Qt6Svg)
 
-# unversioned utilitized landed here in 5.23.90, see also
-# https://phabricator.kde.org/T14763
-# https://invent.kde.org/plasma/kde-cli-tools/-/merge_requests/23
-Conflicts: kde-runtime < 17.08.3-23
+Requires:       %{name}-qt6
+
+# since we provide a cmake dev-like file
+Provides:       %{name}-devel = %{version}-%{release}
 
 %description
-Provides several KDE and Plasma specific command line tools to allow
-better interaction with the system.
+%{summary}.
 
-%package -n kdesu
-Summary: Runs a program with elevated privileges
-Epoch: 1
-Conflicts: kde-runtime < 14.12.3-2
-Conflicts: kde-runtime-docs < 14.12.3-2
-%description -n kdesu
+
+%package        qt6
+Summary:        Breeze application style for Qt6
+Requires:       %{name}-common = %{version}-%{release}
+%description    qt6
+%{summary}.
+
+%if %{with kf5}
+%package        qt5
+Summary:        Breeze application style for Qt5
+Requires:       %{name}-common = %{version}-%{release}
+%description    qt5
+%{summary}.
+%endif
+
+%package        common
+Summary:        Common files shared between Plasma 5 and Plasma 6 versions of the Breeze style
+# the Qt5 subpackage is no longer built; its old builds pin the old version
+Obsoletes:      %{name}-qt5 < %{version}-%{release}
+BuildArch:      noarch
+%description    common
+%{summary}.
+
+%package -n     breeze-cursor-theme
+Summary:        Breeze cursor theme
+BuildArch:      noarch
+Obsoletes:      breeze-icon-theme < 5.17.0
+Provides:       breeze-cursor-themes = %{version}-%{release}
+%description -n breeze-cursor-theme
 %{summary}.
 
 
 %prep
-%autosetup -p1
+%autosetup -n %{base_name}-%{version} -p1
 
 
 %build
-%cmake_kf6
+mkdir -p qt6build
+pushd qt6build
+%cmake_kf6 -S .. -DBUILD_QT6=ON -DBUILD_QT5=OFF
 %cmake_build
+popd
+
+%if %{with kf5}
+mkdir -p qt5build
+pushd qt5build
+%cmake_kf5 -S .. -DBUILD_QT6=OFF -DBUILD_QT5=ON
+%cmake_build
+popd
+%endif
 
 
 %install
+%if %{with kf5}
+pushd qt5build
 %cmake_install
-%find_lang kdeclitools_qt --with-qt --with-kde --all-name
+popd
+%endif
 
-ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
+pushd qt6build
+%cmake_install
+popd
+
+%find_lang breeze --all-name
 
 
-%files -f kdeclitools_qt.lang
-%{_bindir}/kbroadcastnotification
-%{_bindir}/kdecp
-%{_bindir}/kdecp5
-%{_bindir}/kde-inhibit
-%{_bindir}/kdemv
-%{_bindir}/kdemv5
-%{_bindir}/kde-open
-%{_bindir}/kde-open5
-%{_bindir}/keditfiletype
-%{_bindir}/keditfiletype5
-%{_bindir}/kinfo
-%{_bindir}/kioclient
-%{_bindir}/kioclient5
-%{_bindir}/kmimetypefinder
-%{_bindir}/kmimetypefinder5
-%{_bindir}/kstart
-%{_bindir}/kstart5
-%{_bindir}/ksvgtopng
-%{_bindir}/ksvgtopng5
-%{_bindir}/plasma-open-settings
-%{_kf6_libexecdir}/kdeeject
-%{_kf6_qtplugindir}/plasma/kcms/systemsettings_qwidgets/kcm_filetypes.so
-%{_datadir}/doc/HTML/*/kcontrol6
-%{_datadir}/applications/org.kde.keditfiletype.desktop
-%{_datadir}/applications/org.kde.plasma.settings.open.desktop
-%{_datadir}/applications/kcm_filetypes.desktop
-%{_datadir}/zsh/site-functions/_kde-inhibit
+%files -f breeze.lang
+%license LICENSES/*.txt
+%{_bindir}/breeze-settings6
+%{_bindir}/kcursorgen
+%{_kf6_datadir}/applications/breezestyleconfig.desktop
+%{_kf6_datadir}/applications/kcm_breezedecoration.desktop
+%dir %{_kf6_qtplugindir}/kstyle_config/
+%{_kf6_qtplugindir}/kstyle_config/breezestyleconfig.so
+%{_kf6_qtplugindir}/org.kde.kdecoration3.kcm/kcm_breezedecoration.so
+%{_kf6_qtplugindir}/org.kde.kdecoration3/org.kde.breeze.so
+%{_libdir}/cmake/Breeze/
+%{_kf6_datadir}/config.kcfg/breeze-decoration.kcfg
+%{_kf6_datadir}/config.kcfg/breeze.kcfg
 
-%files -n kdesu
-%{_bindir}/kdesu
-%{_kf6_libexecdir}/kdesu
-%{_mandir}/man1/kdesu.1.gz
-%{_mandir}/*/man1/kdesu.1.gz
-## FIXME: %%lang'ify
-%{_datadir}/doc/HTML/*/kdesu
+%if %{with kf5}
+%files qt5
+%{_kf5_qtplugindir}/styles/breeze5.so
+%endif
 
+%files qt6
+%{_kf6_qtplugindir}/styles/breeze6.so
+
+%files common
+%{_datadir}/color-schemes/*.colors
+%{_datadir}/kstyle/themes/breeze.themerc
+%{_datadir}/icons/hicolor/*/apps/breeze-settings.*
+%dir %{_datadir}/QtCurve/
+%{_datadir}/QtCurve/Breeze.qtcurve
+%{_datadir}/wallpapers/Next/
+
+%files -n breeze-cursor-theme
+%dir %{_kf6_datadir}/icons/Breeze_Light/
+%{_kf6_datadir}/icons/Breeze_Light/cursors/
+%{_kf6_datadir}/icons/Breeze_Light/cursors_scalable/
+%{_kf6_datadir}/icons/Breeze_Light/index.theme
+%dir %{_kf6_datadir}/icons/breeze_cursors/
+%{_kf6_datadir}/icons/breeze_cursors/cursors/
+%{_kf6_datadir}/icons/breeze_cursors/cursors_scalable/
+%{_kf6_datadir}/icons/breeze_cursors/index.theme
 
 %changelog
+* Tue Dec 01 2026 Steve Cossette <farchord@gmail.com> - 6.8.4-1
+- 6.8.4
+
+* Thu Nov 12 2026 Steve Cossette <farchord@gmail.com> - 6.8.3-1
+- 6.8.3
+
+* Tue Oct 27 2026 Steve Cossette <steve@ninjasinpajamas.com> - 6.8.2-1
+- 6.8.2
+
+* Tue Oct 20 2026 Steve Cossette <steve@ninjasinpajamas.com> - 6.8.1-1
+- 6.8.1
+
+* Fri Oct 09 2026 Steve Cossette <farchord@gmail.com> - 6.8.0-1
+- 6.8.0
+
+* Thu Sep 24 2026 Steve Cossette <farchord@gmail.com> - 6.7.91-1
+- 6.7.91
+
+* Thu Sep 10 2026 Steve Cossette <farchord@gmail.com> - 6.7.90-1
+- 6.7.90
+
+* Tue Sep 08 2026 Steve Cossette <farchord@gmail.com> - 6.7.5-1
+- 6.7.5
+
+* Sat Aug 15 2026 Steve Cossette <farchord@gmail.com> - 6.7.4-2
+- Bump for new upstream patch
+
+* Tue Aug 04 2026 Steve Cossette <farchord@gmail.com> - 6.7.4-1
+- 6.7.4
+
 * Thu Jul 16 2026 Fedora Release Engineering <releng@fedoraproject.org> - 6.7.3-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_45_Mass_Rebuild
 
@@ -134,12 +225,6 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu May 14 2026 Steve Cossette <farchord@gmail.com> - 6.6.5-1
 - 6.6.5
 
-* Thu May 14 2026 Jan Grulich <jgrulich@redhat.com> - 6.6.4-3
-- Rebuild (qt6)
-
-* Thu Apr 16 2026 Jan Grulich <jgrulich@redhat.com> - 6.6.4-2
-- Rebuild (qt6)
-
 * Fri Apr 10 2026 Steve Cossette <farchord@gmail.com> - 6.6.4-1
 - 6.6.4
 
@@ -158,7 +243,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Jan 27 2026 Steve Cossette <farchord@gmail.com> - 6.5.91-1
 - 6.5.91
 
-* Fri Jan 16 2026 Fedora Release Engineering <releng@fedoraproject.org> - 6.5.90-2
+* Sat Jan 17 2026 Fedora Release Engineering <releng@fedoraproject.org> - 6.5.90-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_44_Mass_Rebuild
 
 * Tue Jan 13 2026 farchord@gmail.com - 6.5.90-1
@@ -185,9 +270,6 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Oct 02 2025 Steve Cossette <farchord@gmail.com> - 6.4.91-1
 - 6.4.91
 
-* Tue Sep 30 2025 Jan Grulich <jgrulich@redhat.com> - 6.4.5-2
-- Rebuild (qt6)
-
 * Thu Sep 25 2025 Steve Cossette <farchord@gmail.com> - 6.4.90-1
 - 6.4.90
 
@@ -197,7 +279,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed Aug 06 2025 Steve Cossette <farchord@gmail.com> - 6.4.4-1
 - 6.4.4
 
-* Thu Jul 24 2025 Fedora Release Engineering <releng@fedoraproject.org> - 6.4.3-2
+* Fri Jul 25 2025 Fedora Release Engineering <releng@fedoraproject.org> - 6.4.3-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_43_Mass_Rebuild
 
 * Tue Jul 15 2025 Steve Cossette <farchord@gmail.com> - 6.4.3-1
@@ -221,17 +303,14 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu May 15 2025 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.3.90-1
 - 6.3.90
 
+* Mon May 12 2025 Than Ngo <than@redhat.com> - 6.3.5-2
+- Fix rhbz#2292576 - Directory is missing in RPM database
+
 * Tue May 06 2025 Steve Cossette <farchord@gmail.com> - 6.3.5-1
 - 6.3.5
 
-* Mon Apr 14 2025 Jan Grulich <jgrulich@redhat.com> - 6.3.4-2
-- Rebuild (qt6)
-
 * Wed Apr 02 2025 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.3.4-1
 - 6.3.4
-
-* Tue Mar 25 2025 Jan Grulich <jgrulich@redhat.com> - 6.3.3-2
-- Rebuild (qt6)
 
 * Tue Mar 11 2025 Steve Cossette <farchord@gmail.com> - 6.3.3-1
 - 6.3.3
@@ -248,7 +327,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Jan 23 2025 Steve Cossette <farchord@gmail.com> - 6.2.91-1
 - 6.2.91
 
-* Fri Jan 17 2025 Fedora Release Engineering <releng@fedoraproject.org> - 6.2.90-2
+* Mon Jan 20 2025 Fedora Release Engineering <releng@fedoraproject.org> - 6.2.90-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_42_Mass_Rebuild
 
 * Thu Jan 09 2025 Steve Cossette <farchord@gmail.com> - 6.2.90-1
@@ -269,9 +348,6 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Oct 15 2024 Steve Cossette <farchord@gmail.com> - 6.2.1-1
 - 6.2.1
 
-* Mon Oct 14 2024 Jan Grulich <jgrulich@redhat.com> - 6.2.0-2
-- Rebuild (qt6)
-
 * Thu Oct 03 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.2.0-1
 - 6.2.0
 
@@ -287,7 +363,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed Jul 24 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.1.3-3
 - rebuilt
 
-* Thu Jul 18 2024 Fedora Release Engineering <releng@fedoraproject.org> - 6.1.3-2
+* Fri Jul 19 2024 Fedora Release Engineering <releng@fedoraproject.org> - 6.1.3-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_41_Mass_Rebuild
 
 * Tue Jul 16 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.1.3-1
@@ -311,11 +387,11 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Apr 16 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.0.4-1
 - 6.0.4
 
-* Thu Apr 04 2024 Jan Grulich <jgrulich@redhat.com> - 6.0.3-2
-- Rebuild (qt6)
-
 * Tue Mar 26 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.0.3-1
 - 6.0.3
+
+* Fri Mar 15 2024 Marie Loise Nolden <loise@kde.org> - 6.0.2-2
+- cleanup spec
 
 * Tue Mar 12 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.0.2-1
 - 6.0.2
@@ -326,17 +402,18 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed Feb 21 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.0.0-1
 - 6.0.0
 
-* Fri Feb 16 2024 Jan Grulich <jgrulich@redhat.com> - 5.93.0-2
-- Rebuild (qt6)
-
 * Wed Jan 31 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.93.0-1
 - 5.93.0
 
-* Wed Jan 24 2024 Fedora Release Engineering <releng@fedoraproject.org> - 5.92.0-3
+* Thu Jan 25 2024 Fedora Release Engineering <releng@fedoraproject.org> - 5.92.0-4
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_40_Mass_Rebuild
 
-* Sun Jan 21 2024 Fedora Release Engineering <releng@fedoraproject.org> - 5.92.0-2
-- Rebuilt for https://fedoraproject.org/wiki/Fedora_40_Mass_Rebuild
+* Sun Jan 21 2024 Alessandro Astone <ales.astone@gmail.com> - 5.92.0-3
+- Install translation files in the main package
+- Install the qt6 build last; in case any files overlap we want the qt6 ones
+
+* Mon Jan 15 2024 Alessandro Astone <ales.astone@gmail.com> - 5.92.0-2
+- Set correct cmake project version, needed by plasma-workspace
 
 * Wed Jan 10 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.92.0-1
 - 5.92.0
@@ -344,13 +421,13 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Dec 21 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.91.0-1
 - 5.91.0
 
+* Sun Dec 03 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.90.0-2
+- Rebuild
+
 * Sun Dec 03 2023 Justin Zobel <justin.zobel@gmail.com> - 5.90.0-1
 - Update to 5.90.0
 
-* Wed Nov 29 2023 Jan Grulich <jgrulich@redhat.com> - 5.27.80-2
-- Rebuild (qt6)
-
-* Sat Nov 18 2023 Alessandro Astone <ales.astone@gmail.com> - 5.27.80-1
+* Sun Nov 12 2023 Alessandro Astone <ales.astone@gmail.com> - 5.27.80-1
 - 5.27.80
 
 * Tue Oct 24 2023 Steve Cossette <farchord@gmail.com> - 5.27.9-1
@@ -362,14 +439,11 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Aug 01 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.7-1
 - 5.27.7
 
-* Thu Jul 20 2023 Fedora Release Engineering <releng@fedoraproject.org> - 5.27.6-2
+* Fri Jul 21 2023 Fedora Release Engineering <releng@fedoraproject.org> - 5.27.6-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_39_Mass_Rebuild
 
 * Sun Jun 25 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.6-1
 - 5.27.6
-
-* Tue May 16 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.5.1-1
-- 5.27.5.1
 
 * Wed May 10 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.5-1
 - 5.27.5
@@ -389,11 +463,11 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Feb 09 2023 Marc Deop <marcdeop@fedoraproject.org> - 5.27.0-1
 - 5.27.0
 
+* Fri Jan 20 2023 Fedora Release Engineering <releng@fedoraproject.org> - 5.26.90-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_38_Mass_Rebuild
+
 * Thu Jan 19 2023 Marc Deop <marcdeop@fedoraproject.org> - 5.26.90-1
 - 5.26.90
-
-* Thu Jan 19 2023 Fedora Release Engineering <releng@fedoraproject.org> - 5.26.5-2
-- Rebuilt for https://fedoraproject.org/wiki/Fedora_38_Mass_Rebuild
 
 * Thu Jan 05 2023 Justin Zobel <justin@1707.io> - 5.26.5-1
 - Update to 5.26.5
@@ -401,8 +475,8 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Nov 29 2022 Marc Deop <marcdeop@fedoraproject.org> - 5.26.4-1
 - 5.26.4
 
-* Wed Nov 09 2022 Marc Deop <marcdeop@fedoraproject.org> - 5.26.3-1
-- 5.26.3
+* Wed Nov 09 2022 Marc Deop <marcdeop@fedoraproject.org> - 5.26.3.1-1
+- 5.26.3.1
 
 * Wed Oct 26 2022 Marc Deop <marcdeop@fedoraproject.org> - 5.26.2-1
 - 5.26.2
@@ -422,7 +496,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed Aug 03 2022 Justin Zobel <justin@1707.io> - 5.25.4-1
 - Update to 5.25.4
 
-* Thu Jul 21 2022 Fedora Release Engineering <releng@fedoraproject.org> - 5.25.3-2
+* Fri Jul 22 2022 Fedora Release Engineering <releng@fedoraproject.org> - 5.25.3-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_37_Mass_Rebuild
 
 * Tue Jul 12 2022 Marc Deop <marcdeop@fedoraproject.org> - 5.25.3-1
@@ -458,12 +532,8 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Feb 03 2022 Marc Deop <marcdeop@fedoraproject.org> - 5.24.0-1
 - 5.24.0
 
-* Thu Jan 20 2022 Fedora Release Engineering <releng@fedoraproject.org> - 5.23.90-3
+* Fri Jan 21 2022 Fedora Release Engineering <releng@fedoraproject.org> - 5.23.90-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_36_Mass_Rebuild
-
-* Tue Jan 18 2022 Rex Dieter <rdieter@fedoraproject.org> - 5.23.90-2
-- .spec cosmetics
-- Conflicts: kde-runtime < 17.08.3-23
 
 * Thu Jan 13 2022 Marc Deop <marcdeop@fedoraproject.org> - 5.23.90-1
 - 5.23.90
@@ -486,7 +556,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Fri Oct 08 2021 Marc Deop <marcdeop@fedoraproject.org> - 5.23.0-1
 - 5.23.0
 
-* Mon Sep 20 2021 Marc Deop <marcdeop@fedoraproject.org> - 5.22.90-2
+* Sun Sep 19 2021 Marc Deop <marcdeop@fedoraproject.org> - 5.22.90-2
 - Adjust files section
 
 * Fri Sep 17 2021 Marc Deop <marcdeop@fedoraproject.org> - 5.22.90-1
@@ -498,8 +568,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Jul 27 2021 Jan Grulich <jgrulich@redhat.com> - 5.22.4-1
 - 5.22.4
 
-* Thu Jul 22 2021 Fedora Release Engineering <releng@fedoraproject.org> - 5.22.3-2
-- Rebuilt for https://fedoraproject.org/wiki/Fedora_35_Mass_Rebuild
+* Tue Jul 27 2021 Fedora Release Engineering <releng@fedoraproject.org> - 5.22.3-2
+- Second attempt - Rebuilt for
+  https://fedoraproject.org/wiki/Fedora_35_Mass_Rebuild
 
 * Mon Jul 12 2021 Jan Grulich <jgrulich@redhat.com> - 5.22.3-1
 - 5.22.3
@@ -516,10 +587,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Sun Jun 06 2021 Jan Grulich <jgrulich@redhat.com> - 5.22.0-1
 - 5.22.0
 
-* Sat May 15 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.90-2
-- cleanup, update deps
-
-* Sat May 15 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.90-1
+* Fri May 14 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.90-1
 - 5.21.90
 
 * Tue May 04 2021 Jan Grulich <jgrulich@redhat.com> - 5.21.5-1
@@ -540,25 +608,28 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Feb 11 2021 Jan Grulich <jgrulich@redhat.com> - 5.21.0-1
 - 5.21.0
 
-* Tue Jan 26 2021 Fedora Release Engineering <releng@fedoraproject.org> - 5.20.90-2
+* Wed Jan 27 2021 Fedora Release Engineering <releng@fedoraproject.org> - 5.20.90-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_34_Mass_Rebuild
 
 * Thu Jan 21 2021 Jan Grulich <jgrulich@redhat.com> - 5.20.90-1
 - 5.20.90 (beta)
 
-* Tue Jan  5 16:03:30 CET 2021 Jan Grulich <jgrulich@redhat.com> - 5.20.5-1
+* Tue Jan  5 16:03:29 CET 2021 Jan Grulich <jgrulich@redhat.com> - 5.20.5-1
 - 5.20.5
 
-* Tue Dec  1 09:42:57 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.4-1
+* Tue Dec  1 09:42:56 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.4-1
 - 5.20.4
 
 * Wed Nov 11 08:22:38 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.3-1
 - 5.20.3
 
-* Tue Oct 27 14:22:09 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.2-1
+* Thu Oct 29 2020 Rex Dieter <rdieter@fedoraproject.org> - 5.20.2-2
+- drop kde-style-breeze (it was a lie), to be packaged separately now
+
+* Tue Oct 27 14:21:46 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.2-1
 - 5.20.2
 
-* Tue Oct 20 15:28:05 CEST 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.1-1
+* Tue Oct 20 15:27:44 CEST 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.1-1
 - 5.20.1
 
 * Sun Oct 11 19:50:02 CEST 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.0-1
@@ -570,11 +641,11 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Sep 01 2020 Jan Grulich <jgrulich@redhat.com> - 5.19.5-1
 - 5.19.5
 
+* Tue Jul 28 2020 Fedora Release Engineering <releng@fedoraproject.org> - 5.19.4-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_33_Mass_Rebuild
+
 * Tue Jul 28 2020 Jan Grulich <jgrulich@redhat.com> - 5.19.4-1
 - 5.19.4
-
-* Tue Jul 28 2020 Fedora Release Engineering <releng@fedoraproject.org> - 5.19.3-2
-- Rebuilt for https://fedoraproject.org/wiki/Fedora_33_Mass_Rebuild
 
 * Tue Jul 07 2020 Jan Grulich <jgrulich@redhat.com> - 5.19.3-1
 - 5.19.3
@@ -612,7 +683,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Feb 11 2020 Jan Grulich <jgrulich@redhat.com> - 5.18.0-1
 - 5.18.0
 
-* Wed Jan 29 2020 Fedora Release Engineering <releng@fedoraproject.org> - 5.17.90-2
+* Thu Jan 30 2020 Fedora Release Engineering <releng@fedoraproject.org> - 5.17.90-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_32_Mass_Rebuild
 
 * Thu Jan 16 2020 Jan Grulich <jgrulich@redhat.com> - 5.17.90-1
@@ -645,7 +716,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Jul 30 2019 Martin Kyral <martin.kyral@gmail.com> - 5.16.4-1
 - 5.16.4
 
-* Thu Jul 25 2019 Fedora Release Engineering <releng@fedoraproject.org> - 5.16.3-2
+* Fri Jul 26 2019 Fedora Release Engineering <releng@fedoraproject.org> - 5.16.3-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_31_Mass_Rebuild
 
 * Wed Jul 10 2019 Martin Kyral <martin.kyral@gmail.com> - 5.16.3-1
@@ -666,8 +737,11 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu May 09 2019 Martin Kyral <martin.kyral@gmail.com> - 5.15.5-1
 - 5.15.5
 
-* Wed Apr 03 2019 Rex Dieter <rdieter@fedoraproject.org> - 5.15.4-1
-- 5.15.4
+* Wed Apr 03 2019 Rex Dieter <rdieter@fedoraproject.org> - 5.15.4.1-1
+- 5.15.4.1
+
+* Tue Apr 02 2019 Rex Dieter <rdieter@fedoraproject.org> - 5.15.3-2
+- re-enable kde4 support
 
 * Tue Mar 12 2019 Martin Kyral <martin.kyral@gmail.com> - 5.15.3-1
 - 5.15.3
@@ -680,12 +754,17 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 
 * Wed Feb 13 2019 Martin Kyral <martin.kyral@gmail.com> - 5.15.0-1
 - 5.15.0
+- omit kde-style-breeze on f30+, workaround FTBFS
 
-* Fri Feb 01 2019 Fedora Release Engineering <releng@fedoraproject.org> - 5.14.90-2
+* Sat Feb 02 2019 Fedora Release Engineering <releng@fedoraproject.org> - 5.14.90-3
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_30_Mass_Rebuild
+
+* Wed Jan 23 2019 Rex Dieter <rdieter@fedoraproject.org> - 5.14.90-2
+- disable bootstrap
 
 * Sun Jan 20 2019 Martin Kyral <martin.kyral@gmail.com> - 5.14.90-1
 - 5.14.90
+- enable bootstrap
 
 * Tue Nov 27 2018 Rex Dieter <rdieter@fedoraproject.org> - 5.14.4-1
 - 5.14.4
@@ -695,6 +774,11 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 
 * Wed Oct 24 2018 Rex Dieter <rdieter@fedoraproject.org> - 5.14.2-1
 - 5.14.2
+
+* Fri Oct 19 2018 Rex Dieter <rdieter@fedoraproject.org> - 5.14.1-2
+- plasma-breeze force qt4 dependencies (#1640944)
+- use %%make_build %%ldconfig_scriptlets
+- drop extraneous kf5-filesystem dep
 
 * Tue Oct 16 2018 Rex Dieter <rdieter@fedoraproject.org> - 5.14.1-1
 - 5.14.1
@@ -710,8 +794,6 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 
 * Thu Aug 02 2018 Rex Dieter <rdieter@fedoraproject.org> - 5.13.4-1
 - 5.13.4
-- stricter BR: plasma-workspace-devel
-- drop Requires: kf5-filesystem
 
 * Fri Jul 13 2018 Fedora Release Engineering <releng@fedoraproject.org> - 5.13.3-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_29_Mass_Rebuild
@@ -746,11 +828,14 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Feb 13 2018 Jan Grulich <jgrulich@redhat.com> - 5.12.1-1
 - 5.12.1
 
-* Wed Feb 07 2018 Fedora Release Engineering <releng@fedoraproject.org> - 5.12.0-2
+* Fri Feb 09 2018 Fedora Release Engineering <releng@fedoraproject.org> - 5.12.0-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_28_Mass_Rebuild
 
 * Fri Feb 02 2018 Jan Grulich <jgrulich@redhat.com> - 5.12.0-1
 - 5.12.0
+
+* Thu Jan 18 2018 Igor Gnatenko <ignatenkobrain@fedoraproject.org> - 5.11.95-2
+- Remove obsolete scriptlets
 
 * Mon Jan 15 2018 Jan Grulich <jgrulich@redhat.com> - 5.11.95-1
 - 5.11.95
@@ -773,13 +858,16 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed Oct 11 2017 Martin Kyral <martin.kyral@gmail.com> - 5.11.0-1
 - 5.11.0
 
+* Mon Aug 28 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.10.5-2
+- cleanup dir ownership (fedora uses cmake-filesystem automatically now)
+
 * Thu Aug 24 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.10.5-1
 - 5.10.5
 
 * Thu Aug 03 2017 Fedora Release Engineering <releng@fedoraproject.org> - 5.10.4-3
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_27_Binutils_Mass_Rebuild
 
-* Wed Jul 26 2017 Fedora Release Engineering <releng@fedoraproject.org> - 5.10.4-2
+* Thu Jul 27 2017 Fedora Release Engineering <releng@fedoraproject.org> - 5.10.4-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_27_Mass_Rebuild
 
 * Fri Jul 21 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.10.4-1
@@ -797,11 +885,11 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed May 31 2017 Jan Grulich <jgrulich@redhat.com> - 5.10.0-1
 - 5.10.0
 
+* Thu May 11 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.9.5-2
+- rebuild (qt5)
+
 * Wed Apr 26 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.9.5-1
 - 5.9.5
-
-* Tue Apr 11 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.9.4-2
-- backport kcmshell5 fix, update URL
 
 * Thu Mar 23 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.9.4-1
 - 5.9.4
@@ -810,13 +898,16 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 - rebuild
 
 * Wed Mar 01 2017 Jan Grulich <jgrulich@redhat.com> - 5.9.3-1
-- 5.9.3
+- 5.9.3, update URL/BR
 
 * Tue Feb 21 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.8.6-1
 - 5.8.6
 
-* Fri Feb 10 2017 Fedora Release Engineering <releng@fedoraproject.org> - 5.8.5-2
+* Sat Feb 11 2017 Fedora Release Engineering <releng@fedoraproject.org> - 5.8.5-3
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_26_Mass_Rebuild
+
+* Mon Jan 02 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.8.5-2
+- filter plugin provides
 
 * Wed Dec 28 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.8.5-1
 - 5.8.5
@@ -833,14 +924,27 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Oct 11 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.8.1-1
 - 5.8.1
 
+* Fri Sep 30 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.8.0-2
+- don't use plasma-packagestructure yet
+
 * Thu Sep 29 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.8.0-1
 - 5.8.0
+
+* Fri Sep 23 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.7.95-2
+- de-bootstrap
 
 * Thu Sep 22 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.7.95-1
 - 5.7.95
 
 * Tue Sep 13 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.7.5-1
 - 5.7.5
+
+* Sun Sep 11 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.7.4-3
+- BR: plasma-workspace-libs (kpackage plugins, kde#367923)
+
+* Sun Sep 11 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.7.4-2
+- sort/simplify build deps (+BR: kf5-kwayland)
+- make note of appdata/metainfo generation failure(s) in koji
 
 * Tue Aug 23 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.7.4-1
 - 5.7.4
@@ -850,6 +954,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 
 * Tue Jul 19 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.7.2-1
 - 5.7.2
+
+* Thu Jul 14 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.7.1-2
+- Provides: plasma-breeze-devel
 
 * Tue Jul 12 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.7.1-1
 - 5.7.1
@@ -866,11 +973,20 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Sat May 14 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.4-1
 - 5.6.4
 
+* Wed Apr 20 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.3-2
+- rebuild (qt)
+
 * Tue Apr 19 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.3-1
 - 5.6.3
 
-* Fri Apr 15 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.2-2
-- ktraderclient5 upstream revert was only in master/ branch?  Pull in (dropped) fix into packaging again
+* Mon Apr 18 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.2-5
+- rebuild (qt)
+
+* Thu Apr 14 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.2-3
+- breeze-cursor-theme: Obsoletes/Requires: breeze-icon-theme (upgrade path)
+
+* Mon Apr 11 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.2-2
+- kde-style-breeze: drop use of Supplements, workaround bug #1325471
 
 * Sat Apr 09 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.2-1
 - 5.6.2
@@ -878,8 +994,12 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Fri Apr 08 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.1-1
 - 5.6.1
 
-* Mon Mar 07 2016 Rex Dieter <rdieter@fedoraproject.org> 5.5.5-2
-- backport master/ branch fixes
+* Mon Mar 14 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.5.5-3
+- kde-style-breeze: drop Requires: -common, Supplements for f23 too
+- drop BR: cmake
+
+* Fri Mar 11 2016 Rex Dieter <rdieter@fedoraproject.org> 5.5.5-2
+- kde-style-breeze: Supplements: (kde-runtime and plasma-workspace), f24+
 
 * Tue Mar 01 2016 Daniel Vrátil <dvratil@fedoraproject.org> - 5.5.5-1
 - Plasma 5.5.5
@@ -889,6 +1009,12 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 
 * Wed Jan 27 2016 Daniel Vrátil <dvratil@fedoraproject.org> - 5.5.4-1
 - Plasma 5.5.4
+
+* Fri Jan 08 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.5.3-2
+- .spec cosmetics
+- drop icon-related deps
+- breeze-cursor-theme: tighten %%files, don't use %%ghost, drop scriptlets
+- avoid kde4breeze.upd, causes problems for new users (#1283348)
 
 * Thu Jan 07 2016 Daniel Vrátil <dvratil@fedoraproject.org> - 5.5.3-1
 - Plasma 5.5.3
@@ -902,14 +1028,29 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Dec 03 2015 Daniel Vrátil <dvratil@fedoraproject.org> - 5.5.0-1
 - Plasma 5.5.0
 
-* Wed Nov 25 2015 Daniel Vrátil <dvratil@fedoraproject.org> - 5.4.95-1
+* Wed Nov 25 2015 Daniel Vrátil <dvratil@fedoraproject.org> - 5.4.95-2
 - Plasma 5.4.95
+
+* Sun Nov 15 2015 Rex Dieter <rdieter@fedoraproject.org> 5.4.3-5
+- icon-theme/cursor theme: drop Requires: -common, add versioned Conflicts instead
+
+* Sun Nov 15 2015 Rex Dieter <rdieter@fedoraproject.org> 5.4.3-4
+- breeze-cursor-theme pkg (#1282203)
+
+* Fri Nov 06 2015 Daniel Vrátil <dvraitl@fedoraproject.org> - 5.4.3-2
+- tarball respin
 
 * Thu Nov 05 2015 Daniel Vrátil <dvratil@fedoraproject.org> - 5.4.3-1
 - Plasma 5.4.3
 
+* Tue Oct 13 2015 Jan Grulich <jgrulich@redhat.com> - 5.4.2-2
+- Fix breeze-dark icons inheritance
+
 * Thu Oct 01 2015 Rex Dieter <rdieter@fedoraproject.org> - 5.4.2-1
 - 5.4.2
+
+* Wed Sep 16 2015 Rex Dieter <rdieter@fedoraproject.org> 5.4.1-2
+- breeze-icon-theme: optimizegraphics,hardlink optimizations
 
 * Wed Sep 09 2015 Rex Dieter <rdieter@fedoraproject.org> - 5.4.1-1
 - 5.4.1
@@ -923,11 +1064,8 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Jun 25 2015 Daniel Vrátil <dvratil@redhat.com> - 5.3.2-1
 - Plasma 5.3.2
 
-* Wed Jun 17 2015 Fedora Release Engineering <rel-eng@lists.fedoraproject.org> - 5.3.1-3
+* Thu Jun 18 2015 Fedora Release Engineering <rel-eng@lists.fedoraproject.org> - 5.3.1-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_23_Mass_Rebuild
-
-* Mon Jun 01 2015 Rex Dieter <rdieter@fedoraproject.org> 5.3.1-2
-- %%{?kf5_kinit_requires}
 
 * Tue May 26 2015 Daniel Vrátil <dvratil@redhat.com> - 5.3.1-1
 - Plasma 5.3.1
@@ -941,14 +1079,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Fri Mar 20 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.2-1
 - Plasma 5.2.2
 
-* Thu Mar 12 2015 Rex Dieter <rdieter@fedoraproject.org> 5.2.1-5
-- kdesu: Epoch:1 to be able to upgrade from kdesu-14.12.x
-
-* Sat Mar 07 2015 Rex Dieter <rdieter@fedoraproject.org> 5.2.1-4
-- kdesu: Conflicts: kde-runtime < 14.12.3-2
-
-* Sat Mar 07 2015 Rex Dieter <rdieter@fedoraproject.org> 5.2.1-3
-- kdesu subpkg (#1199720)
+* Tue Mar 10 2015 Rex Dieter <rdieter@fedoraproject.org> - 5.2.1-3
+- backport upstream fixes (mostly crashers)
+- .spec cosmetics
 
 * Fri Feb 27 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.1-2
 - Rebuild (GCC 5)
@@ -956,14 +1089,17 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Feb 24 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.1-1
 - Plasma 5.2.1
 
-* Thu Jan 29 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.0-2
-- Provide kdesu symlink in /usr/bin (instead of kde-runtime)
-
 * Mon Jan 26 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.0-1
 - Plasma 5.2.0
 
 * Mon Jan 12 2015 Daniel Vrátil <dvratil@redhat.com> - 5.1.95-1.beta
 - Plasma 5.1.95 Beta
+
+* Mon Jan 05 2015 Jan Grulich <jgrulich@redhat.com> - 5.1.1-2
+- better URL
+  breeze-kde4 renamed to kde-style-breeze
+  created breeze-icon-theme subpackage
+  used make install instead of make_install macro
 
 * Wed Dec 17 2014 Daniel Vrátil <dvratil@redhat.com> - 5.1.2-2
 - Plasma 5.1.2
@@ -983,11 +1119,11 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Sun Aug 10 2014 Daniel Vrátil <dvratil@redhat.com> - 5.0.1-1
 - Plasma 5.0.1
 
-* Wed Jul 23 2014 Daniel Vrátil <dvratli@redhat.com> - 5.0.0-2
-- Rebuild
-
 * Wed Jul 16 2014 Daniel Vrátil <dvratil@redhat.com> - 5.0.0-1
 - Plasma 5.0.0
 
-* Mon May 19 2014 Daniel Vrátil <dvratil@redhat.com> - 4.96.0-1.20140519git60d6c72
-- initial version
+* Wed May 14 2014 Daniel Vrátil <dvratil@redhat.com> - 4.90.1-1.20140514git73a19ea
+- Update to latest upstream
+
+* Fri May 02 2014 Jan Grulich <jgrulich@redhat.com> 4.90.1-0.1.20140502git
+- Initial version

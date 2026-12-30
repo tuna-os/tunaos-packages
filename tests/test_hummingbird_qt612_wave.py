@@ -68,3 +68,55 @@ def test_the_wave_does_not_need_pyside6():
         recipe = spec.split("%changelog")[0]
         assert not re.search(r"(?i)pyside|shiboken|python3-%\{name\}", recipe)
         assert "-DBUILD_PYTHON_BINDINGS:BOOL=OFF" in recipe
+
+
+KDE_DEPENDENCIES = {
+    # dependency: a wave consumer whose CMake needs it at the new version
+    "kf6-kconfig": "kf6-knotifications",
+    "kf6-ki18n": "kf6-kunitconversion",
+    "kf6-kcodecs": "kf6-kcompletion",
+    "kf6-kservice": "kf6-kio",
+    "kdecoration": "kwin",
+    "plasma-activities": "libplasma",
+}
+
+
+def test_the_wave_carries_its_kf6_and_plasma_dependencies():
+    at = tiers()
+    for names in documented_lists():
+        for dependency, consumer in KDE_DEPENDENCIES.items():
+            assert dependency in names
+            assert at[dependency] < at[consumer], (dependency, consumer)
+
+
+def test_x86_64_rebuilds_the_kde_build_tools_it_serves_too_old():
+    at = tiers()
+    x86_64 = max(documented_lists(), key=len)
+    for tool in ("extra-cmake-modules", "plasma-wayland-protocols"):
+        assert tool in x86_64
+        assert at[tool] < at["kf6-kwindowsystem"]
+
+
+def test_no_wave_spec_enables_the_qt5_kde_build():
+    order = yaml.safe_load(ORDER.read_text())
+    entries = {e["path"].rsplit("/", 1)[-1]: e for t in order["tiers"] for e in t["packages"]}
+    for name in ("plasma-breeze", "plasma-integration"):
+        assert "distgit" not in entries[name]
+        spec = (ROOT / "src" / "hummingbird" / name / f"{name}.spec").read_text()
+        recipe = spec.split("%changelog")[0]
+        assert re.findall(r"(?m)^%bcond\S*\s+kf5\b.*$", recipe) == ["%bcond_with kf5"]
+        assert "Obsoletes:      %{name}-qt5 <" in recipe
+
+
+def test_no_local_plasma_copy_is_behind_the_wave():
+    """A local 6.7 spec rebuilds the served NVR, so the chain would skip it."""
+    order = yaml.safe_load(ORDER.read_text())
+    wave = set(max(documented_lists(), key=len))
+    stale = []
+    for entry in (e for t in order["tiers"] for e in t["packages"]):
+        name = entry["path"].rsplit("/", 1)[-1]
+        spec = ROOT / entry["path"] / f"{name}.spec"
+        if name in wave and "distgit" not in entry and spec.exists():
+            if re.search(r"(?m)^Version:\s*6\.7\.", spec.read_text()):
+                stale.append(name)
+    assert stale == []
