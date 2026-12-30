@@ -16,6 +16,7 @@ run.
 | Hummingbird installability | Daily 12:15 |
 | Copy nvidia-driver-selinux for EL10 | Daily 13:40 |
 | Upstream Drift | Every six hours at :25 |
+| Upstream Shadowing | Daily 14:45 |
 
 ## No reusable schedule gate
 
@@ -59,8 +60,11 @@ disabled it, when, and whether its state is `disabled_manually` or
 `disabled_inactivity` are not known. Disablement is the likely explanation for
 its 2026-12-22..28 gap, but it has not been confirmed for that window.
 
-While the workflow is disabled, the revision-gated gap re-measurement and the
-upstream shadowing check do not run on schedule.
+While the workflow is disabled, the revision-gated gap re-measurement does not
+run on schedule. The upstream shadowing check does: `upstream-shadowing.yml`
+runs it daily at 14:45 UTC (#1637). That workflow has only `contents: read`. It
+writes the findings to the job summary and keeps the JSON report as an
+artifact. Findings do not fail the run, but an unreadable index does.
 
 Remaining step: someone with Actions write access runs
 `gh workflow enable upstream-drift.yml`, then confirms that a run succeeds.

@@ -1,0 +1,50 @@
+name: Upstream Shadowing
+
+# Report-only: are we serving builds older than the ones upstream ships? (#1637)
+#
+# upstream-drift.yml runs the same check but is disabled. This one opens no
+# pull request and builds or publishes nothing. Findings go to the job summary
+# and the artifact; only an index that cannot be read fails the run.
+
+on:
+  schedule:
+    - cron: '45 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-shadowing
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.15'
+      - run: pip install --disable-pip-version-check -r requirements-ci.txt
+
+      # The script reads served indexes from GHCR through
+      # scripts/ghcr-repo-shim.sh, which it starts itself.
+      - name: Compare served packages with upstream
+        run: |
+          python3 scripts/check-upstream-shadowing.py \
+            --warn-only \
+            --report-json shadowing.json \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the shadowing report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: upstream-shadowing
+          path: shadowing.json
+          if-no-files-found: ignore
+          retention-days: 30
