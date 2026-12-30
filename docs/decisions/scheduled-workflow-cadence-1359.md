@@ -37,3 +37,30 @@ slots, wall critical path, and failure rate is a post-merge follow-up in
 [tuna-os/ci's measurement log](https://github.com/tuna-os/ci/blob/main/docs/measurement.md),
 using the baseline recorded for tuna-os/ci#29. This change does not claim that
 the post-change window has been measured.
+
+## Missing scheduled runs, 2026-12-22..28 (#1613)
+
+In this UTC window, `upstream-drift.yml` (`25 */6 * * *`) and `converge.yml`
+(`30 10 * * *`) delivered at most one scheduled run between them. The source is
+tuna-os/ci run 52545561197, recorded by tuna-os/ci#221 in the measurement log
+linked above. That data is partial.
+
+- **`converge.yml`** is kept `disabled_manually` on purpose (see
+  [the package factory notes](../PACKAGE_FACTORY.md) and
+  [the roadmap](../../ROADMAP.md), related to #821). No scheduled runs are
+  expected from it, and it stays disabled.
+- **`upstream-drift.yml`** is also disabled on GitHub. On or about 2026-12-30,
+  GitHub refused a `workflow_dispatch` of it with HTTP 422, `Cannot trigger a
+  'workflow_dispatch' on a disabled workflow`. No run of it on `main` started
+  during a 26h wait either, despite the cron above.
+
+The repository records no reason for disabling `upstream-drift.yml`. Who
+disabled it, when, and whether its state is `disabled_manually` or
+`disabled_inactivity` are not known. Disablement is the likely explanation for
+its 2026-12-22..28 gap, but it has not been confirmed for that window.
+
+While the workflow is disabled, the revision-gated gap re-measurement and the
+upstream shadowing check do not run on schedule.
+
+Remaining step: someone with Actions write access runs
+`gh workflow enable upstream-drift.yml`, then confirms that a run succeeds.
