@@ -983,3 +983,66 @@ def test_cosmic_applets_renders_as_a_gentoo_cargo_leaf():
             "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
             for text in rendered.values()
         ), target
+
+
+def _render_cosmic_gentoo_leaf(name, version):
+    recipe = yaml.safe_load(
+        (ROOT / f"packages/{name}/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    ebuild = tideforge.render(recipe, "gentoo")[f"cosmic-base/{name}/{name}-{version}.ebuild"]
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    assert f"pop-os/{name}" in ebuild
+    build = ebuild.index("cargo build --release")
+    assert ebuild.index("unset CARGO_BUILD_TARGET") < build
+    assert ebuild.index("export CARGO_TARGET_DIR=") < build
+    # Sibling COSMIC packages stay out until the cosmic-session wave.
+    runtime = recipe["dependencies"]["runtime"]["targets"]["gentoo"]
+    assert not [atom for atom in runtime if "cosmic" in atom]
+    for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any(
+            "CARGO_TARGET_DIR" in text or "system-login" in text for text in rendered.values()
+        ), target
+    return ebuild, runtime
+
+
+def test_cosmic_session_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC session manager leaf cell.
+    ebuild, runtime = _render_cosmic_gentoo_leaf("cosmic-session", "1.9.0")
+    assert "just rootdir=${D} install" in ebuild
+    for atom in ("sys-apps/dbus", "sys-apps/systemd", "gnome-base/dconf", "x11-misc/xdg-user-dirs"):
+        assert atom in runtime, atom
+
+
+def test_cosmic_greeter_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC greeter leaf cell; greetd comes from ::gentoo.
+    ebuild, runtime = _render_cosmic_gentoo_leaf("cosmic-greeter", "1.10.0")
+    assert ebuild.index("export LIBCLANG_PATH=") < ebuild.index("cargo build --release")
+    assert ebuild.index("patch -d packaging -p2") < ebuild.index("cargo build --release")
+    for payload in ("sysusers.d/cosmic-greeter.conf", "tmpfiles.d/cosmic-greeter.conf"):
+        assert payload in ebuild, payload
+    for atom in ("gui-libs/greetd", "sys-apps/dbus", "sys-libs/pam"):
+        assert atom in runtime, atom
+    # Gentoo overwrites the staged Debian PAM file, after installing it.
+    heredoc = 'cat > "${D}/etc/pam.d/cosmic-greeter" <<\'PAM_EOF\'\n'
+    assert ebuild.index("packaging/cosmic-greeter.pam") < ebuild.index(heredoc)
+    pam = ebuild.split(heredoc)[1].split("\nPAM_EOF")[0]
+    assert "@include" not in pam and "common-" not in pam
+    for stack in ("auth", "account", "password", "session"):
+        assert any(
+            line.split() == [stack, "include", "system-login"] for line in pam.splitlines()
+        ), stack
+
+
+def test_cosmic_initial_setup_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC first-run setup leaf cell.
+    ebuild, runtime = _render_cosmic_gentoo_leaf("cosmic-initial-setup", "1.9.0")
+    assert ebuild.index("patch -p1 < patches/cosmic-initial-setup-aws-lc") < ebuild.index(
+        "cargo build --release"
+    )
+    assert "dev-build/cmake" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    for atom in ("sys-auth/polkit", "x11-themes/hicolor-icon-theme"):
+        assert atom in runtime, atom
