@@ -337,8 +337,63 @@ def test_cosmic_wallpapers_renders_as_a_gentoo_leaf():
     tideforge.validate(recipe, "gentoo")
     files = tideforge.render(recipe, "gentoo")
     ebuild = files["cosmic-base/cosmic-wallpapers/cosmic-wallpapers-1.9.0.ebuild"]
-    assert "sys-devel/make" in ebuild
+    assert "dev-build/make" in ebuild
+    assert "sys-devel/make" not in ebuild
     assert "pop-os/cosmic-wallpapers" in ebuild
+
+
+def _stage_cell(tmp_path, package, gpkgs):
+    """Run the publisher's staging script over dummy gpkgs, as a cell leaves them."""
+    artifacts, stage = tmp_path / "artifacts", tmp_path / "stage"
+    artifacts.mkdir()
+    for gpkg in gpkgs:
+        (artifacts / gpkg).write_bytes(gpkg.encode())
+    result = subprocess.run(
+        [sys.executable, "scripts/stage-gentoo-cell.py",
+         f"packages/{package}/package.yaml", str(artifacts), str(stage)],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    return result, sorted(p.relative_to(stage).as_posix() for p in stage.rglob("*.gpkg.tar"))
+
+
+def test_publish_stages_each_wave_member_under_its_own_atom(tmp_path):
+    # Portage's bintree skips a multi-instance gpkg outside its own category/name.
+    result, staged = _stage_cell(
+        tmp_path, "cosmic-icon-theme",
+        ["cosmic-icons-1.10.0-1.gpkg.tar", "pop-icon-theme-3.5.0-1.gpkg.tar"],
+    )
+    assert result.returncode == 0, result.stderr
+    assert staged == [
+        "cosmic-base/cosmic-icons/cosmic-icons-1.10.0-1.gpkg.tar",
+        "cosmic-base/pop-icon-theme/pop-icon-theme-3.5.0-1.gpkg.tar",
+    ]
+
+
+def test_publish_stages_a_single_recipe_under_its_atom(tmp_path):
+    result, staged = _stage_cell(tmp_path, "cosmic-wallpapers", ["cosmic-wallpapers-1.9.0-1.gpkg.tar"])
+    assert result.returncode == 0, result.stderr
+    assert staged == ["cosmic-base/cosmic-wallpapers/cosmic-wallpapers-1.9.0-1.gpkg.tar"]
+
+
+@pytest.mark.parametrize(
+    ("gpkgs", "message"),
+    [
+        (["cosmic-icons-1.10.0-1.gpkg.tar"], "no gpkg for cosmic-base/pop-icon-theme"),
+        (
+            ["cosmic-icons-1.10.0-1.gpkg.tar", "pop-icon-theme-3.5.0-1.gpkg.tar", "stray-1.0-1.gpkg.tar"],
+            "unstaged gpkg(s): stray-1.0-1.gpkg.tar",
+        ),
+    ],
+)
+def test_publish_staging_refuses_a_missing_or_unexpected_gpkg(tmp_path, gpkgs, message):
+    result, _ = _stage_cell(tmp_path, "cosmic-icon-theme", gpkgs)
+    assert result.returncode != 0
+    assert message in result.stderr
+
+
+def test_publish_workflow_stages_through_the_wave_aware_script():
+    workflow = (ROOT / ".github/workflows/publish-tideforge-gentoo.yml").read_text(encoding="utf-8")
+    assert 'python3 scripts/stage-gentoo-cell.py "$RECIPE" .factory/"$CELL_ID"/artifacts stage' in workflow
 
 
 def test_clean_install_accepts_a_wave_of_atoms():
@@ -834,3 +889,160 @@ def test_cosmic_settings_daemon_renders_as_a_gentoo_cargo_leaf():
             "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
             for text in rendered.values()
         ), target
+
+
+def test_cosmic_settings_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC settings app leaf cell, built from vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-settings/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-settings/cosmic-settings-1.9.0.ebuild"]
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    build = ebuild.index("cargo build --release")
+    assert ebuild.index("unset CARGO_BUILD_TARGET") < build
+    assert ebuild.index("export CARGO_TARGET_DIR=") < build
+    assert ebuild.index("export LIBCLANG_PATH=") < build
+    assert "just rootdir=${D} install" in ebuild
+    # Sibling COSMIC packages stay out until the cosmic-session wave.
+    for sibling in ("cosmic-icon-theme", "cosmic-settings-daemon", "cosmic-randr"):
+        assert sibling not in ebuild, sibling
+    # Ordinary ::gentoo packages providing what the app launches or reads.
+    runtime = recipe["dependencies"]["runtime"]["targets"]["gentoo"]
+    for atom in (
+        "net-misc/networkmanager",
+        "gnome-extra/nm-applet",  # nm-connection-editor
+        "net-vpn/networkmanager-openvpn",
+        "sys-power/power-profiles-daemon",  # EL's ppd-service
+        "x11-misc/xkeyboard-config",
+        "sys-auth/polkit",  # pkexec
+        "sys-apps/pciutils",  # lspci
+        "dev-util/desktop-file-utils",  # update-desktop-database
+        "dev-libs/glib",  # gsettings
+    ):
+        assert atom in runtime, atom
+        assert atom in ebuild, atom
+    for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any(
+            "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
+            for text in rendered.values()
+        ), target
+
+
+def test_cosmic_workspaces_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC workspaces overview leaf cell, built from vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-workspaces/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-workspaces/cosmic-workspaces-1.9.0.ebuild"]
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    assert "pop-os/cosmic-workspaces-epoch" in ebuild
+    assert "dev-build/make" in ebuild
+    assert "x11-libs/libxkbcommon" in ebuild
+    assert "make install" in ebuild
+    build = ebuild.index("cargo build --release")
+    assert ebuild.index("unset CARGO_BUILD_TARGET") < build
+    assert ebuild.index("export CARGO_TARGET_DIR=") < build
+    for sibling in ("cosmic-comp", "cosmic-icon-theme"):
+        assert f"cosmic-base/{sibling}" not in ebuild and f"\t{sibling}" not in ebuild
+    for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any("CARGO_TARGET_DIR" in text for text in rendered.values()), target
+
+
+def test_cosmic_applets_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC panel applets leaf cell, built from vendored upstream source.
+    recipe = yaml.safe_load(
+        (ROOT / "packages/cosmic-applets/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    files = tideforge.render(recipe, "gentoo")
+    ebuild = files["cosmic-base/cosmic-applets/cosmic-applets-1.9.0.ebuild"]
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    assert "pop-os/cosmic-applets" in ebuild
+    assert "media-libs/libpulse" in ebuild
+    assert "sys-apps/dbus" in ebuild
+    assert "just rootdir=" in ebuild
+    build = ebuild.index("cargo build --release")
+    assert ebuild.index("unset CARGO_BUILD_TARGET") < build
+    assert ebuild.index("export CARGO_TARGET_DIR=") < build
+    assert ebuild.index("export LIBCLANG_PATH=") < build
+    assert ebuild.index("patch -p1 < patches/cosmic-applets-relative-symlink.patch") < build
+    for sibling in ("cosmic-panel", "cosmic-icon-theme"):
+        assert f"cosmic-base/{sibling}" not in ebuild and f"\t{sibling} " not in ebuild
+    for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any(
+            "LIBCLANG_PATH" in text or "CARGO_TARGET_DIR" in text
+            for text in rendered.values()
+        ), target
+
+
+def _render_cosmic_gentoo_leaf(name, version):
+    recipe = yaml.safe_load(
+        (ROOT / f"packages/{name}/package.yaml").read_text(encoding="utf-8")
+    )
+    assert "gentoo" in recipe["targets"]
+    tideforge.validate(recipe, "gentoo")
+    ebuild = tideforge.render(recipe, "gentoo")[f"cosmic-base/{name}/{name}-{version}.ebuild"]
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    assert f"pop-os/{name}" in ebuild
+    build = ebuild.index("cargo build --release")
+    assert ebuild.index("unset CARGO_BUILD_TARGET") < build
+    assert ebuild.index("export CARGO_TARGET_DIR=") < build
+    # Sibling COSMIC packages stay out until the cosmic-session wave.
+    runtime = recipe["dependencies"]["runtime"]["targets"]["gentoo"]
+    assert not [atom for atom in runtime if "cosmic" in atom]
+    for target in ("el10", "alma10", "alma10-kitten", "ubuntu", "debian", "trixie"):
+        rendered = tideforge.render(recipe, target)
+        assert not any(
+            "CARGO_TARGET_DIR" in text or "system-login" in text for text in rendered.values()
+        ), target
+    return ebuild, runtime
+
+
+def test_cosmic_session_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC session manager leaf cell.
+    ebuild, runtime = _render_cosmic_gentoo_leaf("cosmic-session", "1.9.0")
+    assert "just rootdir=${D} install" in ebuild
+    for atom in ("sys-apps/dbus", "sys-apps/systemd", "gnome-base/dconf", "x11-misc/xdg-user-dirs"):
+        assert atom in runtime, atom
+
+
+def test_cosmic_greeter_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC greeter leaf cell; greetd comes from ::gentoo.
+    ebuild, runtime = _render_cosmic_gentoo_leaf("cosmic-greeter", "1.10.0")
+    assert ebuild.index("export LIBCLANG_PATH=") < ebuild.index("cargo build --release")
+    assert ebuild.index("patch -d packaging -p2") < ebuild.index("cargo build --release")
+    for payload in ("sysusers.d/cosmic-greeter.conf", "tmpfiles.d/cosmic-greeter.conf"):
+        assert payload in ebuild, payload
+    for atom in ("gui-libs/greetd", "sys-apps/dbus", "sys-libs/pam"):
+        assert atom in runtime, atom
+    # Gentoo overwrites the staged Debian PAM file, after installing it.
+    heredoc = 'cat > "${D}/etc/pam.d/cosmic-greeter" <<\'PAM_EOF\'\n'
+    assert ebuild.index("packaging/cosmic-greeter.pam") < ebuild.index(heredoc)
+    pam = ebuild.split(heredoc)[1].split("\nPAM_EOF")[0]
+    assert "@include" not in pam and "common-" not in pam
+    for stack in ("auth", "account", "password", "session"):
+        assert any(
+            line.split() == [stack, "include", "system-login"] for line in pam.splitlines()
+        ), stack
+
+
+def test_cosmic_initial_setup_renders_as_a_gentoo_cargo_leaf():
+    # #1253: COSMIC first-run setup leaf cell.
+    ebuild, runtime = _render_cosmic_gentoo_leaf("cosmic-initial-setup", "1.9.0")
+    assert ebuild.index("patch -p1 < patches/cosmic-initial-setup-aws-lc") < ebuild.index(
+        "cargo build --release"
+    )
+    assert "dev-build/cmake" in ebuild
+    assert "just rootdir=${D} prefix=/usr install" in ebuild
+    for atom in ("sys-auth/polkit", "x11-themes/hicolor-icon-theme"):
+        assert atom in runtime, atom

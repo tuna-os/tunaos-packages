@@ -83,3 +83,6 @@ htmlcov/
 
 # User-level pip install directory (never commit)
 .local/
+
+# GnuPG home created when a tool runs with the checkout as $HOME
+.gnupg/

@@ -34,6 +34,7 @@ authoritative.
 
 `scripts/check-rpm-wave-digests.py` wires this check into
 `scripts/publish-rpm-wave.sh` in report-only mode. It compares `SHA256HEADER`
-and `PAYLOADSHA256` against existing repo RPMs, not signed file bytes. It logs a
-warning when a payload or header changes under an existing NEVRA. SUPERSEDE
-keeps its present behaviour until a follow-up PR turns `--fail-on-conflict` on.
+and `PAYLOADSHA256` (`PAYLOADDIGEST` on rpm 4.x) against existing repo RPMs,
+not signed file bytes. It logs a warning when a payload or header changes under
+an existing NEVRA. SUPERSEDE keeps its present behaviour until a follow-up PR
+turns `--fail-on-conflict` on.

@@ -1349,6 +1349,8 @@ packages:
         tideforge: packages/cosmic-applets
       deb:
         tideforge: packages/cosmic-applets
+      gpkg:
+        tideforge: packages/cosmic-applets
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-applets/archive/epoch-1.9.0.tar.gz
@@ -1358,6 +1360,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -1595,6 +1598,8 @@ packages:
         tideforge: packages/cosmic-greeter
       deb:
         tideforge: packages/cosmic-greeter
+      gpkg:
+        tideforge: packages/cosmic-greeter
     upstream:
       version: 1.10.0
       source: https://github.com/pop-os/cosmic-greeter/archive/epoch-1.10.0.tar.gz
@@ -1604,6 +1609,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -1780,6 +1786,8 @@ packages:
         tideforge: packages/cosmic-initial-setup
       deb:
         tideforge: packages/cosmic-initial-setup
+      gpkg:
+        tideforge: packages/cosmic-initial-setup
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-initial-setup/archive/epoch-1.9.0.tar.gz
@@ -1789,6 +1797,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -2271,6 +2280,8 @@ packages:
         tideforge: packages/cosmic-session
       deb:
         tideforge: packages/cosmic-session
+      gpkg:
+        tideforge: packages/cosmic-session
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-session/archive/epoch-1.9.0.tar.gz
@@ -2280,6 +2291,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -2328,6 +2340,8 @@ packages:
         tideforge: packages/cosmic-settings
       deb:
         tideforge: packages/cosmic-settings
+      gpkg:
+        tideforge: packages/cosmic-settings
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-settings/archive/epoch-1.9.0.tar.gz
@@ -2337,6 +2351,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -2557,6 +2572,8 @@ packages:
         tideforge: packages/cosmic-workspaces
       deb:
         tideforge: packages/cosmic-workspaces
+      gpkg:
+        tideforge: packages/cosmic-workspaces
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-workspaces-epoch/archive/epoch-1.9.0.tar.gz
@@ -2566,6 +2583,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -10170,6 +10188,20 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-pantheon-fedora.yml
+  - name: lightdm-pantheon-greeter
+    family: tideforge
+    packaging:
+      pkg.tar.zst:
+        tideforge: packages/lightdm-pantheon-greeter
+    upstream:
+      version: 8.1.2
+      source: https://github.com/elementary/greeter/archive/22e1b9a55af314d75bad54154c1a7a66763e2f2f.tar.gz
+      sha256: 8a7abfdb3b040deff62406fb45952b9eee0ee22a2642b398ac2138ac058d7466
+    targets:
+      - arch
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: lilv
     family: hummingbird-desktops
     packaging:
