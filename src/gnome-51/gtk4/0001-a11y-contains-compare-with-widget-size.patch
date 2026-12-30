@@ -1,0 +1,20 @@
+Subject: [PATCH] a11y: compare AT-SPI Contains points with the widget size
+
+The point is already translated to the widget's own coordinates, but it was
+compared with the widget's origin (bounds_x, bounds_y) instead of its width
+and height. A toplevel at 0,0 contained nothing, so Orca's mouse review found
+no window under the pointer. See tuna-os/tunaos-packages#1629.
+
+Not yet reported upstream.
+
+--- a/gtk/a11y/gtkatspicomponent.c
++++ b/gtk/a11y/gtkatspicomponent.c
+@@ -104,7 +104,7 @@
+       gtk_at_spi_translate_coordinates_to_accessible (accessible, coordtype, x, y, &x, &y);
+ 
+       if (gtk_accessible_get_bounds (accessible, &bounds_x, &bounds_y, &width, &height))
+-        ret = x >= 0 && x <= bounds_x && y >= 0 && y <= bounds_y;
++        ret = x >= 0 && x <= width && y >= 0 && y <= height;
+       else
+         ret = FALSE;
+ 

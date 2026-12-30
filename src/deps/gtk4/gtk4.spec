@@ -27,7 +27,7 @@
 
 Name:           gtk4
 Version:        4.21.6
-Release:        %autorelease
+Release:        %autorelease -b2
 Summary:        GTK graphical user interface library
 
 # Most files are either LGPL-2.0-or-later or LGPL-2.1-or-later.
@@ -74,6 +74,7 @@ URL:            https://www.gtk.org
 # download.gnome.org shelves tarballs by MAJOR.MINOR; keep this directory in
 # lockstep with Version on every bump (a 4.20/4.17.5 mismatch 404'd once).
 Source0:        https://download.gnome.org/sources/gtk/4.21/gtk-%{version}.tar.xz
+Patch:          0001-a11y-contains-compare-with-widget-size.patch
 
 BuildRequires:  cups-devel
 BuildRequires:  desktop-file-utils

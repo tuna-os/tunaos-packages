@@ -27,7 +27,7 @@
 
 Name:           gtk4
 Version:        4.20.3
-Release:        %autorelease
+Release:        %autorelease -b2
 Summary:        GTK graphical user interface library
 
 # Most files are either LGPL-2.0-or-later or LGPL-2.1-or-later.
@@ -72,6 +72,7 @@ Summary:        GTK graphical user interface library
 License:        LGPL-2.0-or-later AND LGPL-2.1-or-later AND Apache-2.0 AND CC0-1.0 AND MIT AND MIT-open-group AND HPND-sell-variant AND GPL-2.0-or-later AND GPL-3.0-or-later AND OFL-1.1
 URL:            https://www.gtk.org
 Source0:        https://download.gnome.org/sources/gtk/4.20/gtk-%{version}.tar.xz
+Patch:          0001-a11y-contains-compare-with-widget-size.patch
 
 BuildRequires:  cups-devel
 BuildRequires:  desktop-file-utils
