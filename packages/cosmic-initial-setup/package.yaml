@@ -27,6 +27,9 @@ sources:
     extract: false
 build_system: custom
 build:
+  # Upstream Cargo.toml (epoch-1.9.0) declares rust-version = "1.93"; the Gentoo
+  # ebuild renderer takes it as RUST_MIN_VER without affecting EL/deb.
+  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -39,6 +42,13 @@ build:
     - cargo build --release --offline --frozen
   prepare:
     - patch -p1 < patches/cosmic-initial-setup-aws-lc-downgrade.patch
+  targets:
+    gentoo:
+      # Clear any target triple set by cargo_env and point CARGO_TARGET_DIR at
+      # $PWD/target so the install step finds target/release.
+      commands:
+        - unset CARGO_BUILD_TARGET
+        - export CARGO_TARGET_DIR="$PWD/target"
 dependencies:
   build:
     capabilities:
@@ -97,6 +107,7 @@ dependencies:
         - libssl-dev
         - libflatpak-dev
         - libsystemd-dev
+      gentoo: [llvm-core/lld, dev-build/just, dev-libs/wayland, x11-libs/libxkbcommon, virtual/libudev]
   runtime:
     targets:
       el10:
@@ -117,6 +128,9 @@ dependencies:
       ubuntu: []
       debian: []
       trixie: []
+      # Sibling COSMIC packages arrive with the cosmic-session wave; omit them
+      # so this leaf cell resolves alone.
+      gentoo: [sys-auth/polkit, x11-themes/hicolor-icon-theme, sys-apps/systemd, net-misc/networkmanager, gnome-extra/nm-applet, dev-libs/libinput, dev-libs/wayland, x11-libs/libxkbcommon, virtual/libudev]
 files:
   common:
     - usr/bin/cosmic-initial-setup
@@ -138,3 +152,9 @@ targets:
   - ubuntu
   - debian
   - trixie
+  - gentoo
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base

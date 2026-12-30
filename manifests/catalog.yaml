@@ -1598,6 +1598,8 @@ packages:
         tideforge: packages/cosmic-greeter
       deb:
         tideforge: packages/cosmic-greeter
+      gpkg:
+        tideforge: packages/cosmic-greeter
     upstream:
       version: 1.10.0
       source: https://github.com/pop-os/cosmic-greeter/archive/epoch-1.10.0.tar.gz
@@ -1607,6 +1609,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -1783,6 +1786,8 @@ packages:
         tideforge: packages/cosmic-initial-setup
       deb:
         tideforge: packages/cosmic-initial-setup
+      gpkg:
+        tideforge: packages/cosmic-initial-setup
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-initial-setup/archive/epoch-1.9.0.tar.gz
@@ -1792,6 +1797,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -2274,6 +2280,8 @@ packages:
         tideforge: packages/cosmic-session
       deb:
         tideforge: packages/cosmic-session
+      gpkg:
+        tideforge: packages/cosmic-session
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-session/archive/epoch-1.9.0.tar.gz
@@ -2283,6 +2291,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
