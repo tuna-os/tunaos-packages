@@ -16,6 +16,7 @@ run.
 | Hummingbird installability | Daily 12:15 |
 | Copy nvidia-driver-selinux for EL10 | Daily 13:40 |
 | Upstream Drift | Every six hours at :25 |
+| Upstream Shadowing | Daily 14:45 |
 
 The Upstream Drift schedule is inactive while the workflow is disabled (see
 [Missing scheduled runs](#missing-scheduled-runs-2026-12-2228-1613)).
@@ -59,6 +60,12 @@ The public GitHub Actions API, read on 2026-12-30, explains the gap.
 The runs are missing because the workflows are disabled. GitHub did not drop or
 delay their schedules, and the cron stagger is not the cause.
 
+While Upstream Drift is disabled, the revision-gated gap re-measurement does not
+run on schedule. The upstream shadowing check does: `upstream-shadowing.yml`
+runs it daily at 14:45 UTC (#1637). That workflow has only `contents: read`. It
+writes the findings to the job summary and keeps the JSON report as an
+artifact. Findings do not fail the run, but an unreadable index does.
+
 Who disabled the workflows is not recorded. Why `upstream-drift.yml` was
 disabled is not recorded either. For `converge.yml`, see
 [the package factory notes](../PACKAGE_FACTORY.md) and
@@ -68,7 +75,7 @@ The newest Upstream Drift run failed in the step "Are we shadowing anything
 upstream has since fixed". Its detect, re-measure and propose steps succeeded.
 
 **Decision** (hive-lite, on the maintainer's behalf): both workflows stay
-disabled. While Upstream Drift is disabled, the scheduled gap re-measurement and
-the shadowing check do not run. Anyone who re-enables it uses
-`gh workflow enable upstream-drift.yml` and reads the shadowing report from the
-first run.
+disabled. While Upstream Drift is disabled, the scheduled gap re-measurement does
+not run; the shadowing check runs from `upstream-shadowing.yml`. Anyone who
+re-enables Upstream Drift uses `gh workflow enable upstream-drift.yml` and reads
+the shadowing report from the first run.
