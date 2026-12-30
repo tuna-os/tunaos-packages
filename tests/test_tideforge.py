@@ -88,6 +88,25 @@ def test_native_renderer_without_downstream_patch_emits_only_changelog(native_re
     assert set(tideforge.render(native_recipe, "ubuntu")) == {"native-changelog"}
 
 
+def test_native_changelog_entry_describes_the_recipes_own_patch(native_recipe, tmp_path):
+    native = native_recipe["outputs"]["deb"]["native_source"]
+    patch = tmp_path / native["patch"]["path"]
+    patch.write_text("Subject: [PATCH] a11y: say what this patch does\n\n" + patch.read_text())
+    native["patch"]["sha256"] = hashlib.sha256(patch.read_bytes()).hexdigest()
+
+    changelog = tideforge.render(native_recipe, "ubuntu")["native-changelog"]
+
+    assert "\n  * a11y: say what this patch does\n" in changelog
+    assert "password" not in changelog
+
+
+@pytest.mark.parametrize("value", ["yes", 1, None])
+def test_native_nocheck_must_be_a_boolean(native_recipe, value):
+    native_recipe["outputs"]["deb"]["native_source"]["nocheck"] = value
+    with pytest.raises(SystemExit):
+        tideforge.validate(native_recipe, "ubuntu")
+
+
 @pytest.mark.parametrize("defect", [
     "version", "release", "suite", "target", "missing-closure", "filtered-closure",
     "debian-destination", "debian-strip", "descriptor-extraction",

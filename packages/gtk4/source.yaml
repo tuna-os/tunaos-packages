@@ -1,0 +1,30 @@
+schema: 1
+source: gtk4
+version: 4.22.4+ds-0ubuntu0.2
+downstream_version: 4.22.4+ds-0ubuntu0.2+tuna1
+suite: resolute
+archive: https://archive.ubuntu.com/ubuntu/pool/main/g/gtk4/
+files:
+  - filename: gtk4_4.22.4+ds-0ubuntu0.2.dsc
+    sha256: 9ae5960dc91d51c6b9d3e2ffe497d92dad839c7535b0fbf8c6d8d22b66830f52
+  - filename: gtk4_4.22.4+ds.orig.tar.xz
+    sha256: 5ddcdd528ced3febf0e4f196062d569c2d372d645a050763ce371a23494ae5c2
+  - filename: gtk4_4.22.4+ds-0ubuntu0.2.debian.tar.xz
+    sha256: e6d85802ee14709c00114438bf42054be002c9ed8df68385bdcc1ba10ca4bea6
+patches:
+  - path: patches/0001-a11y-contains-compare-with-widget-size.patch
+    sha256: 91fedc203d90ecbe03b27935567319387ef2b638976e1cd7cd3f0150f30cc489
+policy: >-
+  Preserve Ubuntu's complete source packaging, including its quilt series,
+  Build-Depends, runtime relationships, install ownership and maintainer rules.
+  Add only the maintained Contains quilt patch and a downstream changelog entry,
+  and build the binaries with nocheck. Ubuntu source checksums were computed from
+  files retrieved from the primary archive; the orig and Debian archive hashes
+  match Checksums-Sha256 in the pinned signed dsc. This provenance does not
+  assert archive signature verification, successful native compilation,
+  installed-package identity, or spoken mouse review.
+retirement: >-
+  Keep this recipe only while the target-native GTK 4 compares Contains points
+  with the widget's origin. Re-evaluate against the Ubuntu source revision
+  before upgrading or retiring the patch; a version number alone does not prove
+  that the behavioral gap has closed.

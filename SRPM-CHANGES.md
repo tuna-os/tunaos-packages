@@ -11,6 +11,10 @@ GTK 4. Releases are bumped to 2. The patch applies to the 4.20.3, 4.21.6 and
 4.24.0 tarballs. No mock build was run and Orca mouse review is not yet
 confirmed. The patch is not yet reported upstream.
 
+`packages/gtk4` rebuilds Ubuntu Resolute's `gtk4` 4.22.4+ds-0ubuntu0.2 with the
+same patch, as `0ubuntu0.2+tuna1`. Its binaries are built with `nocheck`
+(`outputs.deb.native_source.nocheck`). No deb build was run locally.
+
 ## Hummingbird xfce-polkit, xfwm4 and Thunar vendored to fix their builds (2026-12-30)
 
 `src/hummingbird/{xfce-polkit,xfwm4,Thunar}/` are Fedora Rawhide dist-git

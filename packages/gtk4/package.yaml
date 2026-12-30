@@ -1,0 +1,53 @@
+schema: 1
+name: gtk4
+version: "4.22.4+ds"
+release: 0ubuntu0.2+tuna1
+summary: GTK 4 with corrected AT-SPI Contains for screen reader mouse review
+description: >-
+  Ubuntu Resolute GTK 4 with the AT-SPI Contains comparison corrected, so that
+  Orca mouse review finds the window under the pointer. Ubuntu source packaging
+  owns the build, dependency relationships, installation paths and maintainer
+  behavior.
+license: LGPL-2.0-or-later
+source:
+  url: https://archive.ubuntu.com/ubuntu/pool/main/g/gtk4/gtk4_4.22.4+ds.orig.tar.xz
+  sha256: 5ddcdd528ced3febf0e4f196062d569c2d372d645a050763ce371a23494ae5c2
+  filename: gtk4_4.22.4+ds.orig.tar.xz
+  directory: gtk-4.22.4
+sources:
+  - url: https://archive.ubuntu.com/ubuntu/pool/main/g/gtk4/gtk4_4.22.4+ds-0ubuntu0.2.debian.tar.xz
+    sha256: e6d85802ee14709c00114438bf42054be002c9ed8df68385bdcc1ba10ca4bea6
+    filename: gtk4_4.22.4+ds-0ubuntu0.2.debian.tar.xz
+    destination: .
+    strip_components: 0
+  - url: https://archive.ubuntu.com/ubuntu/pool/main/g/gtk4/gtk4_4.22.4+ds-0ubuntu0.2.dsc
+    sha256: 9ae5960dc91d51c6b9d3e2ffe497d92dad839c7535b0fbf8c6d8d22b66830f52
+    filename: gtk4_4.22.4+ds-0ubuntu0.2.dsc
+    destination: .tuna-source/gtk4_4.22.4+ds-0ubuntu0.2.dsc
+    extract: false
+build_system: meson
+# Native source mode deliberately does not regenerate Debian control/rules.
+# The checksum-locked source package is the build-dependency authority.
+outputs:
+  deb:
+    native_source:
+      version: 4.22.4+ds-0ubuntu0.2
+      suite: resolute
+      dsc: gtk4_4.22.4+ds-0ubuntu0.2.dsc
+      debian_tar: gtk4_4.22.4+ds-0ubuntu0.2.debian.tar.xz
+      # GTK's test suite is not reliable in the root build container.
+      nocheck: true
+      patch:
+        path: packages/gtk4/patches/0001-a11y-contains-compare-with-widget-size.patch
+        sha256: 91fedc203d90ecbe03b27935567319387ef2b638976e1cd7cd3f0150f30cc489
+files:
+  common:
+    - usr/share/glib-2.0/schemas/org.gtk.gtk4.Inspector.gschema.xml
+    - usr/share/glib-2.0/schemas/org.gtk.gtk4.Settings.FileChooser.gschema.xml
+verify:
+  install_name: libgtk-4-1
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' libgtk-4-1)" = 4.22.4+ds-0ubuntu0.2+tuna1
+# Existing owned-recipe discovery selects both native Ubuntu architectures.
+# Publication is separate and is not enabled by adding a recipe.
+targets: [ubuntu]

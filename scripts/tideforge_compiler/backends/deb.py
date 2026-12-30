@@ -223,9 +223,11 @@ def native_deb_source(
     native = deb["native_source"]
     if not isinstance(native, dict) or not (
         {"version", "suite", "dsc", "debian_tar"} <= set(native)
-        <= {"version", "suite", "dsc", "debian_tar", "patch"}
+        <= {"version", "suite", "dsc", "debian_tar", "patch", "nocheck"}
     ):
         fail("outputs.deb.native_source requires version, suite, dsc and debian_tar")
+    if not isinstance(native.get("nocheck", False), bool):
+        fail("native source nocheck must be a boolean")
     if raw.get("targets") != ["ubuntu"] or native["suite"] != "resolute":
         fail("native Debian source packaging requires the Ubuntu Resolute target")
     upstream = str(raw["version"])
@@ -306,16 +308,14 @@ def render_deb(
     raw = model.raw
     native = native_deb_source(model, root=root)
     if native is not None:
-        entries = (
-            "  * Correct native tuna-shell-gtk masked password-event deltas.\n"
-            "    Preserve Ubuntu source packaging and raw-key privacy guards."
-            if "patch" in native
-            else "  * Rebuild the checksum-locked upstream source package for Ubuntu Resolute."
-        )
+        entries = "  * Rebuild the checksum-locked upstream source package for Ubuntu Resolute."
         rendered = {}
         if "patch" in native:
             patch = root / native["patch"]["path"]
-            rendered[f"debian/patches/{patch.name}"] = patch.read_text()
+            text = patch.read_text()
+            rendered[f"debian/patches/{patch.name}"] = text
+            subject = re.search(r"^Subject:(?: \[PATCH[^\]]*\])? *(\S.*)$", text, re.MULTILINE)
+            entries = f"  * {subject.group(1) if subject else 'Apply ' + patch.name}"
         rendered["native-changelog"] = (
             f"{raw['name']} ({raw['version']}-{raw['release']}) "
             f"{native['suite']}; urgency=medium\n\n"
