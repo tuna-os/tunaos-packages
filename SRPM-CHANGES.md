@@ -2,6 +2,15 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## GTK 4 AT-SPI `Contains` compares with the widget size (2026-12-30)
+
+`src/gnome-49/gtk4`, `src/deps/gtk4` (GNOME 50) and `src/gnome-51/gtk4` carry
+`0001-a11y-contains-compare-with-widget-size.patch` (#1629). Upstream compares
+the point with the widget's origin, so Orca mouse review found no window over
+GTK 4. Releases are bumped to 2. The patch applies to the 4.20.3, 4.21.6 and
+4.24.0 tarballs. No mock build was run and Orca mouse review is not yet
+confirmed. The patch is not yet reported upstream.
+
 ## Hummingbird xfce-polkit, xfwm4 and Thunar vendored to fix their builds (2026-12-30)
 
 `src/hummingbird/{xfce-polkit,xfwm4,Thunar}/` are Fedora Rawhide dist-git
