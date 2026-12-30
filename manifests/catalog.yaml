@@ -14044,6 +14044,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: scons
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: scons
+    upstream:
+      distgit: scons
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: sddm
     family: hummingbird-desktops
     packaging:

@@ -1112,6 +1112,8 @@ tiers:
       - path: src/hummingbird/xorg-x11-server-Xwayland
         distgit: xorg-x11-server-Xwayland
         bootstrap: true
+      - path: src/hummingbird/scons
+        distgit: scons
 
   - name: layer-08
     packages:

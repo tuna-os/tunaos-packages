@@ -581,6 +581,7 @@
           "qt6-qtshadertools",
           "rubberband",
           "sbc",
+          "scons",
           "sdl2-compat",
           "twolame",
           "v4l-utils",
@@ -4188,6 +4189,7 @@
         "rust-dolby_vision",
         "samba",
         "sbc",
+        "scons",
         "sddm",
         "sdl2-compat",
         "serd",
@@ -4511,6 +4513,7 @@
             "pulseaudio",
             "rubberband",
             "sbc",
+            "scons",
             "sdl2-compat",
             "twolame",
             "xmessage"

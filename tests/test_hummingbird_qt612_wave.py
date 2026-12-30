@@ -97,6 +97,14 @@ def test_x86_64_rebuilds_the_kde_build_tools_it_serves_too_old():
         assert at[tool] < at["kf6-kwindowsystem"]
 
 
+def test_x86_64_rebuilds_scons_before_gpsd():
+    """The served SCons 4.11.0 hides Fedora 44's 4.11.1 and fails gpsd's %install."""
+    at = tiers()
+    names = max(documented_lists(), key=len)
+    assert "scons" in names
+    assert at["scons"] < at["gpsd"]
+
+
 def test_x86_64_rebuilds_openxr_before_its_consumers():
     """The served x86_64 openxr-libs needs libjsoncpp.so.26; the base has .so.27."""
     at = tiers()
