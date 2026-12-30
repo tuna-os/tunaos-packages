@@ -99,9 +99,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: Thunar
+        native: src/hummingbird/Thunar
     upstream:
-      distgit: Thunar
+      version: 4.20.10
+      source: http://archive.xfce.org/src/xfce/thunar/%{xfceversion}/thunar-%{version}.tar.bz2
+      spec: src/hummingbird/Thunar/Thunar.spec
     targets:
       - hummingbird
     membership: runtime
@@ -16813,9 +16815,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: xfce-polkit
+        native: src/hummingbird/xfce-polkit
     upstream:
-      distgit: xfce-polkit
+      version: '0.3'
+      source: '%{url}/archive/v%{version}.tar.gz#/%{name}-%{version}.tar.gz'
+      spec: src/hummingbird/xfce-polkit/xfce-polkit.spec
     targets:
       - hummingbird
     membership: runtime
@@ -17540,9 +17544,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: xfwm4
+        native: src/hummingbird/xfwm4
     upstream:
-      distgit: xfwm4
+      version: 4.20.0
+      source: http://archive.xfce.org/src/xfce/%{name}/%{xfceversion}/%{name}-%{version}.tar.bz2
+      spec: src/hummingbird/xfwm4/xfwm4.spec
     targets:
       - hummingbird
     membership: runtime
