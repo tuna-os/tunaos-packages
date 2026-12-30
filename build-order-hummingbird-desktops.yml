@@ -1420,10 +1420,8 @@ tiers:
         distgit: waybar
       - path: src/gnome-51/xdg-desktop-portal
       - path: src/hummingbird/xfce-polkit
-        distgit: xfce-polkit
       - path: src/xfce-wayland/xfce4-terminal
       - path: src/hummingbird/xfwm4
-        distgit: xfwm4
 
   - name: layer-10
     packages:
@@ -1471,7 +1469,6 @@ tiers:
   - name: layer-11
     packages:
       - path: src/hummingbird/Thunar
-        distgit: Thunar
       - path: src/hummingbird/brltty
       - path: src/hummingbird/evolution-ews
         distgit: evolution-ews

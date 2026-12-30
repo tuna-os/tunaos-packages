@@ -2,6 +2,20 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird xfce-polkit, xfwm4 and Thunar vendored to fix their builds (2026-12-30)
+
+`src/hummingbird/{xfce-polkit,xfwm4,Thunar}/` are Fedora Rawhide dist-git
+packaging with these changes (#1631):
+
+| Spec (Release) | Change |
+|---|---|
+| `xfce-polkit` (18.1) | `%configure` passes gtk3 in `LIBS`: the link failed on `gtk_widget_grab_focus` |
+| `xfwm4` (5.1) | `%configure` passes libxfce4util in `LIBS`: the link failed on `xfce_resource_push_path` and `xfce_textdomain` |
+| `Thunar` (3.1) | `%prep` removes the `;;` from the Catalan `Keywords` in `po/ca.po`: `desktop-file-install` rejected `thunar-bulk-rename.desktop` |
+
+`%autorelease` and `%autochangelog` are replaced by a fixed Release and one
+changelog entry. No mock build was run.
+
 ## Hummingbird Plasma 6.7.3 specs replaced by Rawhide dist-git (2026-12-28)
 
 The `xdg-desktop-portal-kde`, `plasma-workspace`, `plasma-desktop` and
