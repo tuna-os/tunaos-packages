@@ -97,6 +97,15 @@ def test_x86_64_rebuilds_the_kde_build_tools_it_serves_too_old():
         assert at[tool] < at["kf6-kwindowsystem"]
 
 
+def test_x86_64_rebuilds_openxr_before_its_consumers():
+    """The served x86_64 openxr-libs needs libjsoncpp.so.26; the base has .so.27."""
+    at = tiers()
+    names = max(documented_lists(), key=len)
+    assert "openxr" in names
+    for consumer in ("gstreamer1-plugins-bad-free", "qt6-qtquick3d"):
+        assert at["openxr"] < at[consumer]
+
+
 def test_no_wave_spec_enables_the_qt5_kde_build():
     order = yaml.safe_load(ORDER.read_text())
     entries = {e["path"].rsplit("/", 1)[-1]: e for t in order["tiers"] for e in t["packages"]}
@@ -109,7 +118,7 @@ def test_no_wave_spec_enables_the_qt5_kde_build():
 
 
 def test_no_local_plasma_copy_is_behind_the_wave():
-    """A local 6.7 spec rebuilds the served NVR, so the chain would skip it."""
+    """A local 6.7 spec builds 6.7, which the wave's 6.8 consumers cannot use."""
     order = yaml.safe_load(ORDER.read_text())
     wave = set(max(documented_lists(), key=len))
     stale = []

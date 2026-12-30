@@ -10,8 +10,8 @@ Rawhide dist-git packaging (6.8.4) with the `kf5` bcond off, Release `1.1` and
 (#1600). Their KF5 BuildRequires need Fedora 44's `libxml2.so.2`, which cannot
 install next to the base's `libxml2`.
 
-`src/hummingbird/kde-cli-tools`, an unmodified 6.7.3 copy, is removed; its entry
-imports Rawhide with `distgit:`.
+The local `kde-cli-tools` spec, an unmodified 6.7.3 copy, is removed; its
+build-order entry imports Rawhide with `distgit:`.
 
 `extra-cmake-modules` and `plasma-wayland-protocols` are new `distgit:` entries.
 The build order and `docs/hummingbird-desktop-gap.json` were edited by hand: the
