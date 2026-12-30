@@ -1314,10 +1314,8 @@ tiers:
       - path: src/hummingbird/waybar
         distgit: waybar
       - path: src/hummingbird/xfce-polkit
-        distgit: xfce-polkit
       - path: src/xfce-wayland/xfce4-terminal
       - path: src/hummingbird/xfwm4
-        distgit: xfwm4
 
   - name: layer-10
     packages:
@@ -1415,7 +1413,6 @@ tiers:
         distgit: libkexiv2
       - path: src/hummingbird/sddm
       - path: src/hummingbird/Thunar
-        distgit: Thunar
       - path: src/hummingbird/brltty
       - path: src/hummingbird/gvfs
         distgit: gvfs
