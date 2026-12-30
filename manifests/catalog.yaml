@@ -5205,6 +5205,20 @@ packages:
     membership: runtime
     referenced_by:
       - manifests/target-queues/gnome.yaml
+  - name: gtk4
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/gtk4
+    upstream:
+      version: 4.22.4+ds
+      source: https://archive.ubuntu.com/ubuntu/pool/main/g/gtk4/gtk4_4.22.4+ds.orig.tar.xz
+      sha256: 5ddcdd528ced3febf0e4f196062d569c2d372d645a050763ce371a23494ae5c2
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: gtk4-layer-shell
     family: hummingbird-desktops
     packaging:

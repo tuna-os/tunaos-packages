@@ -11,6 +11,10 @@ GTK 4. Releases are bumped to 2. The patch applies to the 4.20.3, 4.21.6 and
 4.24.0 tarballs. No mock build was run and Orca mouse review is not yet
 confirmed. The patch is not yet reported upstream.
 
+`packages/gtk4` rebuilds Ubuntu Resolute's `gtk4` 4.22.4+ds-0ubuntu0.2 with the
+same patch, as `0ubuntu0.2+tuna1`. Its binaries are built with `nocheck`
+(`outputs.deb.native_source.nocheck`). No deb build was run locally.
+
 ## Hummingbird Plasma 6.7.3 specs replaced by Rawhide dist-git (2026-12-28)
 
 The `xdg-desktop-portal-kde`, `plasma-workspace`, `plasma-desktop` and
