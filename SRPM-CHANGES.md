@@ -2,6 +2,18 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird libdeflate, spirv-headers and vulkan-headers (2026-12-30)
+
+From fan-out run 52552994255 (#821). No spec is vendored.
+
+- `libdeflate` builds `--without mingw` (`PACKAGE_WITHOUT` in
+  `scripts/build-chain.sh`). With the bcond on, the spec fails to parse:
+  `package libdeflate-debuginfo already exists`.
+- `spirv-headers` and `vulkan-headers` are imported from dist-git in
+  `bootstrap-13` (not `bootstrap-00`, which every pull-request canary builds).
+  `spirv-tools` 2026.5 does not compile against the older
+  SPIR-V headers, and `vulkan-loader` requires `vulkan-headers = 1.4.370.0`.
+
 ## Hummingbird enchant2 vendored without nuspell (2026-12-29)
 
 `src/hummingbird/enchant2/` is Fedora Rawhide's 2.8.22 packaging with its Aspell

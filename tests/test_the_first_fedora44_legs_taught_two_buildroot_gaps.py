@@ -196,6 +196,24 @@ def test_qt6_qttools_and_its_prereqs_are_built_in_bootstrap_before_kf6_and_appst
         assert qttools_idx < names.index(order[consumer][0]), consumer
 
 
+@pytest.mark.parametrize(("headers", "consumer"), [
+    ("spirv-headers", "spirv-tools"),
+    ("vulkan-headers", "vulkan-loader"),
+])
+def test_headers_are_built_before_the_package_that_needs_their_new_version(headers, consumer):
+    """Run 52552994255: the base headers are older than what Rawhide's
+    spirv-tools 2026.5 and vulkan-loader 1.4.370 compile against."""
+    catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    declared = [
+        p.get("distgit")
+        for t in catalog["bootstrap"] for p in t["packages"]
+    ]
+    assert headers in declared, f"{headers} must be declared in catalog bootstrap tiers"
+    names = [t["name"] for t in tiers()]
+    order = entries()
+    assert names.index(order[headers][0]) < names.index(order[consumer][0])
+
+
 def test_enchant2_builds_without_nuspell():
     enchant_dir = ROOT / "src" / "hummingbird" / "enchant2"
     spec = (enchant_dir / "enchant2.spec").read_text(encoding="utf-8")

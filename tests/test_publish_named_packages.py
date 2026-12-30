@@ -141,7 +141,8 @@ def test_the_documented_1308_wave_resolves_to_only_its_four_packages(tmp_path):
 def test_bootstrap_07_to_09_are_declared_and_mirrored_after_bootstrap_06():
     # Local specs: stoken carries the nettle 4.0 port, ppp is held at 2.5.1, and
     # gnome-user-share names its systemd user unit directory; bootstrap-10..12
-    # build qt6-qttools and its Qt6 prerequisites before layer-00 (#821).
+    # build qt6-qttools and its Qt6 prerequisites before layer-00, and
+    # bootstrap-13 the headers that layer-00 compiles against (#821).
     expected = [
         {"name": "bootstrap-07", "packages": [
             {"path": "src/hummingbird/openpgm", "distgit": "openpgm"},
@@ -158,13 +159,16 @@ def test_bootstrap_07_to_09_are_declared_and_mirrored_after_bootstrap_06():
             {"path": "src/hummingbird/qt6-qtdeclarative", "distgit": "qt6-qtdeclarative"}]},
         {"name": "bootstrap-12", "packages": [
             {"path": "src/hummingbird/qt6-qttools", "distgit": "qt6-qttools"}]},
+        {"name": "bootstrap-13", "packages": [
+            {"path": f"src/hummingbird/{n}", "distgit": n}
+            for n in ("spirv-headers", "vulkan-headers")]},
     ]
     order = yaml.safe_load(ORDER.read_text())["tiers"]
     for tiers in (yaml.safe_load(CATALOG.read_text())["bootstrap"], order):
         at = [t["name"] for t in tiers].index("bootstrap-07")
         assert tiers[at - 1]["name"] == "bootstrap-06"
-        assert tiers[at : at + 6] == expected
-    assert order[at + 6]["name"] == "layer-00"
+        assert tiers[at : at + 7] == expected
+    assert order[at + 7]["name"] == "layer-00"
 
 
 # --- the cell script ---------------------------------------------------------

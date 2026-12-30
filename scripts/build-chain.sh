@@ -502,10 +502,11 @@ checks_run_for() {
 #          older abseil-cpp than our webrtc-audio-processing (#1252). Remove
 #          an entry when Fedora's library installs beside what we serve.
 #
-#  giflib, opus, wavpack, openjph
+#  giflib, opus, wavpack, openjph, libdeflate
 #         Rawhide's mingw bcond is on for Fedora. Fedora 44 cannot build those
 #         subpackages, and no Hummingbird desktop needs them (#1308). giflib,
 #         opus and openjph are also vendored with it off (#1510, #1530).
+#         libdeflate fails to parse: a second libdeflate-debuginfo (#821).
 declare -A PACKAGE_WITHOUT=(
     [samba]="vfs_cephfs vfs_ceph_rgw ceph_mutex"
     [gstreamer1-plugins-bad-free]="opencv onnx"
@@ -513,6 +514,7 @@ declare -A PACKAGE_WITHOUT=(
     [opus]="mingw"
     [wavpack]="mingw"
     [openjph]="mingw"
+    [libdeflate]="mingw"
 )
 
 # The --without arguments for the package named $1, on one line. The backends

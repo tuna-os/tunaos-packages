@@ -124,6 +124,13 @@ tiers:
       - path: src/hummingbird/qt6-qttools
         distgit: qt6-qttools
 
+  - name: bootstrap-13
+    packages:
+      - path: src/hummingbird/spirv-headers
+        distgit: spirv-headers
+      - path: src/hummingbird/vulkan-headers
+        distgit: vulkan-headers
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip

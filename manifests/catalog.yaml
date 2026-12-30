@@ -14386,6 +14386,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: spirv-headers
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: spirv-headers
+    upstream:
+      distgit: spirv-headers
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: spirv-llvm-translator
     family: aurora
     packaging:
@@ -15957,6 +15970,19 @@ packages:
       version: 0.84.1
       source: https://download.gnome.org/sources/vte/%{gnome_major_minor_version}/vte-%{version}.tar.xz
       spec: src/gnome-51/vte291/vte291.spec
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: vulkan-headers
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: vulkan-headers
+    upstream:
+      distgit: vulkan-headers
     targets:
       - hummingbird
     membership: runtime

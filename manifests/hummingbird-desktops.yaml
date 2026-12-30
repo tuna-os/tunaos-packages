@@ -484,3 +484,11 @@ bootstrap:
     packages:
       - path: src/hummingbird/qt6-qttools
         distgit: qt6-qttools
+  # Headers that layer-00's spirv-tools and vulkan-loader need newer than the
+  # base ships (#821).  Not bootstrap-00: every pull-request canary builds that.
+  - name: bootstrap-13
+    packages:
+      - path: src/hummingbird/spirv-headers
+        distgit: spirv-headers
+      - path: src/hummingbird/vulkan-headers
+        distgit: vulkan-headers
