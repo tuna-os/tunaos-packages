@@ -149,3 +149,97 @@ def test_the_reason_travels_with_the_declaration():
         "the bootstrap-04 comment must say why a test tool sits among the "
         "PEP-517 backends, with the run that showed it"
     )
+
+
+def test_qt6_qttools_and_its_prereqs_are_built_in_bootstrap_before_kf6_and_appstream():
+    catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    declared = {
+        p.get("distgit") or p["path"].rsplit("/", 1)[-1]: t["name"]
+        for t in catalog["bootstrap"] for p in t["packages"]
+    }
+    for pkg in (
+        "qt6-qtlanguageserver",
+        "qt6-qtshadertools",
+        "qt6-qtdeclarative",
+        "qt6-qttools",
+    ):
+        assert declared.get(pkg, "").startswith("bootstrap-"), (
+            f"{pkg} must be declared in catalog bootstrap tiers"
+        )
+
+    all_tiers = tiers()
+    names = [t["name"] for t in all_tiers]
+    seen = [
+        p.get("distgit") or p["path"].rsplit("/", 1)[-1]
+        for t in all_tiers for p in t["packages"]
+    ]
+    order = entries()
+    for pkg in (
+        "qt6-qtlanguageserver",
+        "qt6-qtshadertools",
+        "qt6-qtdeclarative",
+        "qt6-qttools",
+    ):
+        assert seen.count(pkg) == 1, f"{pkg} emitted {seen.count(pkg)} times"
+        tier, entry = order[pkg]
+        assert tier == declared[pkg]
+        assert entry.get("distgit") == pkg
+
+    assert names.index(order["qt6-qtlanguageserver"][0]) < names.index(order["qt6-qtdeclarative"][0])
+    assert names.index(order["qt6-qtshadertools"][0]) < names.index(order["qt6-qtdeclarative"][0])
+    assert names.index(order["qt6-qtdeclarative"][0]) < names.index(order["qt6-qttools"][0])
+
+    qttools_idx = names.index(order["qt6-qttools"][0])
+    assert qttools_idx < names.index("layer-00")
+    for consumer in ("kf6", "kf6-breeze-icons", "kf6-karchive", "kf6-kguiaddons", "appstream"):
+        assert consumer in order
+        assert qttools_idx < names.index(order[consumer][0]), consumer
+
+
+@pytest.mark.parametrize(("headers", "consumer"), [
+    ("spirv-headers", "spirv-tools"),
+    ("vulkan-headers", "vulkan-loader"),
+])
+def test_headers_are_built_before_the_package_that_needs_their_new_version(headers, consumer):
+    """Run 52552994255: the base headers are older than what Rawhide's
+    spirv-tools 2026.5 and vulkan-loader 1.4.370 compile against."""
+    catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    declared = [
+        p.get("distgit")
+        for t in catalog["bootstrap"] for p in t["packages"]
+    ]
+    assert headers in declared, f"{headers} must be declared in catalog bootstrap tiers"
+    names = [t["name"] for t in tiers()]
+    order = entries()
+    assert names.index(order[headers][0]) < names.index(order[consumer][0])
+
+
+def test_enchant2_builds_without_nuspell():
+    enchant_dir = ROOT / "src" / "hummingbird" / "enchant2"
+    spec = (enchant_dir / "enchant2.spec").read_text(encoding="utf-8")
+    assert re.findall(r"^%bcond\w*\s+nuspell\b.*$", spec, re.M) == ["%bcond nuspell 0"]
+    assert "%autorelease" not in spec and "%autochangelog" not in spec
+    assert re.search(r"^Release:\s+1\.1%\{\?dist\}$", spec, re.M)
+    assert "--without-nuspell" in spec
+    # No unconditional nuspell dependency or subpackage outside %{with nuspell}.
+    outside = re.sub(r"^%if %\{with nuspell\}$.*?^%endif$", "", spec, flags=re.M | re.S)
+    outside = (
+        outside.split("%changelog")[0]
+        .replace("%bcond nuspell 0", "")
+        .replace("%{!?with_nuspell:--without-nuspell}", "")
+        .replace("--without-nuspell", "")
+    )
+    code = [line for line in outside.splitlines() if not line.startswith("#")]
+    assert not [line for line in code if "nuspell" in line], (
+        "nuspell references must stay behind %{with nuspell}"
+    )
+    assert (enchant_dir / "0001-Use-pkg-config-to-configure-Aspell.patch").is_file()
+    sources = (enchant_dir / "sources").read_text(encoding="utf-8")
+    assert re.fullmatch(r"SHA512 \(enchant-[\d.]+\.tar\.gz\) = [0-9a-f]{128}\n", sources)
+
+
+def test_enchant2_is_built_from_the_vendored_spec_not_reimported():
+    order = entries()
+    tier, entry = order["enchant2"]
+    assert entry == {"path": "src/hummingbird/enchant2"}
+    assert tier == "layer-01"

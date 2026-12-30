@@ -107,6 +107,30 @@ tiers:
     packages:
       - path: src/hummingbird/gnome-user-share
 
+  - name: bootstrap-10
+    packages:
+      - path: src/hummingbird/qt6-qtlanguageserver
+        distgit: qt6-qtlanguageserver
+      - path: src/hummingbird/qt6-qtshadertools
+        distgit: qt6-qtshadertools
+
+  - name: bootstrap-11
+    packages:
+      - path: src/hummingbird/qt6-qtdeclarative
+        distgit: qt6-qtdeclarative
+
+  - name: bootstrap-12
+    packages:
+      - path: src/hummingbird/qt6-qttools
+        distgit: qt6-qttools
+
+  - name: bootstrap-13
+    packages:
+      - path: src/hummingbird/spirv-headers
+        distgit: spirv-headers
+      - path: src/hummingbird/vulkan-headers
+        distgit: vulkan-headers
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip
@@ -611,7 +635,6 @@ tiers:
       - path: src/hummingbird/cxx-rust-cssparser
         distgit: cxx-rust-cssparser
       - path: src/hummingbird/enchant2
-        distgit: enchant2
       - path: src/hummingbird/f45-backgrounds
         distgit: f45-backgrounds
       - path: src/hummingbird/fcft
@@ -1107,15 +1130,6 @@ tiers:
         bootstrap: true
       - path: src/hummingbird/qt6-qtbase
         distgit: qt6-qtbase
-        bootstrap: true
-      - path: src/hummingbird/qt6-qtdeclarative
-        distgit: qt6-qtdeclarative
-        bootstrap: true
-      - path: src/hummingbird/qt6-qtshadertools
-        distgit: qt6-qtshadertools
-        bootstrap: true
-      - path: src/hummingbird/qt6-qttools
-        distgit: qt6-qttools
         bootstrap: true
       - path: src/hummingbird/rubberband
         distgit: rubberband

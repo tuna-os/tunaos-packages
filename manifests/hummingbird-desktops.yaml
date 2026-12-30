@@ -80,6 +80,96 @@ membership: runtime
 # provides 2.43 (#557); dropping it from the order in #415 left the broken
 # artifact published forever.
 retained_packages: [pandoc-cli]
+# Build-order entries needed at build time (`BuildRequires:`) by `shared`
+# packages or across multiple fan-out consumer groups (#821, #1409). Because
+# `membership: runtime` measures only runtime `Requires:` closures,
+# `docs/hummingbird-desktop-gap.json` leaves these in a single desktop or
+# `overlay` even though `shared` (or another owner job) BuildRequires them.
+# `scripts/plan-hummingbird-desktop-fanout.py` promotes these into `shared` so
+# parallel owner jobs never fall back to stale `tunaos-hummingbird` or
+# incompatible Fedora 44 packages (e.g. `pandoc-cli` for `gssdp`, `qt6-qttools`
+# for `appstream` and `kf6-breeze-icons`, `rust-just` for `cosmic-*`).
+shared_build_dependencies:
+  - augeas
+  - docbook-dtds
+  - docbook-style-xsl
+  - dotconf
+  - espeak-ng
+  - fish
+  - flite
+  - ghc-pandoc
+  - glibmm2.4
+  - gpsd
+  - gtk2
+  - jack-audio-connection-kit
+  - kf5
+  - kf6-kcodecs
+  - kf6-kconfigwidgets
+  - kf6-kcoreaddons
+  - kf6-kdoctools
+  - kf6-kitemviews
+  - langtable
+  - leptonica
+  - libXaw
+  - libXres
+  - libao
+  - libass
+  - libayatana-appindicator
+  - libayatana-ido
+  - libayatana-indicator
+  - libbs2b
+  - libcamera
+  - libconfig
+  - libdb
+  - libexif
+  - libffado
+  - libiec61883
+  - libmng
+  - libmtp
+  - libmysofa
+  - libnfs
+  - libpcap
+  - libplacebo
+  - libraw1394
+  - libsigc++20
+  - libxml++30
+  - lilv
+  - lttng-ust
+  - mesa-libGLU
+  - pandoc-cli
+  - parted
+  - pcaudiolib
+  - pciutils
+  - plymouth
+  - python-dateutil
+  - python-lxml
+  - python-psutil
+  - pytz
+  - qrencode
+  - qt6-qt5compat
+  - qt6-qtlocation
+  - qt6-qtwebsockets
+  - rpm-ostree
+  - rubberband
+  - rust-dolby_vision
+  - rust-just
+  - satyr
+  - serd
+  - shaderc
+  - socat
+  - sord
+  - speech-dispatcher
+  - sratom
+  - tesseract
+  - vid.stab
+  - xcb-util-keysyms
+  - xmlrpc-c
+  - xorg-x11-drv-libinput
+  - xorg-x11-server
+  - zimg
+  - zix
+  - zsh
+  - zxing-cpp
 target:
   id: hummingbird-20251124-x86_64
   baseurl: https://packages.redhat.com/api/pulp-content/public-hummingbird/$arch/
@@ -369,3 +459,36 @@ bootstrap:
   - name: bootstrap-09
     packages:
       - path: src/hummingbird/gnome-user-share
+  # Qt6 tools required before layer-00..layer-07 (#821): kf6 (layer-00) builds
+  # kf6-rpm-macros, which Requires: qt6-doc-devel and cmake(Qt6ToolsTools) from
+  # qt6-qttools, so kf6-breeze-icons / kf6-karchive (layer-01) and kf6-kguiaddons
+  # (layer-02) fail unless qt6-qttools is built first; appstream and
+  # gstreamer1-plugins-good (layer-07) also BuildRequire qt6-linguist alongside
+  # qt6-qttools.  Hummingbird base already ships qt6-qtbase, qt6-qtsvg,
+  # qt6-rpm-macros (6.12.1) and llvm/clang (22.1.8), while qt6-qttools 6.12.1
+  # BuildRequires qt6-qtdeclarative >= 6.12.1 (which BuildRequires
+  # qt6-qtlanguageserver-devel and qt6-qtshadertools-devel >= 6.12.1).  Building
+  # that chain in bootstrap-10..bootstrap-12 puts qt6-qttools 6.12.1 in
+  # local-build (and in the shared fan-out owner) before layer-00.
+  - name: bootstrap-10
+    packages:
+      - path: src/hummingbird/qt6-qtlanguageserver
+        distgit: qt6-qtlanguageserver
+      - path: src/hummingbird/qt6-qtshadertools
+        distgit: qt6-qtshadertools
+  - name: bootstrap-11
+    packages:
+      - path: src/hummingbird/qt6-qtdeclarative
+        distgit: qt6-qtdeclarative
+  - name: bootstrap-12
+    packages:
+      - path: src/hummingbird/qt6-qttools
+        distgit: qt6-qttools
+  # Headers that layer-00's spirv-tools and vulkan-loader need newer than the
+  # base ships (#821).  Not bootstrap-00: every pull-request canary builds that.
+  - name: bootstrap-13
+    packages:
+      - path: src/hummingbird/spirv-headers
+        distgit: spirv-headers
+      - path: src/hummingbird/vulkan-headers
+        distgit: vulkan-headers

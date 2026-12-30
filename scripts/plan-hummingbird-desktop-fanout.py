@@ -129,6 +129,38 @@ def build_plan(build_order: dict, catalog: dict, report: dict) -> dict:
             + ", ".join(missing_entries[:20])
         )
 
+    # Propagate consumer ownership across declared build-dependency edges
+    # (`build_with`, optional `build_order.edges`) and promote build-only shared
+    # dependencies declared in the catalog into `shared`.
+    edges: dict[str, set[str]] = defaultdict(set)
+    for source_map in (
+        catalog.get("build_with") or {},
+        (report.get("build_order") or {}).get("edges") or {},
+    ):
+        for needer, deps in source_map.items():
+            if needer not in order_names:
+                continue
+            for dep in deps or ():
+                if dep in order_names and dep != needer:
+                    edges[needer].add(dep)
+
+    queue = [name for name, owners in consumers.items() if owners]
+    while queue:
+        needer = queue.pop()
+        for dep in edges.get(needer, ()):
+            if not (consumers[needer] <= consumers[dep]):
+                consumers[dep] |= consumers[needer]
+                queue.append(dep)
+
+    shared_build_deps = set(catalog.get("shared_build_dependencies") or []) & order_names
+    shared_queue = list(shared_build_deps)
+    while shared_queue:
+        needer = shared_queue.pop()
+        for dep in edges.get(needer, ()):
+            if dep not in shared_build_deps:
+                shared_build_deps.add(dep)
+                shared_queue.append(dep)
+
     owner_entries = {owner: [] for owner in OWNERS}
     name_owners: dict[str, set[str]] = defaultdict(set)
     for tier_index, tier in enumerate(tiers):
@@ -136,9 +168,11 @@ def build_plan(build_order: dict, catalog: dict, report: dict) -> dict:
         for package_index, package in enumerate(tier.get("packages", [])):
             name = package_name(package)
             memberships = consumers.get(name, set())
-            if str(tier_name).startswith("bootstrap-"):
-                owner = "shared"
-            elif len(memberships) > 1:
+            if (
+                str(tier_name).startswith("bootstrap-")
+                or name in shared_build_deps
+                or len(memberships) > 1
+            ):
                 owner = "shared"
             elif len(memberships) == 1:
                 owner = next(iter(memberships))

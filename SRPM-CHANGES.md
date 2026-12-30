@@ -2,6 +2,29 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird libdeflate, spirv-headers and vulkan-headers (2026-12-30)
+
+From fan-out run 52552994255 (#821). No spec is vendored.
+
+- `libdeflate` builds `--without mingw` (`PACKAGE_WITHOUT` in
+  `scripts/build-chain.sh`). With the bcond on, the spec fails to parse:
+  `package libdeflate-debuginfo already exists`.
+- `spirv-headers` and `vulkan-headers` are imported from dist-git in
+  `bootstrap-13` (not `bootstrap-00`, which every pull-request canary builds).
+  `spirv-tools` 2026.5 does not compile against the older
+  SPIR-V headers, and `vulkan-loader` requires `vulkan-headers = 1.4.370.0`.
+
+## Hummingbird enchant2 vendored without nuspell (2026-12-29)
+
+`src/hummingbird/enchant2/` is Fedora Rawhide's 2.8.22 packaging with its Aspell
+`pkg-config` patch (`0001-Use-pkg-config-to-configure-Aspell.patch`), Release
+`1.1`, `%bcond nuspell 0`, and `--without-nuspell` (#821). Fedora 44's `nuspell`
+and `nuspell-devel` require `libicuuc.so.77` while Hummingbird ships ICU 78
+(seen in `package-factory.yml` run 52396353363). With the `nuspell` bcond off,
+the spec drops the `nuspell-devel` / `mingw*-nuspell` `BuildRequires` and the
+`enchant2-nuspell` subpackage. `build-order-hummingbird-desktops.yml` no longer
+imports `enchant2` from dist-git.
+
 ## Hummingbird Plasma 6.7.3 specs replaced by Rawhide dist-git (2026-12-28)
 
 The `xdg-desktop-portal-kde`, `plasma-workspace`, `plasma-desktop` and
