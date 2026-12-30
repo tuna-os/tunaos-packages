@@ -18,6 +18,9 @@ run.
 | Upstream Drift | Every six hours at :25 |
 | Upstream Shadowing | Daily 14:45 |
 
+The Upstream Drift schedule is inactive while the workflow is disabled (see
+[Missing scheduled runs](#missing-scheduled-runs-2026-12-2228-1613)).
+
 ## No reusable schedule gate
 
 Do not attach `reusable-schedule-gate.yml` to scheduled workflows in this
@@ -46,25 +49,33 @@ In this UTC window, `upstream-drift.yml` (`25 */6 * * *`) and `converge.yml`
 tuna-os/ci run 52545561197, recorded by tuna-os/ci#221 in the measurement log
 linked above. That data is partial.
 
-- **`converge.yml`** is kept `disabled_manually` on purpose (see
-  [the package factory notes](../PACKAGE_FACTORY.md) and
-  [the roadmap](../../ROADMAP.md), related to #821). No scheduled runs are
-  expected from it, and it stays disabled.
-- **`upstream-drift.yml`** is also disabled on GitHub. On or about 2026-12-30,
-  GitHub refused a `workflow_dispatch` of it with HTTP 422, `Cannot trigger a
-  'workflow_dispatch' on a disabled workflow`. No run of it on `main` started
-  during a 26h wait either, despite the cron above.
+The public GitHub Actions API, read on 2026-12-30, explains the gap.
 
-The repository records no reason for disabling `upstream-drift.yml`. Who
-disabled it, when, and whether its state is `disabled_manually` or
-`disabled_inactivity` are not known. Disablement is the likely explanation for
-its 2026-12-22..28 gap, but it has not been confirmed for that window.
+- Both `upstream-drift.yml` and `converge.yml` report state
+  `disabled_manually`.
+- GitHub shows the last state change of each on 2026-10-15. Upstream Drift
+  changed at 16:26:22Z and Converge at 16:26:26Z. This is before the window.
+- The newest scheduled runs of each in the run history are dated 2026-10-15.
 
-While the workflow is disabled, the revision-gated gap re-measurement does not
+The runs are missing because the workflows are disabled. GitHub did not drop or
+delay their schedules, and the cron stagger is not the cause.
+
+While Upstream Drift is disabled, the revision-gated gap re-measurement does not
 run on schedule. The upstream shadowing check does: `upstream-shadowing.yml`
 runs it daily at 14:45 UTC (#1637). That workflow has only `contents: read`. It
 writes the findings to the job summary and keeps the JSON report as an
 artifact. Findings do not fail the run, but an unreadable index does.
 
-Remaining step: someone with Actions write access runs
-`gh workflow enable upstream-drift.yml`, then confirms that a run succeeds.
+Who disabled the workflows is not recorded. Why `upstream-drift.yml` was
+disabled is not recorded either. For `converge.yml`, see
+[the package factory notes](../PACKAGE_FACTORY.md) and
+[the roadmap](../../ROADMAP.md), related to #821.
+
+The newest Upstream Drift run failed in the step "Are we shadowing anything
+upstream has since fixed". Its detect, re-measure and propose steps succeeded.
+
+**Decision** (hive-lite, on the maintainer's behalf): both workflows stay
+disabled. While Upstream Drift is disabled, the scheduled gap re-measurement does
+not run; the shadowing check runs from `upstream-shadowing.yml`. Anyone who
+re-enables Upstream Drift uses `gh workflow enable upstream-drift.yml` and reads
+the shadowing report from the first run.
