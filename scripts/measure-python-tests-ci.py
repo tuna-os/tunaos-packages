@@ -11,6 +11,7 @@ Stdlib only. Parsing/aggregation are pure functions over dicts.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import statistics
@@ -23,7 +24,9 @@ from datetime import UTC, datetime, timedelta
 API = "https://api.github.com"
 ALL_JOBS = "*"
 LIST_CAP = 1000  # GitHub returns at most this many runs per filtered listing
-MAX_RETRIES = 3  # per request
+MAX_RETRIES = 3  # rate-limit retries per request
+MAX_ATTEMPTS = 5  # tries per request against transient failures
+TRANSIENT_STATUS = (500, 502, 503, 504)
 MAX_SLEEP = 45 * 60  # seconds over the whole measurement; the CI job has 60 minutes
 _slept = 0.0
 
@@ -168,7 +171,7 @@ def rate_limit_wait(err):
 
 
 def api_get(url, token):
-    """GET JSON, waiting out rate limits; any other failure propagates."""
+    """GET JSON, waiting out rate limits and retrying transient failures."""
     global _slept
     req = urllib.request.Request(
         url,
@@ -178,19 +181,41 @@ def api_get(url, token):
             **({"Authorization": f"Bearer {token}"} if token else {}),
         },
     )
-    retries = 0
+    retries = failures = 0
     while True:
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.load(resp)
-        except urllib.error.HTTPError as err:
+        except urllib.error.HTTPError as err:  # a URLError subclass, so first
             wait = rate_limit_wait(err)
-            if wait is None or retries >= MAX_RETRIES or _slept + wait > MAX_SLEEP:
+            if wait is not None:
+                if retries >= MAX_RETRIES or _slept + wait > MAX_SLEEP:
+                    raise
+                retries += 1
+                print(f"rate limited (HTTP {err.code}), waiting {wait:.0f}s", file=sys.stderr)
+            else:
+                failures += 1
+                wait = 2 ** (failures - 1)
+                if (
+                    err.code not in TRANSIENT_STATUS
+                    or failures >= MAX_ATTEMPTS
+                    or _slept + wait > MAX_SLEEP
+                ):
+                    raise
+                print(f"HTTP {err.code}, retrying in {wait}s", file=sys.stderr)
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            ConnectionError,
+            http.client.IncompleteRead,  # connection dropped mid-body
+        ) as err:
+            failures += 1
+            wait = 2 ** (failures - 1)
+            if failures >= MAX_ATTEMPTS or _slept + wait > MAX_SLEEP:
                 raise
-            print(f"rate limited (HTTP {err.code}), waiting {wait:.0f}s", file=sys.stderr)
+            print(f"{err!r}, retrying in {wait}s", file=sys.stderr)
         time.sleep(wait)
         _slept += wait
-        retries += 1
 
 
 def paged(url, key, token):

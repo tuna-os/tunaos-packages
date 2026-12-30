@@ -24,6 +24,9 @@ sources:
   - {url: https://raw.githubusercontent.com/pop-os/cosmic-greeter/epoch-1.10.0/debian/cosmic-greeter.pam, sha256: 08e1f43267a73fb6f57e58c13332d4d5c9057b3129a528479cc1287712c74ec0, filename: cosmic-greeter.pam, destination: packaging/cosmic-greeter.pam, extract: false}
 build_system: custom
 build:
+  # Upstream rust-toolchain.toml (epoch-1.10.0) pins channel = "1.93"; the Gentoo
+  # ebuild renderer takes it as RUST_MIN_VER without affecting EL/deb.
+  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -32,6 +35,18 @@ build:
   prepare: [patch -d packaging -p2 < patches/cosmic-greeter-display-manager.patch]
   environment: {VERGEN_GIT_SHA: 98df07df93df1cb091c95451f7162dca1a2ae2dd, VERGEN_GIT_COMMIT_DATE: "2026-10-07 21:19:02 +0200"}
   commands: [cargo build --release --all --offline --frozen]
+  targets:
+    gentoo:
+      # Clear any target triple set by cargo_env and point CARGO_TARGET_DIR at
+      # $PWD/target so the install step finds target/release.
+      # Also point clang-sys/bindgen at Gentoo's newest slotted libclang.
+      commands:
+        - unset CARGO_BUILD_TARGET
+        - export CARGO_TARGET_DIR="$PWD/target"
+        - |
+          libclang=$(ls /usr/lib/llvm/*/lib64/libclang.so* | sort -V | tail -n 1) \
+            || { echo "libclang not found under /usr/lib/llvm" >&2; exit 1; }
+          export LIBCLANG_PATH=${libclang%/*}
 dependencies:
   build:
     capabilities: [rust, pkg-config, pam-dev]
@@ -42,6 +57,7 @@ dependencies:
       ubuntu: [cargo, lld, libwayland-dev, clang, libclang-dev, libxkbcommon-dev, just, libudev-dev, libinput-dev, libdav1d-dev]
       debian: [cargo, lld, libwayland-dev, clang, libclang-dev, libxkbcommon-dev, just, libudev-dev, libinput-dev, libdav1d-dev]
       trixie: [pkg-config, lld, libwayland-dev, clang, libclang-dev, libxkbcommon-dev, just, libudev-dev, libinput-dev, libdav1d-dev]
+      gentoo: [llvm-core/clang, llvm-core/lld, dev-libs/wayland, x11-libs/libxkbcommon, dev-libs/libinput, virtual/libudev, media-libs/dav1d]
   runtime:
     targets:
       # No greetd-selinux on EL10 (Fedora-only policy package, unresolvable
@@ -60,6 +76,9 @@ dependencies:
       ubuntu: [dbus, greetd, libpam-fprintd]
       debian: [dbus, greetd, libpam-fprintd]
       trixie: [dbus, greetd, libpam-fprintd]
+      # Sibling COSMIC packages arrive with the cosmic-session wave; omit them
+      # so this leaf cell resolves alone.
+      gentoo: [gui-libs/greetd, sys-apps/dbus, sys-libs/pam, sys-auth/pambase, dev-libs/wayland, x11-libs/libxkbcommon, dev-libs/libinput, virtual/libudev, media-libs/dav1d, media-libs/libglvnd]
 files:
   common: [usr/bin/cosmic-greeter, usr/bin/cosmic-greeter-daemon, usr/bin/cosmic-greeter-start, usr/share/dbus-1/system.d/com.system76.CosmicGreeter.conf, usr/lib/sysusers.d/cosmic-greeter.conf, usr/lib/tmpfiles.d/cosmic-greeter.conf, etc/greetd/cosmic-greeter.toml, usr/lib/systemd/system/cosmic-greeter.service, usr/lib/systemd/system/cosmic-greeter-daemon.service, etc/pam.d/cosmic-greeter]
 install:
@@ -74,6 +93,27 @@ install:
     - install -Dm0644 packaging/cosmic-greeter.service {destdir}/usr/lib/systemd/system/cosmic-greeter.service
     - install -Dm0644 packaging/cosmic-greeter-daemon.service {destdir}/usr/lib/systemd/system/cosmic-greeter-daemon.service
     - install -Dm0644 packaging/cosmic-greeter.pam {destdir}/etc/pam.d/cosmic-greeter
+  targets:
+    gentoo:
+      # The staged PAM file is Debian's: its `@include common-*` files do not
+      # exist on Gentoo, so overwrite it with a system-login based one.
+      commands:
+        - |
+          cat > "{destdir}/etc/pam.d/cosmic-greeter" <<'PAM_EOF'
+          #%PAM-1.0
+          auth      required  pam_succeed_if.so user != root quiet_success
+          auth      include   system-login
+          -auth     optional  pam_gnome_keyring.so
+          account   include   system-login
+          password  include   system-login
+          session   include   system-login
+          -session  optional  pam_gnome_keyring.so auto_start
+          PAM_EOF
 verify:
   smoke: "test -x /usr/bin/cosmic-greeter && test -x /usr/bin/cosmic-greeter-daemon && test -x /usr/bin/cosmic-greeter-start"
-targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten]
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.10.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base
