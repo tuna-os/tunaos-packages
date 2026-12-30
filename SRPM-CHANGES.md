@@ -2,6 +2,28 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird KF6 specs without PySide6 bindings (2026-12-30)
+
+`kf6-kcoreaddons`, `kf6-kguiaddons`, `kf6-kjobwidgets`, `kf6-knotifications`,
+`kf6-kstatusnotifieritem`, `kf6-kunitconversion`, `kf6-kwidgetsaddons` and
+`kf6-kxmlgui` under `src/hummingbird` are Rawhide dist-git packaging with
+Release `2.1`, and their build-order entries no longer carry `distgit:` (#1600).
+The only PySide6 in the buildroot is Fedora 44's 6.11 build, which cannot install
+next to `qt6-qtbase` 6.12.1. Each spec:
+
+- drops the PySide6, Shiboken6 and Python build BuildRequires;
+- drops the `python3-kf6-*` subpackage and the PySide6 headers and typesystems;
+- passes `-DBUILD_PYTHON_BINDINGS:BOOL=OFF` to CMake.
+
+Nothing in the desktop roots requires `python3-kf6-*`. No mock build was run.
+
+## Hummingbird Qt 6.12 wave build order (2026-12-30)
+
+`build-order-hummingbird-desktops.yml` and `docs/hummingbird-desktop-gap.json`
+were edited by hand (#1600). `qt6-qtlanguageserver` and `qt6-qtcharts` are new
+entries, and the wave packages and their consumers moved to later layers so that
+each one builds after its BuildRequires.
+
 ## Hummingbird Plasma 6.7.3 specs replaced by Rawhide dist-git (2026-12-28)
 
 The `xdg-desktop-portal-kde`, `plasma-workspace`, `plasma-desktop` and

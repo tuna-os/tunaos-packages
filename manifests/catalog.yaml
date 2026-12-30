@@ -6693,9 +6693,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: kf6-kcoreaddons
+        native: src/hummingbird/kf6-kcoreaddons
     upstream:
-      distgit: kf6-kcoreaddons
+      version: 6.33.0
+      source: https://download.kde.org/%{stable_kf6}/frameworks/%{majmin_ver_kf6}/%{framework}-%{version}.tar.xz
+      spec: src/hummingbird/kf6-kcoreaddons/kf6-kcoreaddons.spec
     targets:
       - hummingbird
     membership: runtime
@@ -6823,9 +6825,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: kf6-kguiaddons
+        native: src/hummingbird/kf6-kguiaddons
     upstream:
-      distgit: kf6-kguiaddons
+      version: 6.33.0
+      source: https://download.kde.org/%{stable_kf6}/frameworks/%{majmin_ver_kf6}/%{framework}-%{version}.tar.xz
+      spec: src/hummingbird/kf6-kguiaddons/kf6-kguiaddons.spec
     targets:
       - hummingbird
     membership: runtime
@@ -6966,9 +6970,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: kf6-kjobwidgets
+        native: src/hummingbird/kf6-kjobwidgets
     upstream:
-      distgit: kf6-kjobwidgets
+      version: 6.33.0
+      source: https://download.kde.org/%{stable_kf6}/frameworks/%{majmin_ver_kf6}/%{framework}-%{version}.tar.xz
+      spec: src/hummingbird/kf6-kjobwidgets/kf6-kjobwidgets.spec
     targets:
       - hummingbird
     membership: runtime
@@ -6992,9 +6998,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: kf6-knotifications
+        native: src/hummingbird/kf6-knotifications
     upstream:
-      distgit: kf6-knotifications
+      version: 6.33.0
+      source: https://download.kde.org/%{stable_kf6}/frameworks/%{majmin_ver_kf6}/%{framework}-%{version}.tar.xz
+      spec: src/hummingbird/kf6-knotifications/kf6-knotifications.spec
     targets:
       - hummingbird
     membership: runtime
@@ -7096,9 +7104,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: kf6-kstatusnotifieritem
+        native: src/hummingbird/kf6-kstatusnotifieritem
     upstream:
-      distgit: kf6-kstatusnotifieritem
+      version: 6.33.0
+      source: https://download.kde.org/%{stable_kf6}/frameworks/%{majmin_ver_kf6}/%{framework}-%{version}.tar.xz
+      spec: src/hummingbird/kf6-kstatusnotifieritem/kf6-kstatusnotifieritem.spec
     targets:
       - hummingbird
     membership: runtime
@@ -7148,9 +7158,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: kf6-kunitconversion
+        native: src/hummingbird/kf6-kunitconversion
     upstream:
-      distgit: kf6-kunitconversion
+      version: 6.33.0
+      source: https://download.kde.org/%{stable_kf6}/frameworks/%{majmin_ver_kf6}/%{framework}-%{version}.tar.xz
+      spec: src/hummingbird/kf6-kunitconversion/kf6-kunitconversion.spec
     targets:
       - hummingbird
     membership: runtime
@@ -7187,9 +7199,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: kf6-kwidgetsaddons
+        native: src/hummingbird/kf6-kwidgetsaddons
     upstream:
-      distgit: kf6-kwidgetsaddons
+      version: 6.33.0
+      source: http://download.kde.org/%{stable_kf6}/frameworks/%{majmin_ver_kf6}/%{framework}-%{version}.tar.xz
+      spec: src/hummingbird/kf6-kwidgetsaddons/kf6-kwidgetsaddons.spec
     targets:
       - hummingbird
     membership: runtime
@@ -7213,9 +7227,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: kf6-kxmlgui
+        native: src/hummingbird/kf6-kxmlgui
     upstream:
-      distgit: kf6-kxmlgui
+      version: 6.33.0
+      source: https://download.kde.org/%{stable_kf6}/frameworks/%{majmin_ver_kf6}/%{framework}-%{version}.tar.xz
+      spec: src/hummingbird/kf6-kxmlgui/kf6-kxmlgui.spec
     targets:
       - hummingbird
     membership: runtime
@@ -13408,6 +13424,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: qt6-qtcharts
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: qt6-qtcharts
+    upstream:
+      distgit: qt6-qtcharts
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: qt6-qtdeclarative
     family: hummingbird-desktops
     packaging:
@@ -13428,6 +13457,19 @@ packages:
         distgit: qt6-qtimageformats
     upstream:
       distgit: qt6-qtimageformats
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: qt6-qtlanguageserver
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: qt6-qtlanguageserver
+    upstream:
+      distgit: qt6-qtlanguageserver
     targets:
       - hummingbird
     membership: runtime

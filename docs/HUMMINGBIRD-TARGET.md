@@ -1276,14 +1276,15 @@ aarch64 xfce: nothing missing
 
 #### The Qt 6.12 move
 
-Hummingbird ships `qt6-qtbase` 6.12.1 and Rawhide's `qt6-*` are 6.12.1. Its
-`qt6-qtbase` still provides `Qt_6.11_PRIVATE_API` for Core and Gui, so
-consumers of those two keep resolving. We serve `qt6-qtdeclarative` 6.11.2 and
-the other `qt6-*` siblings, which provide the 6.11 private API of Qml, Quick,
-Qt3D, Positioning, WaylandClient and others, and the siblings pin
-`qt6-qtbase = 6.11.x`. Neither can stay once the target's Qt is the only one:
-a sibling that moves to 6.12 stops providing what its dependants asked for,
-so the dependants must be rebuilt in the same wave.
+Hummingbird ships `qt6-qtbase` 6.12.1 and Rawhide's `qt6-*` are 6.12.1. The
+latest `qt6-qtbase` (6.12.1-1.1.hum1) provides no `Qt_6.11_PRIVATE_API`; only
+the older 6.11 builds that the base index still lists do, and dnf cannot install
+one next to a 6.12 module. We serve `qt6-qtdeclarative` 6.11.2 and the other
+`qt6-*` siblings, which provide the 6.11 private API of Qml, Quick, Qt3D,
+Positioning, WaylandClient and others, and the siblings pin
+`qt6-qtbase = 6.11.x`. A sibling that moves to 6.12 stops providing what its
+dependants asked for, so the dependants must be rebuilt in the same wave. So
+must every consumer of the 6.11 private API of Core and Gui.
 
 The list is every served source with a binary that requires a
 `Qt_6.11_PRIVATE_API` capability the target does not provide, or that pins
@@ -1298,17 +1299,42 @@ ships it and our build is withdrawn), and so are `qt6-qtwebengine` and
 Rawhide `kwin`, `libplasma` and `plasma-workspace` need; the served Plasma 6.7
 builds cannot sit next to them.
 
+Run 52634750547 built only `qt6-qtshadertools` of the earlier list. A second
+pass over the BuildRequires (Rawhide source index of 2026-12-30, resolved
+against the base, served and Fedora 44 aarch64 indexes) added these:
+
+- `qt6-qtlanguageserver`: `qt6-qtdeclarative` BuildRequires it.
+- `qt6-qtcharts`: `kf6-kuserfeedback` BuildRequires it, and Fedora 44's build
+  pins `qt6-qtbase = 6.11`.
+- `baloo-widgets` and `plasma-breeze`: `dolphin`, `kwin` and `plasma-workspace`
+  need the new versions.
+- Served sources that need the 6.11 private API of Gui: `dolphin`,
+  `gstreamer1-plugins-good`, `kate`, `kde-cli-tools`, `kf6-kcolorscheme`,
+  `kf6-kconfigwidgets`, `kf6-kdbusaddons`, `kf6-kglobalaccel`,
+  `kf6-kiconthemes`, `kf6-kio`, `kf6-kwindowsystem`, `kwayland`,
+  `layer-shell-qt`, `libkscreen`, `plasma-integration`.
+
+`qt6-qtwebview` left both lists: it BuildRequires `qt6-qtwebengine-devel`, which
+is held back, and Fedora 44's WebEngine cannot install next to Qt 6.12. The
+x86_64 list got the same changes, but its indexes were not resolved again.
+
+The eight KF6 specs that BuildRequired PySide6 are local specs under
+`src/hummingbird` without the Python bindings. The build order places each
+package after its BuildRequires. A regeneration with
+`scripts/measure-target-gap.py` condenses the Qt modules into one tier again;
+`tests/test_hummingbird_qt612_wave.py` fails if it does.
+
 aarch64:
 
 ```text
-packages=kf6-kguiaddons,qt6-qt5compat,qt6-qtdeclarative,qt6-qtshadertools,qt6-qttools,kf6-bluez-qt,kf6-kcoreaddons,kf6-kirigami,kf6-kquickcharts,kf6-kuserfeedback,kf6-kwidgetsaddons,qca,qt6-qtquicktimeline,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kunitconversion,kpipewire,qcoro,qt6-qtpositioning,qt6-qtwebchannel,kf6-kjobwidgets,qt6-qtlocation,qt6-qtquick3d,qt6-qtmultimedia,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6-qtspeech,qt6-qtwebview,qt6ct,kf6-kcmutils,kf6-kdeclarative,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,kwin,plasma-union,plasma-workspace,plasma-desktop,plasma-systemsettings,powerdevil
+packages=qt6-qtlanguageserver,qt6-qtshadertools,qt6-qtdeclarative,kf6-kquickcharts,layer-shell-qt,qt6-qt5compat,qt6-qtcharts,qt6-qtpositioning,qt6-qtquicktimeline,qt6-qttools,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,gstreamer1-plugins-good,kf6-bluez-qt,kf6-kcoreaddons,kf6-kdbusaddons,kf6-kguiaddons,kf6-kirigami,kf6-knotifications,kf6-kunitconversion,kf6-kuserfeedback,kf6-kwidgetsaddons,kf6-kwindowsystem,kwayland,libkscreen,qca,qcoro,qt6-qtlocation,qt6-qtquick3d,qt6-qtwebchannel,kf6-kcolorscheme,kf6-kjobwidgets,kf6-kstatusnotifieritem,kpipewire,qt6-qtmultimedia,kf6-kconfigwidgets,kf6-kglobalaccel,qt6-qtspeech,kf6-kiconthemes,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6ct,kf6-kio,kf6-kcmutils,kf6-kdeclarative,baloo-widgets,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,dolphin,kate,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,plasma-breeze,kwin,plasma-integration,plasma-union,plasma-workspace,kde-cli-tools,plasma-desktop,plasma-systemsettings,powerdevil
 ```
 
 x86_64 (the first slice's sources are in it, because they feed the same
 roots; `vdirsyncer`, `webkitgtk` and `evolution-data-server` are not):
 
 ```text
-packages=librist,libvorbis,libxfce4util,kf6-kguiaddons,samba,libffado,gstreamer1-plugins-bad-free,libcanberra,qt6-qt5compat,qt6-qtdeclarative,qt6-qtshadertools,qt6-qttools,gpsd,granite,kf6-bluez-qt,kf6-kcoreaddons,kf6-kirigami,kf6-kquickcharts,kf6-kuserfeedback,kf6-kwidgetsaddons,libreport,libxfce4ui,qca,qt6-qtimageformats,qt6-qtquicktimeline,qt6-qtserialport,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,kf6-knotifications,kf6-kstatusnotifieritem,kf6-kunitconversion,kpipewire,libxfce4windowing,qcoro,qt6-qtpositioning,qt6-qtwebchannel,kf6-kjobwidgets,qt6-qtlocation,qt6-qtquick3d,xfce4-session,xfce4-settings,qt6-qtmultimedia,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6-qtspeech,qt6-qtwebview,qt6ct,xfdesktop,kf6-kcmutils,kf6-kdeclarative,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,kwin,plasma-union,plasma-workspace,plasma-desktop,plasma-systemsettings,powerdevil,xfce4-power-manager
+packages=librist,libvorbis,libxfce4util,samba,libffado,gstreamer1-plugins-bad-free,libcanberra,qt6-qtlanguageserver,qt6-qtshadertools,gpsd,granite,libreport,libxfce4ui,qt6-qtdeclarative,qt6-qtimageformats,qt6-qtserialport,kf6-kquickcharts,layer-shell-qt,libxfce4windowing,qt6-qt5compat,qt6-qtcharts,qt6-qtpositioning,qt6-qtquicktimeline,qt6-qttools,qt6-qtvirtualkeyboard,qt6-qtwayland,qt6-qtwebsockets,quickshell,gstreamer1-plugins-good,kf6-bluez-qt,kf6-kcoreaddons,kf6-kdbusaddons,kf6-kguiaddons,kf6-kirigami,kf6-knotifications,kf6-kunitconversion,kf6-kuserfeedback,kf6-kwidgetsaddons,kf6-kwindowsystem,kwayland,libkscreen,qca,qcoro,qt6-qtlocation,qt6-qtquick3d,qt6-qtwebchannel,xfce4-session,xfce4-settings,kf6-kcolorscheme,kf6-kjobwidgets,kf6-kstatusnotifieritem,kpipewire,qt6-qtmultimedia,kf6-kconfigwidgets,kf6-kglobalaccel,qt6-qtspeech,xfdesktop,kf6-kiconthemes,kf6-kirigami-addons,kf6-kxmlgui,kf6-qqc2-desktop-style,qqc2-breeze-style,qt6ct,kf6-kio,kf6-kcmutils,kf6-kdeclarative,baloo-widgets,kf6-knewstuff,libplasma,xdg-desktop-portal-kde,aurorae,dolphin,kate,kf6-purpose,kscreenlocker,libksysguard,plasma-keyboard,plasma-milou,plasma-breeze,kwin,plasma-integration,plasma-union,plasma-workspace,kde-cli-tools,plasma-desktop,plasma-systemsettings,powerdevil,xfce4-power-manager
 ```
 
 The list carries the XFCE prerequisites from "Some XFCE specs need newer
@@ -1339,11 +1365,11 @@ see.
 
 Held back, and why:
 
-- `qt6-qtwebengine` (with the WebEngine capabilities of `qt6-qtwebview`) and
-  `webkitgtk`, with `evolution-data-server`: large builds.
-- `qt6-qt3d`, `qt6-qtconnectivity`, `qt6-qtgraphs`, `qt6-qtlanguageserver` and
-  `python-pyside6` on x86_64: served, pinned to Qt 6.11, but not in the build
-  order, and no kde, niri or xfce root needs them.
+- `qt6-qtwebengine`, `qt6-qtwebview` (it needs WebEngine) and `webkitgtk`, with
+  `evolution-data-server`: large builds.
+- `qt6-qt3d`, `qt6-qtconnectivity`, `qt6-qtgraphs` and `python-pyside6` on
+  x86_64: served, pinned to Qt 6.11, but not in the build order, and no kde,
+  niri or xfce root needs them.
 - `vdirsyncer`: `khal` (niri) needs it on both arches. Rawhide's 0.21.0
   BuildRequires `python3-pkg-resources`, which Rawhide only has in
   `python3-setuptools80` (80.10.2) while Hummingbird ships `python3-setuptools`
