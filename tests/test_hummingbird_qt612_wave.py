@@ -110,7 +110,7 @@ def test_x86_64_rebuilds_openxr_before_its_consumers():
     at = tiers()
     names = max(documented_lists(), key=len)
     assert "openxr" in names
-    for consumer in ("gstreamer1-plugins-bad-free", "qt6-qtquick3d"):
+    for consumer in ("qt6-qtquick3d",):
         assert at["openxr"] < at[consumer]
 
 
@@ -137,3 +137,25 @@ def test_no_local_plasma_copy_is_behind_the_wave():
             if re.search(r"(?m)^Version:\s*6\.7\.", spec.read_text()):
                 stale.append(name)
     assert stale == []
+
+
+# wave consumer: the prerequisites whose served x86_64 builds are too old for it
+TOO_OLD_ON_X86_64 = {
+    "samba": ["libtevent"],
+    "gstreamer1-plugins-good": ["gstreamer1", "gstreamer1-plugins-base"],
+}
+
+
+def test_x86_64_rebuilds_what_it_serves_too_old_for_samba_and_gstreamer():
+    """Their minimums exceed the served builds, and the image has no Fedora."""
+    at = tiers()
+    names = max(documented_lists(), key=len)
+    for consumer, prerequisites in TOO_OLD_ON_X86_64.items():
+        for prerequisite in prerequisites:
+            assert prerequisite in names
+            assert at[prerequisite] < at[consumer], (prerequisite, consumer)
+
+
+def test_x86_64_holds_gstreamer_bad_free_back():
+    """It builds only against Fedora 44's OpenCV and FFmpeg, which no image has."""
+    assert "gstreamer1-plugins-bad-free" not in max(documented_lists(), key=len)
