@@ -83,6 +83,26 @@ def test_the_shadowing_schedule_only_reports():
     assert upload["if"] == "always()"
 
 
+def test_every_workflow_action_is_in_the_actions_lock():
+    # zizmor treats a `uses:` with no lock entry as unpinned.
+    locked = yaml.safe_load(
+        (WORKFLOWS / "actions.lock").read_text(encoding="utf-8")
+    )["workflows"]
+    missing = []
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for job in workflow_document(path.name)["jobs"].values():
+            for item in (job, *job.get("steps", [])):
+                uses = item.get("uses", "")
+                if not uses or uses.startswith(("./", "$/", "docker://")):
+                    continue
+                # The lock names the repository, not a subpath inside it.
+                action, ref = uses.split("@", 1)
+                entry = "/".join(action.split("/")[:2]) + "@" + ref
+                if entry not in locked.get(f".github/workflows/{path.name}", []):
+                    missing.append(f"{path.name}: {uses}")
+    assert not missing
+
+
 def test_external_state_schedules_do_not_use_a_sha_schedule_gate():
     for path in sorted(WORKFLOWS.glob("*.yml")):
         text = path.read_text(encoding="utf-8")
