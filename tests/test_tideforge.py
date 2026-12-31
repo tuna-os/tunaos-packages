@@ -218,6 +218,20 @@ def test_pantheon_leaf_packages_build_for_both_debian_suites(name):
         assert f") {suite}; " in tideforge.render(recipe, target)["native-changelog"]
 
 
+@pytest.mark.parametrize("name", [
+    "pantheon-files",
+    "pantheon-photos",
+    "io.elementary.settings",
+])
+def test_pantheon_apps_build_for_trixie(name):
+    recipe = yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text())
+    assert "trixie" in recipe["targets"]
+    # sid is a later slice of tunaos-packages#1645.
+    assert "debian" not in recipe["targets"]
+    tideforge.validate(recipe, "trixie")
+    assert ") trixie; " in tideforge.render(recipe, "trixie")["native-changelog"]
+
+
 @pytest.mark.parametrize("defect", [
     "both-modes", "suite", "target", "format", "release", "version", "no-closure",
     "two-closures", "tree-name", "tree-destination", "tree-strip", "tree-filtered",
@@ -1573,7 +1587,7 @@ def rpm_requires(preamble: str) -> set[str]:
 )
 def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, main_file):
     recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
-    assert set(recipe["targets"]) - {"ubuntu-rolling"} == {"ubuntu", "opensuse-tumbleweed"}
+    assert set(recipe["targets"]) - {"ubuntu-rolling", "trixie"} == {"ubuntu", "opensuse-tumbleweed"}
     spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
     lines = spec.splitlines()
     for requirement in build_requires:
