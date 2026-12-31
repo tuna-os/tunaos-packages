@@ -272,9 +272,10 @@ The validator enforces these rules:
   A newer commit can depend on source changes after the tag.
 - `release` is `tunaN`. The Debian version is `<version>+tunaN` for a native tree.
   It is `<version>-0tunaN` for a quilt tree.
-- The accepted deb targets are `ubuntu` (`resolute`), `trixie` (`trixie`) and `debian` (`sid`).
-  One recipe can list more than one of them.
+- The accepted deb targets are `ubuntu` (`resolute`), `ubuntu-rolling` (`stonking`),
+  `trixie` (`trixie`) and `debian` (`sid`). One recipe can list more than one of them.
 - `suite` must be the suite of one of the listed targets.
+  Each target publishes to its own repository.
   The changelog names the suite of the target being built, not the value of `suite`.
 - With no `debian/source/format` file, declare `format: "1.0"`.
 

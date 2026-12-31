@@ -44,7 +44,15 @@ from ..targets import (
     target_runtime_dependencies,
 )
 
-UPSTREAM_PACKAGING_SUITES = {"ubuntu": "resolute", "trixie": "trixie", "debian": "sid"}
+# target -> suite. One recipe can rebuild the same packaging on several targets:
+# each publishes to its own repository, and the changelog entry names the suite
+# of the target being built.
+UPSTREAM_PACKAGING_SUITES = {
+    "ubuntu": "resolute",
+    "ubuntu-rolling": "stonking",
+    "trixie": "trixie",
+    "debian": "sid",
+}
 UPSTREAM_PACKAGING_FORMATS = {
     "3.0 (native)": "{version}+{release}",
     "3.0 (quilt)": "{version}-0{release}",
@@ -330,7 +338,7 @@ def render_deb(
     upstream = upstream_deb_packaging(model, root=root)
     if upstream is not None:
         suite = UPSTREAM_PACKAGING_SUITES[target_name]
-        distro = "Ubuntu" if target_name == "ubuntu" else "Debian"
+        distro = "Ubuntu" if target_name.startswith("ubuntu") else "Debian"
         entry = [
             f"  * Rebuild upstream {raw['version']} with upstream's own packaging",
             f"    for {distro} {suite} (tunaOS#5433).",
