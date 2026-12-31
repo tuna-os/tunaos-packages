@@ -29,6 +29,9 @@ outputs:
       suite: trixie
       format: "3.0 (native)"
       debian_tree: io.elementary.quick-settings-deb-packaging-70832be32f46.tar.gz
+      patches:
+        - path: packages/io.elementary.quick-settings-trixie/patches/0001-depend-on-the-opened-gsettings-schemas.patch
+          sha256: d928e4a5a3062a369be3cf90591e96f5bdbd882c3691515cb6e28d82898fab34
 files:
   common:
     - usr/share/doc/io.elementary.quick-settings/copyright

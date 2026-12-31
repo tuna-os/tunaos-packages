@@ -2117,6 +2117,16 @@ def test_trixie_notifications_indicator_depends_on_the_schema_it_opens():
     assert "\n+               libgdk-pixbuf-2.0-dev,\n" in control
 
 
+def test_trixie_quick_settings_depends_on_the_schemas_it_opens():
+    """1.4.0 opens org.gnome.settings-daemon schemas unguarded; GLib aborts wingpanel.
+
+    io.elementary.settings-daemon does not pull their owner in.
+    """
+    control = _trixie_packaging_patch(
+        _gala("io.elementary.quick-settings-trixie"), "debian/control")
+    assert "\n+    gnome-settings-daemon-common,\n" in control
+
+
 def test_trixie_applications_menu_builds_its_switchboard_library_as_a_peer():
     """Debian has no libswitchboard-3-dev."""
     path = ROOT / "packages/io.elementary.applications-menu-trixie/package.yaml"
