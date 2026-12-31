@@ -1,7 +1,7 @@
 schema: 1
 name: io.elementary.settings.desktop
 version: "9.0.0"
-release: tuna1
+release: tuna2
 summary: Pantheon desktop settings
 description: >-
   The Desktop panel of io.elementary.settings.
@@ -28,12 +28,15 @@ outputs:
       suite: resolute
       format: "3.0 (native)"
       debian_tree: io.elementary.settings.desktop-deb-packaging-592dbdf4d5e6.tar.gz
+      patches:
+        - path: packages/io.elementary.settings.desktop/patches/0001-build-against-gexiv2-0.16.patch
+          sha256: 13f342ae29af05cd88c0d5580deb6c12d79d9fd650f2b11f570f434020acf89a
 files:
   common:
     - usr/share/doc/io.elementary.settings.desktop/copyright
 verify:
   install_name: io.elementary.settings.desktop
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.desktop)" = 9.0.0+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.desktop)" = 9.0.0+tuna2
     && dpkg -L io.elementary.settings.desktop | grep -q '/switchboard-3/.*[.]so$'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

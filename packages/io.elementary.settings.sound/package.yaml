@@ -36,4 +36,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.settings.sound)" = 8.0.3+tuna1
     && dpkg -L io.elementary.settings.sound | grep -q '/switchboard-3/.*[.]so$'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

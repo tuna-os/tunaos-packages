@@ -299,10 +299,12 @@ targets:
     suites: [stonking]
     architectures: [amd64, arm64]
     r2_path: apt/ubuntu/{suite}/{arch}
-    # Packages publish to tideforge/ubuntu-rolling (plan-deb-publish.py label
-    # ubuntu-rolling), which does not exist until the first publish, so both
-    # arches are pending until it resolves.
-    published_index_pending: [amd64, arm64]
+    # Packages publish to the flat repo tideforge/ubuntu-rolling
+    # (plan-deb-publish.py label ubuntu-rolling); like ubuntu's, one flat repo
+    # serves both arches. Cells take their published siblings from it.
+    published_index:
+      amd64: https://repo.tunaos.org/tideforge/ubuntu-rolling/
+      arm64: https://repo.tunaos.org/tideforge/ubuntu-rolling/
     repository: apt
     probe_image: docker.io/library/ubuntu:26.10
   debian:

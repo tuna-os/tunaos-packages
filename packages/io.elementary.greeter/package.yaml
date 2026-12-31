@@ -41,9 +41,6 @@ sources:
     filename: io.elementary.greeter-deb-packaging-a920937742fc.tar.gz
     destination: .
     strip_components: 1
-# The siblings are not in the stonking index yet. Remove this when the first
-# wave of tunaos-packages#1644 is served (tunaos-packages#1651).
-ci: {peers: [gala, io.elementary.settings-daemon]}
 build_system: meson
 build:
   # RPM only: the deb output builds upstream's own debian/ tree, where

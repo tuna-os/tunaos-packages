@@ -28,11 +28,11 @@ ROOT = Path(__file__).resolve().parents[1]
         ("useraccounts", "9.0.0", "GPL-2.0-or-later AND GPL-3.0-or-later AND GPL-3.0-only"),
     ],
 )
-def test_settings_plug_is_built_from_the_release_tag_for_resolute(plug, version, license_):
+def test_settings_plug_is_built_from_the_release_tag(plug, version, license_):
     name = f"io.elementary.settings.{plug}"
     recipe = tideforge.load_yaml(ROOT / "packages" / name / "package.yaml")
     tideforge.validate(recipe)
-    assert recipe["targets"] == ["ubuntu"]
+    assert recipe["targets"] == ["ubuntu", "ubuntu-rolling"]
     assert recipe["version"] == version
     # From the source headers of the release tag.
     assert recipe["license"] == license_

@@ -1,10 +1,10 @@
 """Pantheon for stingray (Ubuntu stonking), tunaos-packages#1644.
 
-stingray consumes the ubuntu-rolling target. It has no published index yet and
-a peer cannot have peers, so the set publishes in waves, as grouper's did. The
-first wave is every package of grouper's set that build-depends on no other
-package of the set. The next four need a first-wave sibling to install, so they
-build it as a peer until the first wave is in the served index.
+stingray consumes the ubuntu-rolling target. A peer cannot have peers, so the
+set publishes in waves, as grouper's did. The first wave is every package of
+grouper's set that build-depends on no other package of the set. The next four
+need a first-wave sibling to install. The third needs only packages the first
+two waves publish, so it takes them from the served index.
 """
 from __future__ import annotations
 
@@ -34,13 +34,26 @@ FIRST_WAVE = (
     "pantheon-files",
     "pantheon-photos",
 )
-# Recipe -> the siblings its packages depend on, which no index serves yet.
-NEXT_PART = {
-    "io.elementary.dock": ["gala"],
-    "io.elementary.greeter": ["gala", "io.elementary.settings-daemon"],
-    "io.elementary.notifications": ["gala"],
-    "pantheon-wayland-1": ["gala"],
-}
+# These built their siblings as peers until the first wave was served.
+SECOND_WAVE = (
+    "io.elementary.dock",
+    "io.elementary.greeter",
+    "io.elementary.notifications",
+    "pantheon-wayland-1",
+)
+SETTINGS_PLUGS = tuple(
+    f"io.elementary.settings.{plug}"
+    for plug in (
+        "bluetooth", "datetime", "desktop", "keyboard", "locale", "mouse-touchpad",
+        "network", "power", "sound", "system", "useraccounts",
+    )
+)
+THIRD_WAVE = (
+    *SETTINGS_PLUGS,
+    "io.elementary.initial-setup",
+    "io.elementary.portals",
+    "pantheon-agent-polkit",
+)
 
 
 def recipe(name: str) -> dict:
@@ -52,7 +65,7 @@ def test_each_upstream_packaging_suite_is_the_targets_suite():
         assert FACTORY["targets"][target]["suites"] == [suite]
 
 
-@pytest.mark.parametrize("name", (*FIRST_WAVE, *NEXT_PART))
+@pytest.mark.parametrize("name", (*FIRST_WAVE, *SECOND_WAVE, *THIRD_WAVE))
 @pytest.mark.parametrize("target,suite", [("ubuntu", "resolute"), ("ubuntu-rolling", "stonking")])
 def test_the_recipe_renders_for_the_suite_it_builds_on(name, target, suite):
     package = recipe(name)
@@ -91,15 +104,32 @@ def test_settings_daemon_packaging_finds_stonkings_gexiv2():
     assert package["release"] == "tuna2"
 
 
-@pytest.mark.parametrize("name,peers", NEXT_PART.items())
-def test_the_next_part_builds_its_unpublished_siblings_as_peers(name, peers):
+def test_the_index_the_later_waves_build_against_is_declared():
+    """Both arches read the one flat repo the publisher writes."""
+    rolling = FACTORY["targets"]["ubuntu-rolling"]
+    url = "https://repo.tunaos.org/tideforge/ubuntu-rolling/"
+    assert rolling["published_index"] == {"amd64": url, "arm64": url}
+    assert "published_index_pending" not in rolling
+
+
+@pytest.mark.parametrize("name", (*SECOND_WAVE, *THIRD_WAVE))
+def test_the_later_waves_take_their_siblings_from_the_index(name):
     package = recipe(name)
     for target in ("ubuntu", "ubuntu-rolling"):
-        assert cell_peers(package, target) == peers
-        for peer in peers:
-            sibling = recipe(peer)
-            assert target in sibling["targets"]
-            assert not cell_peers(sibling, target)
+        assert not cell_peers(package, target)
+
+
+def test_desktop_plug_packaging_finds_stonkings_gexiv2():
+    """The same rename as settings-daemon's, in the plug's src/meson.build."""
+    package = recipe("io.elementary.settings.desktop")
+    patches = "".join(
+        (ROOT / patch["path"]).read_text(encoding="utf-8")
+        for patch in package["outputs"]["deb"]["upstream_packaging"].get("patches", [])
+    )
+    added = [line[1:].strip() for line in patches.splitlines() if line.startswith("+") and line[1:2] != "+"]
+    assert "execute_before_dh_auto_configure:" in added
+    assert any("dependency('gexiv2-0.16', 'gexiv2')" in line and "src/meson.build" in line for line in added)
+    assert package["release"] == "tuna2"
 
 
 def test_greeter_packaging_accepts_stonkings_mutter():

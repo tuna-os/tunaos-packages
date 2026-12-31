@@ -5943,6 +5943,7 @@ packages:
       sha256: c380bafb4415ff0b04b892f3a3eb74c9c4c629c650debceaae553ed2f71b458d
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6125,6 +6126,7 @@ packages:
     targets:
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6206,6 +6208,7 @@ packages:
       sha256: 518424aea186699ad20f3a8eb032254b571d46d5989249ab6ef4abaf7a935ab9
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6220,6 +6223,7 @@ packages:
       sha256: 956349bbf96421ec1b9de05c17668ef1fa46b6c7c7842eac0bf445b8a6861422
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6234,6 +6238,7 @@ packages:
       sha256: a73afcd0c7b2809422c97eb8246a19da75eacc750e7783a41d943c7cb9523d15
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6248,6 +6253,7 @@ packages:
       sha256: a176ac3ac2306f16ff11f84a702d05c579699355bc808883ff62294116a0297e
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6262,6 +6268,7 @@ packages:
       sha256: 4b8bee073ef1ddd0081fcaf474a12f9000ba5a91336e1590d08739402f4e601c
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6276,6 +6283,7 @@ packages:
       sha256: b4dc00c1bbb4f383d98dd96f393087f8925413348283d8c9f396a589a90ccc89
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6290,6 +6298,7 @@ packages:
       sha256: 580bf82039f60689db711c46d87cc9d858791d44333450e773f9d3ae474e8ef2
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6304,6 +6313,7 @@ packages:
       sha256: dac765f7cfd7aa584f5087d550cffe68002b3c0d8ed16c14f3c25ef1467572a9
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6318,6 +6328,7 @@ packages:
       sha256: 564c0448a25e16aa0977ebfd4216c3a4f2cbe5efba789fd8ff3e6ad646461acb
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6332,6 +6343,7 @@ packages:
       sha256: cb89517e7e00b42ccbe42df0b4122438e5751b5bfdfe155c84c2c2fb51528c3f
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6346,6 +6358,7 @@ packages:
       sha256: cf5d52b732939a760ecafbeff84589bbd283be3f9481cdcf89faa32db8032d7c
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -11632,6 +11645,7 @@ packages:
       sha256: 367cddbdccd3ba45ee22b375c21a2f5010f25a72dfe7ec051956618ce81ea601
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml

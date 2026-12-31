@@ -36,4 +36,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' pantheon-agent-polkit)" = 8.1.0+tuna1
     && dpkg -L pantheon-agent-polkit | grep -q -F '/usr/share/doc/pantheon-agent-polkit'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

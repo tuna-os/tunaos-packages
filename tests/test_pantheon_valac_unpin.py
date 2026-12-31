@@ -140,7 +140,4 @@ def test_cells_resolve_the_published_gala_9():
     """The published index serves gala 9, so no cell builds its own."""
     # settings-daemon is not in the set, but its Tumbleweed RPM requires gala 9.
     for package in (*GALA_9_SET, "io.elementary.settings-daemon"):
-        # The dock also builds for stonking, whose index serves no gala yet, and
-        # ci.peers cannot name a target. Remove with tunaos-packages#1651.
-        expected = ["gala"] if package == "io.elementary.dock" else None
-        assert (_recipe(package).get("ci") or {}).get("peers") == expected, package
+        assert not (_recipe(package).get("ci") or {}).get("peers"), package

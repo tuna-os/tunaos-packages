@@ -42,10 +42,11 @@ def test_the_build_image_is_a_release_not_the_moving_rolling_tag():
     assert not FACTORY["targets"]["ubuntu-rolling"]["probe_image"].endswith(":rolling")
 
 
-def test_no_index_is_asserted_before_the_first_publish():
+def test_cells_read_the_served_interim_repo():
     rolling = FACTORY["targets"]["ubuntu-rolling"]
-    assert "published_index" not in rolling
-    assert rolling["published_index_pending"] == ["amd64", "arm64"]
+    url = "https://repo.tunaos.org/tideforge/ubuntu-rolling/"
+    assert rolling["published_index"] == {"amd64": url, "arm64": url}
+    assert "published_index_pending" not in rolling
 
 
 def test_stingray_consumes_the_interim_target():

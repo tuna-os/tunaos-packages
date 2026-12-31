@@ -1,0 +1,16 @@
+Description: build against gexiv2 0.16, which stonking ships
+ stonking's libgexiv2-dev has only gexiv2-0.16.pc and gexiv2-0.16.vapi;
+ src/meson.build asks for gexiv2. resolute has only the unversioned name, which
+ stays as the fallback (tunaos-packages#1644).
+Forwarded: no
+---
+--- a/debian/rules
++++ b/debian/rules
+@@ -14,3 +14,7 @@
+ 
+ override_dh_missing:
+ 	dh_missing --fail-missing
++
++# stonking's gexiv2 is 0.16, whose .pc and .vapi carry the API version.
++execute_before_dh_auto_configure:
++	sed -i "s/dependency('gexiv2')/dependency('gexiv2-0.16', 'gexiv2')/" src/meson.build
