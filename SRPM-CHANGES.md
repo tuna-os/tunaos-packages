@@ -13,6 +13,25 @@ Hummingbird mock configs only (#1668).
 
 No mock build was run.
 
+## Hummingbird rust-dolby_vision, serd, srt and zsh vendored to fix their builds (2026-12-31)
+
+`src/hummingbird/{rust-dolby_vision,serd,srt,zsh}/` are Fedora Rawhide dist-git
+packaging with these changes (#1667). Their build-order entries no longer carry
+`distgit:`.
+
+| Spec (dist-git, Release) | Change |
+|---|---|
+| `rust-dolby_vision` (`98a21954d939`, 1.1) | A second patch lowers the `bitvec_helpers` requirement from 4.0.2 to 4.0.1, which Fedora 44 has |
+| `serd` (`b30071b8d4e0`, 2.1) | `-Ddocs=disabled`, so `sphinxygen` does not run; `serd-devel` has no API documentation and the documentation BuildRequires are gone |
+| `srt` (`1858dad7d266`, 1.1) | `USE_ENCLIB=openssl-evp` instead of `gnutls`: no repository in the buildroot has `nettle3.10-devel` |
+| `zsh` (`9ba42af1aba8`, 4.1) | A patch does `#undef newline` before `pcre2.h`: `term.h` defines it as a `cur_term` capability and pcre2 10.50 uses it as a parameter name |
+
+`%autorelease` and `%autochangelog` are replaced by a fixed Release and one
+changelog entry. No mock build was run. Outside mock, on x86_64: `dolby_vision`
+tests pass with `bitvec_helpers` 4.0.1, `srt` unit tests pass with OpenSSL,
+`serd` tests pass with the docs off, and `zsh/pcre` builds and loads against
+Hummingbird's pcre2 10.50 header.
+
 ## GTK 4 AT-SPI `Contains` compares with the widget size (2026-12-30)
 
 `src/gnome-49/gtk4`, `src/deps/gtk4` (GNOME 50) and `src/gnome-51/gtk4` carry
