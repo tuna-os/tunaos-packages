@@ -5,8 +5,9 @@ release: tuna1
 summary: Pantheon notifications indicator
 description: >-
   The wingpanel notifications indicator.
-  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
-  Tumbleweed, tunaos-packages#1272), which lack it.
+  Built for grouper (Ubuntu resolute, tunaOS#5433), stingray (Ubuntu stonking,
+  tunaos-packages#1644) and sailfin (openSUSE Tumbleweed,
+  tunaos-packages#1272), which lack it.
 license: LGPL-2.1-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 7.1.1 tag
 # builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
@@ -86,4 +87,4 @@ verify:
     opensuse-tumbleweed:
       install_name: io.elementary.panel.notifications
       smoke: test -f /usr/lib64/wingpanel-9/libnotifications.so
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]

@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def load(name):
     recipe = tideforge.load_yaml(ROOT / "packages" / name / "package.yaml")
     tideforge.validate(recipe, "ubuntu")
-    assert recipe["targets"] == ["ubuntu"]
+    tideforge.validate(recipe, "ubuntu-rolling")
+    assert recipe["targets"] == ["ubuntu", "ubuntu-rolling"]
     assert recipe["outputs"]["deb"]["upstream_packaging"]["suite"] == "resolute"
     return recipe
 
@@ -30,7 +31,7 @@ def load(name):
          "/usr/lib/systemd/system/touchegg.service"),
     ],
 )
-def test_app_is_built_from_the_release_tag_for_resolute(name, repository, version, license_, payload):
+def test_app_is_built_from_the_release_tag_for_both_ubuntus(name, repository, version, license_, payload):
     recipe = load(name)
     assert recipe["version"] == version
     assert recipe["license"] == license_
