@@ -6,7 +6,7 @@ summary: Pantheon bluetooth settings
 description: >-
   The Bluetooth panel of io.elementary.settings.
   Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1643).
-license: LGPL-3.0-or-later
+license: GPL-3.0-or-later AND LGPL-3.0-or-later
 # elementary's release tag 8.0.2. The SHA-256 binds the archive bytes admitted.
 source:
   url: https://github.com/elementary/settings-bluetooth/archive/refs/tags/8.0.2.tar.gz
