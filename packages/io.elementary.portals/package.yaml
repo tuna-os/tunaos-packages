@@ -1,7 +1,7 @@
 schema: 1
 name: io.elementary.portals
 version: "9.0.0"
-release: tuna1
+release: tuna2
 summary: Pantheon desktop portals
 description: >-
   The xdg-desktop-portal backend for Pantheon. io.elementary.mail depends on it.
@@ -92,10 +92,15 @@ files:
 verify:
   install_name: io.elementary.portals
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.portals)" = 9.0.0+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.portals)" = 9.0.0+tuna2
     && dpkg -L io.elementary.portals | grep -q -F '/usr/share/doc/io.elementary.portals'
   targets:
     opensuse-tumbleweed:
       install_name: io.elementary.portals
       smoke: test -x /usr/libexec/xdg-desktop-portal-pantheon
 targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
+# The index still serves pantheon-wayland 1.1.0. Remove once 9.0.0 is published.
+ci:
+  peers:
+    ubuntu: [pantheon-wayland-1]
+    ubuntu-rolling: [pantheon-wayland-1]
