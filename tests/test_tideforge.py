@@ -1706,7 +1706,8 @@ def test_pantheon_wayland_takes_the_trixie_gala_only_on_trixie():
     path = ROOT / "packages/pantheon-wayland-1/package.yaml"
     tideforge.validate(yaml.safe_load(path.read_text()), "trixie")
     assert tideforge.cell_peer_recipes(path, "trixie") == [ROOT / "packages/gala-trixie/package.yaml"]
-    assert tideforge.cell_peer_recipes(path, "ubuntu") == []
+    for target in ("ubuntu", "ubuntu-rolling"):
+        assert tideforge.cell_peer_recipes(path, target) == [ROOT / "packages/gala/package.yaml"]
 
 
 @pytest.mark.parametrize("peers", [{"noble": ["gala-trixie"]}, {"trixie": "gala-trixie"}])
