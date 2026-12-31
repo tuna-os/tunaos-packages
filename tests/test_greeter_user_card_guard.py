@@ -180,12 +180,11 @@ def test_the_deb_patch_carries_the_source_patch_and_runs_it_once(tmp_path):
 def test_the_deb_patch_touches_only_debian_and_is_pinned():
     recipe = _recipe()
     patches = recipe["outputs"]["deb"]["upstream_packaging"]["patches"]
-    assert patches == [
-        {
-            "path": DEBIAN_PATCH.relative_to(ROOT).as_posix(),
-            "sha256": hashlib.sha256(DEBIAN_PATCH.read_bytes()).hexdigest(),
-        }
-    ]
+    # First: its hunks are against upstream's own debian/ tree.
+    assert patches[0] == {
+        "path": DEBIAN_PATCH.relative_to(ROOT).as_posix(),
+        "sha256": hashlib.sha256(DEBIAN_PATCH.read_bytes()).hexdigest(),
+    }
     touched = {
         line.split(None, 1)[1].split("\t", 1)[0].strip()
         for line in DEBIAN_PATCH.read_text(encoding="utf-8").splitlines()

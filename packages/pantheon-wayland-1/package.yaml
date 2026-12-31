@@ -5,7 +5,7 @@ release: tuna1
 summary: Wayland integration library for the Pantheon desktop
 description: >-
   libpantheon-wayland-1, its development files and GObject introspection data. initial-setup and the polkit agent build against it.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute) and stingray (tunaos-packages#1644), which lacks Pantheon (tunaOS#5433).
 license: LGPL-3.0-or-later
 # elementary's release tag 1.1.0. GitHub archives can be regenerated: the
 # SHA-256 binds the bytes this recipe admitted.
@@ -22,6 +22,9 @@ sources:
     filename: pantheon-wayland-1-deb-packaging-818bd71fa336.tar.gz
     destination: .
     strip_components: 1
+# The siblings are not in the stonking index yet. Remove this when the first
+# wave of tunaos-packages#1644 is served (tunaos-packages#1651).
+ci: {peers: [gala]}
 build_system: meson
 outputs:
   deb:
@@ -36,4 +39,4 @@ verify:
   install_name: libpantheon-wayland-1
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' libpantheon-wayland-1)" = 1.1.0+tuna1 && ls /usr/lib/*/libpantheon-wayland.so.1* >/dev/null
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]
