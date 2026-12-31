@@ -1279,6 +1279,7 @@ tiers:
         bootstrap: true
       - path: src/hummingbird/mozc
         distgit: mozc
+        distgit_branch: f44
       - path: src/hummingbird/nanosvg
         distgit: nanosvg
       - path: src/hummingbird/niri

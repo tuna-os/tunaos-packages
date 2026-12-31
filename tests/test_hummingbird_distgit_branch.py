@@ -1,7 +1,8 @@
-"""Hummingbird imports ffmpeg from Fedora's f44 dist-git branch (#1252).
+"""Hummingbird imports ffmpeg (#1252) and mozc (#1668) from Fedora's f44 branch.
 
 Rawhide's ffmpeg is 9.x, a soname change. f44's has the sonames we serve, so it
-can be rebuilt against glibc 2.43 without moving its consumers. Both import
+can be rebuilt against glibc 2.43 without moving its consumers. Rawhide's mozc
+BuildRequires protobuf3-c, which the fan-out could not find. Both import
 paths of run-package-factory-cell.sh have to honour that.
 """
 
@@ -75,7 +76,7 @@ def test_the_cell_clones_ffmpeg_from_f44_and_the_rest_from_rawhide(tmp_path, mod
 
 def test_the_build_order_carries_exactly_the_declared_overrides():
     declared = yaml.safe_load(CATALOG.read_text())["distgit_branches"]
-    assert declared == {"ffmpeg": "f44"}
+    assert declared == {"ffmpeg": "f44", "mozc": "f44"}
     emitted = {entry["distgit"]: entry["distgit_branch"]
                for tier in yaml.safe_load(ORDER.read_text())["tiers"]
                for entry in tier["packages"] if "distgit_branch" in entry}

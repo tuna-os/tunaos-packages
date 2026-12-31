@@ -56,7 +56,9 @@ never_build: [glibc, openssl]
 # Source packages imported from another dist-git branch than Rawhide. ffmpeg:
 # Rawhide's 9.x changes the soname. f44's 8.1 has the sonames served here, so it
 # can be rebuilt against glibc 2.43 without moving its consumers (#1252).
-distgit_branches: {ffmpeg: f44}
+# mozc: Rawhide's BuildRequires protobuf3-c, which the fan-out could not find;
+# f44 has the same version and BuildRequires protobuf-c instead (#1668).
+distgit_branches: {ffmpeg: f44, mozc: f44}
 # What a package needs that no repository its buildroot reads can provide, so a
 # pull request that builds it has to build these first. ffmpeg: smbclient.
 # Fedora 44's samba needs ICU 77 and the target ships ICU 78 (#1252).
