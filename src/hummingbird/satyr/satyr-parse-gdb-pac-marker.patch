@@ -1,0 +1,18 @@
+Parse gdb's "[PAC]" frame marker (tunaos-packages#1667).
+
+On aarch64, gdb prints "0x... [PAC] in func" for a frame whose return address
+was signed.  satyr expected "in" right after the address, so it dropped that
+frame and every one after it.
+
+--- a/lib/gdb_frame.c
++++ b/lib/gdb_frame.c
+@@ -945,6 +945,9 @@ sr_gdb_frame_parse_address_in_function(const char **input,
+             return false;
+         }
+ 
++        /* aarch64 gdb flags an address whose pointer signature it removed. */
++        location->column += sr_skip_string(&local_input, "[PAC] ");
++
+         /* Skip keyword "in". */
+         chars = sr_skip_string(&local_input, "in");
+         location->column += chars;

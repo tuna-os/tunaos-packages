@@ -30,6 +30,9 @@ Patch: https://github.com/abrt/satyr/pull/343.patch
 # The from-gdb-limit test runs gcore on its own parent process, which Yama
 # ptrace_scope=1 on the build host refuses (tunaos-packages#1667).
 Patch: satyr-test-allow-gcore-ptrace.patch
+# aarch64 gdb prints "[PAC]" after a signed return address.  satyr could not
+# parse it and cut the backtrace there, so from-gdb-limit got 2 frames of 256.
+Patch: satyr-parse-gdb-pac-marker.patch
 
 %if %{with python3}
 BuildRequires: python3-devel
@@ -140,6 +143,7 @@ make check|| {
 %changelog
 * Thu Dec 31 2026 TunaOS <noreply@tunaos.org> - 0.43-13.1
 - Let gcore attach in the core_stacktrace test under Yama ptrace_scope=1
+- Parse the "[PAC]" frame marker aarch64 gdb prints, which cut backtraces short
 
 * Wed Jul 22 2026 Python Maint <python-maint@redhat.com> - 0.43-13
 - Rebuilt for Python 3.15.0b4 ABI change

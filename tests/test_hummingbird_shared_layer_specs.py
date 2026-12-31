@@ -65,6 +65,17 @@ def test_satyr_lets_gcore_attach_to_its_parent_without_skipping_a_test():
     assert text.index(opt_in) < text.index("     fork_pid = fork();")
 
 
+def test_satyr_parses_the_pac_marker_aarch64_gdb_prints():
+    directory = ROOT / "src/hummingbird/satyr"
+    patch = "satyr-parse-gdb-pac-marker.patch"
+    assert f"Patch: {patch}" in spec("satyr")
+    lines = (directory / patch).read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if line.startswith("--- ")] == ["--- a/lib/gdb_frame.c"]
+    hunk = "\n".join(lines[next(i for i, line in enumerate(lines) if line.startswith("@@")):])
+    consume = '+        location->column += sr_skip_string(&local_input, "[PAC] ");'
+    assert hunk.index(consume) < hunk.index('         chars = sr_skip_string(&local_input, "in");')
+
+
 def test_satyr_check_still_runs_the_suite_and_fails_the_build():
     check = spec("satyr").split("\n%check\n", 1)[1].split("\n%if ", 1)[0]
     assert [line.strip() for line in check.splitlines()
