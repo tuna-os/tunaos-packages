@@ -5,7 +5,8 @@ release: tuna1
 summary: Pantheon email client
 description: >-
   The email client of the Pantheon desktop.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1643).
+  Built for grouper (Ubuntu resolute, tunaos-packages#1643) and stingray
+  (Ubuntu stonking, tunaos-packages#1644), which lack Pantheon.
 # Upstream's control depends on io.elementary.portals (>= 7.1.0). The served
 # index already has it, so this recipe declares no ci.peers.
 license: GPL-3.0-or-later
@@ -38,4 +39,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.mail)" = 8.0.2+tuna1
     && dpkg -L io.elementary.mail | grep -q -x '/usr/bin/io.elementary.mail'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

@@ -1506,7 +1506,7 @@ def test_wingpanel_indicator_rpm_ships_its_plugin(indicator):
     """Wingpanel loads each indicator from the indicatorsdir in wingpanel-9.pc."""
     name = f"io.elementary.panel.{indicator}"
     recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
-    assert recipe["targets"] == ["ubuntu", "opensuse-tumbleweed"]
+    assert recipe["targets"] == ["ubuntu", "ubuntu-rolling", "opensuse-tumbleweed"]
     spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
     assert "BuildRequires: pkgconfig(wingpanel-9)" in spec.splitlines()
     listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()

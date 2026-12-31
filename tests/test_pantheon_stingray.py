@@ -6,7 +6,8 @@ grouper's set that build-depends on no other package of the set. The next four
 need a first-wave sibling to install. The third needs only packages the first
 two waves publish, so it takes them from the served index. The fourth is the
 panel and the session, from the index too; the panel's plugins follow once
-libwingpanel-9-dev is served.
+libwingpanel-9-dev is served. The fifth, the last, is those plugins, the
+applications menu, quick settings, mail, the wallpapers and touchegg.
 """
 from __future__ import annotations
 
@@ -57,6 +58,21 @@ THIRD_WAVE = (
     "pantheon-agent-polkit",
 )
 FOURTH_WAVE = ("io.elementary.session-settings", "io.elementary.wingpanel")
+PANEL_PLUGS = tuple(
+    f"io.elementary.panel.{plug}"
+    for plug in (
+        "bluetooth", "datetime", "keyboard", "network", "nightlight",
+        "notifications", "power", "sound",
+    )
+)
+FIFTH_WAVE = (
+    *PANEL_PLUGS,
+    "io.elementary.applications-menu",
+    "io.elementary.quick-settings",
+    "io.elementary.mail",
+    "elementary-wallpapers",
+    "touchegg",
+)
 
 
 def recipe(name: str) -> dict:
@@ -68,7 +84,7 @@ def test_each_upstream_packaging_suite_is_the_targets_suite():
         assert FACTORY["targets"][target]["suites"] == [suite]
 
 
-@pytest.mark.parametrize("name", (*FIRST_WAVE, *SECOND_WAVE, *THIRD_WAVE, *FOURTH_WAVE))
+@pytest.mark.parametrize("name", (*FIRST_WAVE, *SECOND_WAVE, *THIRD_WAVE, *FOURTH_WAVE, *FIFTH_WAVE))
 @pytest.mark.parametrize("target,suite", [("ubuntu", "resolute"), ("ubuntu-rolling", "stonking")])
 def test_the_recipe_renders_for_the_suite_it_builds_on(name, target, suite):
     package = recipe(name)
@@ -146,7 +162,7 @@ def test_the_pantheon_wayland_recipe_ships_the_library_of_its_soname():
 
 @pytest.mark.parametrize(
     "name",
-    [n for n in (*SECOND_WAVE, *THIRD_WAVE, *FOURTH_WAVE) if n not in WAYLAND_CONSUMERS],
+    [n for n in (*SECOND_WAVE, *THIRD_WAVE, *FOURTH_WAVE, *FIFTH_WAVE) if n not in WAYLAND_CONSUMERS],
 )
 def test_the_later_waves_take_their_siblings_from_the_index(name):
     package = recipe(name)
