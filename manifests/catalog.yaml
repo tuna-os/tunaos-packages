@@ -5882,6 +5882,7 @@ packages:
     targets:
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5899,6 +5900,7 @@ packages:
     targets:
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5927,6 +5929,7 @@ packages:
       sha256: 8d837736ba545e51e2bf4694020c5c7d948fead98d55835d2bfc9d82cffadd59
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -11836,6 +11839,7 @@ packages:
       sha256: 337a9f167b05a0202c230b72fcb0aac637deae6c8ff70420b49b4aa7670dc59d
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
