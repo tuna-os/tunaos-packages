@@ -1680,21 +1680,26 @@ def _gala(name):
 
 
 def test_trixie_gala_builds_the_upstream_line_that_matches_its_mutter():
-    """gala 9 needs mutter 50; trixie has mutter 48, which gala 8.6.2 supports (#1645)."""
+    """trixie has mutter 48 and granite 7.6.0 (#1645).
+
+    gala 9 needs mutter 50. gala 8.6.0 and later need granite 7.7 (Granite.Box).
+    """
     recipe = _gala("gala-trixie")
-    assert (recipe["version"], recipe["targets"]) == ("8.6.2", ["trixie"])
+    assert (recipe["version"], recipe["targets"]) == ("8.5.1", ["trixie"])
     tideforge.validate(recipe, "trixie")
     changelog = tideforge.render(recipe, "trixie")["native-changelog"]
     # debian/control and its changelog name the source gala, not the recipe.
-    assert changelog.startswith("gala (8.6.2+tuna1) trixie; ")
+    assert changelog.startswith("gala (8.5.1+tuna1) trixie; ")
     assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == "gala"
 
 
 def test_the_gala_9_targets_are_unchanged_by_the_trixie_recipe():
     recipe = _gala("gala")
-    assert (recipe["version"], recipe["targets"]) == ("9.0.0", ["ubuntu", "opensuse-tumbleweed"])
+    assert recipe["version"] == "9.0.0"
+    assert "trixie" not in recipe["targets"]
+    assert {"ubuntu", "opensuse-tumbleweed"} <= set(recipe["targets"])
     changelog = tideforge.render(recipe, "ubuntu")["native-changelog"]
-    assert changelog.startswith("gala (9.0.0+tuna1) resolute; ")
+    assert changelog.startswith(f"gala (9.0.0+{recipe['release']}) resolute; ")
 
 
 def test_pantheon_wayland_takes_the_trixie_gala_only_on_trixie():

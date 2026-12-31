@@ -3707,9 +3707,9 @@ packages:
       deb:
         tideforge: packages/gala-trixie
     upstream:
-      version: 8.6.2
-      source: https://github.com/elementary/gala/archive/refs/tags/8.6.2.tar.gz
-      sha256: 3d2234b91ccba0c9676f8a9d8cb186956f9e934578c16dd0f5375a0423ef8bed
+      version: 8.5.1
+      source: https://github.com/elementary/gala/archive/refs/tags/8.5.1.tar.gz
+      sha256: 901e785df2f1d38e81b7fe10762e277b835d69757e106c497096842dcc06534c
     targets:
       - trixie
     membership: runtime
