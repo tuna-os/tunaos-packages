@@ -1,0 +1,12 @@
+--- a/Src/Modules/pcre.c	2026-12-31 18:07:26.801194994 +0000
++++ b/Src/Modules/pcre.c	2026-12-31 18:07:26.802726689 +0000
+@@ -36,6 +36,9 @@
+ /**/
+ #if defined(HAVE_PCRE2_COMPILE_8) && defined(HAVE_PCRE2_H)
+ #define PCRE2_CODE_UNIT_WIDTH 8
++/* term.h defines newline as a cur_term capability; pcre2.h 10.50 uses it
++ * as a parameter name. */
++#undef newline
+ #include <pcre2.h>
+ 
+ static pcre2_code *pcre_pattern;

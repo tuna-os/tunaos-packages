@@ -14148,9 +14148,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: rust-dolby_vision
+        native: src/hummingbird/rust-dolby_vision
     upstream:
-      distgit: rust-dolby_vision
+      version: 3.4.0
+      source: '%{crates_source}'
+      spec: src/hummingbird/rust-dolby_vision/rust-dolby_vision.spec
     targets:
       - hummingbird
     membership: runtime
@@ -14346,9 +14348,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: serd
+        native: src/hummingbird/serd
     upstream:
-      distgit: serd
+      version: 0.32.10
+      source: https://download.drobilla.net/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/serd/serd.spec
     targets:
       - hummingbird
     membership: runtime
@@ -14770,9 +14774,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: srt
+        native: src/hummingbird/srt
     upstream:
-      distgit: srt
+      version: 1.5.7
+      source: https://github.com/Haivision/srt/archive/v%{version}%{rc}/%{name}-%{version}%{rc}.tar.gz
+      spec: src/hummingbird/srt/srt.spec
     targets:
       - hummingbird
     membership: runtime
@@ -18218,9 +18224,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: zsh
+        native: src/hummingbird/zsh
     upstream:
-      distgit: zsh
+      version: 5.9.2
+      source: https://downloads.sourceforge.net/%{name}/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/zsh/zsh.spec
     targets:
       - hummingbird
     membership: runtime
