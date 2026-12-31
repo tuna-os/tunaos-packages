@@ -38,11 +38,7 @@ verify:
     test "$(dpkg-query -W -f='${Version}' io.elementary.initial-setup)" = 8.0.1+tuna2
     && dpkg -L io.elementary.initial-setup | grep -q -F '/usr/share/doc/io.elementary.initial-setup'
 targets: [ubuntu, ubuntu-rolling, trixie]
-# The index still serves pantheon-wayland 1.1.0. Remove the ubuntu peers once
-# 9.0.0 is published. trixie has no published pantheon-wayland-1 or gala yet, so
-# the cell builds both.
+# trixie has no published pantheon-wayland-1 or gala yet, so the cell builds both.
 ci:
   peers:
-    ubuntu: [pantheon-wayland-1]
-    ubuntu-rolling: [pantheon-wayland-1]
     trixie: [gala-trixie, pantheon-wayland-1-trixie]
