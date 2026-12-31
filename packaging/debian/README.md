@@ -271,7 +271,8 @@ The validator enforces these rules:
   A newer commit can depend on source changes after the tag.
 - `release` is `tunaN`. The Debian version is `<version>+tunaN` for a native tree.
   It is `<version>-0tunaN` for a quilt tree.
-- Only the `ubuntu` target (`resolute`) accepts this shape now.
+- Only the `ubuntu` (`resolute`) and `ubuntu-rolling` (`stonking`) targets accept this shape now.
+  A recipe can list both. `suite` names one of them, and each build takes its own target's suite.
 - With no `debian/source/format` file, declare `format: "1.0"`.
 
 ### Snapshots when no tag builds

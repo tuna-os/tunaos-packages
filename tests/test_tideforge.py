@@ -1521,7 +1521,7 @@ def rpm_requires(preamble: str) -> set[str]:
 )
 def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, main_file):
     recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
-    assert recipe["targets"] == ["ubuntu", "opensuse-tumbleweed"]
+    assert set(recipe["targets"]) - {"ubuntu-rolling"} == {"ubuntu", "opensuse-tumbleweed"}
     spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
     lines = spec.splitlines()
     for requirement in build_requires:

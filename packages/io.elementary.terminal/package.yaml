@@ -36,4 +36,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.terminal)" = 8.1.0+tuna1
     && dpkg -L io.elementary.terminal | grep -q -F '/usr/bin/io.elementary.terminal'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

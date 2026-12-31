@@ -1,11 +1,12 @@
 schema: 1
 name: gala
 version: "9.0.0"
-release: tuna1
+release: tuna2
 summary: Pantheon window manager and compositor
 description: >-
   Gala, the mutter-based window manager of the Pantheon desktop, with libgala and its development files.
-  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE Tumbleweed, tunaos-packages#1272).
+  Built for grouper (Ubuntu resolute, tunaOS#5433), stingray (tunaos-packages#1644) and sailfin
+  (openSUSE Tumbleweed, tunaos-packages#1272).
 license: GPL-3.0-or-later
 # elementary's release tag 9.0.0. GitHub archives can be regenerated: the
 # SHA-256 binds the bytes this recipe admitted.
@@ -21,7 +22,7 @@ source:
 # io.elementary.gala.service. wingpanel, the keyboard and power indicators,
 # dock, portals and session-settings follow it, so move them with gala
 # (tunaos-packages#1450; tests/test_pantheon_valac_unpin.py).
-# The release supports mutter 50 (resolute) and mutter 51 (openSUSE Tumbleweed).
+# The release supports mutter 50 (resolute) and mutter 51 (stonking, openSUSE Tumbleweed).
 # OpenSUSE Factory reference: https://src.opensuse.org/pool/gala (8.1.0, 956242b).
 sources:
   - url: https://github.com/elementary/gala/archive/6c819ddef54c4947f01861dc7aefe4d8145fa183.tar.gz
@@ -82,6 +83,9 @@ outputs:
       patches:
         - path: packages/gala/patches/0001-depend-on-libglib2.0-bin-for-postinst.patch
           sha256: def987d9e61ac4bf3a1bbcae361ce6bbda2d0903f28ecd43c034f2f5e4a1b028
+        # stonking ships mutter 51 only.
+        - path: packages/gala/patches/0002-build-against-mutter-51.patch
+          sha256: aca8e140cda5870fe36a51b5bd1cc4e4ed59ed26470f2c3cdc3e875ba5c977f2
   rpm:
     files:
       - usr/bin/gala
@@ -115,10 +119,10 @@ files:
 verify:
   install_name: gala
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' gala)" = 9.0.0+tuna1 && test -x /usr/bin/gala
+    test "$(dpkg-query -W -f='${Version}' gala)" = 9.0.0+tuna2 && test -x /usr/bin/gala
   targets:
     opensuse-tumbleweed:
       install_name: gala-devel
       smoke: >-
         test -x /usr/bin/gala && pkg-config --modversion gala && ldconfig -p | grep -q -F libgala.so.0
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
