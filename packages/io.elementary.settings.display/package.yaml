@@ -37,8 +37,3 @@ verify:
     test "$(dpkg-query -W -f='${Version}' io.elementary.settings.display)" = 9.0.0+tuna1
     && dpkg -L io.elementary.settings.display | grep -q '/switchboard-3/.*[.]so$'
 targets: [ubuntu, ubuntu-rolling]
-# The index still serves pantheon-wayland 1.1.0. Remove once 9.0.0 is published.
-ci:
-  peers:
-    ubuntu: [pantheon-wayland-1]
-    ubuntu-rolling: [pantheon-wayland-1]

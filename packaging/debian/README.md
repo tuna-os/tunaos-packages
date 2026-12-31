@@ -218,17 +218,10 @@ only that source package from the published host to priority 600 for the build.
 #### pantheon-wayland 9 and the display plug
 
 `pantheon-wayland-1` 9.0.0 ships `libpantheon-wayland.so.9` under the same binary
-package name (tunaos-packages#1662). What links it must be rebuilt:
-`io.elementary.initial-setup`, `io.elementary.portals`, `pantheon-agent-polkit`
-and `io.elementary.settings.display`. Each one declares `pantheon-wayland-1` in
-`ci.peers` until 9.0.0 is published. Publish them in one wave with the library,
-then remove the key:
-
-```
-publish-tideforge-debs.yml
-  packages=pantheon-wayland-1,io.elementary.initial-setup,io.elementary.portals,pantheon-agent-polkit,io.elementary.settings.display
-  distros=ubuntu,ubuntu-rolling
-```
+package name (tunaos-packages#1662). It is published for `ubuntu` and
+`ubuntu-rolling`. What links it (`io.elementary.initial-setup`,
+`io.elementary.portals`, `pantheon-agent-polkit` and
+`io.elementary.settings.display`) takes it from the served index.
 
 trixie has gala 8, and pantheon-wayland 9 depends on gala 9. So
 `pantheon-wayland-1-trixie` stays on 1.1.0.

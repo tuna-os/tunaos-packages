@@ -25,6 +25,16 @@ Release 13.1) with one change (#1667). Its build-order entry no longer carries
 
 No mock build was run.
 
+## Hummingbird aarch64 skips intel-media-driver-free (2026-12-31)
+
+No spec is vendored; this is set in `scripts/build-chain.sh`, for the
+Hummingbird mock configs only (#1668).
+
+- `intel-media-driver-free` is not dispatched on aarch64: its Rawhide dist-git
+  spec says `ExclusiveArch: i686 x86_64`. x86_64 still builds it.
+
+No mock build was run.
+
 ## Hummingbird anaconda without Glade (2026-12-31)
 
 No spec is vendored; this is set in `scripts/build-chain.sh`, for the

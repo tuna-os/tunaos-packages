@@ -99,8 +99,3 @@ verify:
       install_name: io.elementary.portals
       smoke: test -x /usr/libexec/xdg-desktop-portal-pantheon
 targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
-# The index still serves pantheon-wayland 1.1.0. Remove once 9.0.0 is published.
-ci:
-  peers:
-    ubuntu: [pantheon-wayland-1]
-    ubuntu-rolling: [pantheon-wayland-1]
