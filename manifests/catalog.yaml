@@ -6242,6 +6242,21 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.display
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.display
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-display/archive/refs/tags/9.0.0.tar.gz
+      sha256: 7cd60676d5a0da7a17d5d733ed28536d8e087003aca07b51e63f0a8939527220
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.settings.keyboard
     family: tideforge
     packaging:
@@ -11890,13 +11905,26 @@ packages:
       deb:
         tideforge: packages/pantheon-wayland-1
     upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/pantheon-wayland/archive/refs/tags/9.0.0.tar.gz
+      sha256: 4211aac8b5366b39c3ff1dac3becfbc09cb75a9251baf9196fabb04c865be5bf
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: pantheon-wayland-1-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/pantheon-wayland-1-trixie
+    upstream:
       version: 1.1.0
       source: https://github.com/elementary/pantheon-wayland/archive/refs/tags/1.1.0.tar.gz
       sha256: 337a9f167b05a0202c230b72fcb0aac637deae6c8ff70420b49b4aa7670dc59d
     targets:
       - trixie
-      - ubuntu
-      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml

@@ -1725,17 +1725,21 @@ def test_the_gala_9_targets_are_unchanged_by_the_trixie_recipe():
     assert changelog.startswith(f"gala (9.0.0+{recipe['release']}) resolute; ")
 
 
-def test_pantheon_wayland_takes_the_trixie_gala_only_on_trixie():
-    path = ROOT / "packages/pantheon-wayland-1/package.yaml"
-    tideforge.validate(yaml.safe_load(path.read_text()), "trixie")
+def test_trixie_keeps_the_pantheon_wayland_that_matches_its_gala():
+    """pantheon-wayland 9 depends on gala >= 9.0.0; trixie has gala 8 (#1662)."""
+    path = ROOT / "packages/pantheon-wayland-1-trixie/package.yaml"
+    recipe = _gala("pantheon-wayland-1-trixie")
+    assert (recipe["version"], recipe["targets"]) == ("1.1.0", ["trixie"])
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    assert changelog.startswith("pantheon-wayland-1 (1.1.0+tuna1) trixie; ")
     assert tideforge.cell_peer_recipes(path, "trixie") == [ROOT / "packages/gala-trixie/package.yaml"]
-    for target in ("ubuntu", "ubuntu-rolling"):
-        assert tideforge.cell_peer_recipes(path, target) == []
+    assert "trixie" not in _gala("pantheon-wayland-1")["targets"]
 
 
 @pytest.mark.parametrize("peers", [{"noble": ["gala-trixie"]}, {"trixie": "gala-trixie"}])
 def test_per_target_peers_are_validated(peers):
-    recipe = _gala("pantheon-wayland-1")
+    recipe = _gala("pantheon-wayland-1-trixie")
     recipe["ci"] = {"peers": peers}
     with pytest.raises(SystemExit):
         tideforge.validate(recipe)

@@ -140,4 +140,5 @@ def test_cells_resolve_the_published_gala_9():
     """The published index serves gala 9, so no cell builds its own."""
     # settings-daemon is not in the set, but its Tumbleweed RPM requires gala 9.
     for package in (*GALA_9_SET, "io.elementary.settings-daemon"):
-        assert not (_recipe(package).get("ci") or {}).get("peers"), package
+        # portals builds a pantheon-wayland peer (#1662), but never a gala.
+        assert "gala" not in str((_recipe(package).get("ci") or {}).get("peers", "")), package
