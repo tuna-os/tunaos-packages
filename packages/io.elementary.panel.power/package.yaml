@@ -5,8 +5,9 @@ release: tuna1
 summary: Pantheon power indicator
 description: >-
   The wingpanel power indicator.
-  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
-  Tumbleweed, tunaos-packages#1272), which lack it.
+  Built for grouper (Ubuntu resolute, tunaOS#5433), stingray (Ubuntu stonking,
+  tunaos-packages#1644) and sailfin (openSUSE Tumbleweed,
+  tunaos-packages#1272), which lack it.
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.2 tag
 # builds against libwingpanel-8; the published wingpanel is libwingpanel-9.
@@ -92,4 +93,4 @@ verify:
     opensuse-tumbleweed:
       install_name: io.elementary.panel.power
       smoke: test -f /usr/lib64/wingpanel-9/libpower.so
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
