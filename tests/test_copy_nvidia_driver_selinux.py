@@ -196,7 +196,7 @@ def test_the_tag_moves_last_and_only_on_main():
 def test_both_copies_are_built_and_published_per_dist():
     for name in ("copy", "publish"):
         job = WORKFLOW["jobs"][name]
-        assert job["strategy"]["matrix"]["dist"] == ["el10", "fc44"]
+        assert job["strategy"]["matrix"]["dist"] == ["el10", "fc44", "fc45"]
         assert job["env"]["TAG"] == "nvidia-driver-selinux-${{ matrix.dist }}"
     copy = WORKFLOW["jobs"]["copy"]["steps"]
     assert '--dist "${{ matrix.dist }}"' in next(s for s in copy if s.get("id") == "stage")["run"]

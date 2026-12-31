@@ -2,7 +2,7 @@
 """Stage an unmodified, verified copy of negativo17's nvidia-driver-selinux.
 
 tunaOS needs this one package when negativo17.org is down (tunaOS#6060), for
-EL10 and for Fedora 44 (--dist el10|fc44). The owner approved this package
+EL10, Fedora 44 and Fedora 45 (--dist el10|fc44|fc45). The owner approved this package
 only, so its name is a constant and not an option.
 
 The output folder holds the binary RPM, its source RPM (the package is
@@ -41,6 +41,7 @@ LICENSE = "GPL-3.0-only"
 REPOS = {
     "el10": "https://negativo17.org/repos/nvidia/epel-10",
     "fc44": "https://negativo17.org/repos/nvidia/fedora-44",
+    "fc45": "https://negativo17.org/repos/nvidia/fedora-45",
 }
 DIST = "el10"
 BASE = REPOS[DIST]
