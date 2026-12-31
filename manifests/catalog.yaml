@@ -12620,6 +12620,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: protobuf3-c
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: protobuf3-c
+    upstream:
+      distgit: protobuf3-c
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: ptyxis
     family: gnome50
     packaging:

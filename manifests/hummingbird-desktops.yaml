@@ -56,15 +56,15 @@ never_build: [glibc, openssl]
 # Source packages imported from another dist-git branch than Rawhide. ffmpeg:
 # Rawhide's 9.x changes the soname. f44's 8.1 has the sonames served here, so it
 # can be rebuilt against glibc 2.43 without moving its consumers (#1252).
-# mozc: Rawhide's BuildRequires protobuf3-c, which the fan-out could not find;
-# f44 has the same version and BuildRequires protobuf-c instead (#1668).
-distgit_branches: {ffmpeg: f44, mozc: f44}
+distgit_branches: {ffmpeg: f44}
 # What a package needs that no repository its buildroot reads can provide, so a
 # pull request that builds it has to build these first. ffmpeg: smbclient.
 # Fedora 44's samba needs ICU 77 and the target ships ICU 78 (#1252).
 # gnome-initial-setup needs malcontent-ui, and the served aarch64 malcontent is
 # the -Dui=disabled bootstrap, so the full one is built with it (#1252).
-build_with: {ffmpeg: [samba], gnome-initial-setup: [malcontent]}
+# Rawhide's mozc BuildRequires protobuf3-c, which builds against protobuf3
+# (`bootstrap-10` and `bootstrap-11`, #1668).
+build_with: {ffmpeg: [samba], gnome-initial-setup: [malcontent], mozc: [protobuf3-c], protobuf3-c: [protobuf3]}
 # What the generated build order contains. `runtime` builds only what images
 # ship; BuildRequires-only tools (bison, transfig, gtk-doc, the Java stack the
 # documentation toolchains drag in) come from the Fedora 44 + Hummingbird
@@ -371,3 +371,15 @@ bootstrap:
   - name: bootstrap-09
     packages:
       - path: src/hummingbird/gnome-user-share
+  # What mozc (layer-08) BuildRequires and no repository has (#1668).  The
+  # measurement is runtime-only, so it never lists protobuf3-c.  protobuf3-c
+  # needs `pkgconfig(protobuf) < 4`, and Hummingbird serves only newer
+  # protobuf, so protobuf3 moves here from layer-00 to be built before it.
+  - name: bootstrap-10
+    packages:
+      - path: src/hummingbird/protobuf3
+        distgit: protobuf3
+  - name: bootstrap-11
+    packages:
+      - path: src/hummingbird/protobuf3-c
+        distgit: protobuf3-c

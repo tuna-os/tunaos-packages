@@ -2,14 +2,19 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
-## Hummingbird imports mozc from Fedora 44 (2026-12-31)
+## Hummingbird builds protobuf3-c for mozc (2026-12-31)
 
 No spec is vendored; this is set in `manifests/hummingbird-desktops.yaml`
-(`distgit_branches`) and the generated build order (#1668).
+(`bootstrap`, `build_with`) and the generated build order (#1668).
 
-- `mozc` is imported from the `f44` dist-git branch. Rawhide's spec
-  BuildRequires `protobuf3-c`, which the fan-out could not find. `f44` has the
-  same version (2.29.5111.102) and BuildRequires `protobuf-devel protobuf-c`.
+- `mozc` stays on Rawhide, whose spec BuildRequires `protobuf3-c` and
+  `protobuf-devel < 4`. `protobuf3-c` is added as a dist-git import in
+  `bootstrap-11`. `protobuf3` moves from `layer-00` to `bootstrap-10`, because
+  `protobuf3-c` needs `pkgconfig(protobuf) < 4` and Hummingbird serves only
+  newer protobuf.
+- The `f44` branch of `mozc` is not used. It links `-labsl_crc_cpu_detect`,
+  which Hummingbird's abseil 20260817 does not have, and it does not bound
+  protobuf below 4.
 
 No mock build was run.
 
