@@ -33,12 +33,13 @@ outputs:
       patches:
         - path: packages/io.elementary.portals-trixie/patches/0001-build-depend-on-systemd-dev.patch
           sha256: b60b6d92cea57c269f76edfc041abb889eb815f2443f4cf6ea9a91a22b83c891
+# The packaging is debhelper compat 9, so the binary is in /usr/lib/<multiarch>.
 files:
   common:
-    - usr/libexec/xdg-desktop-portal-pantheon
+    - usr/share/xdg-desktop-portal/portals/pantheon.portal
 verify:
   install_name: io.elementary.portals
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.portals)" = 8.1.0+tuna1
-    && dpkg -L io.elementary.portals | grep -q -F '/usr/libexec/xdg-desktop-portal-pantheon'
+    && dpkg -L io.elementary.portals | grep -q '/xdg-desktop-portal-pantheon$'
 targets: [trixie]

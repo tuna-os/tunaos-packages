@@ -31,6 +31,10 @@ outputs:
       suite: trixie
       format: "3.0 (native)"
       debian_tree: io.elementary.dock-deb-packaging-02ee6c5271c8.tar.gz
+      # 8.2.0 does not compile with trixie's GCC 14 as released.
+      patches:
+        - path: packages/io.elementary.dock-trixie/patches/0001-find-a-window-without-find-custom.patch
+          sha256: ec4164725c748dd6f3458a3cc4adb3cae6e53a544b38052f37645b1762027311
 files:
   common:
     - usr/bin/io.elementary.dock

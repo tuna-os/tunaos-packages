@@ -1899,6 +1899,72 @@ def test_trixie_terminal_tests_run_the_application_with_an_argv0(tmp_path, call,
         assert source.read_text() == line * 2
 
 
+def test_trixie_dock_finds_a_window_without_find_custom(tmp_path):
+    """dock 8.2.0 passes a uint64 uid to find_custom as a pointer.
+
+    GCC 14 rejects that, so debian/rules replaces the call with upstream's
+    later loop before configure.
+    """
+    recipe = _gala("io.elementary.dock-trixie")
+    patch = _trixie_packaging_patch(recipe, "debian/rules")
+    (tmp_path / "debian").mkdir()
+    (tmp_path / "debian" / "rules").write_text("#!/usr/bin/make -f\n\n%:\n\tdh $@\n\n")
+    subprocess.run(["patch", "-p1", "-s"], input=patch, text=True, cwd=tmp_path, check=True)
+    source = tmp_path / "src" / "WindowSystem" / "WindowSystem.vala"
+    source.parent.mkdir(parents=True)
+    # 8.2.0's find_window, between its neighbours.
+    source.write_text(
+        "    }\n"
+        "\n"
+        "    public Window? find_window (uint64 uid) {\n"
+        "        uint index;\n"
+        "        if (windows.find_custom (uid, (win, uid) => {\n"
+        "            return win.uid == (uint64) uid;\n"
+        "        }, out index)) {\n"
+        "            return windows[index];\n"
+        "        }\n"
+        "\n"
+        "        return null;\n"
+        "    }\n"
+        "\n"
+        "    private async void sync_windows () requires (desktop_integration != null) {\n"
+    )
+    make = ["make", "-f", "debian/rules", "execute_before_dh_auto_configure"]
+    # A second build of the same tree must behave as the first did.
+    for _ in range(2):
+        subprocess.run(make, cwd=tmp_path, capture_output=True, check=True)
+    text = source.read_text()
+    assert "find_custom" not in text
+    assert (
+        "        foreach (var window in windows) {\n"
+        "            if (window.uid == uid) {\n"
+        "                return window;\n"
+        "            }\n"
+        "        }\n"
+        "\n"
+        "        return null;\n"
+    ) in text
+
+
+@pytest.mark.parametrize("multiarch", ["x86_64-linux-gnu", "aarch64-linux-gnu"])
+def test_trixie_portals_checks_accept_the_multiarch_libexecdir(tmp_path, multiarch):
+    """Its packaging is debhelper compat 9, so libexecdir is lib/<multiarch>."""
+    recipe = _gala("io.elementary.portals-trixie")
+    installed = [
+        f"/usr/lib/{multiarch}/xdg-desktop-portal-pantheon",
+        "/usr/share/xdg-desktop-portal/portals/pantheon.portal",
+    ]
+    assert {f"/{path}" for path in recipe["files"]["common"]} <= set(installed)
+    # Stand in for dpkg on the built package.
+    for command, output in (("dpkg", "\n".join(installed)), ("dpkg-query", "8.1.0+tuna1")):
+        stub = tmp_path / command
+        stub.write_text(f"#!/bin/sh\ncat <<'END'\n{output}\nEND\n")
+        stub.chmod(0o755)
+    smoke = tideforge.verify_metadata(recipe, "trixie")["smoke"]
+    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
+    assert subprocess.run(["sh", "-c", smoke], env=env).returncode == 0
+
+
 @pytest.mark.parametrize("name", [
     "io.elementary.initial-setup", "pantheon-agent-polkit-trixie",
 ])
