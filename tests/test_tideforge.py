@@ -1747,6 +1747,57 @@ def test_pantheon_wayland_takes_the_trixie_gala_only_on_trixie():
         assert tideforge.cell_peer_recipes(path, target) == []
 
 
+@pytest.mark.parametrize("name, version, binary", [
+    ("io.elementary.initial-setup", "8.0.1", "io.elementary.initial-setup"),
+    # Every terminal 8.x needs granite 7.7; 7.2.0 is the last GTK 3 release.
+    ("io.elementary.terminal-trixie", "7.2.0", "io.elementary.terminal"),
+    # 8.0.2 and later need granite 7.7.
+    ("pantheon-agent-polkit-trixie", "8.0.1", "pantheon-agent-polkit"),
+    # 8.1.1 and later use Granite.CssClass, added in granite 7.7.
+    ("io.elementary.notifications-trixie", "8.1.0", "io.elementary.notifications"),
+])
+def test_pantheon_apps_without_a_gala_line_build_for_trixie(name, version, binary):
+    """trixie has granite 7.6.0 (#1645)."""
+    recipe = _gala(name)
+    assert (recipe["name"], recipe["version"]) == (name, version)
+    assert "debian" not in recipe["targets"]
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    assert changelog.startswith(f"{binary} ({version}+tuna1) trixie; ")
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == binary
+
+
+@pytest.mark.parametrize("name", [
+    "io.elementary.initial-setup", "pantheon-agent-polkit-trixie",
+])
+def test_trixie_pantheon_wayland_users_build_it_and_its_gala_first(name):
+    path = ROOT / "packages" / name / "package.yaml"
+    assert tideforge.cell_peer_recipes(path, "trixie") == [
+        ROOT / "packages" / peer / "package.yaml"
+        for peer in ("gala-trixie", "pantheon-wayland-1")
+    ]
+
+
+@pytest.mark.parametrize("listed, accepted", [
+    (["base", "middle"], True),
+    (["middle", "base"], False),
+    (["middle"], False),
+])
+def test_a_peer_with_peers_needs_all_of_them_listed_before_it(tmp_path, listed, accepted):
+    for name, peers in (("base", []), ("middle", ["base"]), ("top", listed)):
+        path = tmp_path / name / "package.yaml"
+        path.parent.mkdir()
+        path.write_text(yaml.safe_dump(
+            {"name": name, "targets": ["trixie"], "ci": {"peers": peers}}
+        ))
+    top = tmp_path / "top" / "package.yaml"
+    if accepted:
+        assert [p.parent.name for p in tideforge.cell_peer_recipes(top, "trixie")] == listed
+    else:
+        with pytest.raises(SystemExit):
+            tideforge.cell_peer_recipes(top, "trixie")
+
+
 @pytest.mark.parametrize("peers", [{"noble": ["gala-trixie"]}, {"trixie": "gala-trixie"}])
 def test_per_target_peers_are_validated(peers):
     recipe = _gala("pantheon-wayland-1")

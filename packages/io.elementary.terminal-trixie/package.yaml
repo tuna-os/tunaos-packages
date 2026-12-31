@@ -1,0 +1,43 @@
+schema: 1
+name: io.elementary.terminal-trixie
+version: "7.2.0"
+release: tuna1
+summary: Pantheon terminal
+description: >-
+  The Pantheon terminal emulator.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: LGPL-3.0-or-later
+# A second recipe beside packages/io.elementary.terminal: every 8.x release needs
+# granite >= 7.7 and trixie has 7.6.0. 7.2.0 is the newest release that fits; it
+# is the last GTK 3 one.
+source:
+  url: https://github.com/elementary/terminal/archive/refs/tags/7.2.0.tar.gz
+  sha256: 81307ce4ece35bd76ac3bcd1611de0dc641ddd7c625dec76e5f68b9ae8d70d63
+  filename: io.elementary.terminal-7.2.0.tar.gz
+  directory: terminal-7.2.0
+# Upstream's packaging that matches 7.2.0's meson.build. Later deb-packaging
+# commits still name 7.2.0 in the changelog but already require the next
+# release's libraries.
+sources:
+  - url: https://github.com/elementary/terminal/archive/7ab363b26e5723be1321984d1685b87b6d53eb54.tar.gz
+    sha256: 5f0612775848f86ce7a7c4b8b203bc70e8eb516b9a2c5db3fd66ccbc33eca40b
+    filename: io.elementary.terminal-deb-packaging-7ab363b26e57.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.terminal
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: io.elementary.terminal-deb-packaging-7ab363b26e57.tar.gz
+files:
+  common:
+    - usr/bin/io.elementary.terminal
+verify:
+  install_name: io.elementary.terminal
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.terminal)" = 7.2.0+tuna1
+    && dpkg -L io.elementary.terminal | grep -q -F '/usr/bin/io.elementary.terminal'
+targets: [trixie]

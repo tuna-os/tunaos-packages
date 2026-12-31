@@ -196,17 +196,23 @@ def cell_alma_candidate(recipe: Mapping[str, Any] | NormalizedRecipe) -> bool:
 
 
 def cell_peer_recipes(recipe_path: Path, target: str) -> list[Path]:
-    """Each peer's `packages/<name>/package.yaml`, in the declared build order."""
+    """Each peer's `packages/<name>/package.yaml`, in the declared build order.
+
+    A peer may have peers of its own only if this recipe lists all of them
+    before it: the cell installs exactly the listed builds.
+    """
     paths = []
-    for name in cell_peers(load_yaml(recipe_path), target):
+    names = cell_peers(load_yaml(recipe_path), target)
+    for index, name in enumerate(names):
         path = recipe_path.parent.parent / name / "package.yaml"
         if not path.is_file():
             fail(f"ci.peers names {name}, but {path} does not exist")
         peer = load_yaml(path)
         if target not in peer["targets"]:
             fail(f"ci.peers names {name}, which does not enable target {target}")
-        if cell_peers(peer, target):
-            fail(f"ci.peers names {name}, which has peers of its own")
+        unlisted = [item for item in cell_peers(peer, target) if item not in names[:index]]
+        if unlisted:
+            fail(f"ci.peers must list {', '.join(unlisted)} before {name}, which needs it")
         paths.append(path)
     return paths
 
