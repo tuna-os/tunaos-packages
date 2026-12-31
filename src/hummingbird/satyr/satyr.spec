@@ -27,9 +27,9 @@ Source0: https://github.com/abrt/%{name}/releases/download/%{version}/%{name}-%{
 # Fix needed for Python 3.14
 # https://bugzilla.redhat.com/2325452
 Patch: https://github.com/abrt/satyr/pull/343.patch
-# from-gdb-limit dumps a core with gcore and reads it with gdb, and one of the
-# two exits 1 in the aarch64 mock buildroot (tunaos-packages#1667).
-Patch: satyr-skip-gdb-limit-test-aarch64.patch
+# The from-gdb-limit test runs gcore on its own parent process, which Yama
+# ptrace_scope=1 on the build host refuses (tunaos-packages#1667).
+Patch: satyr-test-allow-gcore-ptrace.patch
 
 %if %{with python3}
 BuildRequires: python3-devel
@@ -139,7 +139,7 @@ make check|| {
 
 %changelog
 * Thu Dec 31 2026 TunaOS <noreply@tunaos.org> - 0.43-13.1
-- Skip the core_stacktrace from-gdb-limit test on aarch64
+- Let gcore attach in the core_stacktrace test under Yama ptrace_scope=1
 
 * Wed Jul 22 2026 Python Maint <python-maint@redhat.com> - 0.43-13
 - Rebuilt for Python 3.15.0b4 ABI change

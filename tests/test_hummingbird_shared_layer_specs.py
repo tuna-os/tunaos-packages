@@ -53,18 +53,16 @@ def test_zsh_undefines_the_terminfo_newline_macro_before_pcre2():
     assert text.index("+#undef newline") < text.index(" #include <pcre2.h>")
 
 
-def test_satyr_skips_only_the_gdb_limit_case_on_aarch64():
+def test_satyr_lets_gcore_attach_to_its_parent_without_skipping_a_test():
     directory = ROOT / "src/hummingbird/satyr"
-    patch = "satyr-skip-gdb-limit-test-aarch64.patch"
+    patch = "satyr-test-allow-gcore-ptrace.patch"
     assert f"Patch: {patch}" in spec("satyr")
-    lines = (directory / patch).read_text(encoding="utf-8").splitlines()
-    hunk = lines[next(i for i, line in enumerate(lines) if line.startswith("@@")):]
-    assert sum(line.startswith("@@") for line in hunk) == 1
-    assert "test_core_stacktrace_from_gdb_limit(void)" in "\n".join(hunk[:4])
-    assert not [line for line in hunk if line.startswith("-")]
-    added = [line[1:].strip() for line in hunk if line.startswith("+")]
-    assert added[0] == "#ifdef __aarch64__"
-    assert added[-4:] == ['g_test_skip("gcore/gdb fails on aarch64");', "return;", "#endif", ""]
+    text = (directory / patch).read_text(encoding="utf-8")
+    assert [line for line in text.splitlines() if line.startswith("--- ")] == [
+        "--- a/tests/dump_core.c"]
+    assert "g_test_skip" not in text
+    opt_in = "+    prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);"
+    assert text.index(opt_in) < text.index("     fork_pid = fork();")
 
 
 def test_satyr_check_still_runs_the_suite_and_fails_the_build():

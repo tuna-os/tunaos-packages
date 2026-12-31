@@ -2,26 +2,25 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
-## Hummingbird satyr vendored to skip one aarch64 test (2026-12-31)
+## Hummingbird satyr lets gcore attach in its test suite (2026-12-31)
 
 `src/hummingbird/satyr/` is Fedora Rawhide dist-git packaging (`d242cc030daf`,
 Release 13.1) with one change (#1667). Its build-order entry no longer carries
 `distgit:`.
 
-- On aarch64 only, `satyr-skip-gdb-limit-test-aarch64.patch` makes
-  `/stacktrace/core/from-gdb-limit`, one of the three cases in
-  `core_stacktrace`, report a GLib skip. The guard is `#ifdef __aarch64__`, so
-  x86_64 still runs it. `%check` itself is unchanged, every other test runs, and
-  a failure still fails the build.
-- Passing GLib's `-s` through automake's `LOG_FLAGS` does not work: the flags
-  go before the program name.
-- Evidence, from `satyr.build.log` of the aarch64 `shared` job in fan-out run
-  52552994255: 24 of 25 test binaries pass. `core_stacktrace` prints `1..3`,
-  `ok 1 /stacktrace/core/to-json`, `ok 2 /stacktrace/core/from-json`, then
-  `core_stacktrace: WEXITSTATUS: 1`.
-- The third case runs `dump_core` (which calls `gcore`) and then `gdb`. The
-  message means one of the two exited 1; the log does not say which or why, so
-  there is no cause to patch.
+- The failing case is `/stacktrace/core/from-gdb-limit` in `core_stacktrace`.
+  Its helper `dump_core` runs `gcore` as a child, so gdb has to ptrace its
+  parent. Yama `ptrace_scope=1` on the build host refuses that.
+  `satyr-test-allow-gcore-ptrace.patch` makes `dump_core` opt in with
+  `prctl(PR_SET_PTRACER, ...)`. It touches only that test helper; no test is
+  skipped, on any architecture, and `%check` is unchanged.
+- Evidence: in fan-out run 52552994255 (aarch64 `shared`, an Ubuntu `azure`
+  kernel) `satyr.build.log` shows cases 1 and 2 passing and then
+  `core_stacktrace: WEXITSTATUS: 1`. The x86_64 canary of PR #1677 failed in
+  `core_stacktrace` too.
+- Reproduced on x86_64 Fedora 44 with `ptrace_scope=1`: `gcore` reports
+  `ptrace: Operation not permitted`. With the patch, `make check` passes 25/25
+  (built without Python, with gdb and the `-devel` RPMs unpacked outside `/`).
 
 No mock build was run.
 
