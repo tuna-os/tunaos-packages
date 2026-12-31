@@ -1,0 +1,16 @@
+Description: gala.postinst runs gsettings; depend on the package that ships it
+ The maintainer script calls gsettings on every configure, but gala does not
+ depend on libglib2.0-bin. A minimal install fails with "gsettings: not found"
+ (tideforge-gala-ubuntu-amd64, tunaos-packages#1181).
+Forwarded: no
+---
+--- a/debian/control	2026-12-04 21:31:08.746404055 +0000
++++ b/debian/control	2026-12-04 21:31:08.761403644 +0000
+@@ -34,6 +34,7 @@
+ Depends: gsettings-desktop-schemas,
+          libatk-bridge2.0-0t64,
+          libgala0 (= ${binary:Version}),
++         libglib2.0-bin,
+          ${misc:Depends},
+          ${shlibs:Depends}
+ Provides: x-window-manager

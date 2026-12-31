@@ -3,8 +3,12 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
+import os
 import re
 import subprocess
+import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -1669,3 +1673,99 @@ def test_pantheon_files_rpm_splits_every_installed_file():
     assert verify["install_name"] == "pantheon-files-devel"
     assert "/usr/lib64/pkgconfig/pantheon-files-core.pc" in verify["smoke"]
     assert "/usr/share/vala/vapi/pantheon-files-core.vapi" in verify["smoke"]
+
+
+def _gala(name):
+    return yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text())
+
+
+def test_trixie_gala_builds_the_upstream_line_that_matches_its_mutter():
+    """trixie has mutter 48 and granite 7.6.0 (#1645).
+
+    gala 9 needs mutter 50. gala 8.6.0 and later need granite 7.7 (Granite.Box).
+    """
+    recipe = _gala("gala-trixie")
+    assert (recipe["version"], recipe["targets"]) == ("8.5.1", ["trixie"])
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    # debian/control and its changelog name the source gala, not the recipe.
+    assert changelog.startswith("gala (8.5.1+tuna1) trixie; ")
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == "gala"
+
+
+def test_the_gala_9_targets_are_unchanged_by_the_trixie_recipe():
+    recipe = _gala("gala")
+    assert recipe["version"] == "9.0.0"
+    assert "trixie" not in recipe["targets"]
+    assert {"ubuntu", "opensuse-tumbleweed"} <= set(recipe["targets"])
+    changelog = tideforge.render(recipe, "ubuntu")["native-changelog"]
+    assert changelog.startswith(f"gala (9.0.0+{recipe['release']}) resolute; ")
+
+
+def test_pantheon_wayland_takes_the_trixie_gala_only_on_trixie():
+    path = ROOT / "packages/pantheon-wayland-1/package.yaml"
+    tideforge.validate(yaml.safe_load(path.read_text()), "trixie")
+    assert tideforge.cell_peer_recipes(path, "trixie") == [ROOT / "packages/gala-trixie/package.yaml"]
+    for target in ("ubuntu", "ubuntu-rolling"):
+        assert tideforge.cell_peer_recipes(path, target) == []
+
+
+@pytest.mark.parametrize("peers", [{"noble": ["gala-trixie"]}, {"trixie": "gala-trixie"}])
+def test_per_target_peers_are_validated(peers):
+    recipe = _gala("pantheon-wayland-1")
+    recipe["ci"] = {"peers": peers}
+    with pytest.raises(SystemExit):
+        tideforge.validate(recipe)
+
+
+@pytest.mark.parametrize("source_name", ["", "../gala", "gala\nevil", 1])
+def test_upstream_packaging_source_name_is_validated(upstream_recipe, source_name):
+    upstream_recipe["outputs"]["deb"]["upstream_packaging"]["source"] = source_name
+    with pytest.raises(SystemExit):
+        tideforge.validate(upstream_recipe)
+
+
+@pytest.mark.parametrize("source_name", [None, "hello-upstream"])
+def test_assembly_names_the_upstream_source_package(upstream_recipe, tmp_path, source_name):
+    """A second recipe for one upstream source cannot share its recipe name."""
+    deb_source = source_name or upstream_recipe["name"]
+    archives = {
+        "primary": {"hello-tuna-1.2.3/meson.build": ""},
+        "packaging": {
+            "top/debian/control": f"Source: {deb_source}\nMaintainer: A <a@b.c>\n",
+            "top/debian/source/format": "3.0 (quilt)\n",
+            "top/debian/changelog": f"{deb_source} (1.2.3) noble; urgency=medium\n",
+        },
+    }
+    cache = tmp_path / ".cache/tideforge/sources"
+    cache.mkdir(parents=True)
+    digests = {}
+    for label, files in archives.items():
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+            for name, text in files.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(text.encode())
+                tar.addfile(info, io.BytesIO(text.encode()))
+        digests[label] = hashlib.sha256(buffer.getvalue()).hexdigest()
+        (cache / digests[label]).write_bytes(buffer.getvalue())
+    upstream_recipe["source"]["sha256"] = digests["primary"]
+    upstream_recipe["sources"][0]["sha256"] = digests["packaging"]
+    upstream = upstream_recipe["outputs"]["deb"]["upstream_packaging"]
+    upstream["format"] = "3.0 (quilt)"
+    if source_name:
+        upstream["source"] = source_name
+    recipe_path = tmp_path / "package.yaml"
+    recipe_path.write_text(yaml.safe_dump(upstream_recipe))
+    root = tmp_path / "work"
+    for name, text in tideforge.render(upstream_recipe, "ubuntu").items():
+        (root / "rendered" / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / "rendered" / name).write_text(text)
+    result = subprocess.run(
+        [sys.executable, "scripts/assemble-deb-source-tree.py", str(recipe_path), str(root), "ubuntu"],
+        cwd=ROOT, env={**os.environ, "HOME": str(tmp_path)}, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    changelog = root / "source/hello-tuna-1.2.3/debian/changelog"
+    assert changelog.read_text().startswith(f"{deb_source} (1.2.3-0tuna1) resolute; ")
+    assert (root / f"source/{deb_source}_1.2.3.orig.tar.gz").is_file()

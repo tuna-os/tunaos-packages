@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import tideforge  # noqa: E402
+from tideforge_compiler import cell_peers  # noqa: E402
 
 FACTORY = yaml.safe_load((ROOT / "manifests" / "package-factory.yaml").read_text(encoding="utf-8"))
 FIRST_WAVE = (
@@ -113,7 +114,9 @@ def test_the_index_the_later_waves_build_against_is_declared():
 
 @pytest.mark.parametrize("name", (*SECOND_WAVE, *THIRD_WAVE))
 def test_the_later_waves_take_their_siblings_from_the_index(name):
-    assert not recipe(name).get("ci", {}).get("peers")
+    package = recipe(name)
+    for target in ("ubuntu", "ubuntu-rolling"):
+        assert not cell_peers(package, target)
 
 
 def test_desktop_plug_packaging_finds_stonkings_gexiv2():
