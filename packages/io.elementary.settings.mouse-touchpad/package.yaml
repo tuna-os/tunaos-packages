@@ -41,4 +41,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.settings.mouse-touchpad)" = 9.0.0+tuna1
     && dpkg -L io.elementary.settings.mouse-touchpad | grep -q '/switchboard-3/.*[.]so$'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

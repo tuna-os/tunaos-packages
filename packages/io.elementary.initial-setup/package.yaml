@@ -36,4 +36,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.initial-setup)" = 8.0.1+tuna1
     && dpkg -L io.elementary.initial-setup | grep -q -F '/usr/share/doc/io.elementary.initial-setup'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

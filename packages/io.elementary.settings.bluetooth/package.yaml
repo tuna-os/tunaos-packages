@@ -36,4 +36,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.settings.bluetooth)" = 8.0.2+tuna1
     && dpkg -L io.elementary.settings.bluetooth | grep -q '/switchboard-3/.*[.]so$'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

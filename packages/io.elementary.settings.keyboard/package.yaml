@@ -36,4 +36,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.settings.keyboard)" = 9.1.0+tuna1
     && dpkg -L io.elementary.settings.keyboard | grep -q '/switchboard-3/.*[.]so$'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

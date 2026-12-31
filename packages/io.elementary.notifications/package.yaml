@@ -21,9 +21,6 @@ sources:
     filename: io.elementary.notifications-deb-packaging-a381ca0248a3.tar.gz
     destination: .
     strip_components: 1
-# The siblings are not in the stonking index yet. Remove this when the first
-# wave of tunaos-packages#1644 is served (tunaos-packages#1651).
-ci: {peers: [gala]}
 build_system: meson
 outputs:
   deb:
