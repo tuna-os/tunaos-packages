@@ -4,7 +4,9 @@ stingray consumes the ubuntu-rolling target. A peer cannot have peers, so the
 set publishes in waves, as grouper's did. The first wave is every package of
 grouper's set that build-depends on no other package of the set. The next four
 need a first-wave sibling to install. The third needs only packages the first
-two waves publish, so it takes them from the served index.
+two waves publish, so it takes them from the served index. The fourth is the
+panel and the session, from the index too; the panel's plugins follow once
+libwingpanel-9-dev is served.
 """
 from __future__ import annotations
 
@@ -54,6 +56,7 @@ THIRD_WAVE = (
     "io.elementary.portals",
     "pantheon-agent-polkit",
 )
+FOURTH_WAVE = ("io.elementary.session-settings", "io.elementary.wingpanel")
 
 
 def recipe(name: str) -> dict:
@@ -65,7 +68,7 @@ def test_each_upstream_packaging_suite_is_the_targets_suite():
         assert FACTORY["targets"][target]["suites"] == [suite]
 
 
-@pytest.mark.parametrize("name", (*FIRST_WAVE, *SECOND_WAVE, *THIRD_WAVE))
+@pytest.mark.parametrize("name", (*FIRST_WAVE, *SECOND_WAVE, *THIRD_WAVE, *FOURTH_WAVE))
 @pytest.mark.parametrize("target,suite", [("ubuntu", "resolute"), ("ubuntu-rolling", "stonking")])
 def test_the_recipe_renders_for_the_suite_it_builds_on(name, target, suite):
     package = recipe(name)
@@ -142,7 +145,8 @@ def test_the_pantheon_wayland_recipe_ships_the_library_of_its_soname():
 
 
 @pytest.mark.parametrize(
-    "name", [n for n in (*SECOND_WAVE, *THIRD_WAVE) if n not in WAYLAND_CONSUMERS]
+    "name",
+    [n for n in (*SECOND_WAVE, *THIRD_WAVE, *FOURTH_WAVE) if n not in WAYLAND_CONSUMERS],
 )
 def test_the_later_waves_take_their_siblings_from_the_index(name):
     package = recipe(name)
@@ -174,3 +178,39 @@ def test_greeter_packaging_accepts_stonkings_mutter():
     # After 18, so that resolute keeps resolving to libmutter-18-dev.
     assert any("libmutter-18-dev | libmutter-51-dev |" in line for line in added)
     assert package["release"] == "tuna3"
+
+
+def test_wingpanel_packaging_builds_against_stonkings_mutter():
+    """The pinned snapshot stops at mutter 50 and stonking has 51 only, so the
+    deb build applies the upstream commit the openSUSE RPM does."""
+    package = recipe("io.elementary.wingpanel")
+    patches = "".join(
+        (ROOT / patch["path"]).read_text(encoding="utf-8")
+        for patch in package["outputs"]["deb"]["upstream_packaging"]["patches"]
+    )
+    added = [line[1:].strip() for line in patches.splitlines() if line.startswith("+") and line[1:2] != "+"]
+    # After 18, so that resolute keeps resolving to libmutter-18-dev.
+    assert any("libmutter-18-dev | libmutter-51-dev |" in line for line in added)
+    assert "execute_before_dh_auto_configure:" in added
+    # Only where mutter 51 is: resolute builds the snapshot unchanged.
+    assert any(
+        line.startswith("if pkg-config --exists libmutter-51;")
+        and "< patches/wingpanel-mutter51.patch" in line
+        for line in added
+    )
+    [mutter51] = [s for s in package["sources"] if s["destination"] == "patches/wingpanel-mutter51.patch"]
+    assert set(mutter51["targets"]) == {"opensuse-tumbleweed", "ubuntu", "ubuntu-rolling"}
+    assert package["release"] == "tuna1"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"destination": "debian/rules"}, {"destination": "./debian/x"}, {"extract": True}],
+)
+def test_an_auxiliary_deb_source_is_one_file_outside_debian(change, capsys):
+    """debian/ comes from the packaging archive and the recipe's patches only."""
+    package = recipe("io.elementary.wingpanel")
+    package["sources"][1].update(change)
+    with pytest.raises(SystemExit):
+        tideforge.validate(package, "ubuntu-rolling")
+    assert "packaging" in capsys.readouterr().err

@@ -1,0 +1,28 @@
+Description: build against mutter 51, which stonking ships
+ stonking has libmutter-51 only, and the pinned snapshot stops at mutter 50.
+ debian/rules applies upstream's 16a8e88 (#742) where libmutter-51 is found, so
+ resolute builds the snapshot unchanged (tunaos-packages#1644).
+Forwarded: no
+---
+--- a/debian/control	2026-12-31 16:54:59.168517656 +0000
++++ b/debian/control	2026-12-31 16:54:59.170066085 +0000
+@@ -7,7 +7,7 @@
+     gettext,
+     libgala-dev (>= 9.0.0),
+     libjson-glib-dev,
+-    libmutter-18-dev | libmutter-17-dev | libmutter-16-dev | libmutter-15-dev | libmutter-14-dev | libmutter-13-dev,
++    libmutter-18-dev | libmutter-51-dev | libmutter-17-dev | libmutter-16-dev | libmutter-15-dev | libmutter-14-dev | libmutter-13-dev,
+     libgee-0.8-dev,
+     libgirepository1.0-dev,
+     libglib2.0-dev (>= 2.32),
+--- a/debian/rules	2026-12-31 16:54:59.166136552 +0000
++++ b/debian/rules	2026-12-31 16:54:59.170066085 +0000
+@@ -17,3 +17,8 @@
+ 
+ override_dh_missing:
+ 	dh_missing --fail-missing
++
++# stonking ships mutter 51 only, which the pinned snapshot lacks. This is
++# upstream's 16a8e88. resolute has no libmutter-51 and builds it unchanged.
++execute_before_dh_auto_configure:
++	if pkg-config --exists libmutter-51; then patch -p1 --forward --batch --no-backup-if-mismatch < patches/wingpanel-mutter51.patch; fi

@@ -7,8 +7,9 @@ description: >-
   The Pantheon session: its gnome-session definition, systemd user units and
   default mimetype associations. On Ubuntu it also builds the transitional
   pantheon-xsession-settings. There is no X11 session.
-  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
-  Tumbleweed, tunaos-packages#1272), which lack it.
+  Built for grouper (Ubuntu resolute, tunaOS#5433), stingray (Ubuntu stonking,
+  tunaos-packages#1644) and sailfin (openSUSE Tumbleweed, tunaos-packages#1272),
+  which lack it.
 license: GPL-3.0-only
 # elementary's release tag 9.1.0. The SHA-256 binds the archive bytes admitted.
 # Its session requires io.elementary.gala.service, which gala 9 installs in place
@@ -96,4 +97,4 @@ verify:
         test -f /usr/share/wayland-sessions/pantheon-wayland.desktop
         && test -f /usr/share/gnome-session/sessions/pantheon-wayland.session
         && test -f /usr/lib/systemd/user/gnome-session@pantheon-wayland.target.d/session.conf
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]

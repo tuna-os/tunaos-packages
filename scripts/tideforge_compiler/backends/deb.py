@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import posixpath
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -183,9 +184,23 @@ def upstream_deb_packaging(
         if primary is None or primary.group(3) != archive:
             fail("in-tree upstream packaging needs the release archive of the recipe version")
     else:
-        if len(sources) != 1:
+        # A single file kept as is, such as an upstream patch that
+        # debian/rules applies, may come along. debian/ itself still comes
+        # only from the packaging archive and the recipe's patches.
+        files = [item for item in sources if item.get("extract", True) is False]
+        trees = [item for item in sources if item not in files]
+        if len(trees) != 1:
             fail("upstream packaging closure is exactly its packaging archive")
-        tree = sources[0]
+        if files and (
+            upstream["format"] != "3.0 (native)"
+            or any(
+                posixpath.normpath(str(item.get("destination", "."))).split("/")[0]
+                in (".", "..", "", "debian")
+                for item in files
+            )
+        ):
+            fail("an auxiliary file needs a native packaging and a destination outside debian/")
+        tree = trees[0]
         if source_filename(tree, 1) != upstream["debian_tree"]:
             fail("upstream_packaging.debian_tree must name the checksum-locked packaging archive")
         if (
