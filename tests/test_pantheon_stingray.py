@@ -66,3 +66,17 @@ def test_gala_packaging_builds_against_stonkings_mutter():
     # Both the Build-Depends and libgala-dev's Depends.
     assert sum("libmutter-51-dev" in line for line in added) == 2
     assert package["release"] == "tuna2"
+
+
+def test_settings_daemon_packaging_finds_stonkings_gexiv2():
+    """stonking's libgexiv2-dev ships only gexiv2-0.16.pc and .vapi; upstream's
+    meson.build asks for gexiv2, which is all resolute has."""
+    package = recipe("io.elementary.settings-daemon")
+    patches = "".join(
+        (ROOT / patch["path"]).read_text(encoding="utf-8")
+        for patch in package["outputs"]["deb"]["upstream_packaging"]["patches"]
+    )
+    added = [line[1:].strip() for line in patches.splitlines() if line.startswith("+") and line[1:2] != "+"]
+    assert "execute_before_dh_auto_configure:" in added
+    assert any("dependency('gexiv2-0.16', 'gexiv2')" in line and "meson.build" in line for line in added)
+    assert package["release"] == "tuna2"
