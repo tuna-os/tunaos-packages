@@ -34,9 +34,13 @@ outputs:
       debian_tree: io.elementary.terminal-deb-packaging-7ab363b26e57.tar.gz
       # 7.2.0 runs its tests through xvfb-run, which needs xauth. xvfb only
       # recommends it and the cell's build-dep skips recommends.
+      # The second patch stops the Application test segfaulting on an empty
+      # argument array.
       patches:
         - path: packages/io.elementary.terminal-trixie/patches/0001-build-depend-on-xauth-for-xvfb-run.patch
           sha256: ceca8af79d70a00142a971a2caa056391518fe5c6f7368fe70cc3c29bb79569f
+        - path: packages/io.elementary.terminal-trixie/patches/0002-give-the-application-tests-an-argv0.patch
+          sha256: fdb08fb208d6014d22badffb77a2f25879f3d77f7989c91b5244ee45f19fcdb1
 files:
   common:
     - usr/bin/io.elementary.terminal

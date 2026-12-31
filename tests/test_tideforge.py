@@ -1779,13 +1779,54 @@ def test_trixie_terminal_build_depends_on_xauth_for_its_xvfb_tests():
     """
     recipe = _gala("io.elementary.terminal-trixie")
     tideforge.validate(recipe, "trixie")
-    patches = recipe["outputs"]["deb"]["upstream_packaging"].get("patches", [])
-    assert len(patches) == 1
-    patch = (ROOT / patches[0]["path"]).read_bytes()
-    assert hashlib.sha256(patch).hexdigest() == patches[0]["sha256"]
-    text = patch.decode()
-    assert "+++ b/debian/control\n" in text
+    text = _terminal_trixie_patch(recipe, "debian/control")
     assert "\n+               xauth,\n" in text
+
+
+def _terminal_trixie_patch(recipe, target):
+    """The checksummed packaging patch of the recipe that changes `target`."""
+    found = []
+    for entry in recipe["outputs"]["deb"]["upstream_packaging"]["patches"]:
+        content = (ROOT / entry["path"]).read_bytes()
+        assert hashlib.sha256(content).hexdigest() == entry["sha256"]
+        if f"+++ b/{target}\n" in content.decode():
+            found.append(content.decode())
+    assert len(found) == 1
+    return found[0]
+
+
+@pytest.mark.parametrize("call, fixed", [
+    ("application.run (null)", True),
+    ("application.run (args)", False),
+])
+def test_trixie_terminal_tests_run_the_application_with_an_argv0(tmp_path, call, fixed):
+    """7.2.0's tests pass an empty argument array, which the app reads past.
+
+    local_command_line starts at args[1], so the Application test segfaults.
+    debian/rules gives both calls an argv[0], and stops the build if the
+    calls are not there to be replaced.
+    """
+    recipe = _gala("io.elementary.terminal-trixie")
+    patch = _terminal_trixie_patch(recipe, "debian/rules")
+    # The part of upstream's debian/rules that the patch touches.
+    (tmp_path / "debian").mkdir()
+    (tmp_path / "debian" / "rules").write_text(
+        "%:\n\tdh $@ --buildsystem=meson\n\n"
+        "override_dh_strip:\n"
+        "\tdh_strip --dbgsym-migration='pantheon-terminal-dbg (<< 0.4.3)'\n\n"
+        "override_dh_missing:\n\tdh_missing --fail-missing\n"
+    )
+    subprocess.run(["patch", "-p1", "-s"], input=patch, text=True, cwd=tmp_path, check=True)
+    source = tmp_path / "src" / "tests" / "Application.vala"
+    source.parent.mkdir(parents=True)
+    source.write_text(f"        if ({call} != 0) {{\n" * 2)
+    make = ["make", "-f", "debian/rules", "execute_before_dh_auto_configure"]
+    runs = [subprocess.run(make, cwd=tmp_path, capture_output=True) for _ in range(2)]
+    # A second build of the same tree must behave as the first did.
+    assert [run.returncode == 0 for run in runs] == [fixed, fixed]
+    if fixed:
+        line = '        if (application.run ({ "io.elementary.terminal" }) != 0) {\n'
+        assert source.read_text() == line * 2
 
 
 @pytest.mark.parametrize("name", [
