@@ -43,4 +43,4 @@ targets: [trixie]
 # trixie has no published pantheon-wayland-1 or gala yet, so the cell builds both.
 ci:
   peers:
-    trixie: [gala-trixie, pantheon-wayland-1]
+    trixie: [gala-trixie, pantheon-wayland-1-trixie]

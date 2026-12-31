@@ -46,7 +46,7 @@ SECOND_WAVE = (
 SETTINGS_PLUGS = tuple(
     f"io.elementary.settings.{plug}"
     for plug in (
-        "bluetooth", "datetime", "desktop", "keyboard", "locale", "mouse-touchpad",
+        "bluetooth", "datetime", "desktop", "display", "keyboard", "locale", "mouse-touchpad",
         "network", "power", "sound", "system", "useraccounts",
     )
 )
@@ -115,7 +115,39 @@ def test_the_index_the_later_waves_build_against_is_declared():
     assert "published_index_pending" not in rolling
 
 
-@pytest.mark.parametrize("name", (*SECOND_WAVE, *THIRD_WAVE, *FOURTH_WAVE))
+# pantheon-wayland 9.0.0 moves the library to libpantheon-wayland.so.9, so what
+# links it rebuilds against the peer until the new library is served (#1662).
+WAYLAND_CONSUMERS = (
+    "io.elementary.initial-setup",
+    "io.elementary.portals",
+    "io.elementary.settings.display",
+    "pantheon-agent-polkit",
+)
+
+
+@pytest.mark.parametrize("name", WAYLAND_CONSUMERS)
+def test_what_links_pantheon_wayland_builds_against_the_new_one(name):
+    package = recipe(name)
+    path = ROOT / "packages" / name / "package.yaml"
+    for target in ("ubuntu", "ubuntu-rolling"):
+        assert tideforge.cell_peer_recipes(path, target) == [
+            ROOT / "packages/pantheon-wayland-1/package.yaml"
+        ]
+    # A rebuild of a published version needs a new release to replace it.
+    if name != "io.elementary.settings.display":
+        assert package["release"] == "tuna2"
+
+
+def test_the_pantheon_wayland_recipe_ships_the_library_of_its_soname():
+    package = recipe("pantheon-wayland-1")
+    assert package["version"] == "9.0.0"
+    assert package["files"]["common"] == ["usr/lib/*/libpantheon-wayland.so.9*"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [n for n in (*SECOND_WAVE, *THIRD_WAVE, *FOURTH_WAVE) if n not in WAYLAND_CONSUMERS],
+)
 def test_the_later_waves_take_their_siblings_from_the_index(name):
     package = recipe(name)
     for target in ("ubuntu", "ubuntu-rolling"):

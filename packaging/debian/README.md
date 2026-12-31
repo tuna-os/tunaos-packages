@@ -215,14 +215,23 @@ archive candidate misses a versioned `Build-Depends` and the published index
 has a matching version, `scripts/apt-version-gap-pins.sh` temporarily raises
 only that source package from the published host to priority 600 for the build.
 
-#### The display plug is left out
+#### pantheon-wayland 9 and the display plug
 
-`io.elementary.settings.display` has no recipe (tunaos-packages#1643). Tag 9.0.0
-needs `libpantheon-wayland-1-dev (>= 9.0.0)`, and this repo ships
-`pantheon-wayland-1` 1.1.0. Tag 8.0.3 builds against what we ship, but it calls
-`org.pantheon.gala.daemon`, which gala 9 does not export. Upstream replaced that
-call with the pantheon-wayland 9 protocol (`bfbba0d`), so no snapshot has one
-without the other. Add the recipe after `pantheon-wayland-1` moves to 9.0.0.
+`pantheon-wayland-1` 9.0.0 ships `libpantheon-wayland.so.9` under the same binary
+package name (tunaos-packages#1662). What links it must be rebuilt:
+`io.elementary.initial-setup`, `io.elementary.portals`, `pantheon-agent-polkit`
+and `io.elementary.settings.display`. Each one declares `pantheon-wayland-1` in
+`ci.peers` until 9.0.0 is published. Publish them in one wave with the library,
+then remove the key:
+
+```
+publish-tideforge-debs.yml
+  packages=pantheon-wayland-1,io.elementary.initial-setup,io.elementary.portals,pantheon-agent-polkit,io.elementary.settings.display
+  distros=ubuntu,ubuntu-rolling
+```
+
+trixie has gala 8, and pantheon-wayland 9 depends on gala 9. So
+`pantheon-wayland-1-trixie` stays on 1.1.0.
 
 #### Tumbleweed's own builds
 
