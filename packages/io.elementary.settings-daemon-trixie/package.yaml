@@ -1,0 +1,45 @@
+schema: 1
+name: io.elementary.settings-daemon-trixie
+version: "8.5.0"
+release: tuna1
+summary: Pantheon settings daemon
+description: >-
+  The Pantheon settings daemon (accounts, housekeeping, system updates).
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# A second recipe beside packages/io.elementary.settings-daemon: every 9.x
+# release needs GTK >= 4.20 and trixie has 4.18. 8.5.0 uses gala 8's
+# org.pantheon.gala names.
+source:
+  url: https://github.com/elementary/settings-daemon/archive/refs/tags/8.5.0.tar.gz
+  sha256: 6cff7ab2842f264e0f0b42093789de895fb28c0043a90f0fcaa2af84076ade03
+  filename: io.elementary.settings-daemon-8.5.0.tar.gz
+  directory: settings-daemon-8.5.0
+# Upstream's packaging for 8.5.0: the newest deb-packaging commit whose
+# changelog names this release.
+sources:
+  - url: https://github.com/elementary/settings-daemon/archive/3d5fc2b07520f1e1e14095d693b9a32663ae9911.tar.gz
+    sha256: a4eb9c63a608fd79a03992d81ba22d1fe95bbfa56f125750b1aaa71e0b158aff
+    filename: io.elementary.settings-daemon-deb-packaging-3d5fc2b07520.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.settings-daemon
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings-daemon-deb-packaging-3d5fc2b07520.tar.gz
+      patches:
+        - path: packages/io.elementary.settings-daemon-trixie/patches/0001-use-trixie-build-dependency-names.patch
+          sha256: ef323c8d1d02954d5d9d1f169d8dd75519f69511877ba558ad19e8671944942d
+files:
+  common:
+    - usr/bin/io.elementary.settings-daemon
+verify:
+  install_name: io.elementary.settings-daemon
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings-daemon)" = 8.5.0+tuna1
+    && dpkg -L io.elementary.settings-daemon | grep -q -F '/usr/bin/io.elementary.settings-daemon'
+targets: [trixie]
