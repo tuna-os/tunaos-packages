@@ -476,7 +476,9 @@ fi
 #          g_hmac_new() log a warning and return NULL, and warnings are fatal
 #          under g_test. At run time libsoup handles the NULL and does not
 #          offer NTLM (#1252).
-NOCHECK_PACKAGES=(fwupd libsoup3)
+#
+#   cockpit  a test hits the same disabled HMAC (#1668).
+NOCHECK_PACKAGES=(fwupd libsoup3 cockpit)
 
 # Whether %check runs for the package named $1.
 checks_run_for() {
@@ -506,6 +508,11 @@ checks_run_for() {
 #         Rawhide's mingw bcond is on for Fedora. Fedora 44 cannot build those
 #         subpackages, and no Hummingbird desktop needs them (#1308). giflib,
 #         opus and openjph are also vendored with it off (#1510, #1530).
+#  anaconda
+#         Fedora 44's glade-libs needs libxml2.so.2, and Hummingbird's libxml2
+#         (so.16) hides the package that has it, so glade-devel cannot resolve
+#         (#1668). The bcond only drops the Glade designer module for
+#         anaconda's widgets.
 declare -A PACKAGE_WITHOUT=(
     [samba]="vfs_cephfs vfs_ceph_rgw ceph_mutex"
     [gstreamer1-plugins-bad-free]="opencv onnx"
@@ -513,6 +520,7 @@ declare -A PACKAGE_WITHOUT=(
     [opus]="mingw"
     [wavpack]="mingw"
     [openjph]="mingw"
+    [anaconda]="glade"
 )
 
 # The --without arguments for the package named $1, on one line. The backends

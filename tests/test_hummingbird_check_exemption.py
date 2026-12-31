@@ -1,10 +1,11 @@
-"""fwupd and libsoup3 skip %check on Hummingbird, and nothing else does (#1308, #1252).
+"""fwupd, libsoup3 and cockpit skip %check on Hummingbird (#1308, #1252, #1668).
 
 Factory cells pass --with-checks. fwupd's fu-engine-gtypes-test aborts there on
 "g_hmac_new: GLib HMAC is disabled for FIPS compliance", which is the target's
 GLib and not fwupd, and its spec hardcodes enable_tests so no bcond reaches it.
 libsoup3's ntlm-test aborts for the same reason: its probe calls g_hmac_new(),
 which logs a warning there, and warnings are fatal under g_test.
+A cockpit test hits the same disabled HMAC.
 
 These tests run both real backends against stub podman, mock and createrepo_c
 commands and read the arguments mock was given.
@@ -80,6 +81,9 @@ build_package_{backend} src/hummingbird/{package} ""
     ("fwupd", "hummingbird-ci-aarch64", True),
     ("libsoup3", "hummingbird-ci", True),
     ("libsoup3", "hummingbird-ci-aarch64", True),
+    ("cockpit", "hummingbird-ci", True),
+    ("cockpit", "hummingbird-ci-aarch64", True),
+    ("cockpit", "fedora-44-ci", False),
     ("samba", "hummingbird-ci-aarch64", False),
     ("fwupd-efi", "hummingbird-ci", False),
     ("fwupd", "fedora-44-ci", False),
@@ -94,10 +98,10 @@ def test_without_with_checks_every_package_still_skips_check(tmp_path, backend):
     assert skips_check(tmp_path, backend, "samba", "fedora-44-ci", with_checks=False)
 
 
-def test_the_list_holds_only_fwupd_and_libsoup3():
+def test_the_list_holds_only_the_fips_hmac_packages():
     """Each entry hides a test suite, so adding one has to be deliberate."""
     listed = re.search(r"^NOCHECK_PACKAGES=\((.*?)\)", exemption_block(), re.S)[1].split()
-    assert listed == ["fwupd", "libsoup3"]
+    assert listed == ["fwupd", "libsoup3", "cockpit"]
 
 
 SPEC = """%install

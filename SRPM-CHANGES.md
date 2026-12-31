@@ -2,6 +2,18 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird anaconda without Glade, cockpit without %check (2026-12-31)
+
+No spec is vendored; both are set in `scripts/build-chain.sh`, for the
+Hummingbird mock configs only (#1668).
+
+- `anaconda` is built with `--without glade`. Fedora 44's `glade-libs` needs
+  `libxml2.so.2`, which Hummingbird's `libxml2` hides. `anaconda-widgets-devel`
+  loses the Glade designer module and catalog.
+- `cockpit` skips `%check`: a test hits the target GLib's FIPS-disabled HMAC.
+
+No mock build was run.
+
 ## GTK 4 AT-SPI `Contains` compares with the widget size (2026-12-30)
 
 `src/gnome-49/gtk4`, `src/deps/gtk4` (GNOME 50) and `src/gnome-51/gtk4` carry
