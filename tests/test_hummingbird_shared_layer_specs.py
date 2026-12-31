@@ -1,11 +1,11 @@
-"""Four Rawhide specs cannot build in the Hummingbird buildroot as imported (#1667)."""
+"""Five Rawhide specs cannot build in the Hummingbird buildroot as imported (#1667)."""
 import pathlib
 
 import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PACKAGES = ("rust-dolby_vision", "serd", "srt", "zsh")
+PACKAGES = ("rust-dolby_vision", "satyr", "serd", "srt", "zsh")
 
 
 def spec(name):
@@ -51,3 +51,38 @@ def test_zsh_undefines_the_terminfo_newline_macro_before_pcre2():
     text = (directory / patch).read_text(encoding="utf-8")
     assert "+#undef newline" in text
     assert text.index("+#undef newline") < text.index(" #include <pcre2.h>")
+
+
+def test_satyr_lets_gcore_attach_to_its_parent_without_skipping_a_test():
+    directory = ROOT / "src/hummingbird/satyr"
+    patch = "satyr-test-allow-gcore-ptrace.patch"
+    assert f"Patch: {patch}" in spec("satyr")
+    text = (directory / patch).read_text(encoding="utf-8")
+    assert [line for line in text.splitlines() if line.startswith("--- ")] == [
+        "--- a/tests/dump_core.c"]
+    assert "g_test_skip" not in text
+    opt_in = "+    prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);"
+    assert text.index(opt_in) < text.index("     fork_pid = fork();")
+
+
+def test_satyr_parses_the_pac_marker_aarch64_gdb_prints():
+    directory = ROOT / "src/hummingbird/satyr"
+    patch = "satyr-parse-gdb-pac-marker.patch"
+    assert f"Patch: {patch}" in spec("satyr")
+    lines = (directory / patch).read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if line.startswith("--- ")] == ["--- a/lib/gdb_frame.c"]
+    hunk = "\n".join(lines[next(i for i, line in enumerate(lines) if line.startswith("@@")):])
+    consume = '+        location->column += sr_skip_string(&local_input, "[PAC] ");'
+    assert hunk.index(consume) < hunk.index('         chars = sr_skip_string(&local_input, "in");')
+
+
+def test_satyr_check_still_runs_the_suite_and_fails_the_build():
+    check = spec("satyr").split("\n%check\n", 1)[1].split("\n%if ", 1)[0]
+    assert [line.strip() for line in check.splitlines()
+            if line and not line.lstrip().startswith("#")] == [
+        "make check|| {",
+        "cat tests/test-suite.log",
+        """find tests/testsuite.dir -name "testsuite.log" -print -exec cat '{}' \\;""",
+        "exit 1",
+        "}",
+    ]

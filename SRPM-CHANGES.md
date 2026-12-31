@@ -2,6 +2,35 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird satyr gcore attach and aarch64 gdb backtraces (2026-12-31)
+
+`src/hummingbird/satyr/` is Fedora Rawhide dist-git packaging (`d242cc030daf`,
+Release 13.1) with two source patches (#1667). Its build-order entry no longer
+carries `distgit:`. No test is skipped, on any architecture, and `%check` is
+unchanged.
+
+The failing case is `/stacktrace/core/from-gdb-limit` in `core_stacktrace`. It
+had two causes, one behind the other.
+
+- ptrace refused. The test helper `dump_core` runs `gcore` as a child, so gdb
+  has to ptrace its parent, which Yama `ptrace_scope=1` refuses.
+  `satyr-test-allow-gcore-ptrace.patch` makes `dump_core` opt in with
+  `prctl(PR_SET_PTRACER, ...)`.
+  - Fan-out run 52552994255 (aarch64 `shared`) and the first x86_64 canary of
+    PR #1677 failed in `core_stacktrace`.
+  - On x86_64 Fedora 44 with `ptrace_scope=1`, `gcore` reported
+    `ptrace: Operation not permitted`.
+- Truncated backtrace on aarch64. gdb prints `0x... [PAC] in func` for a signed
+  return address. satyr's parser expected `in` right after the address and
+  dropped that frame and all after it. `satyr-parse-gdb-pac-marker.patch`
+  accepts the marker. This changes the shipped library, not only the tests.
+  - The aarch64 canary of PR #1677, with the ptrace patch applied, failed with
+    `(2 == 256)`.
+  - On x86_64, adding `[PAC]` to gdb's frames from `#2` on reproduced that exact
+    assertion. With the parser patch the case passes.
+
+The aarch64 result still needs a mock build to confirm it.
+
 ## Hummingbird aarch64 skips intel-media-driver-free (2026-12-31)
 
 No spec is vendored; this is set in `scripts/build-chain.sh`, for the
