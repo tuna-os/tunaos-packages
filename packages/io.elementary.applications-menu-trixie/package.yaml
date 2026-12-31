@@ -1,0 +1,47 @@
+schema: 1
+name: io.elementary.applications-menu-trixie
+version: "8.0.4"
+release: tuna1
+summary: Pantheon applications menu
+description: >-
+  The wingpanel applications menu.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# A second recipe beside packages/io.elementary.applications-menu: 9.0.0 is the GTK 4 port, which needs wingpanel-9.
+# 8.0.4 is the newest release that builds against libwingpanel-8.
+source:
+  url: https://github.com/elementary/applications-menu/archive/refs/tags/8.0.4.tar.gz
+  sha256: ccda2067e1e3445c6eb844776cb796387ac1bcba7ca3c6a2deb9b5ffb48f5622
+  filename: io.elementary.applications-menu-8.0.4.tar.gz
+  directory: applications-menu-8.0.4
+# The newest packaging commit that matches this release's meson.build.
+sources:
+  - url: https://github.com/elementary/applications-menu/archive/184a5be8190000f10ea590664c251cd975172aac.tar.gz
+    sha256: e6c56aaa1a56884819de42272359340f75977fef09fb6248c96d5465f8ce1596
+    filename: io.elementary.applications-menu-deb-packaging-184a5be81900.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.applications-menu
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: io.elementary.applications-menu-deb-packaging-184a5be81900.tar.gz
+      patches:
+        - path: packages/io.elementary.applications-menu-trixie/patches/0001-use-current-package-names.patch
+          sha256: 0acbefc31d6629dba07df2ac1c8998471171ddfd72b6415160a252750acf0361
+files:
+  common:
+    - usr/share/doc/io.elementary.applications-menu/copyright
+verify:
+  install_name: io.elementary.applications-menu
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.applications-menu)" = 8.0.4+tuna1
+    && dpkg -L io.elementary.applications-menu | grep -q '/wingpanel/.*[.]so$'
+targets: [trixie]
+# Debian has no libswitchboard-3-dev; packages/io.elementary.settings builds it.
+ci:
+  peers:
+    trixie: [io.elementary.settings]

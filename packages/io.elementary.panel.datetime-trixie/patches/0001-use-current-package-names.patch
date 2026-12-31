@@ -1,0 +1,32 @@
+Description: Use upstream's current package name
+ Upstream renamed wingpanel-indicator-datetime to io.elementary.panel.datetime; that is the
+ name grouper installs.
+ dh_strip -p wingpanel-indicator-datetime fails once the package is renamed.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -1,4 +1,4 @@
+-Source: wingpanel-indicator-datetime
++Source: io.elementary.panel.datetime
+ Section: x11
+ Priority: optional
+ Maintainer: Cody Garver <cody@elementary.io>
+@@ -17,7 +17,7 @@
+ Standards-Version: 4.1.1
+ Homepage: https://github.com/elementary/wingpanel-indicator-datetime
+ 
+-Package: wingpanel-indicator-datetime
++Package: io.elementary.panel.datetime
+ Architecture: any
+ Depends: ${misc:Depends}, ${shlibs:Depends}
+ Recommends: elementary-default-settings (>= 5.2)
+--- a/debian/rules
++++ b/debian/rules
+@@ -14,6 +14,3 @@
+ 
+ override_dh_missing:
+ 	dh_missing --fail-missing --list-missing
+-
+-override_dh_strip:
+-	dh_strip -p wingpanel-indicator-datetime --dbgsym-migration='wingpanel-indicator-datetime-dbg (<< 2.0.2)'
