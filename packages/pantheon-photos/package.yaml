@@ -36,4 +36,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' pantheon-photos)" = 8.0.2+tuna1
     && dpkg -L pantheon-photos | grep -q -F '/usr/bin/io.elementary.photos'
-targets: [ubuntu, ubuntu-rolling]
+targets: [ubuntu, ubuntu-rolling, trixie]

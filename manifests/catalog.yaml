@@ -6174,6 +6174,7 @@ packages:
       source: https://github.com/elementary/switchboard/archive/refs/tags/8.0.3.tar.gz
       sha256: cc41024b918cfcd0bd89b3c72e079ff12804cebefbaf34d5adb84191531ee7d1
     targets:
+      - trixie
       - ubuntu
       - ubuntu-rolling
     membership: runtime
@@ -11734,6 +11735,7 @@ packages:
       sha256: 4a3f1c531fb595545a8b05691b22d132fb62c3067b835c37905529f1b7ea3471
     targets:
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
       - ubuntu-rolling
     membership: runtime
@@ -11792,6 +11794,7 @@ packages:
       source: https://github.com/elementary/photos/archive/refs/tags/8.0.2.tar.gz
       sha256: a9108a9ac135076fadb526c23c2277ba7a69a4bbf3eeaa9d2ba041504e5c1799
     targets:
+      - trixie
       - ubuntu
       - ubuntu-rolling
     membership: runtime
