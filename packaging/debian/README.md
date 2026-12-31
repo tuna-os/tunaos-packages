@@ -240,7 +240,7 @@ carry no patches. We did not test these builds in a session.
 
 Some upstream projects keep their own `debian/` directory.
 elementary keeps it on a `deb-packaging` branch of each repository.
-Pantheon uses this shape on grouper (tunaOS#5433).
+Pantheon uses this shape on grouper (tunaOS#5433), and on flounder and flounder-sid (tunaos-packages#1645).
 Use `outputs.deb.upstream_packaging` to rebuild that packaging:
 
 ```yaml
@@ -271,7 +271,10 @@ The validator enforces these rules:
   A newer commit can depend on source changes after the tag.
 - `release` is `tunaN`. The Debian version is `<version>+tunaN` for a native tree.
   It is `<version>-0tunaN` for a quilt tree.
-- Only the `ubuntu` target (`resolute`) accepts this shape now.
+- The accepted deb targets are `ubuntu` (`resolute`), `trixie` (`trixie`) and `debian` (`sid`).
+  One recipe can list more than one of them.
+- `suite` must be the suite of one of the listed targets.
+  The changelog names the suite of the target being built, not the value of `suite`.
 - With no `debian/source/format` file, declare `format: "1.0"`.
 
 ### Snapshots when no tag builds
