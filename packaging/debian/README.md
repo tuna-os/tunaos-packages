@@ -157,7 +157,8 @@ binding smoke checks prove that `InterfaceContrast`,
 `gtk_interface_color_scheme` and `class Svg` are available. Settings-daemon
 9.1.0 is unpinned on the backport. Wingpanel, the eight indicators,
 applications-menu and quick-settings require it too. So does
-`io.elementary.settings.mouse-touchpad` 9.0.0, for `Gtk.Svg`. The patches of the ten
+`io.elementary.settings.mouse-touchpad` and
+`io.elementary.settings.datetime` 9.0.0, for `Gtk.Svg`. The patches of the ten
 plugins also require `libwingpanel-9-dev (>= 8.0.4+git20261208)`, so a build
 cannot use a wingpanel without `Wingpanel.ServerType`.
 
@@ -181,8 +182,9 @@ publish them together (tunaos-packages#1450):
 | `io.elementary.portals` | tag 9.0.0 | `8b554d5` | `DesktopIntegration` |
 | `io.elementary.session-settings` | tag 9.1.0 | `95b0289` | `io.elementary.gala.service` |
 
-`io.elementary.settings-daemon` 9.1.0 and `io.elementary.settings.power` 9.0.0
-already use the gala 9 names. No other recipe uses the old names.
+`io.elementary.settings-daemon` 9.1.0, `io.elementary.settings.power` 9.0.0
+and `io.elementary.settings.keyboard` 9.1.0 already use the gala 9 names.
+No other recipe uses the old names.
 
 - Wingpanel stops at `b8c8d69`. `426ac8d` changes the `libwingpanel-9` soname
   from 8 to 0 under the same package name. To move past it, rebuild every plugin
@@ -212,6 +214,15 @@ The DEB buildroot keeps published packages at priority 100 by default; when an
 archive candidate misses a versioned `Build-Depends` and the published index
 has a matching version, `scripts/apt-version-gap-pins.sh` temporarily raises
 only that source package from the published host to priority 600 for the build.
+
+#### The display plug is left out
+
+`io.elementary.settings.display` has no recipe (tunaos-packages#1643). Tag 9.0.0
+needs `libpantheon-wayland-1-dev (>= 9.0.0)`, and this repo ships
+`pantheon-wayland-1` 1.1.0. Tag 8.0.3 builds against what we ship, but it calls
+`org.pantheon.gala.daemon`, which gala 9 does not export. Upstream replaced that
+call with the pantheon-wayland 9 protocol (`bfbba0d`), so no snapshot has one
+without the other. Add the recipe after `pantheon-wayland-1` moves to 9.0.0.
 
 #### Tumbleweed's own builds
 
@@ -272,9 +283,10 @@ The validator enforces these rules:
   A newer commit can depend on source changes after the tag.
 - `release` is `tunaN`. The Debian version is `<version>+tunaN` for a native tree.
   It is `<version>-0tunaN` for a quilt tree.
-- The accepted deb targets are `ubuntu` (`resolute`), `trixie` (`trixie`) and `debian` (`sid`).
-  One recipe can list more than one of them.
+- The accepted deb targets are `ubuntu` (`resolute`), `ubuntu-rolling` (`stonking`),
+  `trixie` (`trixie`) and `debian` (`sid`). One recipe can list more than one of them.
 - `suite` must be the suite of one of the listed targets.
+  Each target publishes to its own repository.
   The changelog names the suite of the target being built, not the value of `suite`.
 - With no `debian/source/format` file, declare `format: "1.0"`.
 

@@ -3180,6 +3180,7 @@ packages:
       - debian
       - trixie
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -3696,6 +3697,7 @@ packages:
     targets:
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5876,6 +5878,7 @@ packages:
       - debian
       - trixie
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6139,6 +6142,7 @@ packages:
       sha256: cc41024b918cfcd0bd89b3c72e079ff12804cebefbaf34d5adb84191531ee7d1
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6156,6 +6160,7 @@ packages:
     targets:
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6173,6 +6178,62 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.datetime
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.datetime
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-datetime/archive/refs/tags/9.0.0.tar.gz
+      sha256: 956349bbf96421ec1b9de05c17668ef1fa46b6c7c7842eac0bf445b8a6861422
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.desktop
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.desktop
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-desktop/archive/refs/tags/9.0.0.tar.gz
+      sha256: a73afcd0c7b2809422c97eb8246a19da75eacc750e7783a41d943c7cb9523d15
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.keyboard
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.keyboard
+    upstream:
+      version: 9.1.0
+      source: https://github.com/elementary/settings-keyboard/archive/refs/tags/9.1.0.tar.gz
+      sha256: a176ac3ac2306f16ff11f84a702d05c579699355bc808883ff62294116a0297e
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.locale
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.locale
+    upstream:
+      version: 8.0.4
+      source: https://github.com/elementary/settings-locale/archive/refs/tags/8.0.4.tar.gz
+      sha256: 4b8bee073ef1ddd0081fcaf474a12f9000ba5a91336e1590d08739402f4e601c
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.settings.mouse-touchpad
     family: tideforge
     packaging:
@@ -6182,6 +6243,20 @@ packages:
       version: 9.0.0
       source: https://github.com/elementary/settings-mouse-touchpad/archive/refs/tags/9.0.0.tar.gz
       sha256: b4dc00c1bbb4f383d98dd96f393087f8925413348283d8c9f396a589a90ccc89
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.network
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.network
+    upstream:
+      version: 8.2.0
+      source: https://github.com/elementary/settings-network/archive/refs/tags/8.2.0.tar.gz
+      sha256: 580bf82039f60689db711c46d87cc9d858791d44333450e773f9d3ae474e8ef2
     targets:
       - ubuntu
     membership: runtime
@@ -6215,6 +6290,34 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.system
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.system
+    upstream:
+      version: 8.2.3
+      source: https://github.com/elementary/settings-system/archive/refs/tags/8.2.3.tar.gz
+      sha256: cb89517e7e00b42ccbe42df0b4122438e5751b5bfdfe155c84c2c2fb51528c3f
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.useraccounts
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.useraccounts
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-useraccounts/archive/refs/tags/9.0.0.tar.gz
+      sha256: cf5d52b732939a760ecafbeff84589bbd283be3f9481cdcf89faa32db8032d7c
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.stylesheet
     family: tideforge
     packaging:
@@ -6228,6 +6331,7 @@ packages:
       - debian
       - trixie
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6242,6 +6346,7 @@ packages:
       sha256: 8680f66d6aa4527e53564b7a4a2b291610e50aa8d9b54dd6e3b364a0b20f1258
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6256,6 +6361,7 @@ packages:
       sha256: 2fc908bf9c89e21443e0f343dfe8f779027a912672c75422e9128be527f34217
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -10529,6 +10635,7 @@ packages:
       sha256: 68d29393c8cd50c383e26469cdc84f4b846dee9b14cc3f766fb0cdc5610fb804
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -11583,6 +11690,7 @@ packages:
     targets:
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -11640,6 +11748,7 @@ packages:
       sha256: a9108a9ac135076fadb526c23c2277ba7a69a4bbf3eeaa9d2ba041504e5c1799
     targets:
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml

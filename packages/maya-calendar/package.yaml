@@ -39,4 +39,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' maya-calendar)" = 8.0.2+git20261203.ddad824+tuna1
     && dpkg -L maya-calendar | grep -q -F '/usr/bin/io.elementary.calendar'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

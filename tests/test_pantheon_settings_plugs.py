@@ -15,6 +15,17 @@ ROOT = Path(__file__).resolve().parents[1]
         ("mouse-touchpad", "9.0.0", "GPL-2.0-or-later"),
         ("power", "9.0.0", "GPL-2.0-or-later AND GPL-3.0-or-later"),
         ("sound", "8.0.3", "LGPL-3.0-or-later AND LGPL-2.0-or-later AND GPL-3.0-or-later"),
+        ("system", "8.2.3", "GPL-3.0-or-later AND LGPL-3.0-or-later"),
+        ("datetime", "9.0.0", "GPL-3.0-or-later AND LGPL-2.1-or-later"),
+        ("desktop", "9.0.0", "GPL-2.0-or-later AND GPL-3.0-or-later"),
+        (
+            "keyboard",
+            "9.1.0",
+            "GPL-2.0-or-later AND GPL-3.0-or-later AND GPL-3.0-only AND LGPL-3.0-or-later",
+        ),
+        ("locale", "8.0.4", "LGPL-3.0-or-later AND GPL-3.0-only"),
+        ("network", "8.2.0", "LGPL-2.1-or-later AND GPL-3.0-or-later"),
+        ("useraccounts", "9.0.0", "GPL-2.0-or-later AND GPL-3.0-or-later AND GPL-3.0-only"),
     ],
 )
 def test_settings_plug_is_built_from_the_release_tag_for_resolute(plug, version, license_):

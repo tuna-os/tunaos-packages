@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.settings.useraccounts
+version: "9.0.0"
+release: tuna1
+summary: Pantheon user account settings
+description: >-
+  The User Accounts panel of io.elementary.settings.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1643).
+license: GPL-2.0-or-later AND GPL-3.0-or-later AND GPL-3.0-only
+# elementary's release tag 9.0.0. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/settings-useraccounts/archive/refs/tags/9.0.0.tar.gz
+  sha256: cf5d52b732939a760ecafbeff84589bbd283be3f9481cdcf89faa32db8032d7c
+  filename: io.elementary.settings.useraccounts-9.0.0.tar.gz
+  directory: settings-useraccounts-9.0.0
+# Upstream's packaging for 9.0.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/settings-useraccounts/archive/f01ac2f2fd664d03317a511bd2c64b5fdea0fb8e.tar.gz
+    sha256: cdee0202eb6dd67392e86127b063f2e2467a119fb07bf836e1fff566a486e692
+    filename: io.elementary.settings.useraccounts-deb-packaging-f01ac2f2fd66.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings.useraccounts-deb-packaging-f01ac2f2fd66.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.settings.useraccounts/copyright
+verify:
+  install_name: io.elementary.settings.useraccounts
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.useraccounts)" = 9.0.0+tuna1
+    && dpkg -L io.elementary.settings.useraccounts | grep -q '/switchboard-3/.*[.]so$'
+targets: [ubuntu]

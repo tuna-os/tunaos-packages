@@ -37,4 +37,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.stylesheet)" = 8.2.2+tuna1
     && dpkg -L io.elementary.stylesheet | grep -q -F '/usr/share/themes/'
-targets: [ubuntu, trixie, debian]
+targets: [ubuntu, ubuntu-rolling, trixie, debian]

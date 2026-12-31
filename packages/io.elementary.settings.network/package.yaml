@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.settings.network
+version: "8.2.0"
+release: tuna1
+summary: Pantheon network settings
+description: >-
+  The Network panel of io.elementary.settings.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1643).
+license: LGPL-2.1-or-later AND GPL-3.0-or-later
+# elementary's release tag 8.2.0. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/settings-network/archive/refs/tags/8.2.0.tar.gz
+  sha256: 580bf82039f60689db711c46d87cc9d858791d44333450e773f9d3ae474e8ef2
+  filename: io.elementary.settings.network-8.2.0.tar.gz
+  directory: settings-network-8.2.0
+# Upstream's packaging for 8.2.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/settings-network/archive/e68bea254f69169629b7474c9dd520b543f25817.tar.gz
+    sha256: 58b4d1c2125c75ab61c66ea7ab06720c4b83422caec99fbb91be7003ea70e22a
+    filename: io.elementary.settings.network-deb-packaging-e68bea254f69.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings.network-deb-packaging-e68bea254f69.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.settings.network/copyright
+verify:
+  install_name: io.elementary.settings.network
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.network)" = 8.2.0+tuna1
+    && dpkg -L io.elementary.settings.network | grep -q '/switchboard-3/.*[.]so$'
+targets: [ubuntu]

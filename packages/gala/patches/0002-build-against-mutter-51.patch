@@ -1,0 +1,29 @@
+Description: build against mutter 51, which stonking ships
+ stonking has libmutter-51 only, and the alternatives stop at libmutter-18.
+ With mutter 51, meson.build also needs glycin-2, which libmutter-51-dev does
+ not depend on. resolute has no libmutter-51-dev and keeps using 18
+ (tunaos-packages#1644).
+Forwarded: no
+---
+--- a/debian/control	2026-12-31 12:43:26.454105611 +0000
++++ b/debian/control	2026-12-31 12:43:26.455727202 +0000
+@@ -18,8 +18,9 @@
+                libgtk-4-dev,
+                libhandy-1-dev,
+                libibus-1.0-dev,
++               libglycin-2-dev,
+                libjson-glib-dev,
+-               libmutter-18-dev | libmutter-17-dev | libmutter-16-dev | libmutter-15-dev | libmutter-14-dev | libmutter-13-dev,
++               libmutter-51-dev | libmutter-18-dev | libmutter-17-dev | libmutter-16-dev | libmutter-15-dev | libmutter-14-dev | libmutter-13-dev,
+                libsoup-3.0-dev,
+                libsqlite3-dev,
+                libxml2-utils,
+@@ -64,7 +65,7 @@
+ Depends: libgala0 (= ${binary:Version}),
+          libgdk-pixbuf-2.0-dev,
+          libglib2.0-dev (>= 2.44),
+-         libmutter-18-dev | libmutter-17-dev | libmutter-16-dev | libmutter-15-dev | libmutter-14-dev | libmutter-13-dev,
++         libmutter-51-dev | libmutter-18-dev | libmutter-17-dev | libmutter-16-dev | libmutter-15-dev | libmutter-14-dev | libmutter-13-dev,
+          ${misc:Depends}
+ Description: Library to build plugins for Pantheon Window Manager (development files)
+  gala is a window & compositing manager based on libmutter. It manages the

@@ -37,4 +37,4 @@ verify:
   install_name: elementary-default-settings
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' elementary-default-settings)" = 8.1.1+tuna1 && test -r /usr/share/polkit-1/actions/io.elementary.pantheon.AccountsService.policy
-targets: [ubuntu, trixie, debian]
+targets: [ubuntu, ubuntu-rolling, trixie, debian]

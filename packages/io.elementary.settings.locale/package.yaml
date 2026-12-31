@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.settings.locale
+version: "8.0.4"
+release: tuna1
+summary: Pantheon region and language settings
+description: >-
+  The Language & Region panel of io.elementary.settings.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1643).
+license: LGPL-3.0-or-later AND GPL-3.0-only
+# elementary's release tag 8.0.4. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/settings-locale/archive/refs/tags/8.0.4.tar.gz
+  sha256: 4b8bee073ef1ddd0081fcaf474a12f9000ba5a91336e1590d08739402f4e601c
+  filename: io.elementary.settings.locale-8.0.4.tar.gz
+  directory: settings-locale-8.0.4
+# Upstream's packaging for 8.0.4: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/settings-locale/archive/494896404194f4703651c2cc5ec2fd0d50857287.tar.gz
+    sha256: bed35e505162728870ef3fe71c14151dd4b6057b1d78491b4d2c70915c438c60
+    filename: io.elementary.settings.locale-deb-packaging-494896404194.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings.locale-deb-packaging-494896404194.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.settings.locale/copyright
+verify:
+  install_name: io.elementary.settings.locale
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.locale)" = 8.0.4+tuna1
+    && dpkg -L io.elementary.settings.locale | grep -q '/switchboard-3/.*[.]so$'
+targets: [ubuntu]

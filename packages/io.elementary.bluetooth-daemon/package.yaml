@@ -37,4 +37,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.bluetooth-daemon)" = 1.1.0+tuna1
     && dpkg -L io.elementary.bluetooth-daemon | grep -q -F 'io.elementary.bluetooth'
-targets: [ubuntu, trixie, debian]
+targets: [ubuntu, ubuntu-rolling, trixie, debian]
