@@ -6,6 +6,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = (
     ("io.elementary.settings-daemon", "9.1.0"),
+    ("io.elementary.settings.datetime", "9.0.0"),
     ("io.elementary.settings.mouse-touchpad", "9.0.0"),
     ("io.elementary.wingpanel", "8.0.4+git20261216.b8c8d69"),
 )
