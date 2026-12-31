@@ -23,13 +23,13 @@ def load_module(name: str, path: Path):
     return module
 
 
-def test_rawhide_builds_in_a_rawhide_root_not_fedora_44():
+def test_rawhide_builds_in_a_rawhide_root_not_the_fedora_one():
     rawhide = FACTORY["targets"]["rawhide"]
     assert rawhide["format"] == "rpm"
     assert rawhide["buildroot"] == "fedora-rawhide"
     assert rawhide["probe_image"] == "registry.fedoraproject.org/fedora:rawhide"
     assert rawhide["r2_path"] == "rpm/rawhide/{arch}"
-    assert FACTORY["targets"]["fedora"]["buildroot"] == "fedora-44"
+    assert FACTORY["targets"]["fedora"]["buildroot"] == "fedora-45"
 
 
 def test_rawhide_publishes_into_its_own_prefix():

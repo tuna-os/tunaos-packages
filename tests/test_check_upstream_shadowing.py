@@ -175,7 +175,7 @@ def test_warn_only_summarizes_findings_but_fails_on_an_unreadable_index(
     ])
 
     assert code == 2
-    assert any(u.startswith("http://127.0.0.1:8735/xfce/44-x86_64/") for u in requested)
+    assert any(u.startswith("http://127.0.0.1:8735/xfce/45-x86_64/") for u in requested)
     assert not any("repo.tunaos.org" in u for u in requested)
     text = summary.read_text()
     assert "| fedora | sudo | 0:1-1 | 0:2-1 | no |" in text

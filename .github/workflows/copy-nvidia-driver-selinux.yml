@@ -1,8 +1,9 @@
-name: Copy nvidia-driver-selinux for EL10 and Fedora 44
+name: Copy nvidia-driver-selinux for EL10 and Fedora
 
 # Keeps an unmodified, signed copy of one negativo17 package at
 # ghcr.io/tuna-os/tunaos-packages:nvidia-driver-selinux-el10, and one for
-# Fedora 44 at :nvidia-driver-selinux-fc44. tunaOS uses them only when
+# Fedora 44 at :nvidia-driver-selinux-fc44 and one for Fedora 45 at
+# :nvidia-driver-selinux-fc45. tunaOS uses them only when
 # negativo17.org does not answer (tuna-os/tunaOS#6060). The owner approved this
 # package only (2026-12-22, Fedora 44 copy: #1593); another package needs a new decision.
 #
@@ -46,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dist: [el10, fc44]
+        dist: [el10, fc44, fc45]
     env:
       TAG: nvidia-driver-selinux-${{ matrix.dist }}
     steps:
@@ -95,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dist: [el10, fc44]
+        dist: [el10, fc44, fc45]
     env:
       TAG: nvidia-driver-selinux-${{ matrix.dist }}
     permissions:
