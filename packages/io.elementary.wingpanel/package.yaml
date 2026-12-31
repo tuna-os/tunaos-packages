@@ -6,8 +6,9 @@ summary: Pantheon top panel
 description: >-
   Wingpanel, the Pantheon top panel, and libwingpanel-9, which the indicators
   build against.
-  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
-  Tumbleweed, tunaos-packages#1272), which lack it.
+  Built for grouper (Ubuntu resolute, tunaOS#5433), stingray (Ubuntu stonking,
+  tunaos-packages#1644) and sailfin (openSUSE Tumbleweed, tunaos-packages#1272),
+  which lack it.
 license: LGPL-2.1-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.4 tag
 # supports mutter 48 at most (libmutter-16); resolute ships mutter 50. Upstream
@@ -37,6 +38,9 @@ source:
 # 16a8e88 (#742, mutter 51 support), the commit Arch also applies in
 # archlinux/packaging/packages/wingpanel commit
 # 5cb8f090c5641a851976393823769789a9f768d9. Drop it once the pin includes it.
+#
+# stonking ships mutter 51 too: the deb build applies the same patch, from
+# debian/rules (patches/0002-build-against-mutter-51.patch).
 sources:
   - url: https://github.com/elementary/wingpanel/archive/b6c2c278c9fb53116e215c2ea4c6837f8e9723f8.tar.gz
     sha256: 714728df2614394bf0394bd8050bb88721d9b75759d2fde8be2a2e88b1baed01
@@ -48,7 +52,7 @@ sources:
     filename: wingpanel-mutter51.patch
     destination: patches/wingpanel-mutter51.patch
     extract: false
-    targets: [opensuse-tumbleweed]
+    targets: [opensuse-tumbleweed, ubuntu, ubuntu-rolling]
 build_system: meson
 build:
   # RPM only: the deb output builds upstream's own debian/ tree. git apply
@@ -95,6 +99,8 @@ outputs:
       patches:
         - path: packages/io.elementary.wingpanel/patches/0001-require-vala-0.56.19.patch
           sha256: 6ecfce9f2dd16c29ed2223b6b084559712881d4ab04dd52a37fc8da755bd4141
+        - path: packages/io.elementary.wingpanel/patches/0002-build-against-mutter-51.patch
+          sha256: f0ca801d61832c13ca2fe2c388b40c46e1c5f18468fc43c4d567d36c06a4b0d5
   rpm:
     files:
       - usr/bin/io.elementary.wingpanel
@@ -129,4 +135,4 @@ verify:
       install_name: io.elementary.wingpanel-devel
       smoke: >-
         test -x /usr/bin/io.elementary.wingpanel && pkg-config --modversion wingpanel-9
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
