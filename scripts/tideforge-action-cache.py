@@ -201,7 +201,7 @@ def action_inputs(args: argparse.Namespace) -> dict[str, Any]:
         renderers += tuple(compiler_inputs)
     if args.target in {"alma10", "alma10-kitten"}:
         renderers += ("scripts/run-alma-rpm.sh", "scripts/alma-compiler-policy.sh", "scripts/target_platform.py")
-    peers = cell_peer_recipes(recipe, args.target) if cell_peers(recipe_data) else []
+    peers = cell_peer_recipes(recipe, args.target) if cell_peers(recipe_data, args.target) else []
     if peers:
         renderers += ("scripts/add-cell-peer-repo.sh",)
     renderer_digests = {}

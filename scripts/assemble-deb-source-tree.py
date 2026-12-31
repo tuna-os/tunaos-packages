@@ -165,9 +165,10 @@ if upstream is not None:
     debian = source / "debian"
     control = (debian / "control").read_text() if (debian / "control").is_file() else ""
     source_name = Parser().parsestr(control.split("\n\n", 1)[0]).get("Source")
-    if source_name != recipe["name"]:
+    if source_name != upstream["source"]:
         raise SystemExit(
-            f"upstream debian/control names source {source_name!r}, recipe is {recipe['name']!r}"
+            f"upstream debian/control names source {source_name!r}, "
+            f"recipe expects {upstream['source']!r}"
         )
     source_format = debian / "source" / "format"
     declared = source_format.read_text().strip() if source_format.is_file() else "1.0"
@@ -176,7 +177,7 @@ if upstream is not None:
     changelog = debian / "changelog"
     # Upstream's own top entry names the release it packages (its suite is
     # upstream's, e.g. noble); a packaging commit for another release is refused.
-    if not changelog.read_text().startswith(f"{recipe['name']} ({upstream['packaged']}) "):
+    if not changelog.read_text().startswith(f"{source_name} ({upstream['packaged']}) "):
         raise SystemExit("upstream packaging changelog does not package this release")
     rendered_files = {
         path.relative_to(root / "rendered").as_posix()
@@ -229,7 +230,7 @@ if upstream is not None:
     )
     if upstream["format"] == "3.0 (quilt)":
         # The release-tag archive is the orig tarball, byte for byte.
-        orig = f"{recipe['name']}_{recipe['version']}.orig.tar.gz"
+        orig = f"{source_name}_{recipe['version']}.orig.tar.gz"
         shutil.copyfile(archive, source.parent / orig)
     entry = (root / "rendered" / "native-changelog").read_text()
     changelog.write_text(entry + changelog.read_text())

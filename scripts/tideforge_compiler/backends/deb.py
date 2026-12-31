@@ -98,14 +98,19 @@ def upstream_deb_packaging(
     upstream = deb["upstream_packaging"]
     if not isinstance(upstream, dict) or not (
         {"suite", "debian_tree", "format"} <= set(upstream)
-        <= {"suite", "debian_tree", "format", "snapshot", "patches"}
+        <= {"suite", "debian_tree", "format", "snapshot", "patches", "source"}
     ):
         fail(
             "outputs.deb.upstream_packaging requires suite, debian_tree and format "
-            "(and optionally snapshot and patches)"
+            "(and optionally snapshot, patches and source)"
         )
     if upstream["format"] not in UPSTREAM_PACKAGING_FORMATS:
         fail("upstream_packaging.format must be one of: " + ", ".join(UPSTREAM_PACKAGING_FORMATS))
+    # The Debian source package upstream's debian/control names. A second recipe
+    # for one upstream source (gala-trixie) cannot use its own name.
+    source_name = upstream.get("source", raw["name"])
+    if not isinstance(source_name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9+.-]+", source_name):
+        fail("upstream_packaging.source must be a Debian source package name")
     all_targets = load_targets(root / "manifests" / "package-factory.yaml")
     targets = raw.get("targets")
     deb_targets = (
@@ -205,6 +210,7 @@ def upstream_deb_packaging(
             fail("upstream packaging patch checksum mismatch")
     return {
         **upstream,
+        "source": source_name,
         "packaged": packaged,
         "patches": patches,
         "version": UPSTREAM_PACKAGING_FORMATS[upstream["format"]].format(
@@ -339,7 +345,7 @@ def render_deb(
             entry.append(f"  * Snapshot of upstream commit {upstream['snapshot']['commit']}.")
         return {
             "native-changelog": (
-                f"{raw['name']} ({upstream['version']}) {suite}; urgency=medium\n\n"
+                f"{upstream['source']} ({upstream['version']}) {suite}; urgency=medium\n\n"
                 + "\n".join(entry)
                 + "\n\n"
                 " -- TunaOS Package Factory <packages@tunaos.org>  "
