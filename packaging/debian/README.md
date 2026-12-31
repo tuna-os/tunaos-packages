@@ -156,7 +156,8 @@ Do not keep a runtime shim or force an unrelated backport.
 binding smoke checks prove that `InterfaceContrast`,
 `gtk_interface_color_scheme` and `class Svg` are available. Settings-daemon
 9.1.0 is unpinned on the backport. Wingpanel, the eight indicators,
-applications-menu and quick-settings require it too. The patches of the ten
+applications-menu and quick-settings require it too. So does
+`io.elementary.settings.mouse-touchpad` 9.0.0, for `Gtk.Svg`. The patches of the ten
 plugins also require `libwingpanel-9-dev (>= 8.0.4+git20261208)`, so a build
 cannot use a wingpanel without `Wingpanel.ServerType`.
 
@@ -180,8 +181,8 @@ publish them together (tunaos-packages#1450):
 | `io.elementary.portals` | tag 9.0.0 | `8b554d5` | `DesktopIntegration` |
 | `io.elementary.session-settings` | tag 9.1.0 | `95b0289` | `io.elementary.gala.service` |
 
-`io.elementary.settings-daemon` 9.1.0 already uses the gala 9 names. No other
-recipe uses the old names.
+`io.elementary.settings-daemon` 9.1.0 and `io.elementary.settings.power` 9.0.0
+already use the gala 9 names. No other recipe uses the old names.
 
 - Wingpanel stops at `b8c8d69`. `426ac8d` changes the `libwingpanel-9` soname
   from 8 to 0 under the same package name. To move past it, rebuild every plugin
