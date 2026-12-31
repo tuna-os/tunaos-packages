@@ -1,0 +1,15 @@
+Description: Build-depend on systemd-dev
+ meson.build asks for systemd.pc. trixie ships it in systemd-dev, which the
+ other Build-Depends do not pull.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -7,6 +7,7 @@
+                libgtk-4-dev,
+                libpantheon-wayland-1-dev,
+                meson,
++               systemd-dev,
+                valac (>= 0.40.0)
+ Standards-Version: 4.1.1
+ 
