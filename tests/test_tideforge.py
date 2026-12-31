@@ -6,6 +6,7 @@ import importlib.util
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -2057,6 +2058,71 @@ def test_assembly_names_the_upstream_source_package(upstream_recipe, tmp_path, s
     assert (root / f"source/{deb_source}_1.2.3.orig.tar.gz").is_file()
 
 
+@pytest.mark.parametrize("renamed_to, accepted", [("hello-new", True), ("hello-other", False)])
+def test_assembly_accepts_a_source_package_the_recipe_patch_renames(
+    upstream_recipe, tmp_path, renamed_to, accepted
+):
+    """Upstream renamed the project; its older packaging still says the old name (#1645)."""
+    control = "Source: hello-old\nMaintainer: A <a@b.c>\n"
+    archives = {
+        "primary": {"hello-tuna-1.2.3/meson.build": ""},
+        "packaging": {
+            "top/debian/control": control,
+            "top/debian/source/format": "3.0 (native)\n",
+            "top/debian/changelog": "hello-old (1.2.3) noble; urgency=medium\n",
+        },
+    }
+    cache = tmp_path / ".cache/tideforge/sources"
+    cache.mkdir(parents=True)
+    digests = {}
+    for label, files in archives.items():
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+            for name, text in files.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(text.encode())
+                tar.addfile(info, io.BytesIO(text.encode()))
+        digests[label] = hashlib.sha256(buffer.getvalue()).hexdigest()
+        (cache / digests[label]).write_bytes(buffer.getvalue())
+    upstream_recipe["source"]["sha256"] = digests["primary"]
+    upstream_recipe["sources"][0]["sha256"] = digests["packaging"]
+    # The patch must live in the recipe's directory, so assemble from a copy.
+    repo = tmp_path / "repo"
+    for directory in ("scripts", "manifests"):
+        shutil.copytree(ROOT / directory, repo / directory)
+    relative = f"packages/{upstream_recipe['name']}/patches/rename.patch"
+    patch = repo / relative
+    patch.parent.mkdir(parents=True)
+    patch.write_text(
+        "--- a/debian/control\n+++ b/debian/control\n@@ -1,2 +1,2 @@\n"
+        f"-Source: hello-old\n+Source: {renamed_to}\n Maintainer: A <a@b.c>\n"
+    )
+    upstream = upstream_recipe["outputs"]["deb"]["upstream_packaging"]
+    upstream["source"] = "hello-new"
+    upstream["patches"] = [
+        {"path": relative, "sha256": hashlib.sha256(patch.read_bytes()).hexdigest()}
+    ]
+    recipe_path = patch.parents[1] / "package.yaml"
+    recipe_path.write_text(yaml.safe_dump(upstream_recipe))
+    root = tmp_path / "work"
+    (root / "rendered").mkdir(parents=True)
+    (root / "rendered/native-changelog").write_text(
+        "hello-new (1.2.3+tuna1) resolute; urgency=medium\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "scripts/assemble-deb-source-tree.py", str(recipe_path), str(root), "ubuntu"],
+        cwd=repo, env={**os.environ, "HOME": str(tmp_path)}, capture_output=True, text=True,
+    )
+    if not accepted:
+        assert result.returncode != 0
+        assert "recipe expects 'hello-new'" in result.stderr
+        return
+    assert result.returncode == 0, result.stderr
+    debian = root / "source/hello-tuna-1.2.3/debian"
+    assert (debian / "control").read_text().startswith("Source: hello-new\n")
+    assert (debian / "changelog").read_text().startswith("hello-new (1.2.3+tuna1) ")
+
+
 # The wingpanel content: each is the newest release that builds against
 # libwingpanel-8. The next one, or upstream's main, needs wingpanel-9.
 TRIXIE_WINGPANEL_CONTENT = [
@@ -2085,7 +2151,12 @@ def test_pantheon_wingpanel_content_builds_for_trixie(binary, version, packaging
     assert f"-deb-packaging-{packaging}.tar.gz" in upstream["debian_tree"]
     tideforge.validate(recipe, "trixie")
     changelog = tideforge.render(recipe, "trixie")["native-changelog"]
-    assert changelog.startswith(f"{binary} ({version}+{recipe['release']}) trixie; ")
+    # The notifications packaging at this commit is quilt, the others native.
+    quilt = binary == "io.elementary.panel.notifications"
+    assert upstream["format"] == ("3.0 (quilt)" if quilt else "3.0 (native)")
+    built = f"{version}{'-0' if quilt else '+'}{recipe['release']}"
+    assert changelog.startswith(f"{binary} ({built}) trixie; ")
+    assert f"= {built}" in recipe["verify"]["smoke"]
     assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == binary
     assert "trixie" not in _gala(binary)["targets"]
     assert "libwingpanel-9" not in str(recipe)

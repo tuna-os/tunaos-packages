@@ -27,7 +27,7 @@ outputs:
     upstream_packaging:
       source: io.elementary.panel.notifications
       suite: trixie
-      format: "3.0 (native)"
+      format: "3.0 (quilt)"
       debian_tree: io.elementary.panel.notifications-deb-packaging-e8c491ea084c.tar.gz
       patches:
         - path: packages/io.elementary.panel.notifications-trixie/patches/0001-use-current-package-names.patch
@@ -38,6 +38,6 @@ files:
 verify:
   install_name: io.elementary.panel.notifications
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.notifications)" = 7.1.1+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.notifications)" = 7.1.1-0tuna1
     && dpkg -L io.elementary.panel.notifications | grep -q '/wingpanel/.*[.]so$'
 targets: [trixie]
