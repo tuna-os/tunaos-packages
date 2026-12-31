@@ -496,7 +496,6 @@ tiers:
       - path: src/hummingbird/rtkit
         distgit: rtkit
       - path: src/hummingbird/rust-dolby_vision
-        distgit: rust-dolby_vision
       - path: src/hummingbird/rust-fd-find
         distgit: rust-fd-find
       - path: src/hummingbird/rust-just
@@ -510,7 +509,6 @@ tiers:
       - path: src/hummingbird/seatd
         distgit: seatd
       - path: src/hummingbird/serd
-        distgit: serd
       - path: src/hummingbird/shared-mime-info
         distgit: shared-mime-info
       - path: src/deps/simdutf
@@ -529,7 +527,6 @@ tiers:
       - path: src/hummingbird/squashfs-tools
         distgit: squashfs-tools
       - path: src/hummingbird/srt
-        distgit: srt
       - path: src/hummingbird/taglib
         distgit: taglib
       - path: src/hummingbird/tesseract-tessdata
@@ -585,7 +582,6 @@ tiers:
       - path: src/hummingbird/zix
         distgit: zix
       - path: src/hummingbird/zsh
-        distgit: zsh
       - path: src/hummingbird/zxing-cpp
         distgit: zxing-cpp
 
