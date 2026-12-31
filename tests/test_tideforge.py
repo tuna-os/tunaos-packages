@@ -2055,3 +2055,70 @@ def test_assembly_names_the_upstream_source_package(upstream_recipe, tmp_path, s
     changelog = root / "source/hello-tuna-1.2.3/debian/changelog"
     assert changelog.read_text().startswith(f"{deb_source} (1.2.3-0tuna1) resolute; ")
     assert (root / f"source/{deb_source}_1.2.3.orig.tar.gz").is_file()
+
+
+# The wingpanel content: each is the newest release that builds against
+# libwingpanel-8. The next one, or upstream's main, needs wingpanel-9.
+TRIXIE_WINGPANEL_CONTENT = [
+    ("io.elementary.applications-menu", "8.0.4", "184a5be81900"),
+    ("io.elementary.quick-settings", "1.4.0", "70832be32f46"),
+    # The next packaging commit drops libnotify-dev, which 8.0.0 still needs.
+    ("io.elementary.panel.bluetooth", "8.0.0", "529232b17c93"),
+    ("io.elementary.panel.datetime", "2.4.2", "d3ba5958868c"),
+    ("io.elementary.panel.keyboard", "2.4.2", "b94260ef3927"),
+    ("io.elementary.panel.network", "8.0.1", "a2529e903108"),
+    ("io.elementary.panel.nightlight", "2.1.3", "a45bac6797b5"),
+    ("io.elementary.panel.notifications", "7.1.1", "e8c491ea084c"),
+    ("io.elementary.panel.power", "8.0.2", "0579b279b966"),
+    ("io.elementary.panel.sound", "8.0.3", "3530d68bdf2c"),
+]
+
+
+@pytest.mark.parametrize("binary, version, packaging", TRIXIE_WINGPANEL_CONTENT)
+def test_pantheon_wingpanel_content_builds_for_trixie(binary, version, packaging):
+    """trixie's published wingpanel is 8.0.4, libwingpanel-8 (#1645)."""
+    name = f"{binary}-trixie"
+    recipe = _gala(name)
+    assert (recipe["name"], recipe["version"]) == (name, version)
+    assert recipe["targets"] == ["trixie"]
+    upstream = recipe["outputs"]["deb"]["upstream_packaging"]
+    assert f"-deb-packaging-{packaging}.tar.gz" in upstream["debian_tree"]
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    assert changelog.startswith(f"{binary} ({version}+{recipe['release']}) trixie; ")
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == binary
+    assert "trixie" not in _gala(binary)["targets"]
+    assert "libwingpanel-9" not in str(recipe)
+
+
+@pytest.mark.parametrize(
+    "binary", [b for b, _, _ in TRIXIE_WINGPANEL_CONTENT if b != "io.elementary.quick-settings"])
+def test_trixie_wingpanel_content_uses_the_names_grouper_installs(binary):
+    """These releases' packaging says slingshot-launcher and wingpanel-indicator-*."""
+    control = _trixie_packaging_patch(_gala(f"{binary}-trixie"), "debian/control")
+    added = [line for line in control.splitlines() if line.startswith(("+Source:", "+Package:"))]
+    assert added == [f"+Source: {binary}", f"+Package: {binary}"]
+
+
+@pytest.mark.parametrize("indicator", ["datetime", "network", "power"])
+def test_trixie_indicator_rules_do_not_strip_the_old_package_name(indicator):
+    """dh_strip -p fails on a package debian/control no longer has."""
+    rules = _trixie_packaging_patch(
+        _gala(f"io.elementary.panel.{indicator}-trixie"), "debian/rules")
+    assert f"\n-\tdh_strip -p wingpanel-indicator-{indicator} " in rules
+    assert "\n+\tdh_strip" not in rules
+
+
+def test_trixie_notifications_indicator_depends_on_the_schema_it_opens():
+    """7.1.1 opens io.elementary.notifications unguarded; GLib aborts wingpanel."""
+    control = _trixie_packaging_patch(
+        _gala("io.elementary.panel.notifications-trixie"), "debian/control")
+    assert "\n+Depends: io.elementary.notifications, " in control
+    assert "\n+               libgdk-pixbuf-2.0-dev,\n" in control
+
+
+def test_trixie_applications_menu_builds_its_switchboard_library_as_a_peer():
+    """Debian has no libswitchboard-3-dev."""
+    path = ROOT / "packages/io.elementary.applications-menu-trixie/package.yaml"
+    assert tideforge.cell_peer_recipes(path, "trixie") == [
+        ROOT / "packages/io.elementary.settings/package.yaml"]

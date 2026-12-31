@@ -1,0 +1,40 @@
+schema: 1
+name: io.elementary.quick-settings-trixie
+version: "1.4.0"
+release: tuna1
+summary: Pantheon quick settings
+description: >-
+  The wingpanel quick-settings indicator.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# A second recipe beside packages/io.elementary.quick-settings: 9.0.0 is the GTK 4 port, which needs wingpanel-9 and granite 7.7.
+# 1.4.0 is the newest release that builds against libwingpanel-8.
+source:
+  url: https://github.com/elementary/quick-settings/archive/refs/tags/1.4.0.tar.gz
+  sha256: 863f9457b6d6013a7d171ccb6fc99cb0ce5835d07f4aaa9bb72541ea31700e52
+  filename: io.elementary.quick-settings-1.4.0.tar.gz
+  directory: quick-settings-1.4.0
+# The newest packaging commit that matches this release's meson.build.
+sources:
+  - url: https://github.com/elementary/quick-settings/archive/70832be32f46d01c1381f141a717b4ab92a49a34.tar.gz
+    sha256: e56fcb49a01357040780eaeec13383f54036bfe04bf51c92cfd5fb638a88dd32
+    filename: io.elementary.quick-settings-deb-packaging-70832be32f46.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.quick-settings
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: io.elementary.quick-settings-deb-packaging-70832be32f46.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.quick-settings/copyright
+verify:
+  install_name: io.elementary.quick-settings
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.quick-settings)" = 1.4.0+tuna1
+    && dpkg -L io.elementary.quick-settings | grep -q '/wingpanel/.*[.]so$'
+targets: [trixie]

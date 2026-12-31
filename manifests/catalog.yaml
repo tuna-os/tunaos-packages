@@ -5881,6 +5881,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.applications-menu-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.applications-menu-trixie
+    upstream:
+      version: 8.0.4
+      source: https://github.com/elementary/applications-menu/archive/refs/tags/8.0.4.tar.gz
+      sha256: ccda2067e1e3445c6eb844776cb796387ac1bcba7ca3c6a2deb9b5ffb48f5622
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.bluetooth-daemon
     family: tideforge
     packaging:
@@ -6026,6 +6040,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.bluetooth-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.bluetooth-trixie
+    upstream:
+      version: 8.0.0
+      source: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/refs/tags/8.0.0.tar.gz
+      sha256: 06636f6bd762550a3dd8421070a8618ec87f03b1b466afe1c4943f35b21a8a6c
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.panel.datetime
     family: tideforge
     packaging:
@@ -6041,6 +6069,20 @@ packages:
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.datetime-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.datetime-trixie
+    upstream:
+      version: 2.4.2
+      source: https://github.com/elementary/wingpanel-indicator-datetime/archive/refs/tags/2.4.2.tar.gz
+      sha256: 3b28af1e4f0e44359223a33f04d5a56be6760f33478d9d2886b6414bf5a52376
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6062,6 +6104,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.keyboard-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.keyboard-trixie
+    upstream:
+      version: 2.4.2
+      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/refs/tags/2.4.2.tar.gz
+      sha256: 3d01181b8157ce947e80d605669915e02c1205c2dc2687892385b79283e99b60
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.panel.network
     family: tideforge
     packaging:
@@ -6077,6 +6133,20 @@ packages:
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.network-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.network-trixie
+    upstream:
+      version: 8.0.1
+      source: https://github.com/elementary/wingpanel-indicator-network/archive/refs/tags/8.0.1.tar.gz
+      sha256: 6602e54b1da3e7592a648861adc196f01b8b23d88451485bbb9a2f06a9db3223
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6098,6 +6168,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.nightlight-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.nightlight-trixie
+    upstream:
+      version: 2.1.3
+      source: https://github.com/elementary/wingpanel-indicator-nightlight/archive/refs/tags/2.1.3.tar.gz
+      sha256: 409d4f693cd86fa4bf06377ff2609df6b4c6fd07e40fc4e03af9450dcde58c57
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.panel.notifications
     family: tideforge
     packaging:
@@ -6113,6 +6197,20 @@ packages:
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.notifications-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.notifications-trixie
+    upstream:
+      version: 7.1.1
+      source: https://github.com/elementary/wingpanel-indicator-notifications/archive/refs/tags/7.1.1.tar.gz
+      sha256: be67c607bc2cba244c7fdb2be617b6a1dc12498a5e4615f50cedb7a801b17640
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6134,6 +6232,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.power-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.power-trixie
+    upstream:
+      version: 8.0.2
+      source: https://github.com/elementary/wingpanel-indicator-power/archive/refs/tags/8.0.2.tar.gz
+      sha256: b5ce3e2243c2efc0519c075c7a99c627f9381d9d310e1a936eb7666e6e815d00
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.panel.sound
     family: tideforge
     packaging:
@@ -6149,6 +6261,20 @@ packages:
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.sound-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.sound-trixie
+    upstream:
+      version: 8.0.3
+      source: https://github.com/elementary/wingpanel-indicator-sound/archive/refs/tags/8.0.3.tar.gz
+      sha256: bd9ba28dc0f35fb44a69998f6a8bf18be099f409a32ac8941ee9e6307699348f
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6199,6 +6325,20 @@ packages:
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.quick-settings-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.quick-settings-trixie
+    upstream:
+      version: 1.4.0
+      source: https://github.com/elementary/quick-settings/archive/refs/tags/1.4.0.tar.gz
+      sha256: 863f9457b6d6013a7d171ccb6fc99cb0ce5835d07f4aaa9bb72541ea31700e52
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
