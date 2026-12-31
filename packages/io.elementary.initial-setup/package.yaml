@@ -37,8 +37,3 @@ verify:
     test "$(dpkg-query -W -f='${Version}' io.elementary.initial-setup)" = 8.0.1+tuna2
     && dpkg -L io.elementary.initial-setup | grep -q -F '/usr/share/doc/io.elementary.initial-setup'
 targets: [ubuntu, ubuntu-rolling]
-# The index still serves pantheon-wayland 1.1.0. Remove once 9.0.0 is published.
-ci:
-  peers:
-    ubuntu: [pantheon-wayland-1]
-    ubuntu-rolling: [pantheon-wayland-1]
