@@ -5,8 +5,9 @@ release: tuna1
 summary: Multi-touch gesture recognizer
 description: >-
   Daemon and client that turn touchpad and touchscreen gestures into desktop
-  actions. Built for grouper (Ubuntu resolute), which lacks it
-  (tunaos-packages#1643).
+  actions.
+  Built for grouper (Ubuntu resolute, tunaos-packages#1643) and stingray
+  (Ubuntu stonking, tunaos-packages#1644), which lack it.
 license: GPL-3.0-or-later
 # Upstream's release tag 2.0.18, which carries its own debian/.
 source:
@@ -36,4 +37,4 @@ verify:
     test "$(dpkg-query -W -f='${Version}' touchegg)" = 2.0.18+tuna1
     && test -x /usr/bin/touchegg
     && test -f /usr/lib/systemd/system/touchegg.service
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]
