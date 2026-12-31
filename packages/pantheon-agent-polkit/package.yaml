@@ -1,7 +1,7 @@
 schema: 1
 name: pantheon-agent-polkit
 version: "8.1.0"
-release: tuna1
+release: tuna2
 summary: Pantheon polkit agent
 description: >-
   The Pantheon authentication agent for polkit.
@@ -34,6 +34,11 @@ files:
 verify:
   install_name: pantheon-agent-polkit
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' pantheon-agent-polkit)" = 8.1.0+tuna1
+    test "$(dpkg-query -W -f='${Version}' pantheon-agent-polkit)" = 8.1.0+tuna2
     && dpkg -L pantheon-agent-polkit | grep -q -F '/usr/share/doc/pantheon-agent-polkit'
 targets: [ubuntu, ubuntu-rolling]
+# The index still serves pantheon-wayland 1.1.0. Remove once 9.0.0 is published.
+ci:
+  peers:
+    ubuntu: [pantheon-wayland-1]
+    ubuntu-rolling: [pantheon-wayland-1]
