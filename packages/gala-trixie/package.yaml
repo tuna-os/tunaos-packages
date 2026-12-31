@@ -1,0 +1,56 @@
+schema: 1
+name: gala-trixie
+version: "8.5.1"
+release: tuna1
+summary: Pantheon window manager and compositor
+description: >-
+  Gala, the mutter-based window manager of the Pantheon desktop, with libgala and its development files.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# A second recipe beside packages/gala: trixie ships mutter 48 (libmutter-16),
+# which gala 9.0.0 does not support and gala 8.x does.
+# Stay below gala 8.6.0 while trixie has granite 7.6.0: 8.6.0 and later need
+# granite >= 7.7 (Granite.Box, Granite.CssClass). Upstream's Build-Depends sets
+# no version on libgranite-7-dev, so only valac reports it.
+# The later trixie slice needs gala-8-compatible versions of wingpanel, dock,
+# portals, session-settings, settings-daemon and the keyboard and power
+# indicators. Do not add trixie to their current versions: they follow gala 9's
+# renamed D-Bus interfaces (io.elementary.gala), and gala 8 mostly uses the old
+# org.pantheon.gala names. That slice must also check each consumer against
+# trixie's granite 7.6.0, because current elementary releases can need 7.7.
+# elementary's release tag 8.5.1. GitHub archives can be regenerated: the
+# SHA-256 binds the bytes this recipe admitted.
+source:
+  url: https://github.com/elementary/gala/archive/refs/tags/8.5.1.tar.gz
+  sha256: 901e785df2f1d38e81b7fe10762e277b835d69757e106c497096842dcc06534c
+  filename: gala-8.5.1.tar.gz
+  directory: gala-8.5.1
+# Upstream's own Debian packaging for 8.5.1: the newest deb-packaging
+# commit whose changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/gala/archive/dd03e8febf3cc9f06b0d4acafd5b4078930b9167.tar.gz
+    sha256: 563c66956eba4d28e0df0221b28d7043574787595b9adbe3c94d1860863f1c44
+    filename: gala-deb-packaging-dd03e8febf3c.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: gala
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: gala-deb-packaging-dd03e8febf3c.tar.gz
+      # gala.postinst runs gsettings, which upstream's Depends never names:
+      # a minimal install (the factory's verify) failed on "gsettings: not found".
+      patches:
+        - path: packages/gala-trixie/patches/0001-depend-on-libglib2.0-bin-for-postinst.patch
+          sha256: def987d9e61ac4bf3a1bbcae361ce6bbda2d0903f28ecd43c034f2f5e4a1b028
+files:
+  common:
+    - usr/bin/gala
+verify:
+  install_name: gala
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' gala)" = 8.5.1+tuna1 && test -x /usr/bin/gala
+targets: [trixie]

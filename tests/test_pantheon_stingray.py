@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import tideforge  # noqa: E402
+from tideforge_compiler import cell_peers  # noqa: E402
 
 FACTORY = yaml.safe_load((ROOT / "manifests" / "package-factory.yaml").read_text(encoding="utf-8"))
 FIRST_WAVE = (
@@ -93,11 +94,12 @@ def test_settings_daemon_packaging_finds_stonkings_gexiv2():
 @pytest.mark.parametrize("name,peers", NEXT_PART.items())
 def test_the_next_part_builds_its_unpublished_siblings_as_peers(name, peers):
     package = recipe(name)
-    assert package["ci"]["peers"] == peers
-    for peer in peers:
-        sibling = recipe(peer)
-        assert set(package["targets"]) <= set(sibling["targets"])
-        assert not sibling.get("ci", {}).get("peers")
+    for target in ("ubuntu", "ubuntu-rolling"):
+        assert cell_peers(package, target) == peers
+        for peer in peers:
+            sibling = recipe(peer)
+            assert target in sibling["targets"]
+            assert not cell_peers(sibling, target)
 
 
 def test_greeter_packaging_accepts_stonkings_mutter():
