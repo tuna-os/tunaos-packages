@@ -1,12 +1,12 @@
 schema: 1
 name: io.elementary.greeter
 version: "8.1.2+git20261122.824e755"
-release: tuna2
+release: tuna3
 summary: Pantheon LightDM greeter
 description: >-
   The Pantheon login greeter, used as upstream ships it on main (its compositor was removed upstream after 8.1.2).
-  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
-  Tumbleweed, tunaos-packages#1272), which lack it.
+  Built for grouper (Ubuntu resolute, tunaOS#5433), stingray (tunaos-packages#1644)
+  and sailfin (openSUSE Tumbleweed, tunaos-packages#1272), which lack it.
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): The 8.1.2 tag
 # supports mutter 49 at most (libmutter-17); resolute ships mutter 50.
@@ -41,6 +41,9 @@ sources:
     filename: io.elementary.greeter-deb-packaging-a920937742fc.tar.gz
     destination: .
     strip_components: 1
+# The siblings are not in the stonking index yet. Remove this when the first
+# wave of tunaos-packages#1644 is served (tunaos-packages#1651).
+ci: {peers: [gala, io.elementary.settings-daemon]}
 build_system: meson
 build:
   # RPM only: the deb output builds upstream's own debian/ tree, where
@@ -122,6 +125,8 @@ outputs:
       patches:
         - path: packages/io.elementary.greeter/patches/0002-apply-the-user-card-guard-in-debian-rules.patch
           sha256: adab9cf25feb125422194ddfda4ff26de1b00da41f10110847e3fa06a1dbd013
+        - path: packages/io.elementary.greeter/patches/0003-accept-libmutter-51-dev.patch
+          sha256: d3be60c12c635a7543627e54e3fb89cf43d4697a02b0f04f66ad08147e15696d
   rpm:
     files:
       - etc/lightdm/io.elementary.greeter.conf
@@ -141,7 +146,7 @@ files:
 verify:
   install_name: io.elementary.greeter
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.greeter)" = 8.1.2+git20261122.824e755+tuna2
+    test "$(dpkg-query -W -f='${Version}' io.elementary.greeter)" = 8.1.2+git20261122.824e755+tuna3
     && dpkg -L io.elementary.greeter | grep -q -F 'io.elementary.greeter'
   targets:
     opensuse-tumbleweed:
@@ -149,4 +154,4 @@ verify:
       smoke: >-
         test -f /usr/share/xgreeters/io.elementary.greeter.desktop
         && test -x /usr/sbin/io.elementary.greeter
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]

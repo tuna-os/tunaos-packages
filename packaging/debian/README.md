@@ -334,6 +334,9 @@ Do not replace the Pantheon greeter with another greeter.
 
 Assembly stops if the release archive already contains `debian/`.
 It also stops if `debian/control` names another source, or if the source format differs.
+The expected source name is the recipe name.
+A second recipe for one upstream source sets `upstream_packaging.source` instead.
+For example, `gala-trixie` sets `source: gala`.
 It also stops if the first entry in the changelog names another release.
 
 Assembly then makes only these changes to the upstream `debian/` tree:
@@ -393,6 +396,15 @@ For these, name the sibling in the recipe that needs it:
 
 ```yaml
 ci: {peers: [gala]}
+```
+
+A list applies to every target of the recipe.
+When only one target needs the peer, use a mapping from target to list:
+
+```yaml
+ci:
+  peers:
+    trixie: [gala-trixie]
 ```
 
 The cell builds each peer from its recipe in this repository.

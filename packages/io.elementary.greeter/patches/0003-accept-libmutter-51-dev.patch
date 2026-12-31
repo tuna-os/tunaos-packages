@@ -1,0 +1,17 @@
+Description: accept libmutter-51-dev
+ stonking has libmutter-51 only, and upstream's alternatives stop at 18, so
+ the build dependencies cannot be installed there. libmutter-18-dev stays
+ first, so resolute resolves as before (tunaos-packages#1644).
+Forwarded: no
+---
+--- a/debian/control
++++ b/debian/control
+@@ -14,7 +14,7 @@
+                libgtk-4-dev,
+                libadwaita-1-dev,
+                liblightdm-gobject-dev (>= 1.30.0),
+-               libmutter-18-dev | libmutter-17-dev | libmutter-16-dev | libmutter-15-dev | libmutter-14-dev | libmutter-13-dev,
++               libmutter-18-dev | libmutter-51-dev | libmutter-17-dev | libmutter-16-dev | libmutter-15-dev | libmutter-14-dev | libmutter-13-dev,
+                libx11-dev,
+                libwayland-client0,
+                lightdm-vala,

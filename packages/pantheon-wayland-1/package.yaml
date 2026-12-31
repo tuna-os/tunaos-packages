@@ -5,7 +5,8 @@ release: tuna1
 summary: Wayland integration library for the Pantheon desktop
 description: >-
   libpantheon-wayland-1, its development files and GObject introspection data. initial-setup and the polkit agent build against it.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute) and stingray (tunaos-packages#1644), which lacks Pantheon
+  (tunaOS#5433), and for flounder (Debian trixie, tunaos-packages#1645).
 license: LGPL-3.0-or-later
 # elementary's release tag 1.1.0. GitHub archives can be regenerated: the
 # SHA-256 binds the bytes this recipe admitted.
@@ -36,4 +37,13 @@ verify:
   install_name: libpantheon-wayland-1
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' libpantheon-wayland-1)" = 1.1.0+tuna1 && ls /usr/lib/*/libpantheon-wayland.so.1* >/dev/null
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling, trixie]
+# The runtime package requires gala (>= 8.4.0), so each cell builds it first.
+# trixie takes gala-trixie. The siblings are not in the stonking index yet; drop
+# the ubuntu and ubuntu-rolling peers when the first wave of tunaos-packages#1644
+# is served (tunaos-packages#1651).
+ci:
+  peers:
+    ubuntu: [gala]
+    ubuntu-rolling: [gala]
+    trixie: [gala-trixie]
