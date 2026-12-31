@@ -5,7 +5,8 @@ release: tuna1
 summary: Pantheon default settings
 description: >-
   Default settings for the Pantheon desktop: AccountsService interface and policy, skeleton files and the CUPS test page package.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433), and for flounder and flounder-sid
+  (Debian trixie and sid, tunaos-packages#1645).
 license: GPL-3.0-or-later
 # elementary's release tag 8.1.1. GitHub archives can be regenerated: the
 # SHA-256 binds the bytes this recipe admitted.
@@ -36,4 +37,4 @@ verify:
   install_name: elementary-default-settings
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' elementary-default-settings)" = 8.1.1+tuna1 && test -r /usr/share/polkit-1/actions/io.elementary.pantheon.AccountsService.policy
-targets: [ubuntu]
+targets: [ubuntu, trixie, debian]
