@@ -1771,6 +1771,23 @@ def test_pantheon_apps_without_a_gala_line_build_for_trixie(name, version, binar
     assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == binary
 
 
+def test_trixie_terminal_build_depends_on_xauth_for_its_xvfb_tests():
+    """7.2.0 runs its tests under xvfb-run, which fails without xauth.
+
+    trixie's xvfb only recommends xauth, and the cell's build-dep skips
+    recommends; upstream's Build-Depends names xvfb alone.
+    """
+    recipe = _gala("io.elementary.terminal-trixie")
+    tideforge.validate(recipe, "trixie")
+    patches = recipe["outputs"]["deb"]["upstream_packaging"].get("patches", [])
+    assert len(patches) == 1
+    patch = (ROOT / patches[0]["path"]).read_bytes()
+    assert hashlib.sha256(patch).hexdigest() == patches[0]["sha256"]
+    text = patch.decode()
+    assert "+++ b/debian/control\n" in text
+    assert "\n+               xauth,\n" in text
+
+
 @pytest.mark.parametrize("name", [
     "io.elementary.initial-setup", "pantheon-agent-polkit-trixie",
 ])

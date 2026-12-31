@@ -32,6 +32,11 @@ outputs:
       suite: trixie
       format: "3.0 (native)"
       debian_tree: io.elementary.terminal-deb-packaging-7ab363b26e57.tar.gz
+      # 7.2.0 runs its tests through xvfb-run, which needs xauth. xvfb only
+      # recommends it and the cell's build-dep skips recommends.
+      patches:
+        - path: packages/io.elementary.terminal-trixie/patches/0001-build-depend-on-xauth-for-xvfb-run.patch
+          sha256: ceca8af79d70a00142a971a2caa056391518fe5c6f7368fe70cc3c29bb79569f
 files:
   common:
     - usr/bin/io.elementary.terminal

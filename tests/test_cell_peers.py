@@ -57,7 +57,7 @@ def test_malformed_peers_are_rejected(tmp_path, peers):
         tideforge.cell_peer_recipes(head, "ubuntu")
 
 
-def test_a_peer_must_exist_enable_the_target_and_have_no_peers(tmp_path):
+def test_a_peer_must_exist_enable_the_target_and_have_its_peers_listed(tmp_path):
     _recipe(tmp_path, "elsewhere", targets=["debian"])
     _recipe(tmp_path, "leaf")
     _recipe(tmp_path, "nested", ci={"peers": ["leaf"]})
