@@ -44,7 +44,7 @@ from ..targets import (
     target_runtime_dependencies,
 )
 
-UPSTREAM_PACKAGING_SUITES = {"ubuntu": "resolute"}
+UPSTREAM_PACKAGING_SUITES = {"ubuntu": "resolute", "trixie": "trixie", "debian": "sid"}
 UPSTREAM_PACKAGING_FORMATS = {
     "3.0 (native)": "{version}+{release}",
     "3.0 (quilt)": "{version}-0{release}",
@@ -117,13 +117,15 @@ def upstream_deb_packaging(
         if isinstance(targets, list)
         else []
     )
+    # One recipe may rebuild the same packaging on several suites; `suite` names
+    # one of them, and the changelog names the suite of the target being built.
     if (
-        not isinstance(targets, list)
-        or len(deb_targets) != 1
-        or UPSTREAM_PACKAGING_SUITES.get(deb_targets[0]) != upstream["suite"]
+        not deb_targets
+        or any(item not in UPSTREAM_PACKAGING_SUITES for item in deb_targets)
+        or upstream["suite"] not in [UPSTREAM_PACKAGING_SUITES[item] for item in deb_targets]
     ):
         fail(
-            "upstream Debian packaging requires one target and that target's suite: "
+            "upstream Debian packaging requires known targets and one of their suites: "
             + ", ".join(f"{t} ({s})" for t, s in UPSTREAM_PACKAGING_SUITES.items())
         )
     version = str(raw["version"])
@@ -151,11 +153,12 @@ def upstream_deb_packaging(
     release = raw.get("release")
     if not isinstance(release, str) or not re.fullmatch(r"tuna[1-9][0-9]*", release):
         fail("upstream packaging release must be tunaN")
-    deb_target = deb_targets[0]
     sources = [
         item
         for item in raw.get("sources", [])
-        if not isinstance(item, dict) or "targets" not in item or deb_target in item["targets"]
+        if not isinstance(item, dict)
+        or "targets" not in item
+        or set(deb_targets) & set(item["targets"])
     ]
     if len(sources) != 1:
         fail("upstream packaging closure is exactly its packaging archive")
@@ -326,15 +329,17 @@ def render_deb(
         return rendered
     upstream = upstream_deb_packaging(model, root=root)
     if upstream is not None:
+        suite = UPSTREAM_PACKAGING_SUITES[target_name]
+        distro = "Ubuntu" if target_name == "ubuntu" else "Debian"
         entry = [
             f"  * Rebuild upstream {raw['version']} with upstream's own packaging",
-            f"    for Ubuntu {upstream['suite']} (tunaOS#5433).",
+            f"    for {distro} {suite} (tunaOS#5433).",
         ]
         if "snapshot" in upstream:
             entry.append(f"  * Snapshot of upstream commit {upstream['snapshot']['commit']}.")
         return {
             "native-changelog": (
-                f"{raw['name']} ({upstream['version']}) {upstream['suite']}; urgency=medium\n\n"
+                f"{raw['name']} ({upstream['version']}) {suite}; urgency=medium\n\n"
                 + "\n".join(entry)
                 + "\n\n"
                 " -- TunaOS Package Factory <packages@tunaos.org>  "
