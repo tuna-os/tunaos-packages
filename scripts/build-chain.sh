@@ -538,6 +538,26 @@ package_bcond_args() {
     echo "${args[*]}"
 }
 
+# Architectures a package is not built for, by spec name. As above, only the
+# Hummingbird mock configs honour the table.
+#
+#   intel-media-driver-free
+#          the dist-git spec says ExclusiveArch: i686 x86_64 (#1668).
+declare -A PACKAGE_SKIP_ARCH=(
+    [intel-media-driver-free]="aarch64"
+)
+
+# True, with a log line, when the package at path $1 is not built for the
+# architecture MOCK_CONFIG targets. The hummingbird configs name it: -aarch64
+# includes Fedora's aarch64 template, no suffix the x86_64 one.
+package_skipped_on_arch() {
+    [[ "$MOCK_CONFIG" == hummingbird-* ]] || return 1
+    local name="${1##*/}" arch=x86_64
+    [[ "$MOCK_CONFIG" == *-aarch64 ]] && arch=aarch64
+    [[ " ${PACKAGE_SKIP_ARCH[$name]:-} " == *" ${arch} "* ]] || return 1
+    log "  Skipping ${1}: not built on ${arch}"
+}
+
 # --- Helpers ---
 log() { echo "==> $*"; }
 err() { echo "ERROR: $*" >&2; }
@@ -766,6 +786,10 @@ build_tier() {
         if _package_filtered_out "$pkg_path"; then
             continue
         fi
+        # Not an outcome: neither built, failed nor deferred.
+        if package_skipped_on_arch "$pkg_path"; then
+            continue
+        fi
 
         # Past the soft deadline: stop DISPATCHING, keep draining. Checked at
         # the package boundary so a package in flight always completes; only
@@ -919,6 +943,10 @@ build_stream() {
 
     while IFS=$'\t' read -r pkg_path spec_override; do
         if _package_filtered_out "$pkg_path"; then
+            continue
+        fi
+        # Not an outcome: neither built, failed nor deferred.
+        if package_skipped_on_arch "$pkg_path"; then
             continue
         fi
 
