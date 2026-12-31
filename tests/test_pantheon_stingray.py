@@ -1,13 +1,14 @@
 """Pantheon for stingray (Ubuntu stonking), tunaos-packages#1644.
 
-stingray consumes the ubuntu-rolling target. A peer cannot have peers, so the
-set publishes in waves, as grouper's did. The first wave is every package of
-grouper's set that build-depends on no other package of the set. The next four
-need a first-wave sibling to install. The third needs only packages the first
-two waves publish, so it takes them from the served index. The fourth is the
-panel and the session, from the index too; the panel's plugins follow once
-libwingpanel-9-dev is served. The fifth, the last, is those plugins, the
-applications menu, quick settings, mail, the wallpapers and touchegg.
+stingray consumes the ubuntu-rolling target. Peers are rebuilt in each cell,
+so the set publishes in waves, as grouper's did. The first wave is every
+package of grouper's set that build-depends on no other package of the set.
+The next four need a first-wave sibling to install. The third needs only
+packages the first two waves publish, so it takes them from the served index.
+The fourth is the panel and the session, from the index too; the panel's
+plugins follow once libwingpanel-9-dev is served. The fifth, the last, is
+those plugins, the applications menu, quick settings, mail, the wallpapers and
+touchegg.
 """
 from __future__ import annotations
 

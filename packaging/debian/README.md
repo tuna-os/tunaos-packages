@@ -414,7 +414,10 @@ The peer then outranks the archive and the published index, in the build and in 
 The PR gate, the push to `main` and the publishers use the same scripts, so they all do this.
 
 - Peers are for DEB targets and openSUSE Tumbleweed. The validator rejects other targets.
-- A peer must enable the same target, and cannot have peers of its own.
+- A peer must enable the same target.
+- A peer may have peers of its own only if the recipe lists all of them before it,
+  for example `trixie: [gala-trixie, pantheon-wayland-1-trixie]`.
+  The earlier peer is then built twice: once on its own, and once for the later peer.
 - The peer's recipe is part of the action key of the cell.
 - The cell keeps the peer in `artifacts/peers/`. Publishers do not ship it from there:
   add the peer to the wave as a package of its own.

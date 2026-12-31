@@ -1,0 +1,25 @@
+Description: give the Application tests an argv[0]
+ src/tests/Application.vala calls application.run (null). local_command_line
+ loops over args from index 1 until a null, so it reads past the empty array
+ and the Application test segfaults in dh_auto_test. A normal launch always
+ has argv[0], so the installed program is not affected. A native package has
+ no quilt and the factory only patches debian/, so debian/rules edits the
+ test before configure (tunaos-packages#1645).
+Forwarded: no
+---
+--- a/debian/rules
++++ b/debian/rules
+@@ -9,6 +9,13 @@
+ %:
+ 	dh $@ --buildsystem=meson
+ 
++# 7.2.0's tests call application.run (null), and the app reads args[1] of that
++# empty array, so the Application test segfaults. Pass an argv[0]. The grep
++# stops the build if the two calls are not there.
++execute_before_dh_auto_configure:
++	sed -i 's/application\.run (null)/application.run ({ "io.elementary.terminal" })/' src/tests/Application.vala
++	test "$$(grep -c -F 'application.run ({ "io.elementary.terminal" })' src/tests/Application.vala)" = 2
++
+ override_dh_strip:
+ 	dh_strip --dbgsym-migration='pantheon-terminal-dbg (<< 0.4.3)'
+ 
