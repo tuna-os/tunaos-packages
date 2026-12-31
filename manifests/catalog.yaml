@@ -14247,9 +14247,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: satyr
+        native: src/hummingbird/satyr
     upstream:
-      distgit: satyr
+      version: '0.43'
+      source: https://github.com/abrt/%{name}/releases/download/%{version}/%{name}-%{version}.tar.gz
+      spec: src/hummingbird/satyr/satyr.spec
     targets:
       - hummingbird
     membership: runtime

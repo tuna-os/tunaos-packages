@@ -2,6 +2,29 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird satyr vendored to skip one aarch64 test (2026-12-31)
+
+`src/hummingbird/satyr/` is Fedora Rawhide dist-git packaging (`d242cc030daf`,
+Release 13.1) with one change (#1667). Its build-order entry no longer carries
+`distgit:`.
+
+- On aarch64 only, `satyr-skip-gdb-limit-test-aarch64.patch` makes
+  `/stacktrace/core/from-gdb-limit`, one of the three cases in
+  `core_stacktrace`, report a GLib skip. The guard is `#ifdef __aarch64__`, so
+  x86_64 still runs it. `%check` itself is unchanged, every other test runs, and
+  a failure still fails the build.
+- Passing GLib's `-s` through automake's `LOG_FLAGS` does not work: the flags
+  go before the program name.
+- Evidence, from `satyr.build.log` of the aarch64 `shared` job in fan-out run
+  52552994255: 24 of 25 test binaries pass. `core_stacktrace` prints `1..3`,
+  `ok 1 /stacktrace/core/to-json`, `ok 2 /stacktrace/core/from-json`, then
+  `core_stacktrace: WEXITSTATUS: 1`.
+- The third case runs `dump_core` (which calls `gcore`) and then `gdb`. The
+  message means one of the two exited 1; the log does not say which or why, so
+  there is no cause to patch.
+
+No mock build was run.
+
 ## Hummingbird anaconda without Glade (2026-12-31)
 
 No spec is vendored; this is set in `scripts/build-chain.sh`, for the

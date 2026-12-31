@@ -1,11 +1,11 @@
-"""Four Rawhide specs cannot build in the Hummingbird buildroot as imported (#1667)."""
+"""Five Rawhide specs cannot build in the Hummingbird buildroot as imported (#1667)."""
 import pathlib
 
 import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PACKAGES = ("rust-dolby_vision", "serd", "srt", "zsh")
+PACKAGES = ("rust-dolby_vision", "satyr", "serd", "srt", "zsh")
 
 
 def spec(name):
@@ -51,3 +51,29 @@ def test_zsh_undefines_the_terminfo_newline_macro_before_pcre2():
     text = (directory / patch).read_text(encoding="utf-8")
     assert "+#undef newline" in text
     assert text.index("+#undef newline") < text.index(" #include <pcre2.h>")
+
+
+def test_satyr_skips_only_the_gdb_limit_case_on_aarch64():
+    directory = ROOT / "src/hummingbird/satyr"
+    patch = "satyr-skip-gdb-limit-test-aarch64.patch"
+    assert f"Patch: {patch}" in spec("satyr")
+    lines = (directory / patch).read_text(encoding="utf-8").splitlines()
+    hunk = lines[next(i for i, line in enumerate(lines) if line.startswith("@@")):]
+    assert sum(line.startswith("@@") for line in hunk) == 1
+    assert "test_core_stacktrace_from_gdb_limit(void)" in "\n".join(hunk[:4])
+    assert not [line for line in hunk if line.startswith("-")]
+    added = [line[1:].strip() for line in hunk if line.startswith("+")]
+    assert added[0] == "#ifdef __aarch64__"
+    assert added[-4:] == ['g_test_skip("gcore/gdb fails on aarch64");', "return;", "#endif", ""]
+
+
+def test_satyr_check_still_runs_the_suite_and_fails_the_build():
+    check = spec("satyr").split("\n%check\n", 1)[1].split("\n%if ", 1)[0]
+    assert [line.strip() for line in check.splitlines()
+            if line and not line.lstrip().startswith("#")] == [
+        "make check|| {",
+        "cat tests/test-suite.log",
+        """find tests/testsuite.dir -name "testsuite.log" -print -exec cat '{}' \\;""",
+        "exit 1",
+        "}",
+    ]

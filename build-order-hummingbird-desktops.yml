@@ -505,7 +505,6 @@ tiers:
       - path: src/hummingbird/rust-pathrs
         distgit: rust-pathrs
       - path: src/hummingbird/satyr
-        distgit: satyr
       - path: src/hummingbird/seatd
         distgit: seatd
       - path: src/hummingbird/serd
