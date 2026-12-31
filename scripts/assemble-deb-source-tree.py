@@ -55,7 +55,7 @@ with tarfile.open(archive) as tar:
 source = root / "source" / recipe["source"].get("directory", f"{recipe['name']}-{recipe['version']}")
 if not source.is_dir():
     raise SystemExit(f"declared source directory does not exist: {source}")
-if upstream is not None and (source / "debian").exists():
+if upstream is not None and not upstream["in_tree"] and (source / "debian").exists():
     # Two packagings in one tree is the pop-icon-theme collision below; here
     # it would also mean the pinned packaging commit is not what builds.
     raise SystemExit("upstream release archive already carries debian/; pin one packaging only")
@@ -224,9 +224,10 @@ if upstream is not None:
     originals = source.parent / "original-source"
     originals.mkdir()
     shutil.copyfile(archive, originals / tideforge.source_filename(recipe["source"], 0))
-    shutil.copyfile(
-        materialised_sources[upstream["debian_tree"]], originals / upstream["debian_tree"]
-    )
+    if not upstream["in_tree"]:
+        shutil.copyfile(
+            materialised_sources[upstream["debian_tree"]], originals / upstream["debian_tree"]
+        )
     if upstream["format"] == "3.0 (quilt)":
         # The release-tag archive is the orig tarball, byte for byte.
         orig = f"{recipe['name']}_{recipe['version']}.orig.tar.gz"

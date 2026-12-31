@@ -274,10 +274,14 @@ outputs:
 targets: [ubuntu]
 ```
 
+A project that tags `debian/` into its releases, such as touchegg, has no
+packaging commit. Declare no auxiliary source, and set `debian_tree` to the
+`source.filename` of the release archive.
+
 The validator enforces these rules:
 
 - The primary source is the release-tag archive of `version`.
-- The only auxiliary source is a packaging commit from the same GitHub repository.
+- Unless `debian/` is in the release archive, the only auxiliary source is a packaging commit from the same GitHub repository.
   Pin a full commit, not a branch name.
 - Pick the newest packaging commit whose changelog names the release.
   A newer commit can depend on source changes after the tag.

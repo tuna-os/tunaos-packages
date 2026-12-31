@@ -257,6 +257,29 @@ def test_upstream_packaging_contract_refuses_invalid_inputs(upstream_recipe, def
         tideforge.validate(upstream_recipe, "ubuntu")
 
 
+@pytest.fixture
+def in_tree_recipe(upstream_recipe):
+    """touchegg's shape: the release tag itself carries debian/."""
+    upstream_recipe["sources"] = []
+    upstream_recipe["source"]["filename"] = "hello-tuna-1.2.3.tar.gz"
+    upstream_recipe["outputs"]["deb"]["upstream_packaging"]["debian_tree"] = "hello-tuna-1.2.3.tar.gz"
+    return upstream_recipe
+
+
+def test_upstream_packaging_may_live_in_the_release_archive(in_tree_recipe):
+    tideforge.validate(in_tree_recipe, "ubuntu")
+    assert tideforge.upstream_deb_packaging(in_tree_recipe)["in_tree"] is True
+
+
+def test_in_tree_upstream_packaging_takes_no_auxiliary_source(in_tree_recipe):
+    in_tree_recipe["sources"] = [{
+        "url": f"https://github.com/elementary/hello-tuna/archive/{'d' * 40}.tar.gz",
+        "sha256": "b" * 64, "destination": ".",
+    }]
+    with pytest.raises(SystemExit):
+        tideforge.validate(in_tree_recipe, "ubuntu")
+
+
 def test_upstream_packaging_allows_non_deb_targets_and_rpm_only_sources(upstream_recipe):
     """A recipe with upstream_packaging for ubuntu can also target RPM distros."""
     upstream_recipe["targets"] = ["ubuntu", "opensuse-tumbleweed"]

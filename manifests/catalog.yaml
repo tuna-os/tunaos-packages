@@ -3184,6 +3184,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: elementary-wallpapers
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/elementary-wallpapers
+    upstream:
+      version: 8.0.0
+      source: https://github.com/elementary/wallpapers/archive/refs/tags/8.0.0.tar.gz
+      sha256: 88ab4ec8f7bf8385d704168e76f07bd6b7215551ceb45bea95cd417e7da9c434
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: enchant2
     family: hummingbird-desktops
     packaging:
@@ -5911,6 +5925,20 @@ packages:
       version: 8.0.1
       source: https://github.com/elementary/initial-setup/archive/refs/tags/8.0.1.tar.gz
       sha256: c380bafb4415ff0b04b892f3a3eb74c9c4c629c650debceaae553ed2f71b458d
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.mail
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.mail
+    upstream:
+      version: 8.0.2
+      source: https://github.com/elementary/mail/archive/refs/tags/8.0.2.tar.gz
+      sha256: bc59cf2964a54e6f0d61fde1eb1beb2595c7393f7c0a3e20a9937404e87295b2
     targets:
       - ubuntu
     membership: runtime
@@ -15641,6 +15669,20 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: touchegg
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/touchegg
+    upstream:
+      version: 2.0.18
+      source: https://github.com/JoseExposito/touchegg/archive/refs/tags/2.0.18.tar.gz
+      sha256: 7cf0b9239f414d9484495f2a57a28c1c99b3d7a7ae5767d10f0464809ae32e0b
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: tslib
     family: hummingbird-desktops
     packaging:
