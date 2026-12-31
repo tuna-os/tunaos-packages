@@ -173,32 +173,41 @@ def upstream_deb_packaging(
         or "targets" not in item
         or set(deb_targets) & set(item["targets"])
     ]
-    if len(sources) != 1:
-        fail("upstream packaging closure is exactly its packaging archive")
-    tree = sources[0]
-    if source_filename(tree, 1) != upstream["debian_tree"]:
-        fail("upstream_packaging.debian_tree must name the checksum-locked packaging archive")
-    if (
-        tree.get("destination") != "."
-        or tree.get("strip_components", 1) != 1
-        or tree.get("extract", True) is not True
-        or "targets" in tree
-    ):
-        fail(
-            "upstream packaging must extract its top directory at the source root, "
-            "for every target"
-        )
+    # Some projects tag debian/ into the release itself: debian_tree then names
+    # the primary archive, and there is no packaging commit to pin.
+    in_tree = upstream["debian_tree"] == source_filename(raw["source"], 0)
     primary = GITHUB_ARCHIVE.fullmatch(str(raw["source"].get("url", "")))
-    packaging = GITHUB_ARCHIVE.fullmatch(str(tree.get("url", "")))
-    if primary is None or packaging is None or primary.groups()[:2] != packaging.groups()[:2]:
-        fail("upstream source and packaging must be archives of the same GitHub repository")
-    if primary.group(3) != archive:
-        fail(
-            "upstream source must be the release-tag archive of the recipe version, "
-            "or the snapshot commit's archive"
-        )
-    if not re.fullmatch(r"[0-9a-f]{40}\.tar\.gz", packaging.group(3)):
-        fail("upstream packaging must be pinned to a full commit, not a branch")
+    if in_tree:
+        if sources:
+            fail("in-tree upstream packaging takes no auxiliary source")
+        if primary is None or primary.group(3) != archive:
+            fail("in-tree upstream packaging needs the release archive of the recipe version")
+    else:
+        if len(sources) != 1:
+            fail("upstream packaging closure is exactly its packaging archive")
+        tree = sources[0]
+        if source_filename(tree, 1) != upstream["debian_tree"]:
+            fail("upstream_packaging.debian_tree must name the checksum-locked packaging archive")
+        if (
+            tree.get("destination") != "."
+            or tree.get("strip_components", 1) != 1
+            or tree.get("extract", True) is not True
+            or "targets" in tree
+        ):
+            fail(
+                "upstream packaging must extract its top directory at the source root, "
+                "for every target"
+            )
+        packaging = GITHUB_ARCHIVE.fullmatch(str(tree.get("url", "")))
+        if primary is None or packaging is None or primary.groups()[:2] != packaging.groups()[:2]:
+            fail("upstream source and packaging must be archives of the same GitHub repository")
+        if primary.group(3) != archive:
+            fail(
+                "upstream source must be the release-tag archive of the recipe version, "
+                "or the snapshot commit's archive"
+            )
+        if not re.fullmatch(r"[0-9a-f]{40}\.tar\.gz", packaging.group(3)):
+            fail("upstream packaging must be pinned to a full commit, not a branch")
     patches = upstream.get("patches", [])
     if not isinstance(patches, list):
         fail("upstream_packaging.patches must be a list")
@@ -221,6 +230,7 @@ def upstream_deb_packaging(
         "source": source_name,
         "packaged": packaged,
         "patches": patches,
+        "in_tree": in_tree,
         "version": UPSTREAM_PACKAGING_FORMATS[upstream["format"]].format(
             version=version, release=release
         ),

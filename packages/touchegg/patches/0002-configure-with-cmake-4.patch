@@ -1,0 +1,12 @@
+resolute's CMake 4 refuses cmake_minimum_required(VERSION 3.0.0). Upstream
+raised it after 2.0.18 (953c422), outside debian/.
+
+--- a/debian/rules
++++ b/debian/rules
+@@ -2,3 +2,6 @@
+ 
+ %:
+ 	dh $@
++
++override_dh_auto_configure:
++	dh_auto_configure -- -DCMAKE_POLICY_VERSION_MINIMUM=3.5

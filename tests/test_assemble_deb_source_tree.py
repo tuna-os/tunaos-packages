@@ -476,7 +476,8 @@ def _tree(files):
     return buf.getvalue()
 
 
-def _upstream_case(tmp_path, *, source_format="3.0 (native)", tag_files=None, packaging=None):
+def _upstream_case(tmp_path, *, source_format="3.0 (native)", tag_files=None, packaging=None,
+                   in_tree=False):
     """Assemble a hello-tuna upstream-packaging recipe; return (result, root)."""
     tag = _tree(tag_files or {"hello-tuna-1.2.3/meson.build": b"project('hello-tuna')\n"})
     packaging = packaging or {
@@ -506,6 +507,9 @@ def _upstream_case(tmp_path, *, source_format="3.0 (native)", tag_files=None, pa
         "files": {"common": ["usr/bin/hello-tuna"]},
         "targets": ["ubuntu"],
     }
+    if in_tree:
+        del recipe["sources"]
+        recipe["outputs"]["deb"]["upstream_packaging"]["debian_tree"] = "1.2.3.tar.gz"
     recipe_path = tmp_path / "recipe.yaml"
     recipe_path.write_text(yaml.safe_dump(recipe))
     root = tmp_path / "root"
@@ -537,6 +541,18 @@ def test_upstream_packaging_keeps_upstream_debian_and_adds_one_entry(
     assert sorted(p.name for p in (root / "source/original-source").iterdir()) == [
         "1.2.3.tar.gz", "hello-tuna-debian.tar.gz"]
     assert (root / "source/hello-tuna_1.2.3.orig.tar.gz").exists() is orig
+
+
+def test_in_tree_upstream_packaging_builds_from_the_release_archive(tmp_path):
+    result, root = _upstream_case(tmp_path, in_tree=True, tag_files={
+        "hello-tuna-1.2.3/debian/control": b"Source: hello-tuna\nMaintainer: U <u@example.invalid>\n",
+        "hello-tuna-1.2.3/debian/changelog": b"hello-tuna (1.2.3) focal; urgency=medium\n",
+        "hello-tuna-1.2.3/debian/source/format": b"3.0 (native)\n",
+    })
+    assert result.returncode == 0, result.stderr
+    changelog = (root / "source/hello-tuna-1.2.3/debian/changelog").read_text()
+    assert changelog.startswith("hello-tuna (1.2.3+tuna1) resolute;")
+    assert [p.name for p in (root / "source/original-source").iterdir()] == ["1.2.3.tar.gz"]
 
 
 @pytest.mark.parametrize("defect, message", [
