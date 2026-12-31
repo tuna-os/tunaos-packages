@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("tideforge", ROOT / "scripts" / "tideforge.py")
@@ -189,6 +190,30 @@ def test_upstream_packaging_renders_only_a_parseable_changelog_entry(
         assert result.stdout.strip() == expected
 
 
+@pytest.mark.parametrize("target, suite", [
+    ("ubuntu", "resolute"), ("trixie", "trixie"), ("debian", "sid"),
+])
+def test_upstream_packaging_changelog_names_the_suite_of_the_target_built(
+    upstream_recipe, target, suite
+):
+    """flounder and flounder-sid rebuild the same upstream packaging (#1645)."""
+    upstream_recipe["targets"] = ["ubuntu", "trixie", "debian"]
+    tideforge.validate(upstream_recipe, target)
+    changelog = tideforge.render(upstream_recipe, target)["native-changelog"]
+    assert changelog.startswith(f"hello-tuna (1.2.3+tuna1) {suite}; ")
+
+
+@pytest.mark.parametrize("name", [
+    "elementary-default-settings", "io.elementary.bluetooth-daemon", "io.elementary.stylesheet",
+])
+def test_pantheon_leaf_packages_build_for_both_debian_suites(name):
+    recipe = yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text())
+    for target, suite in (("trixie", "trixie"), ("debian", "sid")):
+        assert target in recipe["targets"]
+        tideforge.validate(recipe, target)
+        assert f") {suite}; " in tideforge.render(recipe, target)["native-changelog"]
+
+
 @pytest.mark.parametrize("defect", [
     "both-modes", "suite", "target", "format", "release", "version", "no-closure",
     "two-closures", "tree-name", "tree-destination", "tree-strip", "tree-filtered",
@@ -202,7 +227,7 @@ def test_upstream_packaging_contract_refuses_invalid_inputs(upstream_recipe, def
     elif defect == "suite":
         upstream["suite"] = "noble"
     elif defect == "target":
-        upstream_recipe["targets"] = ["ubuntu", "debian"]
+        upstream_recipe["targets"] = ["ubuntu", "noble"]
     elif defect == "format":
         upstream["format"] = "2.0"
     elif defect == "release":

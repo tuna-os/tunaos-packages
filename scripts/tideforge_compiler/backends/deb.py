@@ -44,10 +44,15 @@ from ..targets import (
     target_runtime_dependencies,
 )
 
-# target -> suite. One recipe can rebuild the same packaging for both Ubuntu
-# targets: each publishes to its own repository, and the changelog entry names
-# the suite of the target being built.
-UPSTREAM_PACKAGING_SUITES = {"ubuntu": "resolute", "ubuntu-rolling": "stonking"}
+# target -> suite. One recipe can rebuild the same packaging on several targets:
+# each publishes to its own repository, and the changelog entry names the suite
+# of the target being built.
+UPSTREAM_PACKAGING_SUITES = {
+    "ubuntu": "resolute",
+    "ubuntu-rolling": "stonking",
+    "trixie": "trixie",
+    "debian": "sid",
+}
 UPSTREAM_PACKAGING_FORMATS = {
     "3.0 (native)": "{version}+{release}",
     "3.0 (quilt)": "{version}-0{release}",
@@ -120,13 +125,15 @@ def upstream_deb_packaging(
         if isinstance(targets, list)
         else []
     )
+    # One recipe may rebuild the same packaging on several suites; `suite` names
+    # one of them, and the changelog names the suite of the target being built.
     if (
-        not isinstance(targets, list)
-        or not set(deb_targets) <= set(UPSTREAM_PACKAGING_SUITES)
+        not deb_targets
+        or any(item not in UPSTREAM_PACKAGING_SUITES for item in deb_targets)
         or upstream["suite"] not in [UPSTREAM_PACKAGING_SUITES[item] for item in deb_targets]
     ):
         fail(
-            "upstream Debian packaging requires only these deb targets, and one of their suites: "
+            "upstream Debian packaging requires known targets and one of their suites: "
             + ", ".join(f"{t} ({s})" for t, s in UPSTREAM_PACKAGING_SUITES.items())
         )
     version = str(raw["version"])
@@ -331,9 +338,10 @@ def render_deb(
     upstream = upstream_deb_packaging(model, root=root)
     if upstream is not None:
         suite = UPSTREAM_PACKAGING_SUITES[target_name]
+        distro = "Ubuntu" if target_name.startswith("ubuntu") else "Debian"
         entry = [
             f"  * Rebuild upstream {raw['version']} with upstream's own packaging",
-            f"    for Ubuntu {suite} (tunaOS#5433).",
+            f"    for {distro} {suite} (tunaOS#5433).",
         ]
         if "snapshot" in upstream:
             entry.append(f"  * Snapshot of upstream commit {upstream['snapshot']['commit']}.")

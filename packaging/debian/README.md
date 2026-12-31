@@ -156,7 +156,8 @@ Do not keep a runtime shim or force an unrelated backport.
 binding smoke checks prove that `InterfaceContrast`,
 `gtk_interface_color_scheme` and `class Svg` are available. Settings-daemon
 9.1.0 is unpinned on the backport. Wingpanel, the eight indicators,
-applications-menu and quick-settings require it too. The patches of the ten
+applications-menu and quick-settings require it too. So does
+`io.elementary.settings.mouse-touchpad` 9.0.0, for `Gtk.Svg`. The patches of the ten
 plugins also require `libwingpanel-9-dev (>= 8.0.4+git20261208)`, so a build
 cannot use a wingpanel without `Wingpanel.ServerType`.
 
@@ -180,8 +181,8 @@ publish them together (tunaos-packages#1450):
 | `io.elementary.portals` | tag 9.0.0 | `8b554d5` | `DesktopIntegration` |
 | `io.elementary.session-settings` | tag 9.1.0 | `95b0289` | `io.elementary.gala.service` |
 
-`io.elementary.settings-daemon` 9.1.0 already uses the gala 9 names. No other
-recipe uses the old names.
+`io.elementary.settings-daemon` 9.1.0 and `io.elementary.settings.power` 9.0.0
+already use the gala 9 names. No other recipe uses the old names.
 
 - Wingpanel stops at `b8c8d69`. `426ac8d` changes the `libwingpanel-9` soname
   from 8 to 0 under the same package name. To move past it, rebuild every plugin
@@ -240,7 +241,7 @@ carry no patches. We did not test these builds in a session.
 
 Some upstream projects keep their own `debian/` directory.
 elementary keeps it on a `deb-packaging` branch of each repository.
-Pantheon uses this shape on grouper (tunaOS#5433).
+Pantheon uses this shape on grouper (tunaOS#5433), and on flounder and flounder-sid (tunaos-packages#1645).
 Use `outputs.deb.upstream_packaging` to rebuild that packaging:
 
 ```yaml
@@ -271,8 +272,11 @@ The validator enforces these rules:
   A newer commit can depend on source changes after the tag.
 - `release` is `tunaN`. The Debian version is `<version>+tunaN` for a native tree.
   It is `<version>-0tunaN` for a quilt tree.
-- Only the `ubuntu` (`resolute`) and `ubuntu-rolling` (`stonking`) targets accept this shape now.
-  A recipe can list both. `suite` names one of them, and each build takes its own target's suite.
+- The accepted deb targets are `ubuntu` (`resolute`), `ubuntu-rolling` (`stonking`),
+  `trixie` (`trixie`) and `debian` (`sid`). One recipe can list more than one of them.
+- `suite` must be the suite of one of the listed targets.
+  Each target publishes to its own repository.
+  The changelog names the suite of the target being built, not the value of `suite`.
 - With no `debian/source/format` file, declare `format: "1.0"`.
 
 ### Snapshots when no tag builds
