@@ -2,6 +2,17 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird anaconda without Glade (2026-12-31)
+
+No spec is vendored; this is set in `scripts/build-chain.sh`, for the
+Hummingbird mock configs only (#1668).
+
+- `anaconda` is built with `--without glade`. Fedora 44's `glade-libs` needs
+  `libxml2.so.2`, which Hummingbird's `libxml2` hides. `anaconda-widgets-devel`
+  loses the Glade designer module and catalog.
+
+No mock build was run.
+
 ## Hummingbird rust-dolby_vision, serd, srt and zsh vendored to fix their builds (2026-12-31)
 
 `src/hummingbird/{rust-dolby_vision,serd,srt,zsh}/` are Fedora Rawhide dist-git
