@@ -226,6 +226,19 @@ package name (tunaos-packages#1662). It is published for `ubuntu` and
 trixie has gala 8, and pantheon-wayland 9 depends on gala 9. So
 `pantheon-wayland-1-trixie` stays on 1.1.0.
 
+#### The gala 8 set on trixie
+
+trixie builds gala 8 (`packages/gala-trixie`), so the shell and session parts have
+their own `-trixie` recipes (tunaos-packages#1645):
+
+| Recipe | Version | What stops a newer release |
+|---|---|---|
+| `io.elementary.wingpanel-trixie` | 8.0.4 | 9.0.0 uses the gala 9 names |
+| `io.elementary.dock-trixie` | 8.2.0 | 8.3.0 needs granite 7.7 |
+| `io.elementary.session-settings-trixie` | 9.0.0 | 9.1.0 needs `io.elementary.gala.service` |
+| `io.elementary.settings-daemon-trixie` | 8.5.0 | 9.0.0 needs GTK 4.20 |
+| `io.elementary.portals-trixie` | 8.1.0 | 8.2.0 needs granite 7.7 |
+
 #### Tumbleweed's own builds
 
 openSUSE Tumbleweed ships its own builds of three of these. On 2026-12-22 we

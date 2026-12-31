@@ -1751,6 +1751,76 @@ def test_trixie_keeps_the_pantheon_wayland_that_matches_its_gala():
     assert "trixie" not in _gala("pantheon-wayland-1")["targets"]
 
 
+@pytest.mark.parametrize("name, version, binary, packaging", [
+    # 9.0.0 is the GTK 4 port to gala 9's D-Bus names.
+    ("io.elementary.wingpanel-trixie", "8.0.4", "io.elementary.wingpanel", "bbb9ac0db21e"),
+    # 8.3.0 and later need granite 7.7.
+    ("io.elementary.dock-trixie", "8.2.0", "io.elementary.dock", "02ee6c5271c8"),
+    # 9.1.0 requires io.elementary.gala.service, which gala 8 does not install.
+    ("io.elementary.session-settings-trixie", "9.0.0",
+     "io.elementary.session-settings", "f97d9dbc460d"),
+    # 9.x needs GTK 4.20; trixie has 4.18.
+    ("io.elementary.settings-daemon-trixie", "8.5.0",
+     "io.elementary.settings-daemon", "3d5fc2b07520"),
+    # 8.2.0 and later use Granite.Box, added in granite 7.7.
+    ("io.elementary.portals-trixie", "8.1.0", "io.elementary.portals", "96d363b9a6f7"),
+])
+def test_pantheon_shell_and_session_build_for_trixie_against_gala_8(
+    name, version, binary, packaging,
+):
+    """trixie has mutter 48, granite 7.6.0 and gala 8 (#1645).
+
+    Their gala and pantheon-wayland siblings are published, so no peers.
+    """
+    recipe = _gala(name)
+    assert (recipe["name"], recipe["version"]) == (name, version)
+    assert recipe["targets"] == ["trixie"]
+    assert "ci" not in recipe
+    assert f"-deb-packaging-{packaging}.tar.gz" in (
+        recipe["outputs"]["deb"]["upstream_packaging"]["debian_tree"])
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    assert changelog.startswith(f"{binary} ({version}+{recipe['release']}) trixie; ")
+
+
+@pytest.mark.parametrize("name, build_depends", [
+    # meson.build asks for systemd.pc, which nothing in trixie's closure pulls.
+    ("io.elementary.portals-trixie", ["systemd-dev"]),
+    # trixie has no libgdk-pixbuf2.0-dev.
+    ("io.elementary.settings-daemon-trixie", ["libgdk-pixbuf-2.0-dev", "systemd-dev"]),
+])
+def test_trixie_pantheon_build_depends_exist_on_trixie(name, build_depends):
+    text = _trixie_packaging_patch(_gala(name), "debian/control")
+    for package in build_depends:
+        assert f"\n+               {package},\n" in text
+    assert "\n+               libgdk-pixbuf2.0-dev,\n" not in text
+
+
+def test_trixie_session_keeps_the_gnome_settings_daemon_autostart_files():
+    """trixie has gnome-settings-daemon 48.
+
+    meson builds /etc/xdg/autostart files below 49, and upstream's 9.0.0
+    install file dropped etc.
+    """
+    recipe = _gala("io.elementary.session-settings-trixie")
+    install = _trixie_packaging_patch(
+        recipe, "debian/io.elementary.session-settings.install")
+    assert "\n+etc\n" in install
+
+
+def test_trixie_session_provides_pantheon_xsession_settings_on_gala_8():
+    """grouper installs the old name; upstream depends on elementary-meta."""
+    recipe = _gala("io.elementary.session-settings-trixie")
+    control = _trixie_packaging_patch(recipe, "debian/control")
+    depends = [line for line in control.splitlines() if line.startswith("+Depends:")]
+    assert depends == [
+        "+Depends: gnome-session-bin, gala (>= 8.5.1), gala (<< 9.0.0), "
+        "xwayland, ${misc:Depends}"
+    ]
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == (
+        "pantheon-xsession-settings")
+
+
 @pytest.mark.parametrize("name, version, binary", [
     ("io.elementary.initial-setup", "8.0.1", "io.elementary.initial-setup"),
     # Every terminal 8.x needs granite 7.7; 7.2.0 is the last GTK 3 release.
@@ -1779,11 +1849,11 @@ def test_trixie_terminal_build_depends_on_xauth_for_its_xvfb_tests():
     """
     recipe = _gala("io.elementary.terminal-trixie")
     tideforge.validate(recipe, "trixie")
-    text = _terminal_trixie_patch(recipe, "debian/control")
+    text = _trixie_packaging_patch(recipe, "debian/control")
     assert "\n+               xauth,\n" in text
 
 
-def _terminal_trixie_patch(recipe, target):
+def _trixie_packaging_patch(recipe, target):
     """The checksummed packaging patch of the recipe that changes `target`."""
     found = []
     for entry in recipe["outputs"]["deb"]["upstream_packaging"]["patches"]:
@@ -1807,7 +1877,7 @@ def test_trixie_terminal_tests_run_the_application_with_an_argv0(tmp_path, call,
     calls are not there to be replaced.
     """
     recipe = _gala("io.elementary.terminal-trixie")
-    patch = _terminal_trixie_patch(recipe, "debian/rules")
+    patch = _trixie_packaging_patch(recipe, "debian/rules")
     # The part of upstream's debian/rules that the patch touches.
     (tmp_path / "debian").mkdir()
     (tmp_path / "debian" / "rules").write_text(
@@ -1827,6 +1897,72 @@ def test_trixie_terminal_tests_run_the_application_with_an_argv0(tmp_path, call,
     if fixed:
         line = '        if (application.run ({ "io.elementary.terminal" }) != 0) {\n'
         assert source.read_text() == line * 2
+
+
+def test_trixie_dock_finds_a_window_without_find_custom(tmp_path):
+    """dock 8.2.0 passes a uint64 uid to find_custom as a pointer.
+
+    GCC 14 rejects that, so debian/rules replaces the call with upstream's
+    later loop before configure.
+    """
+    recipe = _gala("io.elementary.dock-trixie")
+    patch = _trixie_packaging_patch(recipe, "debian/rules")
+    (tmp_path / "debian").mkdir()
+    (tmp_path / "debian" / "rules").write_text("#!/usr/bin/make -f\n\n%:\n\tdh $@\n\n")
+    subprocess.run(["patch", "-p1", "-s"], input=patch, text=True, cwd=tmp_path, check=True)
+    source = tmp_path / "src" / "WindowSystem" / "WindowSystem.vala"
+    source.parent.mkdir(parents=True)
+    # 8.2.0's find_window, between its neighbours.
+    source.write_text(
+        "    }\n"
+        "\n"
+        "    public Window? find_window (uint64 uid) {\n"
+        "        uint index;\n"
+        "        if (windows.find_custom (uid, (win, uid) => {\n"
+        "            return win.uid == (uint64) uid;\n"
+        "        }, out index)) {\n"
+        "            return windows[index];\n"
+        "        }\n"
+        "\n"
+        "        return null;\n"
+        "    }\n"
+        "\n"
+        "    private async void sync_windows () requires (desktop_integration != null) {\n"
+    )
+    make = ["make", "-f", "debian/rules", "execute_before_dh_auto_configure"]
+    # A second build of the same tree must behave as the first did.
+    for _ in range(2):
+        subprocess.run(make, cwd=tmp_path, capture_output=True, check=True)
+    text = source.read_text()
+    assert "find_custom" not in text
+    assert (
+        "        foreach (var window in windows) {\n"
+        "            if (window.uid == uid) {\n"
+        "                return window;\n"
+        "            }\n"
+        "        }\n"
+        "\n"
+        "        return null;\n"
+    ) in text
+
+
+@pytest.mark.parametrize("multiarch", ["x86_64-linux-gnu", "aarch64-linux-gnu"])
+def test_trixie_portals_checks_accept_the_multiarch_libexecdir(tmp_path, multiarch):
+    """Its packaging is debhelper compat 9, so libexecdir is lib/<multiarch>."""
+    recipe = _gala("io.elementary.portals-trixie")
+    installed = [
+        f"/usr/lib/{multiarch}/xdg-desktop-portal-pantheon",
+        "/usr/share/xdg-desktop-portal/portals/pantheon.portal",
+    ]
+    assert {f"/{path}" for path in recipe["files"]["common"]} <= set(installed)
+    # Stand in for dpkg on the built package.
+    for command, output in (("dpkg", "\n".join(installed)), ("dpkg-query", "8.1.0+tuna1")):
+        stub = tmp_path / command
+        stub.write_text(f"#!/bin/sh\ncat <<'END'\n{output}\nEND\n")
+        stub.chmod(0o755)
+    smoke = tideforge.verify_metadata(recipe, "trixie")["smoke"]
+    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
+    assert subprocess.run(["sh", "-c", smoke], env=env).returncode == 0
 
 
 @pytest.mark.parametrize("name", [

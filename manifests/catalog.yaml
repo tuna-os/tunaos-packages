@@ -5916,6 +5916,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.dock-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.dock-trixie
+    upstream:
+      version: 8.2.0
+      source: https://github.com/elementary/dock/archive/refs/tags/8.2.0.tar.gz
+      sha256: 8996501d9bc1feb2ab58a478d4e1288e813358db7d354cc40b5436559f8980de
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.greeter
     family: tideforge
     packaging:
@@ -6156,6 +6170,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.portals-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.portals-trixie
+    upstream:
+      version: 8.1.0
+      source: https://github.com/elementary/portals/archive/refs/tags/8.1.0.tar.gz
+      sha256: 058a807294e6aa0fcf4f8c2c731fe3db6ac8a9da27b7604b038e3e78111714ea
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.quick-settings
     family: tideforge
     packaging:
@@ -6192,6 +6220,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.session-settings-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.session-settings-trixie
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/session-settings/archive/refs/tags/9.0.0.tar.gz
+      sha256: 5c8111ae0e03d762681815accb4695433223c19bb6716a9a422e556007c1a4b3
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.settings
     family: tideforge
     packaging:
@@ -6223,6 +6265,20 @@ packages:
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings-daemon-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings-daemon-trixie
+    upstream:
+      version: 8.5.0
+      source: https://github.com/elementary/settings-daemon/archive/refs/tags/8.5.0.tar.gz
+      sha256: 6cff7ab2842f264e0f0b42093789de895fb28c0043a90f0fcaa2af84076ade03
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6482,6 +6538,20 @@ packages:
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.wingpanel-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.wingpanel-trixie
+    upstream:
+      version: 8.0.4
+      source: https://github.com/elementary/wingpanel/archive/refs/tags/8.0.4.tar.gz
+      sha256: 65a9a9212b60ef4507335b8dd7339d86a57f43c7d9f335cb6e2c351a1a076760
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
