@@ -175,6 +175,22 @@ The build order and `docs/hummingbird-desktop-gap.json` were edited by hand: the
 two tools are in the `kde` and `niri` closures, and KF6 and Plasma packages moved
 to later layers, up to `layer-25`. No mock build was run.
 
+## Hummingbird `libksysguard` without Qt WebEngine (#1600)
+
+`src/hummingbird/libksysguard` is Rawhide dist-git 6.8.4 at Release `2.1`, and
+its build-order entry no longer carries `distgit:`. Publish run 53174861567 cut
+the failures from 51 packages to 8, all traced to this one: Rawhide's
+`%ifarch %{qt6_qtwebengine_arches}` block BuildRequires
+`cmake(Qt6WebEngineWidgets)` and `cmake(Qt6WebChannel)` on aarch64. The only
+WebEngine in the buildroot is Fedora 44's 6.11.3, which needs `qt6-qtbase`
+6.11.3, so `dnf` fell back to the served 6.7.4 build and blocked
+`plasma5support`, `ksystemstats`, `plasma-workspace` and their dependants. Qt
+WebEngine stays held back. The spec:
+
+- drops that BuildRequires block (upstream 6.8.4 does not reference WebEngine in any CMake file);
+- passes `-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineWidgets=ON` to `%cmake_kf6`;
+- keeps `%files` unchanged.
+
 ## Hummingbird KF6 specs without PySide6 bindings (2026-12-30)
 
 `kf6-kcoreaddons`, `kf6-kguiaddons`, `kf6-kjobwidgets`, `kf6-knotifications`,

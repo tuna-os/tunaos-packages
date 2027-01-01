@@ -1615,7 +1615,6 @@ tiers:
       - path: src/hummingbird/kscreenlocker
         distgit: kscreenlocker
       - path: src/hummingbird/libksysguard
-        distgit: libksysguard
       - path: src/hummingbird/plasma-keyboard
         distgit: plasma-keyboard
       - path: src/hummingbird/plasma-milou

@@ -9509,9 +9509,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: libksysguard
+        native: src/hummingbird/libksysguard
     upstream:
-      distgit: libksysguard
+      version: 6.8.4
+      source: http://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/libksysguard/libksysguard.spec
     targets:
       - hummingbird
     membership: runtime

@@ -172,3 +172,20 @@ def test_local_kf6_specs_with_qml_files_build_require_qt_declarative():
         checked.append(spec.stem)
         assert re.search(r"(?m)^BuildRequires:\s+cmake\(Qt6(Qml|Quick)\)", recipe), spec.stem
     assert "kf6-kguiaddons" in checked
+
+
+def test_no_wave_package_build_requires_qt_webengine():
+    """Qt WebEngine is held back, and the only one in the buildroot is Qt 6.11 (run 53174861567)."""
+    order = yaml.safe_load(ORDER.read_text())
+    entries = {e["path"].rsplit("/", 1)[-1]: e for t in order["tiers"] for e in t["packages"]}
+    libksysguard = entries["libksysguard"]
+    assert "distgit" not in libksysguard
+    spec = (ROOT / libksysguard["path"] / "libksysguard.spec").read_text()
+    recipe = spec.split("\n%changelog")[0]
+    assert not re.search(r"(?m)^BuildRequires:.*Qt6WebEngineWidgets", recipe)
+    assert "-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineWidgets=ON" in recipe
+    for name in min(documented_lists(), key=len):
+        local = ROOT / "src" / "hummingbird" / name / f"{name}.spec"
+        if local.exists():
+            text = local.read_text().split("\n%changelog")[0]
+            assert not re.search(r"(?m)^BuildRequires:.*Qt6WebEngineWidgets", text), name
