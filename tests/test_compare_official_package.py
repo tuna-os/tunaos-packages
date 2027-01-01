@@ -50,3 +50,23 @@ def test_missing_runtime_dependency_fails_compatibility_gate() -> None:
     report = comparator.compare_arch(current_recipe, official(), "x86_64")
     assert report["runtime_dependencies"]["missing_from_recipe"] == ["libinput"]
     assert comparator.has_divergence(report) is True
+
+
+def _held(version: str) -> dict:
+    current_recipe = recipe()
+    current_recipe["arch_version_hold"] = {"version": version, "reason": "pinned elsewhere"}
+    return current_recipe
+
+
+def test_held_arch_version_does_not_fail_the_gate() -> None:
+    newer = official() | {"pkgver": "26.12"}
+    report = comparator.compare_arch(_held("26.12"), newer, "x86_64")
+    assert report["checks"]["version"]["matches"] is False
+    assert report["checks"]["version"]["held"] is True
+    assert comparator.has_divergence(report) is False
+
+
+def test_version_hold_expires_at_the_next_arch_release() -> None:
+    newer = official() | {"pkgver": "27.01"}
+    report = comparator.compare_arch(_held("26.12"), newer, "x86_64")
+    assert comparator.has_divergence(report) is True

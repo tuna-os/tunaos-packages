@@ -2,6 +2,12 @@ schema: 1
 name: niri
 version: "26.04"
 release: 2
+# Arch moved to 26.12. The admitted GURU ebuild (gentoo/README.md) is 26.04 and
+# a recipe has one version for all targets, so niri stays at 26.04 for now.
+# compare-official-package.py accepts only this Arch version; the next one fails.
+arch_version_hold:
+  version: "26.12"
+  reason: gentoo ships the GURU ebuild admitted at 26.04 (#1697)
 summary: Scrollable-tiling Wayland compositor
 description: Niri is a scrollable-tiling Wayland compositor maintained by the Niri community.
 license: GPL-3.0-or-later
@@ -19,6 +25,32 @@ sources:
     filename: niri-libdisplay-info-0.4.patch
     destination: patches/libdisplay-info-0.4.patch
     extract: false
+  # Gentoo only: what the GURU ebuild in gentoo/ fetches besides the release
+  # tarball. The filenames are the ones its SRC_URI uses.
+  - url: https://github.com/niri-wm/niri/releases/download/v26.04/niri-26.04-vendored-dependencies.tar.xz
+    sha256: 407c525cd78710e72455c48741756857ca47dc32910a42f82cd40992a34beed6
+    destination: vendor
+    targets: [gentoo]
+  - url: https://static.crates.io/crates/libspa/libspa-0.10.0.crate
+    sha256: 2909f3be29d674e7f10604aff18d1bbe1bb03c4cd61c8a8ba19c0b1d162f7d4e
+    destination: vendor/libspa-0.10.0
+    targets: [gentoo]
+  - url: https://static.crates.io/crates/libspa-sys/libspa-sys-0.10.0.crate
+    sha256: 69ad52764fca54818486f3cf75afec844d1f1a1568c24dcee25d41b1ab007dda
+    destination: vendor/libspa-sys-0.10.0
+    targets: [gentoo]
+  - url: https://static.crates.io/crates/pipewire/pipewire-0.10.0.crate
+    sha256: 8585aba8a52ad74ccc633b8e293c1dc4277976bd5d510b925533f34fd6685f38
+    destination: vendor/pipewire-0.10.0
+    targets: [gentoo]
+  - url: https://static.crates.io/crates/pipewire-sys/pipewire-sys-0.10.0.crate
+    sha256: f2089f245b548723e60325773c27f586b7a2372c79ea941b246cd0d654706adc
+    destination: vendor/pipewire-sys-0.10.0
+    targets: [gentoo]
+  - url: https://static.crates.io/crates/portable-atomic/portable-atomic-1.14.0.crate
+    sha256: 3d20d5497ef88037a52ff98267d066e7f11fcc5e99bbfbd58a42336193aacec3
+    destination: vendor/portable-atomic-1.14.0
+    targets: [gentoo]
 build_system: cargo
 build:
   # One Cargo.lock hunk applies with fuzz 2, so do not add --fuzz=0.
@@ -70,7 +102,7 @@ dependencies:
       # Tumbleweed has no libEGL1: libglvnd ships libEGL.so.1, and Mesa-libEGL1
       # brings both libglvnd and the EGL driver behind it.
       opensuse-tumbleweed: [libseat1, libwayland-server0, Mesa-libEGL1]
-      arch: [brotli, bzip2, cairo, expat, fontconfig, freetype2, fribidi, glib2, glibc, graphite, harfbuzz, libdatrie, libdisplay-info, libdrm, libevdev, libffi, libgcc, libglvnd, libgudev, libinput, libpipewire, libpng, libthai, libwacom, libx11, libxau, libxcb, libxdmcp, libxext, libxkbcommon, libxrender, lua54, mesa, mtdev, pango, pcre2, pixman, seatd, systemd-libs, util-linux-libs, wayland, xdg-desktop-portal-impl, zlib]
+      arch: [brotli, bzip2, cairo, expat, fontconfig, freetype2, fribidi, glib2, glibc, graphite, harfbuzz, hicolor-icon-theme, libdatrie, libdisplay-info, libdrm, libevdev, libffi, libgcc, libglvnd, libgudev, libinput, libpipewire, libpng, libthai, libwacom, libx11, libxau, libxcb, libxdmcp, libxext, libxkbcommon, libxrender, lua54, mesa, mtdev, pango, pcre2, pixman, seatd, systemd-libs, util-linux-libs, wayland, xdg-desktop-portal-impl, zlib]
 install:
   # These are the upstream session integration assets.  Installing only the
   # compositor binary leaves display managers and xdg-desktop-portal unable to
@@ -105,4 +137,10 @@ verify:
     # (it is held by #156 right now).
     arch:
       smoke: niri --help
-targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch, alma10, alma10-kitten, gentoo]
+outputs:
+  gpkg:
+    category: gui-wm
+    # The GURU ebuild, shipped as it is (gentoo/README.md). Its dependencies
+    # live in the ebuild, not in this recipe.
+    ebuild: gentoo/niri.ebuild
