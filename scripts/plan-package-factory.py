@@ -985,7 +985,7 @@ def added_recipe_targets(
     A package is absent, and so builds every target, unless its package.yaml is
     the only file that changed in its directory and differs from base only by
     added ``targets`` entries and those targets' ``dependencies.<phase>.targets``
-    keys. A new recipe or an unreadable base is absent too.
+    and ``ci.peers`` keys. A new recipe or an unreadable base is absent too.
     """
     files: dict[str, set[str]] = {}
     for path in changed:
@@ -993,8 +993,16 @@ def added_recipe_targets(
             files.setdefault(match.group(1), set()).add(path.strip())
 
     def without(recipe: dict[str, Any], added: set[str]) -> dict[str, Any]:
-        """The recipe minus its target list and the added targets' dependencies."""
+        """The recipe minus its target list and the added targets' own keys."""
         rest = {key: value for key, value in recipe.items() if key != "targets"}
+        ci = rest.pop("ci", None) or {}
+        if isinstance(ci, dict) and isinstance(ci.get("peers"), dict):
+            peers = {key: value for key, value in ci["peers"].items() if key not in added}
+            ci = {key: value for key, value in ci.items() if key != "peers"}
+            if peers:
+                ci["peers"] = peers
+        if ci:
+            rest["ci"] = ci
         dependencies = rest.pop("dependencies", None)
         if not isinstance(dependencies, dict):
             return {**rest, "dependencies": dependencies or {}}

@@ -509,6 +509,7 @@ def recipe_repo(tmp_path: pathlib.Path, old: str = OLD_RECIPE) -> tuple[pathlib.
         EL10_ADDED.replace("targets: [el10", "  runtime: {targets: {el10: [foo]}}\ntargets: [el10"),
         id="first-runtime-dependencies",
     ),
+    pytest.param(EL10_ADDED + "ci: {peers: {el10: [dep]}}\n", id="target-and-its-peers"),
 ])
 def test_pure_target_addition_selects_only_the_added_target(tmp_path, new):
     root, recipe, base = recipe_repo(tmp_path)
@@ -543,6 +544,9 @@ def test_target_addition_with_a_format_script_still_builds_that_format(tmp_path)
     pytest.param(EL10_ADDED.replace("[cmake]", "[cmake, rust]"), id="shared-capability"),
     pytest.param(EL10_ADDED + "verify: {targets: {el10: {smoke: 'true'}}}\n", id="other-per-target-key"),
     pytest.param(OLD_RECIPE + "# comment\n", id="no-target-added"),
+    pytest.param(EL10_ADDED + "ci: {peers: [dep]}\n", id="peers-for-every-target"),
+    pytest.param(EL10_ADDED + "ci: {peers: {debian: [dep]}}\n", id="existing-target-peers"),
+    pytest.param(EL10_ADDED + "ci: {alma_candidate: true, peers: {el10: [dep]}}\n", id="other-ci-key"),
 ])
 def test_mixed_recipe_change_selects_every_declared_target(tmp_path, new):
     root, recipe, base = recipe_repo(tmp_path, OLD_RECIPE)
