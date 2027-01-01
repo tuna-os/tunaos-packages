@@ -1,115 +1,166 @@
-Name:    kde-cli-tools
-Version: 6.7.3
-Release: 2%{?dist}
+Name:    libksysguard
+Summary: Library for managing processes running on the system
+Version: 6.8.4
+Release: 2.1%{?dist}
 
-Summary: Tools based on KDE Frameworks 5 to better interact with the system
-
-License: Artistic-2.0 AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.0-only AND LGPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-only AND LGPL-3.0-only AND (GPL-2.0-only OR GPL-3.0-only) AND (LGPL-2.1-only OR LGPL-3.0-only)
+License: BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.0-or-later AND LGPL-2.1-only AND LGPL-3.0-only AND (GPL-2.0-only OR GPL-3.0-only) AND (LGPL-2.1-only OR LGPL-3.0-only)
 URL:     https://invent.kde.org/plasma/%{name}
 
-Source0: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz
-Source1: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz.sig
-
-## upstream patches
-
-BuildRequires:  qt6-qtbase-devel
-BuildRequires:  qt6-qtbase-private-devel
-BuildRequires:  cmake(Qt6Qml)
-BuildRequires:  cmake(Qt6Svg)
-
-BuildRequires:  kf6-rpm-macros
+Source0: http://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz
+Source1: http://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz.sig
 
 BuildRequires:  extra-cmake-modules
+BuildRequires:  kf6-rpm-macros
+# kf6 required
+BuildRequires:  cmake(KF6CoreAddons)
 BuildRequires:  cmake(KF6Config)
-BuildRequires:  cmake(KF6DocTools)
-BuildRequires:  cmake(KF6IconThemes)
 BuildRequires:  cmake(KF6I18n)
-BuildRequires:  cmake(KF6KCMUtils)
-BuildRequires:  cmake(KF6Su)
-BuildRequires:  cmake(KF6KIO)
 BuildRequires:  cmake(KF6WindowSystem)
-BuildRequires:  cmake(KF6Parts)
-BuildRequires:  cmake(KF6XmlGui)
-BuildRequires:  cmake(KF6GuiAddons)
-BuildRequires:  plasma-workspace-devel >= %{version}
-Requires:       libkworkspace6%{?_isa} >= %{version}
+BuildRequires:  cmake(KF6Completion)
+BuildRequires:  cmake(KF6Auth)
+BuildRequires:  cmake(KF6WidgetsAddons)
+BuildRequires:  cmake(KF6IconThemes)
+BuildRequires:  cmake(KF6ConfigWidgets)
+BuildRequires:  cmake(KF6Service)
+BuildRequires:  cmake(KF6GlobalAccel)
+BuildRequires:  cmake(KF6KIO)
+BuildRequires:  cmake(KF6Declarative)
+BuildRequires:  cmake(KF6NewStuff)
+# qt6 required
+BuildRequires:  qt6-qttools-devel
+BuildRequires:  cmake(Qt6DBus)
+BuildRequires:  cmake(Qt6Network)
+BuildRequires:  cmake(Qt6Widgets)
+BuildRequires:  cmake(Qt6Core5Compat)
 
-# upgrade path, from when this wasn't split out
-Requires:       kdesu = 1:%{version}-%{release}
+BuildRequires:  pkgconfig(libdrm)
+BuildRequires:  pkgconfig(libpcap)
+BuildRequires:  pkgconfig(libnl-3.0) pkgconfig(libnl-route-3.0)
+BuildRequires:  libcap-devel
+BuildRequires:  libXres-devel
+BuildRequires:  lm_sensors-devel
+BuildRequires:  zlib-devel
+BuildRequires:  pkgconfig(libudev)
 
-# unversioned utilitized landed here in 5.23.90, see also
-# https://phabricator.kde.org/T14763
-# https://invent.kde.org/plasma/kde-cli-tools/-/merge_requests/23
-Conflicts: kde-runtime < 17.08.3-23
+Obsoletes:      kf5-ksysguard < 5.1.95
+Provides:       kf5-ksysguard = %{version}-%{release}
+
+Requires:       %{name}-common = %{version}-%{release}
+
+## upgrade path, https://bugzilla.redhat.com/show_bug.cgi?id=1963354
+Conflicts: ksysguard-backend < 5.21.90
 
 %description
-Provides several KDE and Plasma specific command line tools to allow
-better interaction with the system.
+KSysGuard library provides API to read and manage processes
+running on the system.
 
-%package -n kdesu
-Summary: Runs a program with elevated privileges
-Epoch: 1
-Conflicts: kde-runtime < 14.12.3-2
-Conflicts: kde-runtime-docs < 14.12.3-2
-%description -n kdesu
+%package        devel
+Summary:        Development files for %{name}
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       cmake(Qt6Core)
+Requires:       cmake(Qt6Network)
+Requires:       cmake(Qt6Widgets)
+Requires:       cmake(KF6Config)
+Requires:       cmake(KF6I18n)
+Requires:       cmake(KF6IconThemes)
+Obsoletes:      kf5-ksysguard-devel < 5.1.95
+Provides:       kf5-ksysguard-devel = %{version}-%{release}
+Conflicts:      kde-workspace-devel < 1:4.11.16-11
+
+%package        common
+Summary:        Runtime data files shared by libksysguard and ksysguard-libs
+Conflicts:      libksysguard < 5.2.1-2
+Conflicts:      ksysguard < 5.2
+%description    common
 %{summary}.
 
+%description    devel
+The %{name}-devel package contains libraries and header files for
+developing applications that use %{name}.
 
 %prep
-%autosetup -p1
-
+%autosetup -n %{name}-%{version} -p1
 
 %build
-%cmake_kf6
+%cmake_kf6 \
+  -DENABLE_KAUTH_HELPER:BOOL=%{!?flatpak:ON}%{?flatpak:OFF} \
+  -DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineWidgets=ON
 %cmake_build
-
 
 %install
 %cmake_install
-%find_lang kdeclitools_qt --with-qt --with-kde --all-name
+%find_lang ksysguard_qt6 --with-qt --with-kde --all-name
 
-ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
+%files -f ksysguard_qt6.lang
+%license LICENSES
+%{_kf6_libdir}/libprocesscore.so.*
+%{_kf6_libdir}/libKSysGuardFormatter.so*
+%{_kf6_libdir}/libKSysGuardSensors.so*
+%{_kf6_libdir}/libKSysGuardSensorFaces.so*
+%{_kf6_datadir}/ksysguard/
+%{_kf6_datadir}/qlogging-categories6/libksysguard.categories
+%{_qt6_qmldir}/org/kde/ksysguard/
+%{_kf6_libdir}/libKSysGuardSystemStats.so.*
+%{_qt6_plugindir}/ksysguard/
+%dir %{_libexecdir}/ksysguard
+%caps(cap_net_raw=ep) %{_libexecdir}/ksysguard/ksgrd_network_helper
+%{_kf6_datadir}/dbus-1/interfaces/org.kde.ksystemstats1.xml
+%{_qt6_plugindir}/kf6/packagestructure/ksysguard_sensorface.so
+%{_kf6_bindir}/ksysguard-identify
 
+%files common
+%if %{undefined flatpak}
+%{_kf6_libexecdir}/kauth/ksysguardprocesslist_helper
+%{_datadir}/dbus-1/system.d/org.kde.ksysguard.processlisthelper.conf
+%{_datadir}/dbus-1/system-services/org.kde.ksysguard.processlisthelper.service
+%{_datadir}/polkit-1/actions/org.kde.ksysguard.processlisthelper.policy
+%endif
+%{_datadir}/knsrcfiles/*
 
-%files -f kdeclitools_qt.lang
-%{_bindir}/kbroadcastnotification
-%{_bindir}/kdecp
-%{_bindir}/kdecp5
-%{_bindir}/kde-inhibit
-%{_bindir}/kdemv
-%{_bindir}/kdemv5
-%{_bindir}/kde-open
-%{_bindir}/kde-open5
-%{_bindir}/keditfiletype
-%{_bindir}/keditfiletype5
-%{_bindir}/kinfo
-%{_bindir}/kioclient
-%{_bindir}/kioclient5
-%{_bindir}/kmimetypefinder
-%{_bindir}/kmimetypefinder5
-%{_bindir}/kstart
-%{_bindir}/kstart5
-%{_bindir}/ksvgtopng
-%{_bindir}/ksvgtopng5
-%{_bindir}/plasma-open-settings
-%{_kf6_libexecdir}/kdeeject
-%{_kf6_qtplugindir}/plasma/kcms/systemsettings_qwidgets/kcm_filetypes.so
-%{_datadir}/doc/HTML/*/kcontrol6
-%{_datadir}/applications/org.kde.keditfiletype.desktop
-%{_datadir}/applications/org.kde.plasma.settings.open.desktop
-%{_datadir}/applications/kcm_filetypes.desktop
-%{_datadir}/zsh/site-functions/_kde-inhibit
-
-%files -n kdesu
-%{_bindir}/kdesu
-%{_kf6_libexecdir}/kdesu
-%{_mandir}/man1/kdesu.1.gz
-%{_mandir}/*/man1/kdesu.1.gz
-## FIXME: %%lang'ify
-%{_datadir}/doc/HTML/*/kdesu
+%files devel
+%{_includedir}/ksysguard/
+%{_kf6_libdir}/libprocesscore.so
+%{_kf6_libdir}/cmake/KSysGuard/
+%{_kf6_libdir}/libKSysGuardSystemStats.so
 
 
 %changelog
+* Tue Dec 08 2026 Jan Grulich <jgrulich@redhat.com> - 6.8.4-2
+- Rebuild (qt6)
+
+* Tue Dec 01 2026 Steve Cossette <farchord@gmail.com> - 6.8.4-1
+- 6.8.4
+
+* Thu Nov 26 2026 Pavel Solovev <daron439@gmail.com> - 6.8.3-2
+- Add libudev build dependency
+
+* Thu Nov 12 2026 Steve Cossette <farchord@gmail.com> - 6.8.3-1
+- 6.8.3
+
+* Tue Oct 27 2026 Steve Cossette <steve@ninjasinpajamas.com> - 6.8.2-1
+- 6.8.2
+
+* Fri Oct 23 2026 Jan Grulich <jgrulich@redhat.com> - 6.8.1-2
+- Rebuild (qt6)
+
+* Tue Oct 20 2026 Steve Cossette <steve@ninjasinpajamas.com> - 6.8.1-1
+- 6.8.1
+
+* Fri Oct 09 2026 Steve Cossette <farchord@gmail.com> - 6.8.0-1
+- 6.8.0
+
+* Thu Sep 24 2026 Steve Cossette <farchord@gmail.com> - 6.7.91-1
+- 6.7.91
+
+* Thu Sep 10 2026 Steve Cossette <farchord@gmail.com> - 6.7.90-1
+- 6.7.90
+
+* Tue Sep 08 2026 Steve Cossette <farchord@gmail.com> - 6.7.5-1
+- 6.7.5
+
+* Tue Aug 04 2026 Steve Cossette <farchord@gmail.com> - 6.7.4-1
+- 6.7.4
+
 * Thu Jul 16 2026 Fedora Release Engineering <releng@fedoraproject.org> - 6.7.3-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_45_Mass_Rebuild
 
@@ -185,9 +236,6 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Oct 02 2025 Steve Cossette <farchord@gmail.com> - 6.4.91-1
 - 6.4.91
 
-* Tue Sep 30 2025 Jan Grulich <jgrulich@redhat.com> - 6.4.5-2
-- Rebuild (qt6)
-
 * Thu Sep 25 2025 Steve Cossette <farchord@gmail.com> - 6.4.90-1
 - 6.4.90
 
@@ -260,6 +308,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Nov 26 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.2.4-1
 - 6.2.4
 
+* Mon Nov 18 2024 Pavel Solovev <daron439@gmail.com> - 6.2.3-2
+- Fix per-process network usage reporting (rhbz#2270096)
+
 * Tue Nov 05 2024 Steve Cossette <farchord@gmail.com> - 6.2.3-1
 - 6.2.3
 
@@ -311,6 +362,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Apr 16 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 6.0.4-1
 - 6.0.4
 
+* Thu Apr 04 2024 Jan Grulich <jgrulich@redhat.com> - 6.0.3-3
+- Rebuild (qt6)
+
 * Thu Apr 04 2024 Jan Grulich <jgrulich@redhat.com> - 6.0.3-2
 - Rebuild (qt6)
 
@@ -332,7 +386,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed Jan 31 2024 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.93.0-1
 - 5.93.0
 
-* Wed Jan 24 2024 Fedora Release Engineering <releng@fedoraproject.org> - 5.92.0-3
+* Thu Jan 25 2024 Fedora Release Engineering <releng@fedoraproject.org> - 5.92.0-3
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_40_Mass_Rebuild
 
 * Sun Jan 21 2024 Fedora Release Engineering <releng@fedoraproject.org> - 5.92.0-2
@@ -350,7 +404,7 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed Nov 29 2023 Jan Grulich <jgrulich@redhat.com> - 5.27.80-2
 - Rebuild (qt6)
 
-* Sat Nov 18 2023 Alessandro Astone <ales.astone@gmail.com> - 5.27.80-1
+* Sun Nov 12 2023 Steve Cossette <farchord@gmail.com> - 5.27.80-1
 - 5.27.80
 
 * Tue Oct 24 2023 Steve Cossette <farchord@gmail.com> - 5.27.9-1
@@ -368,9 +422,6 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Sun Jun 25 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.6-1
 - 5.27.6
 
-* Tue May 16 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.5.1-1
-- 5.27.5.1
-
 * Wed May 10 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.5-1
 - 5.27.5
 
@@ -382,6 +433,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 
 * Tue Feb 28 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.2-1
 - 5.27.2
+
+* Sun Feb 26 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.1-2
+- Add missing BuildRequires
 
 * Tue Feb 21 2023 Marc Deop i Argemí <marcdeop@fedoraproject.org> - 5.27.1-1
 - 5.27.1
@@ -458,12 +512,8 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Feb 03 2022 Marc Deop <marcdeop@fedoraproject.org> - 5.24.0-1
 - 5.24.0
 
-* Thu Jan 20 2022 Fedora Release Engineering <releng@fedoraproject.org> - 5.23.90-3
+* Thu Jan 20 2022 Fedora Release Engineering <releng@fedoraproject.org> - 5.23.90-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_36_Mass_Rebuild
-
-* Tue Jan 18 2022 Rex Dieter <rdieter@fedoraproject.org> - 5.23.90-2
-- .spec cosmetics
-- Conflicts: kde-runtime < 17.08.3-23
 
 * Thu Jan 13 2022 Marc Deop <marcdeop@fedoraproject.org> - 5.23.90-1
 - 5.23.90
@@ -486,8 +536,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Fri Oct 08 2021 Marc Deop <marcdeop@fedoraproject.org> - 5.23.0-1
 - 5.23.0
 
-* Mon Sep 20 2021 Marc Deop <marcdeop@fedoraproject.org> - 5.22.90-2
-- Adjust files section
+* Sun Sep 19 2021 Marc Deop <marcdeop@fedoraproject.org> - 5.22.90-2
+- Add BuildRequires lm_sensors-devel
+- Adjust license
 
 * Fri Sep 17 2021 Marc Deop <marcdeop@fedoraproject.org> - 5.22.90-1
 - 5.22.90
@@ -516,10 +567,16 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Sun Jun 06 2021 Jan Grulich <jgrulich@redhat.com> - 5.22.0-1
 - 5.22.0
 
-* Sat May 15 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.90-2
-- cleanup, update deps
+* Sun May 30 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.90-4
+- Conflicts: ksysguard-backend < 5.21.90 (#1963354)
 
-* Sat May 15 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.90-1
+* Tue May 18 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.90-3
+- drop Obsoletes/Provides: ksystemstats
+
+* Sun May 16 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.90-2
+- Obsoletes/Provides: ksystemstats
+
+* Thu May 13 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.90-1
 - 5.21.90
 
 * Tue May 04 2021 Jan Grulich <jgrulich@redhat.com> - 5.21.5-1
@@ -527,6 +584,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 
 * Tue Apr 06 2021 Jan Grulich <jgrulich@redhat.com> - 5.21.4-1
 - 5.21.4
+
+* Tue Mar 16 2021 Jan Grulich <jgrulich@redhat.com> - 5.21.3.1-1
+- 5.21.3.1
 
 * Tue Mar 16 2021 Jan Grulich <jgrulich@redhat.com> - 5.21.3-1
 - 5.21.3
@@ -537,6 +597,13 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Feb 23 2021 Jan Grulich <jgrulich@redhat.com> - 5.21.1-1
 - 5.21.1
 
+* Thu Feb 11 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.0-3
+- -devel: add Qt5, KF5 deps from KSysGuardConfig.cmake
+
+* Thu Feb 11 2021 Rex Dieter <rdieter@fedoraproject.org> - 5.21.0-2
+- .spec cleanup
+- fix dir ownership
+
 * Thu Feb 11 2021 Jan Grulich <jgrulich@redhat.com> - 5.21.0-1
 - 5.21.0
 
@@ -546,22 +613,22 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Jan 21 2021 Jan Grulich <jgrulich@redhat.com> - 5.20.90-1
 - 5.20.90 (beta)
 
-* Tue Jan  5 16:03:30 CET 2021 Jan Grulich <jgrulich@redhat.com> - 5.20.5-1
+* Tue Jan  5 16:03:31 CET 2021 Jan Grulich <jgrulich@redhat.com> - 5.20.5-1
 - 5.20.5
 
-* Tue Dec  1 09:42:57 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.4-1
+* Tue Dec  1 09:42:59 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.4-1
 - 5.20.4
 
-* Wed Nov 11 08:22:38 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.3-1
+* Wed Nov 11 08:22:41 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.3-1
 - 5.20.3
 
-* Tue Oct 27 14:22:09 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.2-1
+* Tue Oct 27 14:23:13 CET 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.2-1
 - 5.20.2
 
-* Tue Oct 20 15:28:05 CEST 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.1-1
+* Tue Oct 20 15:29:05 CEST 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.1-1
 - 5.20.1
 
-* Sun Oct 11 19:50:02 CEST 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.0-1
+* Sun Oct 11 19:50:03 CEST 2020 Jan Grulich <jgrulich@redhat.com> - 5.20.0-1
 - 5.20.0
 
 * Fri Sep 18 2020 Jan Grulich <jgrulich@redhat.com> - 5.19.90-1
@@ -584,6 +651,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 
 * Wed Jun 17 2020 Martin Kyral <martin.kyral@gmail.com> - 5.19.1-1
 - 5.19.1
+
+* Thu Jun 11 2020 Marie Loise Nolden <loise@kde.org> - 5.19.0.1-1
+- 5.19.0.1
 
 * Tue Jun 9 2020 Martin Kyral <martin.kyral@gmail.com> - 5.19.0-1
 - 5.19.0
@@ -666,6 +736,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu May 09 2019 Martin Kyral <martin.kyral@gmail.com> - 5.15.5-1
 - 5.15.5
 
+* Mon Apr 15 2019 Rex Dieter <rdieter@fedoraproject.org> - 5.15.4-2
+- refresh build deps, add qtwebengine (#1699687)
+
 * Wed Apr 03 2019 Rex Dieter <rdieter@fedoraproject.org> - 5.15.4-1
 - 5.15.4
 
@@ -710,8 +783,6 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 
 * Thu Aug 02 2018 Rex Dieter <rdieter@fedoraproject.org> - 5.13.4-1
 - 5.13.4
-- stricter BR: plasma-workspace-devel
-- drop Requires: kf5-filesystem
 
 * Fri Jul 13 2018 Fedora Release Engineering <releng@fedoraproject.org> - 5.13.3-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_29_Mass_Rebuild
@@ -800,9 +871,6 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed Apr 26 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.9.5-1
 - 5.9.5
 
-* Tue Apr 11 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.9.4-2
-- backport kcmshell5 fix, update URL
-
 * Thu Mar 23 2017 Rex Dieter <rdieter@fedoraproject.org> - 5.9.4-1
 - 5.9.4
 
@@ -869,17 +937,11 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Tue Apr 19 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.3-1
 - 5.6.3
 
-* Fri Apr 15 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.2-2
-- ktraderclient5 upstream revert was only in master/ branch?  Pull in (dropped) fix into packaging again
-
 * Sat Apr 09 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.2-1
 - 5.6.2
 
 * Fri Apr 08 2016 Rex Dieter <rdieter@fedoraproject.org> - 5.6.1-1
 - 5.6.1
-
-* Mon Mar 07 2016 Rex Dieter <rdieter@fedoraproject.org> 5.5.5-2
-- backport master/ branch fixes
 
 * Tue Mar 01 2016 Daniel Vrátil <dvratil@fedoraproject.org> - 5.5.5-1
 - Plasma 5.5.5
@@ -911,6 +973,9 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Oct 01 2015 Rex Dieter <rdieter@fedoraproject.org> - 5.4.2-1
 - 5.4.2
 
+* Thu Oct 01 2015 Rex Dieter <rdieter@fedoraproject.org> 5.4.1-2
+- cosmetics
+
 * Wed Sep 09 2015 Rex Dieter <rdieter@fedoraproject.org> - 5.4.1-1
 - 5.4.1
 
@@ -923,11 +988,8 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Thu Jun 25 2015 Daniel Vrátil <dvratil@redhat.com> - 5.3.2-1
 - Plasma 5.3.2
 
-* Wed Jun 17 2015 Fedora Release Engineering <rel-eng@lists.fedoraproject.org> - 5.3.1-3
+* Wed Jun 17 2015 Fedora Release Engineering <rel-eng@lists.fedoraproject.org> - 5.3.1-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_23_Mass_Rebuild
-
-* Mon Jun 01 2015 Rex Dieter <rdieter@fedoraproject.org> 5.3.1-2
-- %%{?kf5_kinit_requires}
 
 * Tue May 26 2015 Daniel Vrátil <dvratil@redhat.com> - 5.3.1-1
 - Plasma 5.3.1
@@ -938,35 +1000,41 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Wed Apr 22 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.95-1
 - Plasma 5.2.95
 
+* Sat Apr 04 2015 Rex Dieter <rdieter@fedoraproject.org>
+- 5.2.2-2
+- -common: Conflicts: ksysguard < 5.2 (#1185851)
+- -devel: Conflicts: kde-workspace-devel < 1:4.11.16-11
+
 * Fri Mar 20 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.2-1
 - Plasma 5.2.2
-
-* Thu Mar 12 2015 Rex Dieter <rdieter@fedoraproject.org> 5.2.1-5
-- kdesu: Epoch:1 to be able to upgrade from kdesu-14.12.x
-
-* Sat Mar 07 2015 Rex Dieter <rdieter@fedoraproject.org> 5.2.1-4
-- kdesu: Conflicts: kde-runtime < 14.12.3-2
-
-* Sat Mar 07 2015 Rex Dieter <rdieter@fedoraproject.org> 5.2.1-3
-- kdesu subpkg (#1199720)
 
 * Fri Feb 27 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.1-2
 - Rebuild (GCC 5)
 
+* Wed Feb 25 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.1-2
+- split shared parts needed by both KF5 and KDE4 versions into -common
+
 * Tue Feb 24 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.1-1
 - Plasma 5.2.1
 
-* Thu Jan 29 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.0-2
-- Provide kdesu symlink in /usr/bin (instead of kde-runtime)
+* Mon Feb 02 2015 Rex Dieter <rdieter@fedoraproject.org> 5.2.0-2
+- bump Obsoletes: kf5-ksysguard < 5.1.95
 
 * Mon Jan 26 2015 Daniel Vrátil <dvratil@redhat.com> - 5.2.0-1
 - Plasma 5.2.0
 
-* Mon Jan 12 2015 Daniel Vrátil <dvratil@redhat.com> - 5.1.95-1.beta
+* Wed Jan 21 2015 Jan Grulich <jgrulich@redhat.com> - 5.1.95-3
+- Obsolete kf5-ksysguard
+
+* Tue Jan 20 2015 Jan Grulich <jgrulich@redhat.com> - 5.1.95-2
+- Rename to libksysguard
+
+* Mon Jan 12 2015 Daniel Vrátil <dvratil@redhat.com> - 5.1.95-1
 - Plasma 5.1.95 Beta
 
-* Wed Dec 17 2014 Daniel Vrátil <dvratil@redhat.com> - 5.1.2-2
-- Plasma 5.1.2
+* Mon Jan 05 2015 Jan Grulich <jgrulich@redhat.com> - 5.1.1-2
+- Better URL
+  Use make install instead of make_install macro
 
 * Fri Nov 07 2014 Daniel Vrátil <dvratil@redhat.com> - 5.1.1-1
 - Plasma 5.1.1
@@ -983,11 +1051,18 @@ ln -s %{_kf6_libexecdir}/kdesu %{buildroot}%{_bindir}/kdesu
 * Sun Aug 10 2014 Daniel Vrátil <dvratil@redhat.com> - 5.0.1-1
 - Plasma 5.0.1
 
-* Wed Jul 23 2014 Daniel Vrátil <dvratli@redhat.com> - 5.0.0-2
-- Rebuild
-
 * Wed Jul 16 2014 Daniel Vrátil <dvratil@redhat.com> - 5.0.0-1
 - Plasma 5.0.0
 
-* Mon May 19 2014 Daniel Vrátil <dvratil@redhat.com> - 4.96.0-1.20140519git60d6c72
-- initial version
+* Wed Jun 11 2014 Daniel Vrátil <dvratil@redhat.com> - 4.97.0-2.20140611git887e946
+- Update to latest git snapshot
+
+
+* Sat May 17 2014 Daniel Vrátil <dvratil@redhat.com> - 4.96.0-2.20140514git87ae01f
+- Fix Source
+
+* Wed May 14 2014 Daniel Vrátil <dvratil@redhat.com> - 4.96.0-2.20140611gitf7a2bbe
+- Update to latest git snapshot
+
+* Fri Apr 25 2014 Daniel Vrátil <dvratil@redhat.com> 4.95.0-1.20140425git1908ec8
+- Initial package

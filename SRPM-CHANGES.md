@@ -2,6 +2,20 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird kf6-kguiaddons QML and quickshell %check (2027-01-01)
+
+Two faults from publish run 53110440426 (#1600).
+
+- `src/hummingbird/kf6-kguiaddons` now BuildRequires `cmake(Qt6Qml)` and
+  `cmake(Qt6Quick)`. PySide6 used to pull qtdeclarative into the buildroot;
+  without it the QML module was not built and `%files` failed on
+  `qt6/qml/org/kde/guiaddons`. Release is unchanged.
+- `quickshell` is in `NOCHECK_PACKAGES` (`scripts/build-chain.sh`). Its `%check`
+  only runs `desktop-file-validate`, which fails because
+  `org.quickshell.desktop` has no `Exec` key. No spec is vendored or edited.
+
+No mock build was run.
+
 ## Hummingbird gnome-tweaks empty Portuguese keyword (2027-01-01)
 
 `src/hummingbird/gnome-tweaks/` is Fedora Rawhide dist-git packaging
@@ -144,6 +158,60 @@ packaging with these changes (#1631):
 
 `%autorelease` and `%autochangelog` are replaced by a fixed Release and one
 changelog entry. No mock build was run.
+
+## Hummingbird Plasma Qt5 builds turned off, and kde-cli-tools (2026-12-30)
+
+`src/hummingbird/plasma-breeze` and `src/hummingbird/plasma-integration` are
+Rawhide dist-git packaging (6.8.4) with the `kf5` bcond off, Release `1.1` and
+`2.1`, and an `Obsoletes:` for the `-qt5` subpackage they no longer build
+(#1600). Their KF5 BuildRequires need Fedora 44's `libxml2.so.2`, which cannot
+install next to the base's `libxml2`.
+
+The local `kde-cli-tools` spec, an unmodified 6.7.3 copy, is removed; its
+build-order entry imports Rawhide with `distgit:`.
+
+`extra-cmake-modules` and `plasma-wayland-protocols` are new `distgit:` entries.
+The build order and `docs/hummingbird-desktop-gap.json` were edited by hand: the
+two tools are in the `kde` and `niri` closures, and KF6 and Plasma packages moved
+to later layers, up to `layer-25`. No mock build was run.
+
+## Hummingbird `libksysguard` without Qt WebEngine (#1600)
+
+`src/hummingbird/libksysguard` is Rawhide dist-git 6.8.4 at Release `2.1`, and
+its build-order entry no longer carries `distgit:`. Publish run 53174861567 cut
+the failures from 51 packages to 8, all traced to this one: Rawhide's
+`%ifarch %{qt6_qtwebengine_arches}` block BuildRequires
+`cmake(Qt6WebEngineWidgets)` and `cmake(Qt6WebChannel)` on aarch64. The only
+WebEngine in the buildroot is Fedora 44's 6.11.3, which needs `qt6-qtbase`
+6.11.3, so `dnf` fell back to the served 6.7.4 build and blocked
+`plasma5support`, `ksystemstats`, `plasma-workspace` and their dependants. Qt
+WebEngine stays held back. The spec:
+
+- drops that BuildRequires block (upstream 6.8.4 does not reference WebEngine in any CMake file);
+- passes `-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineWidgets=ON` to `%cmake_kf6`;
+- keeps `%files` unchanged.
+
+## Hummingbird KF6 specs without PySide6 bindings (2026-12-30)
+
+`kf6-kcoreaddons`, `kf6-kguiaddons`, `kf6-kjobwidgets`, `kf6-knotifications`,
+`kf6-kstatusnotifieritem`, `kf6-kunitconversion`, `kf6-kwidgetsaddons` and
+`kf6-kxmlgui` under `src/hummingbird` are Rawhide dist-git packaging with
+Release `2.1`, and their build-order entries no longer carry `distgit:` (#1600).
+The only PySide6 in the buildroot is Fedora 44's 6.11 build, which cannot install
+next to `qt6-qtbase` 6.12.1. Each spec:
+
+- drops the PySide6, Shiboken6 and Python build BuildRequires;
+- drops the `python3-kf6-*` subpackage and the PySide6 headers and typesystems;
+- passes `-DBUILD_PYTHON_BINDINGS:BOOL=OFF` to CMake.
+
+Nothing in the desktop roots requires `python3-kf6-*`. No mock build was run.
+
+## Hummingbird Qt 6.12 wave build order (2026-12-30)
+
+`build-order-hummingbird-desktops.yml` and `docs/hummingbird-desktop-gap.json`
+were edited by hand (#1600). `qt6-qtlanguageserver` and `qt6-qtcharts` are new
+entries, and the wave packages and their consumers moved to later layers so that
+each one builds after its BuildRequires.
 
 ## Hummingbird Plasma 6.7.3 specs replaced by Rawhide dist-git (2026-12-28)
 

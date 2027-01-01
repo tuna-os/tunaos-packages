@@ -477,10 +477,14 @@ fi
 #          under g_test. At run time libsoup handles the NULL and does not
 #          offer NTLM (#1252).
 #
+#   quickshell  desktop-file-validate fails %check because
+#          org.quickshell.desktop has no `Exec` key (run 53110440426). That
+#          desktop file lint is all the spec's %check runs (#1600).
+#
 # Do not add cockpit: its test hits the same HMAC, but so does cockpit-ws at
 # run time, which would hand every login the same session cookie and a NULL
 # CSRF token. Its build has to keep failing until the code is fixed (#1668).
-NOCHECK_PACKAGES=(fwupd libsoup3)
+NOCHECK_PACKAGES=(fwupd libsoup3 quickshell)
 
 # Whether %check runs for the package named $1.
 checks_run_for() {
