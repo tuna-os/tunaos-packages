@@ -389,8 +389,9 @@ verify:
     && test -f /usr/share/tuna-desktop/greeter/gnome-login.session.conf
     && test -f /usr/share/tuna-desktop/initial-setup/gnome-initial-setup.conf
     && test -f /usr/share/glib-2.0/schemas/org.tuna.shell.gschema.xml
-    && grep -qx 'Interfaces=org.freedesktop.impl.portal.Lockdown;' /usr/share/xdg-desktop-portal/portals/tuna.portal
+    && grep -qx 'Interfaces=org.freedesktop.impl.portal.Lockdown;org.freedesktop.impl.portal.Access;' /usr/share/xdg-desktop-portal/portals/tuna.portal
     && grep -qx 'org.freedesktop.impl.portal.Lockdown=tuna;' /usr/share/xdg-desktop-portal/tuna-portals.conf
+    && grep -qx 'org.freedesktop.impl.portal.Access=tuna;' /usr/share/xdg-desktop-portal/tuna-portals.conf
     && test -x /usr/libexec/tuna-geoclue-agent-policy
     && test -f /usr/share/tuna-desktop/icons/Adwaita/index.theme
   # Opt-in contract over the BUILT RPM/DEB (scripts/artifact_contract.py,
