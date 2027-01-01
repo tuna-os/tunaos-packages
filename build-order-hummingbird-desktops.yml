@@ -107,6 +107,17 @@ tiers:
     packages:
       - path: src/hummingbird/gnome-user-share
 
+  - name: bootstrap-10
+    packages:
+      - path: src/hummingbird/protobuf3
+        distgit: protobuf3
+
+  - name: bootstrap-11
+    packages:
+      - path: src/hummingbird/protobuf3-c
+        distgit: protobuf3-c
+        build_with: [protobuf3]
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip
@@ -415,8 +426,6 @@ tiers:
         distgit: polkit-qt-1
       - path: src/hummingbird/pop-icon-theme
         distgit: pop-icon-theme
-      - path: src/hummingbird/protobuf3
-        distgit: protobuf3
       - path: src/hummingbird/pugixml
         distgit: pugixml
       - path: src/hummingbird/pycairo
@@ -1278,6 +1287,7 @@ tiers:
         bootstrap: true
       - path: src/hummingbird/mozc
         distgit: mozc
+        build_with: [protobuf3-c]
       - path: src/hummingbird/nanosvg
         distgit: nanosvg
       - path: src/hummingbird/niri
