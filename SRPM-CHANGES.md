@@ -16,6 +16,20 @@ three are Rawhide dist-git imports in the new `bootstrap-12`, declared in
 
 No mock build was run.
 
+## Hummingbird gnome-tweaks empty Portuguese keyword (2027-01-01)
+
+`src/hummingbird/gnome-tweaks/` is Fedora Rawhide dist-git packaging
+(`4b6353130d56`, Release 4.1) with one patch (#1668). Its build-order entry no
+longer carries `distgit:`.
+
+- Fan-out run 53041153562 failed in `%check` on x86_64 and aarch64 (`overlay`):
+  `value "...;Preferências;;Letras;..." for key "Keywords[pt]" in group
+  "Desktop Entry" contains an empty keyword`.
+- `gnome-tweaks-pt-empty-keyword.patch` removes the extra `;` from `po/pt.po`.
+  `desktop-file-validate` is unchanged.
+
+No mock build was run.
+
 ## Hummingbird libdeflate without MinGW, llvm changelog staged (2027-01-01)
 
 Two of the aarch64 `shared` failures in #1688. No spec is vendored or edited.

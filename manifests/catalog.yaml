@@ -4635,9 +4635,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: gnome-tweaks
+        native: src/hummingbird/gnome-tweaks
     upstream:
-      distgit: gnome-tweaks
+      version: '49.0'
+      source: https://download.gnome.org/sources/%{name}/%{major_version}/%{name}-%{tarball_version}.tar.xz
+      spec: src/hummingbird/gnome-tweaks/gnome-tweaks.spec
     targets:
       - hummingbird
     membership: runtime
