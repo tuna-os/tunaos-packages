@@ -43,6 +43,7 @@ COMMON_INPUTS = {
 # nothing but publish-tideforge-arch.yml runs it, against the served repository.
 FORMAT_INPUTS = {
     "scripts/assemble-deb-source-tree.py": {"deb"},
+    "scripts/enable-deb-backports.sh": {"deb"},
     "scripts/arch-clean-install.sh": {"pkg.tar.zst"},
     "scripts/arch-native-policy.sh": {"pkg.tar.zst"},
     "scripts/gentoo-build-cell.sh": {"gpkg"},

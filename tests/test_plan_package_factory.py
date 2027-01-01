@@ -53,6 +53,21 @@ def test_debian_renderer_change_does_not_select_rpm_or_native(tmp_path):
     assert {cell["format"] for cell in selected} == {"deb"}
 
 
+def test_backports_script_change_selects_deb_cells_including_trixie(tmp_path):
+    root = repo(tmp_path)
+    factory = root / "manifests" / "package-factory.yaml"
+    factory.write_text(factory.read_text().replace(
+        "dependency_catalog:\n",
+        "  trixie: {format: deb, architectures: [amd64], probe_image: example/trixie@sha256:fed}\n"
+        "dependency_catalog:\n",
+    ).replace("debian: [cmake]}", "debian: [cmake], trixie: [cmake]}"))
+    recipe = root / "packages" / "demo" / "package.yaml"
+    recipe.write_text(recipe.read_text().replace("[el10, debian]", "[el10, trixie]"))
+    selected = planner.select_cells(planner.all_cells(root), ["scripts/enable-deb-backports.sh"])
+    assert {cell["format"] for cell in selected} == {"deb"}
+    assert "trixie" in {cell["target"] for cell in selected}
+
+
 def test_native_build_chain_change_does_not_select_tideforge_rpm(tmp_path):
     root = repo(tmp_path)
     selected = planner.select_cells(planner.all_cells(root), ["scripts/build-chain.sh"])

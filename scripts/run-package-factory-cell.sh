@@ -346,6 +346,7 @@ PY
           sed -i -E "s/^Components:.*/Components: main restricted universe multiverse/" \
             /etc/apt/sources.list.d/ubuntu.sources
         fi
+        bash /scripts/enable-deb-backports.sh "$(cat /work/source-dir)/debian/control"
         # One flat apt source per declared index, pinned BELOW the distro
         # default of 500 so the published repo can only ever fill a gap. The
         # rpm path learned this the hard way -- priority=999 there exists
@@ -368,7 +369,6 @@ PY
         # NOT AVAILABLE`, pointing at the recipe instead of at the buildroot.
         # The Ubuntu archive itself is plain HTTP, which is why everything else
         # resolved and hid this.
-        bash /scripts/enable-deb-backports.sh "$(cat /work/source-dir)/debian/control"
         apt-get update -qq
         apt-get install -y --no-install-recommends build-essential ca-certificates
         bash /scripts/add-cell-peer-repo.sh deb
