@@ -175,6 +175,9 @@ build:
       sed -i 's|^libc = { workspace = true, default-features = false }|libc = { version = "0.2", default-features = false }|' runa/.deps/rune/crates/rune-rand/Cargo.toml
     # One program at a time: each is one fat-LTO link of about 6 GB, and both
     # at once ran hosted runners (16 GB) out of memory.
+    # makepkg also asks for full debug info, which the release profile strips
+    # again; with it one link alone was killed (Arch x86_64, job 164688850552).
+    - '[ -z "${RUSTFLAGS:-}" ] || export RUSTFLAGS="$RUSTFLAGS -C debuginfo=0"'
     - (cd runa && cargo build --release --locked --offline --ignore-rust-version --target-dir ../target/runa --bin runa-tuna)
     - (cd runa && cargo build --release --locked --offline --ignore-rust-version --target-dir ../target/runa --bin tuna-settings)
 dependencies:
