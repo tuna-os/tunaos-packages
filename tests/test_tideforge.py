@@ -226,8 +226,6 @@ def test_pantheon_leaf_packages_build_for_both_debian_suites(name):
 def test_pantheon_apps_build_for_trixie(name):
     recipe = yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text())
     assert "trixie" in recipe["targets"]
-    # sid is a later slice of tunaos-packages#1645.
-    assert "debian" not in recipe["targets"]
     tideforge.validate(recipe, "trixie")
     assert ") trixie; " in tideforge.render(recipe, "trixie")["native-changelog"]
 
@@ -266,6 +264,81 @@ def test_sid_wingpanel_gets_the_mutter_51_patch_its_rules_apply():
     sources = _gala("io.elementary.wingpanel")["sources"]
     [patch] = [item for item in sources if item["filename"] == "wingpanel-mutter51.patch"]
     assert "debian" in patch["targets"]
+
+
+_WINGPANEL_PEERS = ["gala", "io.elementary.wingpanel"]
+
+
+@pytest.mark.parametrize("name, peers", [
+    ("io.elementary.panel.bluetooth", [*_WINGPANEL_PEERS, "io.elementary.bluetooth-daemon"]),
+    ("io.elementary.panel.datetime", _WINGPANEL_PEERS),
+    ("io.elementary.panel.keyboard-sid", _WINGPANEL_PEERS),
+    ("io.elementary.panel.network", _WINGPANEL_PEERS),
+    ("io.elementary.panel.nightlight", _WINGPANEL_PEERS),
+    ("io.elementary.panel.notifications", [*_WINGPANEL_PEERS, "io.elementary.notifications"]),
+    ("io.elementary.panel.power", _WINGPANEL_PEERS),
+    ("io.elementary.panel.sound", _WINGPANEL_PEERS),
+    ("io.elementary.quick-settings", [*_WINGPANEL_PEERS, "io.elementary.settings-daemon"]),
+    ("io.elementary.applications-menu", [*_WINGPANEL_PEERS, "io.elementary.settings"]),
+    ("io.elementary.initial-setup", ["gala", "pantheon-wayland-1"]),
+    ("io.elementary.greeter", ["gala", "io.elementary.settings-daemon"]),
+    ("pantheon-files", []),
+    ("pantheon-photos", []),
+    ("io.elementary.tasks-sid", []),
+    ("maya-calendar", []),
+])
+def test_pantheon_indicators_menus_and_apps_build_for_sid(name, peers):
+    """The rest of the set on sid, each cell building what sid does not serve (#1645)."""
+    path = ROOT / "packages" / name / "package.yaml"
+    recipe = yaml.safe_load(path.read_text())
+    assert "debian" in recipe["targets"]
+    tideforge.validate(recipe, "debian")
+    assert ") sid; " in tideforge.render(recipe, "debian")["native-changelog"]
+    assert tideforge.cell_peer_recipes(path, "debian") == [
+        ROOT / "packages" / peer / "package.yaml" for peer in peers
+    ]
+
+
+@pytest.mark.parametrize("name", ["io.elementary.panel.keyboard", "io.elementary.tasks"])
+def test_sid_only_recipes_build_the_same_snapshot_as_the_shared_ones(name):
+    """sid lacks a dependency of each; ubuntu's build stays as it was (#1645)."""
+    shared, sid = _gala(name), _gala(f"{name}-sid")
+    assert "debian" not in shared["targets"]
+    assert sid["targets"] == ["debian"]
+    assert sid["outputs"]["deb"]["upstream_packaging"]["source"] == name
+    for field in ("version", "release", "source", "sources"):
+        assert sid[field] == shared[field]
+
+
+def _sid_patch_lines(name):
+    recipe = _gala(name)
+    return [
+        line
+        for patch in recipe["outputs"]["deb"]["upstream_packaging"]["patches"]
+        for line in (ROOT / patch["path"]).read_text().splitlines()
+    ]
+
+
+def test_sid_tasks_does_not_build_depend_on_the_removed_libgdata():
+    assert "-               libgdata-dev," in _sid_patch_lines("io.elementary.tasks-sid")
+
+
+def test_sid_keyboard_shows_the_layout_with_tecla(tmp_path):
+    """sid has no gkbd-capplet; tecla takes the same layout<TAB>variant argument."""
+    lines = _sid_patch_lines("io.elementary.panel.keyboard-sid")
+    assert "-  gkbd-capplet," in lines and "+  tecla," in lines
+    source = tmp_path / "src" / "PopoverWidget.vala"
+    source.parent.mkdir()
+    source.write_text(
+        'string command = "gkbd-keyboard-display \\"--layout=" + get_current_with_variant () + "\\"";\n'
+    )
+    recipe_lines = [line[2:] for line in lines if line.startswith("+\t") and "dh_auto" not in line]
+    assert recipe_lines
+    for command in recipe_lines:
+        subprocess.run(["sh", "-ec", command], cwd=tmp_path, check=True)
+    assert source.read_text() == (
+        'string command = "tecla \\"" + get_current_with_variant () + "\\"";\n'
+    )
 
 
 @pytest.mark.parametrize("defect", [
@@ -1542,7 +1615,9 @@ def test_wingpanel_indicator_rpm_ships_its_plugin(indicator):
     """Wingpanel loads each indicator from the indicatorsdir in wingpanel-9.pc."""
     name = f"io.elementary.panel.{indicator}"
     recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
-    assert recipe["targets"] == ["ubuntu", "ubuntu-rolling", "opensuse-tumbleweed"]
+    # sid takes the keyboard indicator from its own recipe (#1645).
+    sid = [] if indicator == "keyboard" else ["debian"]
+    assert recipe["targets"] == ["ubuntu", "ubuntu-rolling", "opensuse-tumbleweed", *sid]
     spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
     assert "BuildRequires: pkgconfig(wingpanel-9)" in spec.splitlines()
     listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
@@ -1870,7 +1945,8 @@ def test_pantheon_apps_without_a_gala_line_build_for_trixie(name, version, binar
     """trixie has granite 7.6.0 (#1645)."""
     recipe = _gala(name)
     assert (recipe["name"], recipe["version"]) == (name, version)
-    assert "debian" not in recipe["targets"]
+    # initial-setup shares one recipe with sid; the others are -trixie lines.
+    assert ("debian" in recipe["targets"]) == (name == "io.elementary.initial-setup")
     tideforge.validate(recipe, "trixie")
     changelog = tideforge.render(recipe, "trixie")["native-changelog"]
     assert changelog.startswith(f"{binary} ({version}+{recipe['release']}) trixie; ")

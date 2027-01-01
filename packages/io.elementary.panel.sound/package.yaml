@@ -93,4 +93,8 @@ verify:
     opensuse-tumbleweed:
       install_name: io.elementary.panel.sound
       smoke: test -f /usr/lib64/wingpanel-9/libsound.so
-targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala, io.elementary.wingpanel]

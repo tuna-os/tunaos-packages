@@ -5876,6 +5876,7 @@ packages:
       source: https://github.com/elementary/applications-menu/archive/31fb53c8a1f3e81cec4fcb74bbbe3d8c4423c873.tar.gz
       sha256: b9ba7e80a93968e70349965a5be1eed3d6d586625b1353ad8822bb866769cff5
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -5958,6 +5959,7 @@ packages:
       source: https://github.com/elementary/greeter/archive/824e7553d29a7437df18888f64446b86725e7728.tar.gz
       sha256: 6010ec52f0c696f933efb7a9974e42ee0cf1d0d9820378f872aa03466887ddbc
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -5988,6 +5990,7 @@ packages:
       source: https://github.com/elementary/initial-setup/archive/refs/tags/8.0.1.tar.gz
       sha256: c380bafb4415ff0b04b892f3a3eb74c9c4c629c650debceaae553ed2f71b458d
     targets:
+      - debian
       - trixie
       - ubuntu
       - ubuntu-rolling
@@ -6051,6 +6054,7 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/c009a9817dc4371d21cde1016cf6c836252cf2ab.tar.gz
       sha256: 9e6eab3f205fa4aae189811f5f1c0b7c2e4d289cc1e3ba71e03282c6b2861ce7
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6083,6 +6087,7 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-datetime/archive/418dee41af8f8b7e13aef576352f65d299d035b5.tar.gz
       sha256: 8d2e31ea478c8250835543dc749b53c5feacf47e5ddcf6d0c39fb9ec1354c837
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6121,6 +6126,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.keyboard-sid
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.keyboard-sid
+    upstream:
+      version: 2.4.2+git20261215.6e392db
+      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/6e392db6865b75adaaa1fe8ef663f34460035398.tar.gz
+      sha256: 14e91839b8ee57cdb4b23a488e5d4de9f997f8b19bcc2c0f6366d1dd042940f6
+    targets:
+      - debian
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.panel.keyboard-trixie
     family: tideforge
     packaging:
@@ -6147,6 +6166,7 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-network/archive/c267c47256d22820e6602a062b7147641c191472.tar.gz
       sha256: a9183b1545519175a743ec8a8a6e36f94e2a744eccaad436698061091c883aa2
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6179,6 +6199,7 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-nightlight/archive/502728863e832623b8ec6e339e62e14acd70fb8b.tar.gz
       sha256: 772f520781318ffc02ae7fd0f4e568f4ce1c8cb29d7c4709cc447d216ff9bfa2
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6211,6 +6232,7 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-notifications/archive/de9c26b6f4bbdcba070421fa0db7be38d909e9d2.tar.gz
       sha256: 9ef4bbebbe43a2c5af8082db9333825409462f40ba1df436afab3170b85c4711
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6243,6 +6265,7 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-power/archive/a05fccab01492de8e3f938c92fe9c76e1ebea14c.tar.gz
       sha256: d0117b6ef61f0e8fcf12d6099ca5e50e6506e3e6a3cd3836f5d5217fdb563272
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6275,6 +6298,7 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-sound/archive/8cedd76b05b79408efbb58510f78b2d9e4ba5599.tar.gz
       sha256: ac19c3b61bceb5db7e497086f164541a85ff3520a22c82ac76feb85840f4e3ca
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6340,6 +6364,7 @@ packages:
       source: https://github.com/elementary/quick-settings/archive/fb721d4b5640a2a25ae011370c8fe8aaff8d93f4.tar.gz
       sha256: d3101cbcd3c2f470d0a6fd90be0d952c14b9471094700e28689866a3a99fd520
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6652,6 +6677,20 @@ packages:
     targets:
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.tasks-sid
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.tasks-sid
+    upstream:
+      version: 6.3.3+git20261203.629fc1b
+      source: https://github.com/elementary/tasks/archive/629fc1b0faa4eea0646520e906fd76bfe4fb0bcf.tar.gz
+      sha256: 8680f66d6aa4527e53564b7a4a2b291610e50aa8d9b54dd6e3b364a0b20f1258
+    targets:
+      - debian
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -10984,6 +11023,7 @@ packages:
       source: https://github.com/elementary/calendar/archive/ddad82448624e8846e19a44320962c535e7a55f1.tar.gz
       sha256: 68d29393c8cd50c383e26469cdc84f4b846dee9b14cc3f766fb0cdc5610fb804
     targets:
+      - debian
       - ubuntu
       - ubuntu-rolling
     membership: runtime
@@ -12068,6 +12108,7 @@ packages:
       source: https://github.com/elementary/files/archive/refs/tags/7.3.3.tar.gz
       sha256: 4a3f1c531fb595545a8b05691b22d132fb62c3067b835c37905529f1b7ea3471
     targets:
+      - debian
       - opensuse-tumbleweed
       - trixie
       - ubuntu
@@ -12128,6 +12169,7 @@ packages:
       source: https://github.com/elementary/photos/archive/refs/tags/8.0.2.tar.gz
       sha256: a9108a9ac135076fadb526c23c2277ba7a69a4bbf3eeaa9d2ba041504e5c1799
     targets:
+      - debian
       - trixie
       - ubuntu
       - ubuntu-rolling

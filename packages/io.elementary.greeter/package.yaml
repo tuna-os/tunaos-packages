@@ -151,4 +151,8 @@ verify:
       smoke: >-
         test -f /usr/share/xgreeters/io.elementary.greeter.desktop
         && test -x /usr/sbin/io.elementary.greeter
-targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala, io.elementary.settings-daemon]
