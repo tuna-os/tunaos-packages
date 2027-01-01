@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -388,3 +389,27 @@ def test_real_offline_metadata_requires_valid_vendored_registry_dependency(
             prepare.offline_metadata(archive, vendor, top, config, work)
         assert not stale.exists()
         assert not (work / top / "target").exists()
+
+
+def test_cargo_config_vendors_every_git_source_of_the_lock() -> None:
+    """beta.5's Cargo.lock patches jxl-oxide from git; offline cargo needs it replaced."""
+    config = tomllib.loads(yaml.safe_load(RECIPE.read_text())["build"]["cargo_config"])
+    url = "https://github.com/hanthor/jxl-oxide"
+    assert config["source"][f"git+{url}?rev=50092d2"] == {
+        "git": url, "rev": "50092d2", "replace-with": "vendored-sources",
+    }
+
+
+def test_vendor_release_workflow_publishes_only_by_dispatch_on_main() -> None:
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "tuna-desktop-vendor-release.yml").read_text())
+    # PyYAML reads the bare key `on` as the boolean True.
+    assert list(workflow[True]) == ["workflow_dispatch"]
+    assert workflow[True]["workflow_dispatch"]["inputs"]["tag"]["required"] is True
+    assert workflow["permissions"] == {"contents": "read"}
+    (job,) = workflow["jobs"].values()
+    assert job["permissions"] == {"contents": "write"}
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    (publish,) = [s for s in job["steps"] if "prepare-tuna-desktop-release.py" in s.get("run", "")]
+    assert publish["run"] == 'python3 scripts/prepare-tuna-desktop-release.py "$TAG" --publish'
+    assert publish["env"] == {"TAG": "${{ inputs.tag }}", "GH_TOKEN": "${{ github.token }}"}

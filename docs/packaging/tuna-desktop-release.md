@@ -37,6 +37,11 @@ python3 -m pytest -q tests/test_prepare_tuna_desktop_release.py tests/test_tidef
 python3 scripts/tideforge.py validate packages/tuna-desktop/package.yaml
 ```
 
+If your `gh` login cannot create releases, dispatch the
+`tuna-desktop-vendor-release` workflow on `main` with the tag as input. It
+creates the vendor release and discards its recipe edits. Then run the script
+without `--publish` to fill the recipe; it checks the published asset.
+
 The script:
 
 1. Downloads `archive/refs/tags/<tag>.tar.gz` and records its sha256. It checks that the top-level directory is `tuna-desktop-<tag without v>`.

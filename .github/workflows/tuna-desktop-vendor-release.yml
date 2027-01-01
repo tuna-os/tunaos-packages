@@ -1,0 +1,42 @@
+name: tuna-desktop-vendor-release
+
+# Creates release tuna-desktop-vendor-<tag>, the vendored Cargo dependencies
+# that packages/tuna-desktop builds from. See
+# docs/packaging/tuna-desktop-release.md.
+# The script's recipe edits stay on the runner and are discarded.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "tuna-desktop tag, for example v1.0.0-beta.5"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.15'
+      # The job can write releases, so the install is hash-pinned (#1037).
+      - run: python3 -m pip install --require-hashes -r requirements-publish.txt
+      - name: Vendor the tag and publish the release
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prepare-tuna-desktop-release.py "$TAG" --publish

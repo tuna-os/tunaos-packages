@@ -77,6 +77,11 @@ build:
     [source.vendored-sources]
     directory = "vendor"
 
+    [source."git+https://github.com/hanthor/jxl-oxide?rev=50092d2"]
+    git = "https://github.com/hanthor/jxl-oxide"
+    rev = "50092d2"
+    replace-with = "vendored-sources"
+
     [net]
     offline = true
   # Run before `commands`, in the same shell. On trixie: builds the private
