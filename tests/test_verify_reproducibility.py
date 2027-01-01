@@ -88,6 +88,63 @@ def test_artifact_comparison_digest_mismatch(tmp_path):
     assert res["mismatches"][0]["expected_digest"] != res["mismatches"][0]["actual_digest"]
 
 
+def _write_tar(path, members, mtime=1_700_000_000):
+    import io
+    import tarfile
+
+    with tarfile.open(path, "w:") as tar:
+        for name, payload in members.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(payload)
+            info.mtime = mtime
+            tar.addfile(info, io.BytesIO(payload))
+
+
+def test_two_dir_comparison_names_the_differing_tar_member(tmp_path):
+    """A divergent gpkg-shaped tar says which member differs (#1186)."""
+    dir_a = tmp_path / "a"
+    dir_b = tmp_path / "b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+    _write_tar(dir_a / "pkg-1.gpkg.tar", {"metadata.tar.zst": b"BUILD_TIME=1", "image.tar.zst": b"same"})
+    _write_tar(dir_b / "pkg-1.gpkg.tar", {"metadata.tar.zst": b"BUILD_TIME=2", "image.tar.zst": b"same"})
+
+    res = vr.compare_two_dirs(dir_a, dir_b)
+
+    assert res["reproducible"] is False
+    diff = res["member_diffs"]["pkg-1.gpkg.tar"]
+    assert [d["member"] for d in diff["differing"]] == ["metadata.tar.zst"]
+    assert diff["differing"][0]["fields"] == ["digest"]
+    assert diff["only_in_a"] == diff["only_in_b"] == []
+
+
+def test_two_dir_comparison_reports_mtime_only_member_difference(tmp_path):
+    dir_a = tmp_path / "a"
+    dir_b = tmp_path / "b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+    _write_tar(dir_a / "pkg-1.gpkg.tar", {"image.tar.zst": b"same"}, mtime=1)
+    _write_tar(dir_b / "pkg-1.gpkg.tar", {"image.tar.zst": b"same"}, mtime=2)
+
+    diff = vr.compare_two_dirs(dir_a, dir_b)["member_diffs"]["pkg-1.gpkg.tar"]
+
+    assert diff["differing"][0]["fields"] == ["mtime"]
+
+
+def test_two_dir_comparison_has_no_member_diffs_for_non_tar(tmp_path):
+    dir_a = tmp_path / "a"
+    dir_b = tmp_path / "b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+    (dir_a / "package-1.0.rpm").write_bytes(b"one")
+    (dir_b / "package-1.0.rpm").write_bytes(b"two")
+
+    res = vr.compare_two_dirs(dir_a, dir_b)
+
+    assert res["reproducible"] is False
+    assert "member_diffs" not in res
+
+
 def test_artifact_comparison_missing_or_extra_files(tmp_path):
     dir_a = tmp_path / "a"
     dir_b = tmp_path / "b"
