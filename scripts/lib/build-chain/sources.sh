@@ -171,7 +171,6 @@ prepare_sources() {
     find "$abs_pkg_dir" -maxdepth 1 -type f \
         ! -name "*.spec" \
         ! -name "sources" \
-        ! -name "changelog" \
         ! -name "rpminspect.yaml" \
         ! -name "*.md" \
         -exec cp {} "${builddir}/SOURCES/" \;
@@ -355,7 +354,6 @@ verify_staged_sources() {
     find "$abs_pkg_dir" -maxdepth 1 -type f \
         ! -name "*.spec" \
         ! -name "sources" \
-        ! -name "changelog" \
         ! -name "rpminspect.yaml" \
         ! -name "*.md" \
         -exec cp --remove-destination -f {} "${builddir}/SOURCES/" \;
