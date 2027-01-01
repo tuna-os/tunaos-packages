@@ -424,6 +424,20 @@ def test_build_distributed_tier_jobs_have_provisional_60_minute_cap():
     assert {job["timeout-minutes"] for job in build_jobs.values()} == {60}
 
 
+def test_justified_ceilings_have_no_stale_entries():
+    for key, ceiling in timeout_audit.JUSTIFIED_CEILINGS.items():
+        workflow_path, job_name = key.split("::")
+        path = ROOT / workflow_path
+        assert path.is_file(), f"{key}: workflow file does not exist"
+        jobs = yaml.safe_load(path.read_text())["jobs"]
+        assert job_name in jobs, f"{key}: job does not exist"
+        assert "timeout-minutes" in jobs[job_name], f"{key}: job has no timeout-minutes"
+        values = timeout_audit._timeout_values(jobs[job_name]["timeout-minutes"])
+        assert values is not None, f"{key}: timeout-minutes is not a verifiable cap"
+        assert max(values) == ceiling, f"{key}: listed ceiling differs from the job's cap"
+        assert ceiling > 60, f"{key}: ceiling within the default cap needs no entry"
+
+
 def test_ci_timeout_audit_enforces_default_max():
     expected_cmd = "python3 scripts/timeout-audit.py --dir . --check"
 
