@@ -386,6 +386,18 @@ def test_all_non_reusable_jobs_pass_default_timeout_audit():
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_justified_ceilings_are_not_stale():
+    for key, ceiling in timeout_audit.JUSTIFIED_CEILINGS.items():
+        path, job_name = key.split("::")
+        assert (ROOT / path).is_file(), key
+        jobs = yaml.safe_load((ROOT / path).read_text())["jobs"]
+        assert job_name in jobs, key
+        assert "timeout-minutes" in jobs[job_name], key
+        values = timeout_audit._timeout_values(jobs[job_name]["timeout-minutes"])
+        assert values and max(values) == ceiling, key
+        assert ceiling > 60, key
+
+
 def test_ruled_caps_on_previously_uncapped_jobs():
     expected = {
         "build-mock-runner.yml": {"build-and-push": 10, "build-and-push-aarch64": 10},
