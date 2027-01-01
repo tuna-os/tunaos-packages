@@ -200,6 +200,8 @@ prepare_sources() {
     # unreachable blip or connection reset must not sink the chain leg, while
     # a 404 or unresolvable hostname indicates a spec URL that needs updating
     # and fails immediately without wasteful retries.
+    # _sourcedir is the staged SOURCES, never the download cache: a spec may
+    # %include one of its own source files (grub2's grub.macros, #1668).
     # spectool has no time limit of its own. www.corpit.ru sent 24 of 32 KB
     # and went silent, and malcontent held a leg until the 360-minute job limit
     # (runs 50961883760 and 50964551098). PYTHONUNBUFFERED keeps the file names
@@ -207,7 +209,8 @@ prepare_sources() {
     _run_spectool() {
         if command -v spectool &>/dev/null; then
             PYTHONUNBUFFERED=1 timeout --kill-after=30s "${SPECTOOL_TIMEOUT:-10m}" \
-                spectool -g -C "${spectool_dest_host}" "$spec"
+                spectool -g -C "${spectool_dest_host}" \
+                --define "_sourcedir ${builddir}/SOURCES" "$spec"
         else
             podman run --rm \
                 --pull=always \
@@ -216,7 +219,8 @@ prepare_sources() {
                 -e PYTHONUNBUFFERED=1 \
                 "${BUILD_IMAGE}" \
                 timeout --kill-after=30s "${SPECTOOL_TIMEOUT:-10m}" \
-                spectool -g -C "${spectool_dest_container}" "/builddir/SPECS/$(basename "$spec")"
+                spectool -g -C "${spectool_dest_container}" \
+                --define "_sourcedir /builddir/SOURCES" "/builddir/SPECS/$(basename "$spec")"
         fi
     }
 
@@ -308,10 +312,12 @@ list_spec_sources() {
     local spec_basename="$2"
     local listing
     if command -v spectool &>/dev/null; then
-        listing="$(spectool -l "${builddir}/SPECS/${spec_basename}")" || return 1
+        listing="$(spectool -l --define "_sourcedir ${builddir}/SOURCES" \
+            "${builddir}/SPECS/${spec_basename}")" || return 1
     else
         listing="$(podman run --rm --pull=missing -v "${builddir}:/builddir:Z" \
-            "${BUILD_IMAGE}" spectool -l "/builddir/SPECS/${spec_basename}")" || return 1
+            "${BUILD_IMAGE}" spectool -l --define "_sourcedir /builddir/SOURCES" \
+            "/builddir/SPECS/${spec_basename}")" || return 1
     fi
     sed -nE 's/^(Source|Patch)[0-9]*: //p' <<< "$listing"
 }

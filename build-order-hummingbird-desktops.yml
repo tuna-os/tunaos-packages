@@ -118,6 +118,13 @@ tiers:
         distgit: protobuf3-c
         build_with: [protobuf3]
 
+  - name: bootstrap-12
+    packages:
+      - path: src/hummingbird/rust-jiter0.19
+        distgit: rust-jiter0.19
+      - path: src/hummingbird/rust-speedate
+        distgit: rust-speedate
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip
@@ -742,6 +749,7 @@ tiers:
         distgit: python-icalendar
       - path: src/hummingbird/python-pydantic
         distgit: python-pydantic
+        build_with: [rust-jiter0.19, rust-speedate]
       - path: src/hummingbird/python-urwid
         distgit: python-urwid
       - path: src/hummingbird/pyxdg

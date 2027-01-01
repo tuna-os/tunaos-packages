@@ -14535,6 +14535,19 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: rust-jiter0.19
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: rust-jiter0.19
+    upstream:
+      distgit: rust-jiter0.19
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
   - name: rust-just
     family: hummingbird-desktops
     packaging:
@@ -14568,6 +14581,19 @@ packages:
         distgit: rust-pathrs
     upstream:
       distgit: rust-pathrs
+    targets:
+      - hummingbird
+    membership: runtime
+    referenced_by:
+      - build-order-hummingbird-desktops.yml
+      - manifests/package-builds.yaml
+  - name: rust-speedate
+    family: hummingbird-desktops
+    packaging:
+      rpm:
+        distgit: rust-speedate
+    upstream:
+      distgit: rust-speedate
     targets:
       - hummingbird
     membership: runtime

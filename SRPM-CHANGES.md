@@ -27,6 +27,21 @@ Two of the aarch64 `shared` failures in #1688. No spec is vendored or edited.
   and source staging left `changelog` out of `SOURCES`. It is now staged, for
   every package.
 
+## Hummingbird grub2 sources and python-pydantic crates (2027-01-01)
+
+No spec is vendored or modified (#1668).
+
+- `grub2.spec` does `%include %{SOURCE1}` (`grub.macros`, a loose dist-git
+  file), so `spectool` could not parse it. The build chain now passes the staged
+  `SOURCES` directory as `_sourcedir` to every `spectool` call.
+- `python-pydantic` needs `crate(jiter) >= 0.19, < 0.20` and
+  `crate(speedate) >= 0.18`. Fedora 44 has neither. Rawhide's `rust-jiter` is
+  0.21.0, so the compat package `rust-jiter0.19` is imported, with
+  `rust-speedate` (0.18.0), in `bootstrap-12`. Their own crate dependencies are
+  in Fedora 44.
+
+No mock build was run.
+
 ## Hummingbird builds protobuf3-c for mozc (2026-12-31)
 
 No spec is vendored; this is set in `manifests/hummingbird-desktops.yaml`
