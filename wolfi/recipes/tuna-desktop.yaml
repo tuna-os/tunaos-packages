@@ -146,4 +146,4 @@ test:
         test -f /usr/share/wayland-sessions/tuna.desktop
         test -f /usr/lib/systemd/user/tuna-greeter.service
         test -f /usr/share/tuna-desktop/greeter/gnome-login.session.conf
-        grep -q "backend = 'apk'" /usr/libexec/tuna-geoclue-agent-policy
+        grep -q "backend == 'apk'" /usr/libexec/tuna-geoclue-agent-policy

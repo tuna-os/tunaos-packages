@@ -81,7 +81,7 @@ def test_the_ebuild_uses_cargo_eclass_at_the_recipe_floor():
     assert 'KEYWORDS="amd64"' in ebuild
     assert "cargo_gen_config" in ebuild
     assert "cargo_env bash -euo pipefail <<'TIDEFORGE_EOF'" in ebuild
-    assert ">=gui-libs/gtk4-layer-shell-1.1" in ebuild
+    assert ">=gui-libs/gtk4-layer-shell-1.2" in ebuild
 
 
 def test_sources_are_the_pinned_archives_under_versioned_distfile_names():

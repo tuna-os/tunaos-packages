@@ -65,12 +65,12 @@ Do not substitute a CentOS toolchain map for AlmaLinux.
 ## Dependencies and installation
 
 These lists name dependencies for native builds. They do not prove repository availability.
-Each cell needs `pkgconfig(gtk4) >= 4.12` and `pkgconfig(gtk4-layer-shell-0) >= 1.1`.
+Each cell needs `pkgconfig(gtk4) >= 4.12` and `pkgconfig(gtk4-layer-shell-0) >= 1.2`.
 A recipe for GTK3 does not supply GTK4.
 No native provider for this GTK4 library has passed the cell checks yet.
 
-The locked `gtk4-session-lock-sys` version 0.4.1 uses the same library.
-Its `v1_1` feature needs version 1.1 or later; it does not use a separate library.
+The locked `gtk4-session-lock-sys` version 0.5.0 uses the same library.
+Its `v1_2` feature needs version 1.2 or later; it does not use a separate library.
 Cargo must accept the system APIs and ABI.
 Missing providers or wrong CPU baselines prevent a build.
 

@@ -30,7 +30,7 @@ Source0:        %{url}/archive/refs/tags/v%{upstream_version}.tar.gz#/tuna-deskt
 Source1:        https://github.com/tuna-os/tunaos-packages/releases/download/tuna-desktop-vendor-v%{upstream_version}/tuna-desktop-vendor.tar.gz
 
 # The recipe's fedora BuildRequires. The floors: GTK 4.14 (shell-gtk's
-# v4_14), gtk4-layer-shell 1.1 (gtk4-session-lock-sys v1_1) and Rust 1.93,
+# v4_14), gtk4-layer-shell 1.2 (gtk4-session-lock-sys v1_2) and Rust 1.93,
 # the highest rust-version among the locked crates built here. clang-devel is bindgen's
 # libclang (pipewire/libspa).
 BuildRequires:  cargo >= 1.93
@@ -42,7 +42,7 @@ BuildRequires:  pkgconfig(dbus-1)
 BuildRequires:  pkgconfig(glib-2.0)
 BuildRequires:  pkgconfig(gdk-pixbuf-2.0)
 BuildRequires:  pkgconfig(gtk4) >= 4.14
-BuildRequires:  pkgconfig(gtk4-layer-shell-0) >= 1.1
+BuildRequires:  pkgconfig(gtk4-layer-shell-0) >= 1.2
 BuildRequires:  pkgconfig(libadwaita-1)
 BuildRequires:  pkgconfig(gweather4)
 BuildRequires:  pkgconfig(gtk4-x11)
@@ -75,7 +75,7 @@ Requires:       fontconfig
 Requires:       libcanberra
 Requires:       sound-theme-freedesktop
 Requires:       gtk4 >= 4.14
-Requires:       gtk4-layer-shell >= 1.1
+Requires:       gtk4-layer-shell >= 1.2
 Requires:       libadwaita
 Requires:       libdrm
 Requires:       libinput

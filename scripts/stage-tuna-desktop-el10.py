@@ -33,7 +33,7 @@ BUILD = [
     "pkgconfig(dbus-1)",
     "pkgconfig(glib-2.0)",
     "pkgconfig(gtk4) >= 4.12",
-    "pkgconfig(gtk4-layer-shell-0) >= 1.1",
+    "pkgconfig(gtk4-layer-shell-0) >= 1.2",
     "pkgconfig(libadwaita-1)",
     "pkgconfig(libdrm)",
     "pkgconfig(libinput)",
