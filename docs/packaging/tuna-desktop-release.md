@@ -63,7 +63,11 @@ runs it here, without the release token. The asset holds the patched
 `runa/.deps/` checkouts and `runa/vendor/`, without Git data. Unpack it in the
 tag's tree and put the script's `RUNA_CARGO_CONFIG` in
 `runa/.cargo/config.toml` to build offline; do not run `runa/setup` again.
-Runa needs Rust 1.99. The recipe does not build it yet (#1699).
+Runa's crates declare Rust 1.99. The recipes rewrite one library call and one
+Cargo spelling in `runa/.deps/rune` and build with 1.96 or later, because the
+newest native compilers of Debian and Ubuntu are 1.96 and 1.97. When a new tag
+fails there, build it with Rust 1.96 first: another newer call needs the same
+treatment. Update the two Runa and dictation sources by hand.
 
 Use `--keep DIR` to keep the downloads and the vendor tar for inspection. Run
 the script again with the same tag to check an existing release: it rebuilds
@@ -153,7 +157,7 @@ before the `tuna-desktop` `el10` cells can build. Tumbleweed's runtime
 
 The `ubuntu` and `debian` lists use the same Debian package names: resolute
 and sid ship every build dependency, including `libgtk4-layer-shell-dev` and a
-`rustc` of at least 1.93. The runtime `Depends` repeat upstream's own `.deb`
+`rustc` of at least 1.96. The runtime `Depends` repeat upstream's own `.deb`
 (`scripts/tuna-release` in tuna-desktop) next to `${shlibs:Depends}`. Publish with
 `publish-tideforge-debs.yml`, `packages: tuna-desktop`.
 
