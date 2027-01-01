@@ -501,8 +501,14 @@ Rules-Requires-Root: no
         prelude = "\n".join(f"\t{command}" for command in prepare.splitlines())
         if prelude:
             prelude += "\n"
+        # A versioned toolchain (golang-1.26-go) installs no /usr/bin/go.
+        toolchain = "".join(
+            f"export PATH := /usr/lib/go-{match[1]}/bin:$(PATH)\n\n"
+            for dependency in target_dependencies(model, target_name, targets_path=targets_path)
+            if (match := re.fullmatch(r"golang-(\d+\.\d+)-go", dependency))
+        )
         rules = (
-            "#!/usr/bin/make -f\n\n%:\n\tdh $@\n\noverride_dh_auto_build:\n"
+            f"#!/usr/bin/make -f\n\n{toolchain}%:\n\tdh $@\n\noverride_dh_auto_build:\n"
             f"{prelude}\tcd {workdir} && "
             f"{with_build_environment(model, go_build_command(model, binary, package))}\n\n"
             "override_dh_auto_install:\n"

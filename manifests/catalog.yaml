@@ -2732,6 +2732,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2757,6 +2758,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2872,6 +2874,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2897,6 +2900,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2947,6 +2951,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2972,6 +2977,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2996,6 +3002,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -3021,6 +3028,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -3060,6 +3068,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -3085,6 +3094,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11594,6 +11604,8 @@ packages:
         tideforge: packages/niri
       pkg.tar.zst:
         tideforge: packages/niri
+      gpkg:
+        tideforge: packages/niri
     upstream:
       version: '26.04'
       source: https://github.com/niri-wm/niri/archive/refs/tags/v26.04.tar.gz
@@ -11605,6 +11617,7 @@ packages:
       - debian
       - el10
       - eln
+      - gentoo
       - opensuse-tumbleweed
       - trixie
       - ubuntu
@@ -14423,6 +14436,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -14448,6 +14462,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -16268,7 +16283,7 @@ packages:
       rpm:
         native: src/hummingbird/tuna-desktop
     upstream:
-      version: 1.0.0~beta.4
+      version: 1.0.0~beta.5
       source: '%{url}/archive/refs/tags/v%{upstream_version}.tar.gz#/tuna-desktop-%{upstream_version}.tar.gz'
       spec: src/hummingbird/tuna-desktop/tuna-desktop.spec
     targets:
@@ -16289,9 +16304,9 @@ packages:
       gpkg:
         tideforge: packages/tuna-desktop
     upstream:
-      version: 1.0.0~beta.4
-      source: https://github.com/tuna-os/tuna-desktop/archive/refs/tags/v1.0.0-beta.4.tar.gz
-      sha256: 596dcc1e5ab57196317c6c625d78b8d15ce78548c9ba531fdf0a14c4e516d9f6
+      version: 1.0.0~beta.5
+      source: https://github.com/tuna-os/tuna-desktop/archive/refs/tags/v1.0.0-beta.5.tar.gz
+      sha256: 8bb569c487c970ae07b73cc1164540fad51f620ddac1ccf2951b27c13cdd1f30
     targets:
       - arch
       - debian

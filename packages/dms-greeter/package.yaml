@@ -16,6 +16,9 @@ build_system: data
 dependencies:
   runtime:
     common: [greetd, quickshell]
+    targets:
+      # QML imports are loaded at run time, so dh_shlibdeps cannot see them.
+      trixie: [qml6-module-qtcore, qml6-module-qtquick-effects, qml6-module-qt-labs-folderlistmodel]
 files:
   common:
     - usr/bin/dms-greeter
@@ -27,4 +30,8 @@ install:
     - {source: ., destination: usr/share/quickshell/dms-greeter}
 verify:
   smoke: "test -x /usr/bin/dms-greeter"
-targets: [el10, eln, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+# The cell builds the siblings trixie does not serve yet.
+ci:
+  peers:
+    trixie: [cpptrace-devel, quickshell]

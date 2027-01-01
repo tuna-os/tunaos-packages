@@ -46,7 +46,6 @@ TUNA_SCHEMAS = {
 TUNA_BINARIES = (
     "compositor",
     "session",
-    "shell-host",
     "shell-gtk",
     "ibus-bridge",
     "wallpaper-svg",

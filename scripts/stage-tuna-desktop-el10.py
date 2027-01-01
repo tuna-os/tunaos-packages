@@ -33,7 +33,7 @@ BUILD = [
     "pkgconfig(dbus-1)",
     "pkgconfig(glib-2.0)",
     "pkgconfig(gtk4) >= 4.12",
-    "pkgconfig(gtk4-layer-shell-0) >= 1.1",
+    "pkgconfig(gtk4-layer-shell-0) >= 1.2",
     "pkgconfig(libadwaita-1)",
     "pkgconfig(libdrm)",
     "pkgconfig(libinput)",
@@ -151,12 +151,11 @@ def _stage_impl(
             for binary in [
                 "compositor",
                 "session",
-                "shell-host",
                 "shell-gtk",
                 "ibus-bridge",
             ]
         ),
-        "five session executables must remain native package owned",
+        "four session executables must remain native package owned",
     )
     require(
         "usr/share/tuna-desktop/icons" in manifest, "cursor native file ownership manifest missing"

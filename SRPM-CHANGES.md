@@ -132,8 +132,14 @@ Hummingbird's pcre2 10.50 header.
 `0001-a11y-contains-compare-with-widget-size.patch` (#1629). Upstream compares
 the point with the widget's origin, so Orca mouse review found no window over
 GTK 4. Releases are bumped to 2. The patch applies to the 4.20.3, 4.21.6 and
-4.24.0 tarballs. No mock build was run and Orca mouse review is not yet
-confirmed. The patch is not yet reported upstream.
+4.24.0 tarballs. No mock build was run. Update (2027-01-01): Orca mouse
+review was confirmed with the Ubuntu `packages/gtk4` build. tuna-os/tuna-desktop
+CI run
+https://github.com/tuna-os/tuna-desktop/actions/runs/53145796725 built
+libgtk-4-1 4.22.4+ds-0ubuntu0.2+tuna1 from tunaos-packages commit 84a03bcc and
+passed G-ORCA-SPEECH-MOUSE-REVIEW, as recorded in tuna-os/tuna-desktop#4104
+(https://github.com/tuna-os/tuna-desktop/blob/main/docs/parity/P-A11Y-06.md). The RPM builds carry the same patch but were not
+tested with Orca themselves. The patch is not yet reported upstream.
 
 `packages/gtk4` rebuilds Ubuntu Resolute's `gtk4` 4.22.4+ds-0ubuntu0.2 with the
 same patch, as `0ubuntu0.2+tuna1`. Its binaries are built with `nocheck`
