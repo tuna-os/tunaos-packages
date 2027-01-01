@@ -36,4 +36,4 @@ verify:
   install_name: io.elementary.settings
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.settings)" = 8.0.3-0tuna1 && test -x /usr/bin/io.elementary.settings
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling, trixie, debian]

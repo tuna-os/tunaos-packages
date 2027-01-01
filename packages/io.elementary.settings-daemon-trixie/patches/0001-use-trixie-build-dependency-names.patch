@@ -1,0 +1,22 @@
+Description: Use Build-Depends that exist on trixie
+ trixie has no libgdk-pixbuf2.0-dev; the package is libgdk-pixbuf-2.0-dev.
+ meson also asks for systemd.pc, which trixie ships in systemd-dev.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -7,12 +7,13 @@
+                libaccountsservice-dev,
+                libdbus-1-dev,
+                libfwupd-dev,
+-               libgdk-pixbuf2.0-dev,
++               libgdk-pixbuf-2.0-dev,
+                libgexiv2-dev,
+                libgranite-dev,
+                libgeoclue-2-dev,
+                libpackagekit-glib2-dev,
+                meson,
++               systemd-dev,
+                valac
+ Standards-Version: 4.1.1
+ 

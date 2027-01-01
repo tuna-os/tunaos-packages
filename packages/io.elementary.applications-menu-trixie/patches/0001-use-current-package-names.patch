@@ -1,0 +1,22 @@
+Description: Use upstream's current package name
+ Upstream renamed slingshot-launcher to io.elementary.applications-menu; that is the
+ name grouper installs.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -1,4 +1,4 @@
+-Source: slingshot-launcher
++Source: io.elementary.applications-menu
+ Section: x11
+ Priority: optional
+ Maintainer: elementary, Inc. <builds@elementary.io>
+@@ -20,7 +20,7 @@
+ Standards-Version: 4.1.1
+ Homepage: https://github.com/elementary/applications-menu
+ 
+-Package: slingshot-launcher
++Package: io.elementary.applications-menu
+ Architecture: any
+ Depends: zeitgeist-core, ${misc:Depends}, ${shlibs:Depends}
+ Description: Lightweight and stylish app launcher

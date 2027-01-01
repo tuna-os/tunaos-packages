@@ -5,6 +5,10 @@ Factory cells pass --with-checks. fwupd's fu-engine-gtypes-test aborts there on
 GLib and not fwupd, and its spec hardcodes enable_tests so no bcond reaches it.
 libsoup3's ntlm-test aborts for the same reason: its probe calls g_hmac_new(),
 which logs a warning there, and warnings are fatal under g_test.
+cockpit hits the same disabled HMAC and must NOT be exempted (#1668):
+cockpit_auth_nonce() in src/ws/cockpitauth.c builds the session cookie and CSRF
+token with g_compute_hmac_for_data(), which returns NULL there. Every login
+would get the same cookie, so its failing %check has to keep failing the build.
 
 These tests run both real backends against stub podman, mock and createrepo_c
 commands and read the arguments mock was given.
@@ -80,6 +84,8 @@ build_package_{backend} src/hummingbird/{package} ""
     ("fwupd", "hummingbird-ci-aarch64", True),
     ("libsoup3", "hummingbird-ci", True),
     ("libsoup3", "hummingbird-ci-aarch64", True),
+    ("cockpit", "hummingbird-ci", False),
+    ("cockpit", "hummingbird-ci-aarch64", False),
     ("samba", "hummingbird-ci-aarch64", False),
     ("fwupd-efi", "hummingbird-ci", False),
     ("fwupd", "fedora-44-ci", False),

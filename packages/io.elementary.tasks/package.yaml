@@ -39,4 +39,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.tasks)" = 6.3.3+git20261203.629fc1b+tuna1
     && dpkg -L io.elementary.tasks | grep -q -F '/usr/bin/io.elementary.tasks'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling]

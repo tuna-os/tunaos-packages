@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import posixpath
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -44,7 +45,15 @@ from ..targets import (
     target_runtime_dependencies,
 )
 
-UPSTREAM_PACKAGING_SUITES = {"ubuntu": "resolute"}
+# target -> suite. One recipe can rebuild the same packaging on several targets:
+# each publishes to its own repository, and the changelog entry names the suite
+# of the target being built.
+UPSTREAM_PACKAGING_SUITES = {
+    "ubuntu": "resolute",
+    "ubuntu-rolling": "stonking",
+    "trixie": "trixie",
+    "debian": "sid",
+}
 UPSTREAM_PACKAGING_FORMATS = {
     "3.0 (native)": "{version}+{release}",
     "3.0 (quilt)": "{version}-0{release}",
@@ -98,14 +107,19 @@ def upstream_deb_packaging(
     upstream = deb["upstream_packaging"]
     if not isinstance(upstream, dict) or not (
         {"suite", "debian_tree", "format"} <= set(upstream)
-        <= {"suite", "debian_tree", "format", "snapshot", "patches"}
+        <= {"suite", "debian_tree", "format", "snapshot", "patches", "source"}
     ):
         fail(
             "outputs.deb.upstream_packaging requires suite, debian_tree and format "
-            "(and optionally snapshot and patches)"
+            "(and optionally snapshot, patches and source)"
         )
     if upstream["format"] not in UPSTREAM_PACKAGING_FORMATS:
         fail("upstream_packaging.format must be one of: " + ", ".join(UPSTREAM_PACKAGING_FORMATS))
+    # The Debian source package upstream's debian/control names. A second recipe
+    # for one upstream source (gala-trixie) cannot use its own name.
+    source_name = upstream.get("source", raw["name"])
+    if not isinstance(source_name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9+.-]+", source_name):
+        fail("upstream_packaging.source must be a Debian source package name")
     all_targets = load_targets(root / "manifests" / "package-factory.yaml")
     targets = raw.get("targets")
     deb_targets = (
@@ -117,13 +131,15 @@ def upstream_deb_packaging(
         if isinstance(targets, list)
         else []
     )
+    # One recipe may rebuild the same packaging on several suites; `suite` names
+    # one of them, and the changelog names the suite of the target being built.
     if (
-        not isinstance(targets, list)
-        or len(deb_targets) != 1
-        or UPSTREAM_PACKAGING_SUITES.get(deb_targets[0]) != upstream["suite"]
+        not deb_targets
+        or any(item not in UPSTREAM_PACKAGING_SUITES for item in deb_targets)
+        or upstream["suite"] not in [UPSTREAM_PACKAGING_SUITES[item] for item in deb_targets]
     ):
         fail(
-            "upstream Debian packaging requires one target and that target's suite: "
+            "upstream Debian packaging requires known targets and one of their suites: "
             + ", ".join(f"{t} ({s})" for t, s in UPSTREAM_PACKAGING_SUITES.items())
         )
     version = str(raw["version"])
@@ -151,38 +167,62 @@ def upstream_deb_packaging(
     release = raw.get("release")
     if not isinstance(release, str) or not re.fullmatch(r"tuna[1-9][0-9]*", release):
         fail("upstream packaging release must be tunaN")
-    deb_target = deb_targets[0]
     sources = [
         item
         for item in raw.get("sources", [])
-        if not isinstance(item, dict) or "targets" not in item or deb_target in item["targets"]
+        if not isinstance(item, dict)
+        or "targets" not in item
+        or set(deb_targets) & set(item["targets"])
     ]
-    if len(sources) != 1:
-        fail("upstream packaging closure is exactly its packaging archive")
-    tree = sources[0]
-    if source_filename(tree, 1) != upstream["debian_tree"]:
-        fail("upstream_packaging.debian_tree must name the checksum-locked packaging archive")
-    if (
-        tree.get("destination") != "."
-        or tree.get("strip_components", 1) != 1
-        or tree.get("extract", True) is not True
-        or "targets" in tree
-    ):
-        fail(
-            "upstream packaging must extract its top directory at the source root, "
-            "for every target"
-        )
+    # Some projects tag debian/ into the release itself: debian_tree then names
+    # the primary archive, and there is no packaging commit to pin.
+    in_tree = upstream["debian_tree"] == source_filename(raw["source"], 0)
     primary = GITHUB_ARCHIVE.fullmatch(str(raw["source"].get("url", "")))
-    packaging = GITHUB_ARCHIVE.fullmatch(str(tree.get("url", "")))
-    if primary is None or packaging is None or primary.groups()[:2] != packaging.groups()[:2]:
-        fail("upstream source and packaging must be archives of the same GitHub repository")
-    if primary.group(3) != archive:
-        fail(
-            "upstream source must be the release-tag archive of the recipe version, "
-            "or the snapshot commit's archive"
-        )
-    if not re.fullmatch(r"[0-9a-f]{40}\.tar\.gz", packaging.group(3)):
-        fail("upstream packaging must be pinned to a full commit, not a branch")
+    if in_tree:
+        if sources:
+            fail("in-tree upstream packaging takes no auxiliary source")
+        if primary is None or primary.group(3) != archive:
+            fail("in-tree upstream packaging needs the release archive of the recipe version")
+    else:
+        # A single file kept as is, such as an upstream patch that
+        # debian/rules applies, may come along. debian/ itself still comes
+        # only from the packaging archive and the recipe's patches.
+        files = [item for item in sources if item.get("extract", True) is False]
+        trees = [item for item in sources if item not in files]
+        if len(trees) != 1:
+            fail("upstream packaging closure is exactly its packaging archive")
+        if files and (
+            upstream["format"] != "3.0 (native)"
+            or any(
+                posixpath.normpath(str(item.get("destination", "."))).split("/")[0]
+                in (".", "..", "", "debian")
+                for item in files
+            )
+        ):
+            fail("an auxiliary file needs a native packaging and a destination outside debian/")
+        tree = trees[0]
+        if source_filename(tree, 1) != upstream["debian_tree"]:
+            fail("upstream_packaging.debian_tree must name the checksum-locked packaging archive")
+        if (
+            tree.get("destination") != "."
+            or tree.get("strip_components", 1) != 1
+            or tree.get("extract", True) is not True
+            or "targets" in tree
+        ):
+            fail(
+                "upstream packaging must extract its top directory at the source root, "
+                "for every target"
+            )
+        packaging = GITHUB_ARCHIVE.fullmatch(str(tree.get("url", "")))
+        if primary is None or packaging is None or primary.groups()[:2] != packaging.groups()[:2]:
+            fail("upstream source and packaging must be archives of the same GitHub repository")
+        if primary.group(3) != archive:
+            fail(
+                "upstream source must be the release-tag archive of the recipe version, "
+                "or the snapshot commit's archive"
+            )
+        if not re.fullmatch(r"[0-9a-f]{40}\.tar\.gz", packaging.group(3)):
+            fail("upstream packaging must be pinned to a full commit, not a branch")
     patches = upstream.get("patches", [])
     if not isinstance(patches, list):
         fail("upstream_packaging.patches must be a list")
@@ -202,8 +242,10 @@ def upstream_deb_packaging(
             fail("upstream packaging patch checksum mismatch")
     return {
         **upstream,
+        "source": source_name,
         "packaged": packaged,
         "patches": patches,
+        "in_tree": in_tree,
         "version": UPSTREAM_PACKAGING_FORMATS[upstream["format"]].format(
             version=version, release=release
         ),
@@ -223,9 +265,11 @@ def native_deb_source(
     native = deb["native_source"]
     if not isinstance(native, dict) or not (
         {"version", "suite", "dsc", "debian_tar"} <= set(native)
-        <= {"version", "suite", "dsc", "debian_tar", "patch"}
+        <= {"version", "suite", "dsc", "debian_tar", "patch", "nocheck"}
     ):
         fail("outputs.deb.native_source requires version, suite, dsc and debian_tar")
+    if not isinstance(native.get("nocheck", False), bool):
+        fail("native source nocheck must be a boolean")
     if raw.get("targets") != ["ubuntu"] or native["suite"] != "resolute":
         fail("native Debian source packaging requires the Ubuntu Resolute target")
     upstream = str(raw["version"])
@@ -306,16 +350,14 @@ def render_deb(
     raw = model.raw
     native = native_deb_source(model, root=root)
     if native is not None:
-        entries = (
-            "  * Correct native tuna-shell-gtk masked password-event deltas.\n"
-            "    Preserve Ubuntu source packaging and raw-key privacy guards."
-            if "patch" in native
-            else "  * Rebuild the checksum-locked upstream source package for Ubuntu Resolute."
-        )
+        entries = "  * Rebuild the checksum-locked upstream source package for Ubuntu Resolute."
         rendered = {}
         if "patch" in native:
             patch = root / native["patch"]["path"]
-            rendered[f"debian/patches/{patch.name}"] = patch.read_text()
+            text = patch.read_text()
+            rendered[f"debian/patches/{patch.name}"] = text
+            subject = re.search(r"^Subject:(?: \[PATCH[^\]]*\])? *(\S.*)$", text, re.MULTILINE)
+            entries = f"  * {subject.group(1) if subject else 'Apply ' + patch.name}"
         rendered["native-changelog"] = (
             f"{raw['name']} ({raw['version']}-{raw['release']}) "
             f"{native['suite']}; urgency=medium\n\n"
@@ -326,15 +368,17 @@ def render_deb(
         return rendered
     upstream = upstream_deb_packaging(model, root=root)
     if upstream is not None:
+        suite = UPSTREAM_PACKAGING_SUITES[target_name]
+        distro = "Ubuntu" if target_name.startswith("ubuntu") else "Debian"
         entry = [
             f"  * Rebuild upstream {raw['version']} with upstream's own packaging",
-            f"    for Ubuntu {upstream['suite']} (tunaOS#5433).",
+            f"    for {distro} {suite} (tunaOS#5433).",
         ]
         if "snapshot" in upstream:
             entry.append(f"  * Snapshot of upstream commit {upstream['snapshot']['commit']}.")
         return {
             "native-changelog": (
-                f"{raw['name']} ({upstream['version']}) {upstream['suite']}; urgency=medium\n\n"
+                f"{upstream['source']} ({upstream['version']}) {suite}; urgency=medium\n\n"
                 + "\n".join(entry)
                 + "\n\n"
                 " -- TunaOS Package Factory <packages@tunaos.org>  "

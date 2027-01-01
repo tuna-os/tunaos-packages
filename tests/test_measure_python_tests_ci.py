@@ -1,5 +1,6 @@
 """Aggregation logic of scripts/measure-python-tests-ci.py (no network)."""
 
+import http.client
 import importlib.util
 import io
 import json
@@ -158,15 +159,31 @@ def test_collect_refuses_a_day_over_the_listing_cap(monkeypatch):
         m.collect("o/r", "package-factory.yml", "*", CUT, 7, None)
 
 
+class BrokenBody(io.BytesIO):
+    def __init__(self, error):
+        super().__init__()
+        self.error = error
+
+    def read(self, *args):
+        raise self.error
+
+
 def fake_http(monkeypatch, replies):
-    """urlopen yields each reply: (status, headers) raises, None succeeds."""
+    """urlopen yields each reply: (status, headers) or an exception raises, None succeeds.
+
+    A ("body", exception) reply opens fine and raises while the body is read.
+    """
     replies, sleeps = iter(replies), []
 
     def urlopen(req, timeout):
         reply = next(replies)
         if reply is None:
             return io.BytesIO(b'{"ok": true}')
+        if isinstance(reply, Exception):
+            raise reply
         status, headers = reply
+        if status == "body":
+            return BrokenBody(headers)
         msg = Message()
         for key, value in headers.items():
             msg[key] = value
@@ -201,7 +218,7 @@ def test_api_get_waits_out_a_rate_limit(monkeypatch, status, headers, wait):
         # GitHub sends x-ratelimit-reset on every reply, permission errors too.
         (403, {"x-ratelimit-remaining": "4999", "x-ratelimit-reset": "1600"}),
         (403, {}),
-        (500, {"Retry-After": "1"}),
+        (404, {"Retry-After": "1"}),
         (429, {"Retry-After": str(m.MAX_SLEEP + 1)}),  # cannot fit the job
     ],
 )
@@ -226,3 +243,41 @@ def test_sleep_cap_covers_the_whole_measurement(monkeypatch):
     with pytest.raises(urllib.error.HTTPError):
         m.api_get("https://api.invalid/y", None)
     assert len(sleeps) == 1
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        (500, {}),
+        (502, {}),
+        (503, {}),
+        (504, {}),
+        urllib.error.URLError("reset"),
+        TimeoutError("timed out"),
+        ConnectionResetError("reset"),
+        ("body", TimeoutError("timed out")),
+        ("body", ConnectionResetError("reset")),
+        ("body", http.client.IncompleteRead(b"{")),
+    ],
+)
+def test_api_get_retries_a_transient_failure(monkeypatch, capsys, failure):
+    sleeps = fake_http(monkeypatch, [failure, None])
+    assert m.api_get("https://api.invalid/x", None) == {"ok": True}
+    assert sleeps == [1]
+    assert len(capsys.readouterr().err.splitlines()) == 1
+
+
+def test_api_get_gives_up_on_a_persistent_502(monkeypatch):
+    sleeps = fake_http(monkeypatch, [(502, {})] * 50)
+    with pytest.raises(urllib.error.HTTPError) as err:
+        m.api_get("https://api.invalid/x", None)
+    assert err.value.code == 502
+    assert sleeps == [1, 2, 4, 8]
+
+
+def test_transient_backoff_counts_against_the_sleep_cap(monkeypatch):
+    sleeps = fake_http(monkeypatch, [(502, {})] * 50)
+    monkeypatch.setattr(m, "_slept", m.MAX_SLEEP - 2)
+    with pytest.raises(urllib.error.HTTPError):
+        m.api_get("https://api.invalid/x", None)
+    assert sleeps == [1]

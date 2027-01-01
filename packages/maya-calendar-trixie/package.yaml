@@ -1,0 +1,41 @@
+schema: 1
+name: maya-calendar-trixie
+version: "8.0.2"
+release: tuna1
+summary: Pantheon calendar
+description: >-
+  Calendar, a default dock launcher.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# A second recipe beside packages/maya-calendar: 9.0.0 needs granite 7.7 and
+# GTK 4.20, and trixie has 7.6.0 and 4.18. trixie still ships the
+# libchamplain-0.12 that 8.0.2 needs.
+source:
+  url: https://github.com/elementary/calendar/archive/refs/tags/8.0.2.tar.gz
+  sha256: cceb06fac3e9f63b160bed62bf56259b0075c63c425b069bf8ba329057938a14
+  filename: maya-calendar-8.0.2.tar.gz
+  directory: calendar-8.0.2
+# Upstream's packaging for the 8.0.2 release.
+sources:
+  - url: https://github.com/elementary/calendar/archive/fbafda0db8a8658788cbb4a324a489a01a35ab98.tar.gz
+    sha256: 07c28506e58e1761a63ebd3a70447422cfeaf2083e38bfb1c42622cc146597dd
+    filename: maya-calendar-deb-packaging-fbafda0db8a8.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: maya-calendar
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: maya-calendar-deb-packaging-fbafda0db8a8.tar.gz
+files:
+  common:
+    - usr/bin/io.elementary.calendar
+verify:
+  install_name: maya-calendar
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' maya-calendar)" = 8.0.2+tuna1
+    && dpkg -L maya-calendar | grep -q -F '/usr/bin/io.elementary.calendar'
+targets: [trixie]

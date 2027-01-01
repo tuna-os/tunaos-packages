@@ -1,0 +1,32 @@
+Description: Use upstream's current package name
+ Upstream renamed wingpanel-indicator-network to io.elementary.panel.network; that is the
+ name grouper installs.
+ dh_strip -p wingpanel-indicator-network fails once the package is renamed.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -1,4 +1,4 @@
+-Source: wingpanel-indicator-network
++Source: io.elementary.panel.network
+ Section: x11
+ Priority: optional
+ Maintainer: Cody Garver <cody@elementary.io>
+@@ -17,7 +17,7 @@
+ Standards-Version: 4.1.1
+ Homepage: https://github.com/elementary/wingpanel-indicator-network
+ 
+-Package: wingpanel-indicator-network
++Package: io.elementary.panel.network
+ Architecture: any
+ Depends: ${misc:Depends}, ${shlibs:Depends}
+ Enhances: wingpanel
+--- a/debian/rules
++++ b/debian/rules
+@@ -14,6 +14,3 @@
+ 
+ override_dh_missing:
+ 	dh_missing --fail-missing --list-missing
+-
+-override_dh_strip:
+-	dh_strip -p wingpanel-indicator-network --dbgsym-migration='wingpanel-indicator-network-dbg (<< 2.1.1)'

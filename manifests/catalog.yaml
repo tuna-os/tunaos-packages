@@ -99,9 +99,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: Thunar
+        native: src/hummingbird/Thunar
     upstream:
-      distgit: Thunar
+      version: 4.20.10
+      source: http://archive.xfce.org/src/xfce/thunar/%{xfceversion}/thunar-%{version}.tar.bz2
+      spec: src/hummingbird/Thunar/Thunar.spec
     targets:
       - hummingbird
     membership: runtime
@@ -1349,6 +1351,8 @@ packages:
         tideforge: packages/cosmic-applets
       deb:
         tideforge: packages/cosmic-applets
+      gpkg:
+        tideforge: packages/cosmic-applets
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-applets/archive/epoch-1.9.0.tar.gz
@@ -1358,6 +1362,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -1595,6 +1600,8 @@ packages:
         tideforge: packages/cosmic-greeter
       deb:
         tideforge: packages/cosmic-greeter
+      gpkg:
+        tideforge: packages/cosmic-greeter
     upstream:
       version: 1.10.0
       source: https://github.com/pop-os/cosmic-greeter/archive/epoch-1.10.0.tar.gz
@@ -1604,6 +1611,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -1780,6 +1788,8 @@ packages:
         tideforge: packages/cosmic-initial-setup
       deb:
         tideforge: packages/cosmic-initial-setup
+      gpkg:
+        tideforge: packages/cosmic-initial-setup
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-initial-setup/archive/epoch-1.9.0.tar.gz
@@ -1789,6 +1799,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -2271,6 +2282,8 @@ packages:
         tideforge: packages/cosmic-session
       deb:
         tideforge: packages/cosmic-session
+      gpkg:
+        tideforge: packages/cosmic-session
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-session/archive/epoch-1.9.0.tar.gz
@@ -2280,6 +2293,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -2328,6 +2342,8 @@ packages:
         tideforge: packages/cosmic-settings
       deb:
         tideforge: packages/cosmic-settings
+      gpkg:
+        tideforge: packages/cosmic-settings
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-settings/archive/epoch-1.9.0.tar.gz
@@ -2337,6 +2353,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -2383,6 +2400,8 @@ packages:
         tideforge: packages/cosmic-settings-daemon
       deb:
         tideforge: packages/cosmic-settings-daemon
+      gpkg:
+        tideforge: packages/cosmic-settings-daemon
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-settings-daemon/archive/epoch-1.9.0.tar.gz
@@ -2392,6 +2411,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -2554,6 +2574,8 @@ packages:
         tideforge: packages/cosmic-workspaces
       deb:
         tideforge: packages/cosmic-workspaces
+      gpkg:
+        tideforge: packages/cosmic-workspaces
     upstream:
       version: 1.9.0
       source: https://github.com/pop-os/cosmic-workspaces-epoch/archive/epoch-1.9.0.tar.gz
@@ -2563,6 +2585,7 @@ packages:
       - alma10-kitten
       - debian
       - el10
+      - gentoo
       - trixie
       - ubuntu
     membership: runtime
@@ -3154,7 +3177,25 @@ packages:
       source: https://github.com/elementary/default-settings/archive/refs/tags/8.1.1.tar.gz
       sha256: cdfc8f21bd30544853f4af48ccf68f56b1271efcba8f34ea103665c8b593192e
     targets:
+      - debian
+      - trixie
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: elementary-wallpapers
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/elementary-wallpapers
+    upstream:
+      version: 8.0.0
+      source: https://github.com/elementary/wallpapers/archive/refs/tags/8.0.0.tar.gz
+      sha256: 88ab4ec8f7bf8385d704168e76f07bd6b7215551ceb45bea95cd417e7da9c434
+    targets:
+      - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -3669,8 +3710,24 @@ packages:
       source: https://github.com/elementary/gala/archive/refs/tags/9.0.0.tar.gz
       sha256: 1493dc17b066fa6978cd63019f98a6515dbda9106177ae2ca9b310eaadcb5958
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: gala-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/gala-trixie
+    upstream:
+      version: 8.5.1
+      source: https://github.com/elementary/gala/archive/refs/tags/8.5.1.tar.gz
+      sha256: 901e785df2f1d38e81b7fe10762e277b835d69757e106c497096842dcc06534c
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5184,6 +5241,20 @@ packages:
     membership: runtime
     referenced_by:
       - manifests/target-queues/gnome.yaml
+  - name: gtk4
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/gtk4
+    upstream:
+      version: 4.22.4+ds
+      source: https://archive.ubuntu.com/ubuntu/pool/main/g/gtk4/gtk4_4.22.4+ds.orig.tar.xz
+      sha256: 5ddcdd528ced3febf0e4f196062d569c2d372d645a050763ce371a23494ae5c2
+    targets:
+      - ubuntu
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: gtk4-layer-shell
     family: hummingbird-desktops
     packaging:
@@ -5805,8 +5876,24 @@ packages:
       source: https://github.com/elementary/applications-menu/archive/31fb53c8a1f3e81cec4fcb74bbbe3d8c4423c873.tar.gz
       sha256: b9ba7e80a93968e70349965a5be1eed3d6d586625b1353ad8822bb866769cff5
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.applications-menu-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.applications-menu-trixie
+    upstream:
+      version: 8.0.4
+      source: https://github.com/elementary/applications-menu/archive/refs/tags/8.0.4.tar.gz
+      sha256: ccda2067e1e3445c6eb844776cb796387ac1bcba7ca3c6a2deb9b5ffb48f5622
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5820,7 +5907,10 @@ packages:
       source: https://github.com/elementary/bluetooth-daemon/archive/refs/tags/1.1.0.tar.gz
       sha256: d9884ecd92821747f278940b903910ab2e7bcdcbcc364570b19a514149c73906
     targets:
+      - debian
+      - trixie
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5836,8 +5926,24 @@ packages:
       source: https://github.com/elementary/dock/archive/a035a7296f044b396c41447f843d5ac6b4da1113.tar.gz
       sha256: 5bb58896d1ab8d6c5e75b69368ab9be8477ec2ec13c4c2969b85c843c18683d6
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.dock-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.dock-trixie
+    upstream:
+      version: 8.2.0
+      source: https://github.com/elementary/dock/archive/refs/tags/8.2.0.tar.gz
+      sha256: 8996501d9bc1feb2ab58a478d4e1288e813358db7d354cc40b5436559f8980de
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5853,8 +5959,24 @@ packages:
       source: https://github.com/elementary/greeter/archive/824e7553d29a7437df18888f64446b86725e7728.tar.gz
       sha256: 6010ec52f0c696f933efb7a9974e42ee0cf1d0d9820378f872aa03466887ddbc
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.greeter-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.greeter-trixie
+    upstream:
+      version: 8.1.2
+      source: https://github.com/elementary/greeter/archive/refs/tags/8.1.2.tar.gz
+      sha256: 251963b6a49849b66bb3902aba552c5e94c22ebee5c1b8bfaf91edbf64301898
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5868,7 +5990,25 @@ packages:
       source: https://github.com/elementary/initial-setup/archive/refs/tags/8.0.1.tar.gz
       sha256: c380bafb4415ff0b04b892f3a3eb74c9c4c629c650debceaae553ed2f71b458d
     targets:
+      - debian
+      - trixie
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.mail
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.mail
+    upstream:
+      version: 8.0.2
+      source: https://github.com/elementary/mail/archive/refs/tags/8.0.2.tar.gz
+      sha256: bc59cf2964a54e6f0d61fde1eb1beb2595c7393f7c0a3e20a9937404e87295b2
+    targets:
+      - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5882,7 +6022,23 @@ packages:
       source: https://github.com/elementary/notifications/archive/refs/tags/8.1.2.tar.gz
       sha256: 8d837736ba545e51e2bf4694020c5c7d948fead98d55835d2bfc9d82cffadd59
     targets:
+      - debian
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.notifications-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.notifications-trixie
+    upstream:
+      version: 8.1.0
+      source: https://github.com/elementary/notifications/archive/refs/tags/8.1.0.tar.gz
+      sha256: c74e05337a02c665b92d4e88d403c1e55067740b3e742da21db8b7530980f9df
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5898,8 +6054,24 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/c009a9817dc4371d21cde1016cf6c836252cf2ab.tar.gz
       sha256: 9e6eab3f205fa4aae189811f5f1c0b7c2e4d289cc1e3ba71e03282c6b2861ce7
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.bluetooth-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.bluetooth-trixie
+    upstream:
+      version: 8.0.0
+      source: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/refs/tags/8.0.0.tar.gz
+      sha256: 06636f6bd762550a3dd8421070a8618ec87f03b1b466afe1c4943f35b21a8a6c
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5915,8 +6087,24 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-datetime/archive/418dee41af8f8b7e13aef576352f65d299d035b5.tar.gz
       sha256: 8d2e31ea478c8250835543dc749b53c5feacf47e5ddcf6d0c39fb9ec1354c837
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.datetime-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.datetime-trixie
+    upstream:
+      version: 2.4.2
+      source: https://github.com/elementary/wingpanel-indicator-datetime/archive/refs/tags/2.4.2.tar.gz
+      sha256: 3b28af1e4f0e44359223a33f04d5a56be6760f33478d9d2886b6414bf5a52376
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5934,6 +6122,35 @@ packages:
     targets:
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.keyboard-sid
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.keyboard-sid
+    upstream:
+      version: 2.4.2+git20261215.6e392db
+      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/6e392db6865b75adaaa1fe8ef663f34460035398.tar.gz
+      sha256: 14e91839b8ee57cdb4b23a488e5d4de9f997f8b19bcc2c0f6366d1dd042940f6
+    targets:
+      - debian
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.keyboard-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.keyboard-trixie
+    upstream:
+      version: 2.4.2
+      source: https://github.com/elementary/wingpanel-indicator-keyboard/archive/refs/tags/2.4.2.tar.gz
+      sha256: 3d01181b8157ce947e80d605669915e02c1205c2dc2687892385b79283e99b60
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5949,8 +6166,24 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-network/archive/c267c47256d22820e6602a062b7147641c191472.tar.gz
       sha256: a9183b1545519175a743ec8a8a6e36f94e2a744eccaad436698061091c883aa2
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.network-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.network-trixie
+    upstream:
+      version: 8.0.1
+      source: https://github.com/elementary/wingpanel-indicator-network/archive/refs/tags/8.0.1.tar.gz
+      sha256: 6602e54b1da3e7592a648861adc196f01b8b23d88451485bbb9a2f06a9db3223
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5966,8 +6199,24 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-nightlight/archive/502728863e832623b8ec6e339e62e14acd70fb8b.tar.gz
       sha256: 772f520781318ffc02ae7fd0f4e568f4ce1c8cb29d7c4709cc447d216ff9bfa2
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.nightlight-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.nightlight-trixie
+    upstream:
+      version: 2.1.3
+      source: https://github.com/elementary/wingpanel-indicator-nightlight/archive/refs/tags/2.1.3.tar.gz
+      sha256: 409d4f693cd86fa4bf06377ff2609df6b4c6fd07e40fc4e03af9450dcde58c57
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -5983,8 +6232,24 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-notifications/archive/de9c26b6f4bbdcba070421fa0db7be38d909e9d2.tar.gz
       sha256: 9ef4bbebbe43a2c5af8082db9333825409462f40ba1df436afab3170b85c4711
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.notifications-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.notifications-trixie
+    upstream:
+      version: 7.1.1
+      source: https://github.com/elementary/wingpanel-indicator-notifications/archive/refs/tags/7.1.1.tar.gz
+      sha256: be67c607bc2cba244c7fdb2be617b6a1dc12498a5e4615f50cedb7a801b17640
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6000,8 +6265,24 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-power/archive/a05fccab01492de8e3f938c92fe9c76e1ebea14c.tar.gz
       sha256: d0117b6ef61f0e8fcf12d6099ca5e50e6506e3e6a3cd3836f5d5217fdb563272
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.power-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.power-trixie
+    upstream:
+      version: 8.0.2
+      source: https://github.com/elementary/wingpanel-indicator-power/archive/refs/tags/8.0.2.tar.gz
+      sha256: b5ce3e2243c2efc0519c075c7a99c627f9381d9d310e1a936eb7666e6e815d00
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6017,8 +6298,24 @@ packages:
       source: https://github.com/elementary/wingpanel-indicator-sound/archive/8cedd76b05b79408efbb58510f78b2d9e4ba5599.tar.gz
       sha256: ac19c3b61bceb5db7e497086f164541a85ff3520a22c82ac76feb85840f4e3ca
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.panel.sound-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.panel.sound-trixie
+    upstream:
+      version: 8.0.3
+      source: https://github.com/elementary/wingpanel-indicator-sound/archive/refs/tags/8.0.3.tar.gz
+      sha256: bd9ba28dc0f35fb44a69998f6a8bf18be099f409a32ac8941ee9e6307699348f
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6034,8 +6331,24 @@ packages:
       source: https://github.com/elementary/portals/archive/refs/tags/9.0.0.tar.gz
       sha256: ae7331c927044b74712a4e7b207be410329ee602c9a3bda914744980f5b06c43
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.portals-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.portals-trixie
+    upstream:
+      version: 8.1.0
+      source: https://github.com/elementary/portals/archive/refs/tags/8.1.0.tar.gz
+      sha256: 058a807294e6aa0fcf4f8c2c731fe3db6ac8a9da27b7604b038e3e78111714ea
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6051,8 +6364,24 @@ packages:
       source: https://github.com/elementary/quick-settings/archive/fb721d4b5640a2a25ae011370c8fe8aaff8d93f4.tar.gz
       sha256: d3101cbcd3c2f470d0a6fd90be0d952c14b9471094700e28689866a3a99fd520
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.quick-settings-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.quick-settings-trixie
+    upstream:
+      version: 1.4.0
+      source: https://github.com/elementary/quick-settings/archive/refs/tags/1.4.0.tar.gz
+      sha256: 863f9457b6d6013a7d171ccb6fc99cb0ce5835d07f4aaa9bb72541ea31700e52
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6068,8 +6397,24 @@ packages:
       source: https://github.com/elementary/session-settings/archive/refs/tags/9.1.0.tar.gz
       sha256: 7f11be6cd6e73b09863f9015a47bcdea1d182faf861551276a6c0bf3fa6eb1bc
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.session-settings-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.session-settings-trixie
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/session-settings/archive/refs/tags/9.0.0.tar.gz
+      sha256: 5c8111ae0e03d762681815accb4695433223c19bb6716a9a422e556007c1a4b3
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6083,7 +6428,10 @@ packages:
       source: https://github.com/elementary/switchboard/archive/refs/tags/8.0.3.tar.gz
       sha256: cc41024b918cfcd0bd89b3c72e079ff12804cebefbaf34d5adb84191531ee7d1
     targets:
+      - debian
+      - trixie
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6099,8 +6447,204 @@ packages:
       source: https://github.com/elementary/settings-daemon/archive/refs/tags/9.1.0.tar.gz
       sha256: 2287c4c22f2c4234d1cef702ed7188123bf9239572670eb3c7913d55c488ba6d
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings-daemon-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings-daemon-trixie
+    upstream:
+      version: 8.5.0
+      source: https://github.com/elementary/settings-daemon/archive/refs/tags/8.5.0.tar.gz
+      sha256: 6cff7ab2842f264e0f0b42093789de895fb28c0043a90f0fcaa2af84076ade03
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.bluetooth
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.bluetooth
+    upstream:
+      version: 8.0.2
+      source: https://github.com/elementary/settings-bluetooth/archive/refs/tags/8.0.2.tar.gz
+      sha256: 518424aea186699ad20f3a8eb032254b571d46d5989249ab6ef4abaf7a935ab9
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.datetime
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.datetime
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-datetime/archive/refs/tags/9.0.0.tar.gz
+      sha256: 956349bbf96421ec1b9de05c17668ef1fa46b6c7c7842eac0bf445b8a6861422
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.desktop
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.desktop
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-desktop/archive/refs/tags/9.0.0.tar.gz
+      sha256: a73afcd0c7b2809422c97eb8246a19da75eacc750e7783a41d943c7cb9523d15
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.display
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.display
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-display/archive/refs/tags/9.0.0.tar.gz
+      sha256: 7cd60676d5a0da7a17d5d733ed28536d8e087003aca07b51e63f0a8939527220
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.keyboard
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.keyboard
+    upstream:
+      version: 9.1.0
+      source: https://github.com/elementary/settings-keyboard/archive/refs/tags/9.1.0.tar.gz
+      sha256: a176ac3ac2306f16ff11f84a702d05c579699355bc808883ff62294116a0297e
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.locale
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.locale
+    upstream:
+      version: 8.0.4
+      source: https://github.com/elementary/settings-locale/archive/refs/tags/8.0.4.tar.gz
+      sha256: 4b8bee073ef1ddd0081fcaf474a12f9000ba5a91336e1590d08739402f4e601c
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.mouse-touchpad
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.mouse-touchpad
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-mouse-touchpad/archive/refs/tags/9.0.0.tar.gz
+      sha256: b4dc00c1bbb4f383d98dd96f393087f8925413348283d8c9f396a589a90ccc89
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.network
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.network
+    upstream:
+      version: 8.2.0
+      source: https://github.com/elementary/settings-network/archive/refs/tags/8.2.0.tar.gz
+      sha256: 580bf82039f60689db711c46d87cc9d858791d44333450e773f9d3ae474e8ef2
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.power
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.power
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-power/archive/refs/tags/9.0.0.tar.gz
+      sha256: dac765f7cfd7aa584f5087d550cffe68002b3c0d8ed16c14f3c25ef1467572a9
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.sound
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.sound
+    upstream:
+      version: 8.0.3
+      source: https://github.com/elementary/settings-sound/archive/refs/tags/8.0.3.tar.gz
+      sha256: 564c0448a25e16aa0977ebfd4216c3a4f2cbe5efba789fd8ff3e6ad646461acb
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.system
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.system
+    upstream:
+      version: 8.2.3
+      source: https://github.com/elementary/settings-system/archive/refs/tags/8.2.3.tar.gz
+      sha256: cb89517e7e00b42ccbe42df0b4122438e5751b5bfdfe155c84c2c2fb51528c3f
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.settings.useraccounts
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.settings.useraccounts
+    upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/settings-useraccounts/archive/refs/tags/9.0.0.tar.gz
+      sha256: cf5d52b732939a760ecafbeff84589bbd283be3f9481cdcf89faa32db8032d7c
+    targets:
+      - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6114,7 +6658,10 @@ packages:
       source: https://github.com/elementary/stylesheet/archive/refs/tags/8.2.2.tar.gz
       sha256: b5f016c9e7c528d18bb1fa7a405bc294af336a9d967574a66eb22e5fffb89aa9
     targets:
+      - debian
+      - trixie
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6129,6 +6676,35 @@ packages:
       sha256: 8680f66d6aa4527e53564b7a4a2b291610e50aa8d9b54dd6e3b364a0b20f1258
     targets:
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.tasks-sid
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.tasks-sid
+    upstream:
+      version: 6.3.3+git20261203.629fc1b
+      source: https://github.com/elementary/tasks/archive/629fc1b0faa4eea0646520e906fd76bfe4fb0bcf.tar.gz
+      sha256: 8680f66d6aa4527e53564b7a4a2b291610e50aa8d9b54dd6e3b364a0b20f1258
+    targets:
+      - debian
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.tasks-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.tasks-trixie
+    upstream:
+      version: 6.3.3
+      source: https://github.com/elementary/tasks/archive/refs/tags/6.3.3.tar.gz
+      sha256: c84d9264387fd4cec02d85baeb83b77265f0007d8689cdc81fe5045c8f7fecfe
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6142,7 +6718,23 @@ packages:
       source: https://github.com/elementary/terminal/archive/refs/tags/8.1.0.tar.gz
       sha256: 2fc908bf9c89e21443e0f343dfe8f779027a912672c75422e9128be527f34217
     targets:
+      - debian
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.terminal-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.terminal-trixie
+    upstream:
+      version: 7.2.0
+      source: https://github.com/elementary/terminal/archive/refs/tags/7.2.0.tar.gz
+      sha256: 81307ce4ece35bd76ac3bcd1611de0dc641ddd7c625dec76e5f68b9ae8d70d63
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -6158,8 +6750,24 @@ packages:
       source: https://github.com/elementary/wingpanel/archive/b8c8d69fd93d5b0b07f5432e1e77f069386759d6.tar.gz
       sha256: 50b58652769c674803d3adbcf0b71695d19a6f7b0b0d04a15ca04642eaa00040
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.wingpanel-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.wingpanel-trixie
+    upstream:
+      version: 8.0.4
+      source: https://github.com/elementary/wingpanel/archive/refs/tags/8.0.4.tar.gz
+      sha256: 65a9a9212b60ef4507335b8dd7339d86a57f43c7d9f335cb6e2c351a1a076760
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -10165,6 +10773,20 @@ packages:
     membership: runtime
     referenced_by:
       - build-order-pantheon-fedora.yml
+  - name: lightdm-pantheon-greeter
+    family: tideforge
+    packaging:
+      pkg.tar.zst:
+        tideforge: packages/lightdm-pantheon-greeter
+    upstream:
+      version: 8.1.2
+      source: https://github.com/elementary/greeter/archive/22e1b9a55af314d75bad54154c1a7a66763e2f2f.tar.gz
+      sha256: 8a7abfdb3b040deff62406fb45952b9eee0ee22a2642b398ac2138ac058d7466
+    targets:
+      - arch
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: lilv
     family: hummingbird-desktops
     packaging:
@@ -10401,7 +11023,23 @@ packages:
       source: https://github.com/elementary/calendar/archive/ddad82448624e8846e19a44320962c535e7a55f1.tar.gz
       sha256: 68d29393c8cd50c383e26469cdc84f4b846dee9b14cc3f766fb0cdc5610fb804
     targets:
+      - debian
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: maya-calendar-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/maya-calendar-trixie
+    upstream:
+      version: 8.0.2
+      source: https://github.com/elementary/calendar/archive/refs/tags/8.0.2.tar.gz
+      sha256: cceb06fac3e9f63b160bed62bf56259b0075c63c425b069bf8ba329057938a14
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -11366,7 +12004,23 @@ packages:
       source: https://github.com/elementary/pantheon-agent-polkit/archive/refs/tags/8.1.0.tar.gz
       sha256: 367cddbdccd3ba45ee22b375c21a2f5010f25a72dfe7ec051956618ce81ea601
     targets:
+      - debian
       - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: pantheon-agent-polkit-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/pantheon-agent-polkit-trixie
+    upstream:
+      version: 8.0.1
+      source: https://github.com/elementary/pantheon-agent-polkit/archive/refs/tags/8.0.1.tar.gz
+      sha256: f848e3ff88eb5809ebcdbf22b93ae1a92820faf1381fe823822579348ac100ee
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -11454,8 +12108,11 @@ packages:
       source: https://github.com/elementary/files/archive/refs/tags/7.3.3.tar.gz
       sha256: 4a3f1c531fb595545a8b05691b22d132fb62c3067b835c37905529f1b7ea3471
     targets:
+      - debian
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -11512,7 +12169,10 @@ packages:
       source: https://github.com/elementary/photos/archive/refs/tags/8.0.2.tar.gz
       sha256: a9108a9ac135076fadb526c23c2277ba7a69a4bbf3eeaa9d2ba041504e5c1799
     targets:
+      - debian
+      - trixie
       - ubuntu
+      - ubuntu-rolling
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -11609,11 +12269,27 @@ packages:
       deb:
         tideforge: packages/pantheon-wayland-1
     upstream:
+      version: 9.0.0
+      source: https://github.com/elementary/pantheon-wayland/archive/refs/tags/9.0.0.tar.gz
+      sha256: 4211aac8b5366b39c3ff1dac3becfbc09cb75a9251baf9196fabb04c865be5bf
+    targets:
+      - debian
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: pantheon-wayland-1-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/pantheon-wayland-1-trixie
+    upstream:
       version: 1.1.0
       source: https://github.com/elementary/pantheon-wayland/archive/refs/tags/1.1.0.tar.gz
       sha256: 337a9f167b05a0202c230b72fcb0aac637deae6c8ff70420b49b4aa7670dc59d
     targets:
-      - ubuntu
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -11844,11 +12520,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/hummingbird/plasma-desktop
+        distgit: plasma-desktop
     upstream:
-      version: 6.7.3
-      source: https://download.kde.org/%{stable_kf6}/plasma/%{maj_ver_kf6}.%{min_ver_kf6}.%{bug_ver_kf6}/%{name}-%{version}.tar.xz
-      spec: src/hummingbird/plasma-desktop/plasma-desktop.spec
+      distgit: plasma-desktop
     targets:
       - hummingbird
     membership: runtime
@@ -11939,11 +12613,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/hummingbird/plasma-systemsettings
+        distgit: plasma-systemsettings
     upstream:
-      version: 6.7.3
-      source: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{base_name}-%{version}.tar.xz
-      spec: src/hummingbird/plasma-systemsettings/plasma-systemsettings.spec
+      distgit: plasma-systemsettings
     targets:
       - hummingbird
     membership: runtime
@@ -11967,11 +12639,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/hummingbird/plasma-workspace
+        distgit: plasma-workspace
     upstream:
-      version: 6.7.3
-      source: https://download.kde.org/%{stable_kf6}/plasma/%{maj_ver_kf6}.%{min_ver_kf6}.%{bug_ver_kf6}/%{name}-%{version}.tar.xz
-      spec: src/hummingbird/plasma-workspace/plasma-workspace.spec
+      distgit: plasma-workspace
     targets:
       - hummingbird
     membership: runtime
@@ -13826,9 +14496,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: rust-dolby_vision
+        native: src/hummingbird/rust-dolby_vision
     upstream:
-      distgit: rust-dolby_vision
+      version: 3.4.0
+      source: '%{crates_source}'
+      spec: src/hummingbird/rust-dolby_vision/rust-dolby_vision.spec
     targets:
       - hummingbird
     membership: runtime
@@ -13923,9 +14595,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: satyr
+        native: src/hummingbird/satyr
     upstream:
-      distgit: satyr
+      version: '0.43'
+      source: https://github.com/abrt/%{name}/releases/download/%{version}/%{name}-%{version}.tar.gz
+      spec: src/hummingbird/satyr/satyr.spec
     targets:
       - hummingbird
     membership: runtime
@@ -14024,9 +14698,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: serd
+        native: src/hummingbird/serd
     upstream:
-      distgit: serd
+      version: 0.32.10
+      source: https://download.drobilla.net/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/serd/serd.spec
     targets:
       - hummingbird
     membership: runtime
@@ -14448,9 +15124,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: srt
+        native: src/hummingbird/srt
     upstream:
-      distgit: srt
+      version: 1.5.7
+      source: https://github.com/Haivision/srt/archive/v%{version}%{rc}/%{name}-%{version}%{rc}.tar.gz
+      spec: src/hummingbird/srt/srt.spec
     targets:
       - hummingbird
     membership: runtime
@@ -15425,6 +16103,21 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
+  - name: touchegg
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/touchegg
+    upstream:
+      version: 2.0.18
+      source: https://github.com/JoseExposito/touchegg/archive/refs/tags/2.0.18.tar.gz
+      sha256: 7cf0b9239f414d9484495f2a57a28c1c99b3d7a7ae5767d10f0464809ae32e0b
+    targets:
+      - ubuntu
+      - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: tslib
     family: hummingbird-desktops
     packaging:
@@ -16693,11 +17386,9 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        native: src/hummingbird/xdg-desktop-portal-kde
+        distgit: xdg-desktop-portal-kde
     upstream:
-      version: 6.7.3
-      source: https://download.kde.org/%{stable_kf6}/plasma/%{version}/%{name}-%{version}.tar.xz
-      spec: src/hummingbird/xdg-desktop-portal-kde/xdg-desktop-portal-kde.spec
+      distgit: xdg-desktop-portal-kde
     targets:
       - hummingbird
     membership: runtime
@@ -16786,9 +17477,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: xfce-polkit
+        native: src/hummingbird/xfce-polkit
     upstream:
-      distgit: xfce-polkit
+      version: '0.3'
+      source: '%{url}/archive/v%{version}.tar.gz#/%{name}-%{version}.tar.gz'
+      spec: src/hummingbird/xfce-polkit/xfce-polkit.spec
     targets:
       - hummingbird
     membership: runtime
@@ -17513,9 +18206,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: xfwm4
+        native: src/hummingbird/xfwm4
     upstream:
-      distgit: xfwm4
+      version: 4.20.0
+      source: http://archive.xfce.org/src/xfce/%{name}/%{xfceversion}/%{name}-%{version}.tar.bz2
+      spec: src/hummingbird/xfwm4/xfwm4.spec
     targets:
       - hummingbird
     membership: runtime
@@ -17879,9 +18574,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: zsh
+        native: src/hummingbird/zsh
     upstream:
-      distgit: zsh
+      version: 5.9.2
+      source: https://downloads.sourceforge.net/%{name}/%{name}-%{version}.tar.xz
+      spec: src/hummingbird/zsh/zsh.spec
     targets:
       - hummingbird
     membership: runtime

@@ -515,6 +515,7 @@ def _foreign_aware(stubbed, tmp_path, *, signer_of, openpgp_only=False):
         "#!/bin/sh\n"
         'case "$*" in\n'
         "  *--eval*) echo '" + OUR_PRIMARY + "' ;;\n"
+        "  --querytags) echo SHA256HEADER; echo PAYLOADSHA256 ;;\n"
         "  *-qp*) for a in \"$@\"; do f=\"$a\"; done\n"
         f'         key=$(grep "^$(basename "$f")=" "{table}" | cut -d= -f2)\n'
         '         case "$*" in\n'
@@ -741,6 +742,7 @@ def _digest_aware(stubbed, tmp_path: Path, metadata_of: dict[str, tuple[str, str
     rpm.write_text(
         "#!/bin/sh\n"
         'case "$*" in\n'
+        "  --querytags) echo SHA256HEADER; echo PAYLOADSHA256 ;;\n"
         "  *SHA256HEADER*)\n"
         "    rc=0\n"
         "    while [ $# -gt 0 ]; do\n"

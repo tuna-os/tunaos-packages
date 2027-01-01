@@ -476,6 +476,10 @@ fi
 #          g_hmac_new() log a warning and return NULL, and warnings are fatal
 #          under g_test. At run time libsoup handles the NULL and does not
 #          offer NTLM (#1252).
+#
+# Do not add cockpit: its test hits the same HMAC, but so does cockpit-ws at
+# run time, which would hand every login the same session cookie and a NULL
+# CSRF token. Its build has to keep failing until the code is fixed (#1668).
 NOCHECK_PACKAGES=(fwupd libsoup3)
 
 # Whether %check runs for the package named $1.
@@ -506,6 +510,11 @@ checks_run_for() {
 #         Rawhide's mingw bcond is on for Fedora. Fedora 44 cannot build those
 #         subpackages, and no Hummingbird desktop needs them (#1308). giflib,
 #         opus and openjph are also vendored with it off (#1510, #1530).
+#  anaconda
+#         Fedora 44's glade-libs needs libxml2.so.2, and Hummingbird's libxml2
+#         (so.16) hides the package that has it, so glade-devel cannot resolve
+#         (#1668). The bcond only drops the Glade designer module for
+#         anaconda's widgets.
 declare -A PACKAGE_WITHOUT=(
     [samba]="vfs_cephfs vfs_ceph_rgw ceph_mutex"
     [gstreamer1-plugins-bad-free]="opencv onnx"
@@ -513,6 +522,7 @@ declare -A PACKAGE_WITHOUT=(
     [opus]="mingw"
     [wavpack]="mingw"
     [openjph]="mingw"
+    [anaconda]="glade"
 )
 
 # The --without arguments for the package named $1, on one line. The backends
@@ -526,6 +536,26 @@ package_bcond_args() {
         done
     fi
     echo "${args[*]}"
+}
+
+# Architectures a package is not built for, by spec name. As above, only the
+# Hummingbird mock configs honour the table.
+#
+#   intel-media-driver-free
+#          the dist-git spec says ExclusiveArch: i686 x86_64 (#1668).
+declare -A PACKAGE_SKIP_ARCH=(
+    [intel-media-driver-free]="aarch64"
+)
+
+# True, with a log line, when the package at path $1 is not built for the
+# architecture MOCK_CONFIG targets. The hummingbird configs name it: -aarch64
+# includes Fedora's aarch64 template, no suffix the x86_64 one.
+package_skipped_on_arch() {
+    [[ "$MOCK_CONFIG" == hummingbird-* ]] || return 1
+    local name="${1##*/}" arch=x86_64
+    [[ "$MOCK_CONFIG" == *-aarch64 ]] && arch=aarch64
+    [[ " ${PACKAGE_SKIP_ARCH[$name]:-} " == *" ${arch} "* ]] || return 1
+    log "  Skipping ${1}: not built on ${arch}"
 }
 
 # --- Helpers ---
@@ -756,6 +786,10 @@ build_tier() {
         if _package_filtered_out "$pkg_path"; then
             continue
         fi
+        # Not an outcome: neither built, failed nor deferred.
+        if package_skipped_on_arch "$pkg_path"; then
+            continue
+        fi
 
         # Past the soft deadline: stop DISPATCHING, keep draining. Checked at
         # the package boundary so a package in flight always completes; only
@@ -909,6 +943,10 @@ build_stream() {
 
     while IFS=$'\t' read -r pkg_path spec_override; do
         if _package_filtered_out "$pkg_path"; then
+            continue
+        fi
+        # Not an outcome: neither built, failed nor deferred.
+        if package_skipped_on_arch "$pkg_path"; then
             continue
         fi
 

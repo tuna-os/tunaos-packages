@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.settings.display
+version: "9.0.0"
+release: tuna1
+summary: Pantheon display settings
+description: >-
+  The Displays panel of io.elementary.settings.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1662).
+license: GPL-2.0-or-later AND GPL-3.0-or-later
+# elementary's release tag 9.0.0. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/settings-display/archive/refs/tags/9.0.0.tar.gz
+  sha256: 7cd60676d5a0da7a17d5d733ed28536d8e087003aca07b51e63f0a8939527220
+  filename: io.elementary.settings.display-9.0.0.tar.gz
+  directory: settings-display-9.0.0
+# Upstream's packaging for 9.0.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/settings-display/archive/d2f9306f613bcf9da241cf0031ae73a4133b494b.tar.gz
+    sha256: f5ba8dc35a331ee7336e8bf86dff43db5e948e6320b453a389c6a6c852b1ec3e
+    filename: io.elementary.settings.display-deb-packaging-d2f9306f613b.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings.display-deb-packaging-d2f9306f613b.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.settings.display/copyright
+verify:
+  install_name: io.elementary.settings.display
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.display)" = 9.0.0+tuna1
+    && dpkg -L io.elementary.settings.display | grep -q '/switchboard-3/.*[.]so$'
+targets: [ubuntu, ubuntu-rolling]

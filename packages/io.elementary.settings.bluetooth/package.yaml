@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.settings.bluetooth
+version: "8.0.2"
+release: tuna1
+summary: Pantheon bluetooth settings
+description: >-
+  The Bluetooth panel of io.elementary.settings.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1643).
+license: GPL-3.0-or-later AND LGPL-3.0-or-later
+# elementary's release tag 8.0.2. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/settings-bluetooth/archive/refs/tags/8.0.2.tar.gz
+  sha256: 518424aea186699ad20f3a8eb032254b571d46d5989249ab6ef4abaf7a935ab9
+  filename: io.elementary.settings.bluetooth-8.0.2.tar.gz
+  directory: settings-bluetooth-8.0.2
+# Upstream's packaging for 8.0.2: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/settings-bluetooth/archive/081fc0f14860f452d771e423395b1c271472a7bd.tar.gz
+    sha256: 4c8f5a6a2dea5880ac5ba7bd36d966597adc6f37137ef76fdabdef9ab6901499
+    filename: io.elementary.settings.bluetooth-deb-packaging-081fc0f14860.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings.bluetooth-deb-packaging-081fc0f14860.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.settings.bluetooth/copyright
+verify:
+  install_name: io.elementary.settings.bluetooth
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.bluetooth)" = 8.0.2+tuna1
+    && dpkg -L io.elementary.settings.bluetooth | grep -q '/switchboard-3/.*[.]so$'
+targets: [ubuntu, ubuntu-rolling]

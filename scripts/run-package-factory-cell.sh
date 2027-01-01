@@ -83,7 +83,9 @@ if [[ $engine == build-chain ]]; then
     if [[ -n ${CHAIN_PACKAGES_FILE:-} ]]; then
       args+=(--packages-file "$CHAIN_PACKAGES_FILE")
     fi
-    if [[ -n ${CHAIN_SERVED_NVRS:-} ]]; then
+    # Not for a named wave: the packages are an explicit rebuild request, so
+    # an NVR that is already served must still build (the Qt 6.12 move).
+    if [[ -n ${CHAIN_SERVED_NVRS:-} && -z ${PACKAGES:-} ]]; then
       args+=(--served-nvrs "$CHAIN_SERVED_NVRS")
     fi
     # Soft deadline inside the job's hard ceiling (#480, and the 08-19..08-24
@@ -315,9 +317,20 @@ deb = recipe.get("outputs", {}).get("deb", {})
 print("1" if "native_source" in deb else "upstream" if "upstream_packaging" in deb else "0")
 PY
 )"
+    # A native recipe whose upstream suite cannot run in a root container
+    # (gtk4) asks for nocheck; everything else still runs its tests.
+    native_deb_nocheck="$(python3 - "$recipe" <<'PY'
+import sys
+import yaml
+recipe = yaml.safe_load(open(sys.argv[1]))
+native = recipe.get("outputs", {}).get("deb", {}).get("native_source", {})
+print("1" if native.get("nocheck") is True else "0")
+PY
+)"
     docker run --rm --network host --env SOURCE_DATE_EPOCH --env TZ --env LANG --env LC_ALL \
       --env PUBLISHED_INDEX="$published_index" \
       --env NATIVE_DEB_SOURCE="$native_deb_source" \
+      --env NATIVE_DEB_NOCHECK="$native_deb_nocheck" \
       ${peer_volume[@]+"${peer_volume[@]}"} \
       --volume "$PWD/public.gpg:/keys/tunaos-public.asc:ro" \
       --volume "$root:/work" --volume "$PWD/scripts:/scripts:ro" "$image" bash -lc '
@@ -538,7 +551,11 @@ PY
           cp ../*.dsc ../*.tar.* ../*.changes ../*.buildinfo /work/artifacts/source/
           cp -a ../original-source/. /work/artifacts/source/
         fi
-        dpkg-buildpackage -us -uc -b
+        if [ "$NATIVE_DEB_NOCHECK" = 1 ]; then
+          DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -us -uc -b
+        else
+          dpkg-buildpackage -us -uc -b
+        fi
         mkdir -p /work/artifacts
         cp ../*.deb /work/artifacts/
         if [ "$NATIVE_DEB_SOURCE" = 1 ] || [ "$NATIVE_DEB_SOURCE" = upstream ]; then

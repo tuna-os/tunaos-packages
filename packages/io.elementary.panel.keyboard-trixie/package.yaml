@@ -1,0 +1,43 @@
+schema: 1
+name: io.elementary.panel.keyboard-trixie
+version: "2.4.2"
+release: tuna1
+summary: Pantheon keyboard indicator
+description: >-
+  The wingpanel keyboard indicator.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# A second recipe beside packages/io.elementary.panel.keyboard: upstream's main is the GTK 4 port, which needs wingpanel-9.
+# 2.4.2 is the newest release that builds against libwingpanel-8.
+source:
+  url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/refs/tags/2.4.2.tar.gz
+  sha256: 3d01181b8157ce947e80d605669915e02c1205c2dc2687892385b79283e99b60
+  filename: io.elementary.panel.keyboard-2.4.2.tar.gz
+  directory: panel-keyboard-2.4.2
+# The newest packaging commit that matches this release's meson.build.
+sources:
+  - url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/b94260ef3927084003e84081d685f04524717384.tar.gz
+    sha256: af6f74deef2fb8d53b8ab8c201fd8e0813f03336c9124d4730c58e392805ce01
+    filename: io.elementary.panel.keyboard-deb-packaging-b94260ef3927.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.panel.keyboard
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: io.elementary.panel.keyboard-deb-packaging-b94260ef3927.tar.gz
+      patches:
+        - path: packages/io.elementary.panel.keyboard-trixie/patches/0001-use-current-package-names.patch
+          sha256: 5f0d8e51207dd27e844b839836eb5ae3cec975f239f403611d1a825574ae8bd8
+files:
+  common:
+    - usr/share/doc/io.elementary.panel.keyboard/copyright
+verify:
+  install_name: io.elementary.panel.keyboard
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.keyboard)" = 2.4.2+tuna1
+    && dpkg -L io.elementary.panel.keyboard | grep -q '/wingpanel/.*[.]so$'
+targets: [trixie]

@@ -5,7 +5,8 @@ release: tuna1
 summary: Pantheon GTK stylesheet
 description: >-
   The elementary GTK stylesheet and its accent variants (part of elementary-artwork).
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433), and for flounder and flounder-sid
+  (Debian trixie and sid, tunaos-packages#1645).
 license: GPL-3.0-or-later
 # elementary's release tag 8.2.2. The SHA-256 binds the archive bytes admitted.
 source:
@@ -36,4 +37,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.stylesheet)" = 8.2.2+tuna1
     && dpkg -L io.elementary.stylesheet | grep -q -F '/usr/share/themes/'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling, trixie, debian]

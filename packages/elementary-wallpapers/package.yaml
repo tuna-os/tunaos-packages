@@ -1,0 +1,43 @@
+schema: 1
+name: elementary-wallpapers
+version: "8.0.0"
+release: tuna1
+summary: elementary wallpapers
+description: >-
+  The wallpapers of elementary OS.
+  Built for grouper (Ubuntu resolute, tunaos-packages#1643) and stingray
+  (Ubuntu stonking, tunaos-packages#1644), which lack Pantheon.
+# From the packaging tree's debian/copyright, which names all 16 images: odin
+# and odin-dark are CC BY-SA 4.0, the others CC0, Unsplash or Pexels. The
+# AppStream metadata declares GPL-3.0+ for the project.
+license: CC-BY-SA-4.0 AND CC0-1.0 AND GPL-3.0-or-later AND LicenseRef-Pexels AND LicenseRef-Unsplash
+# elementary's release tag 8.0.0. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/wallpapers/archive/refs/tags/8.0.0.tar.gz
+  sha256: 88ab4ec8f7bf8385d704168e76f07bd6b7215551ceb45bea95cd417e7da9c434
+  filename: elementary-wallpapers-8.0.0.tar.gz
+  directory: wallpapers-8.0.0
+# Upstream's packaging for 8.0.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/wallpapers/archive/b757341d6e63a3778c9c905b656199f4783078d9.tar.gz
+    sha256: 4cfefbc21d3ef48b1cf2f7e5e32b651157007eafb298b021793a5fc37837458e
+    filename: elementary-wallpapers-deb-packaging-b757341d6e63.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: elementary-wallpapers-deb-packaging-b757341d6e63.tar.gz
+files:
+  common:
+    - usr/share/backgrounds/elementaryos-default
+verify:
+  install_name: elementary-wallpapers
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' elementary-wallpapers)" = 8.0.0+tuna1
+    && test -f /usr/share/backgrounds/elementaryos-default
+targets: [ubuntu, ubuntu-rolling]

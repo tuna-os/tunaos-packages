@@ -1,0 +1,43 @@
+schema: 1
+name: io.elementary.panel.datetime-trixie
+version: "2.4.2"
+release: tuna1
+summary: Pantheon datetime indicator
+description: >-
+  The wingpanel datetime indicator.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# A second recipe beside packages/io.elementary.panel.datetime: upstream's main is the GTK 4 port, which needs wingpanel-9.
+# 2.4.2 is the newest release that builds against libwingpanel-8.
+source:
+  url: https://github.com/elementary/wingpanel-indicator-datetime/archive/refs/tags/2.4.2.tar.gz
+  sha256: 3b28af1e4f0e44359223a33f04d5a56be6760f33478d9d2886b6414bf5a52376
+  filename: io.elementary.panel.datetime-2.4.2.tar.gz
+  directory: panel-datetime-2.4.2
+# The newest packaging commit that matches this release's meson.build.
+sources:
+  - url: https://github.com/elementary/wingpanel-indicator-datetime/archive/d3ba5958868c7ec884f742ff9a0b62b366c1988d.tar.gz
+    sha256: 9ecaadd07c3576e3a6f871197c233b2f92f922ccd5a1bc75ec39e0baf0e1c6e2
+    filename: io.elementary.panel.datetime-deb-packaging-d3ba5958868c.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.panel.datetime
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: io.elementary.panel.datetime-deb-packaging-d3ba5958868c.tar.gz
+      patches:
+        - path: packages/io.elementary.panel.datetime-trixie/patches/0001-use-current-package-names.patch
+          sha256: 6bddae0773ea76c0d1f9d15f8690cdd1eed82e1e9b105ff17c233931139c446b
+files:
+  common:
+    - usr/share/doc/io.elementary.panel.datetime/copyright
+verify:
+  install_name: io.elementary.panel.datetime
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.datetime)" = 2.4.2+tuna1
+    && dpkg -L io.elementary.panel.datetime | grep -q '/wingpanel/.*[.]so$'
+targets: [trixie]

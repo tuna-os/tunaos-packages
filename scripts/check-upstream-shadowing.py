@@ -51,6 +51,7 @@ Usage:
     scripts/check-upstream-shadowing.py --target hummingbird
     scripts/check-upstream-shadowing.py --report-json /tmp/shadowing.json
     scripts/check-upstream-shadowing.py --warn-only
+    scripts/check-upstream-shadowing.py --summary "$GITHUB_STEP_SUMMARY"
 """
 from __future__ import annotations
 
@@ -158,11 +159,30 @@ def annotate_withdrawn(rows: list[dict], withdrawn_by_target: dict,
     return sum(1 for row in rows if not row["withdrawn"])
 
 
+def summary_markdown(report: dict) -> str:
+    """The report as a job summary. An unread target is never shown clean."""
+    lines = ["## Upstream shadowing", ""]
+    for name in report["unreadable"]:
+        lines.append(f"- {name}: index could not be read, so nothing was measured")
+    for name, data in report["targets"].items():
+        lines.append(f"- {name}: {len(data['shadowed'])} shadowed")
+    rows = [(name, row) for name, data in report["targets"].items()
+            for row in data["shadowed"]]
+    if rows:
+        lines += ["", "| Target | Package | Served | Upstream | Withdrawn |",
+                  "|---|---|---|---|---|"]
+        lines += [f"| {name} | {row['package']} | {row['served_evr']} | "
+                  f"{row['upstream_evr']} | {'yes' if row['withdrawn'] else 'no'} |"
+                  for name, row in rows]
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", help="only this target (default: all declared)")
     ap.add_argument("--arch", help="override the architecture derived from r2_path")
     ap.add_argument("--report-json")
+    ap.add_argument("--summary", help="append a Markdown report to this file")
     ap.add_argument("--warn-only", action="store_true",
                     help="report and exit 0")
     ap.add_argument("--cache", default="/tmp/tunaos-index-cache")
@@ -187,10 +207,9 @@ def main(argv=None) -> int:
               file=sys.stderr)
         return 2
 
-    report = {"targets": {}}
+    report = {"targets": {}, "unreadable": []}
     total = 0
     unactioned = 0
-    unreadable = 0
 
     for name, target in selected:
         r2_path = target["r2_path"]
@@ -206,7 +225,7 @@ def main(argv=None) -> int:
             # That is the same failure mode the drift detector guards: a
             # silent green on a measurement that did not happen.
             print(f"::warning::{name}: could not read an index ({exc})")
-            unreadable += 1
+            report["unreadable"].append(name)
             continue
 
         served = gap_engine.parse_primary(served_blob)["packages"]
@@ -237,6 +256,10 @@ def main(argv=None) -> int:
         pathlib.Path(args.report_json).write_text(
             json.dumps(report, indent=2, sort_keys=True) + "\n")
 
+    if args.summary:
+        with open(args.summary, "a", encoding="utf-8") as handle:
+            handle.write(summary_markdown(report))
+
     if unactioned:
         print(f"\nERROR: {unactioned} package(s) are served at an older build "
               f"than upstream now ships, with no recorded withdrawal. Our "
@@ -252,7 +275,7 @@ def main(argv=None) -> int:
         print(f"\n{total} package(s) are served older than upstream's build, "
               f"all already recorded in manifests/withdrawn-packages.yaml "
               f"and pending the next publish.")
-    if unreadable:
+    if report["unreadable"]:
         return 2
     return 0
 

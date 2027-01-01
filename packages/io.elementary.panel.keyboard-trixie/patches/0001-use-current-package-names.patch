@@ -1,0 +1,22 @@
+Description: Use upstream's current package name
+ Upstream renamed wingpanel-indicator-keyboard to io.elementary.panel.keyboard; that is the
+ name grouper installs.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -1,4 +1,4 @@
+-Source: wingpanel-indicator-keyboard
++Source: io.elementary.panel.keyboard
+ Section: x11
+ Priority: optional
+ Maintainer: elementary LLC <builds@elementary.io>
+@@ -16,7 +16,7 @@
+ Standards-Version: 4.1.1
+ Homepage: https://github.com/elementary/wingpanel-indicator-keyboard
+ 
+-Package: wingpanel-indicator-keyboard
++Package: io.elementary.panel.keyboard
+ Architecture: any
+ Depends: gkbd-capplet, xkb-data, ${misc:Depends}, ${shlibs:Depends}
+ Enhances: wingpanel

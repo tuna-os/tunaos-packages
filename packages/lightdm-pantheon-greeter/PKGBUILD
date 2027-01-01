@@ -1,0 +1,60 @@
+# TunaOS native recipe, based on Arch extra's lightdm-pantheon-greeter 8.1.2-3:
+# https://gitlab.archlinux.org/archlinux/packaging/packages/lightdm-pantheon-greeter
+# Arch cherry-picks 8.1.2..22e1b9a onto the tag. 8.1.2 is an ancestor of 22e1b9a,
+# so the archive of that commit is the same tree. The only change is the
+# user-card guard in prepare() (tuna-os/tunaos-packages#1611).
+# Maintainer: Maxime Gauduin <alucryd@archlinux.org>
+# Contributor: sh4nks <sh4nks7@gmail.com
+
+pkgname=lightdm-pantheon-greeter
+pkgver=8.1.2
+pkgrel=3.1
+pkgdesc='Pantheon greeter for LightDM'
+arch=(x86_64)
+url=https://github.com/elementary/greeter
+license=(GPL-3.0-or-later)
+groups=(pantheon)
+depends=(
+  accountsservice
+  dconf
+  gdk-pixbuf2
+  glib2
+  glibc
+  granite7
+  gtk4
+  hicolor-icon-theme
+  libadwaita
+  libgee
+  lightdm
+  pantheon-session
+  wayland
+)
+makedepends=(
+  meson
+  vala
+)
+_commit=22e1b9a55af314d75bad54154c1a7a66763e2f2f
+source=(
+  "greeter-$_commit.tar.gz::https://github.com/elementary/greeter/archive/$_commit.tar.gz"
+  0001-skip-users-that-already-have-a-card.patch
+)
+sha256sums=(
+  '8a7abfdb3b040deff62406fb45952b9eee0ee22a2642b398ac2138ac058d7466'
+  '587af361cc351d43448d7fbba87cc17d828f5f253f9ee0318904496ac0484748'
+)
+
+prepare() {
+  cd "greeter-$_commit"
+
+  # One card per account (tuna-os/tunaos#5977).
+  patch -Np1 < ../0001-skip-users-that-already-have-a-card.patch
+}
+
+build() {
+  arch-meson "greeter-$_commit" build
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}

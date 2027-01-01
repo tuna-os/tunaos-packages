@@ -1,0 +1,46 @@
+schema: 1
+name: pantheon-agent-polkit-trixie
+version: "8.0.1"
+release: tuna1
+summary: Pantheon polkit agent
+description: >-
+  The Pantheon authentication agent for polkit.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: LGPL-2.1-or-later
+# A second recipe beside packages/pantheon-agent-polkit: 8.0.2 and later need
+# granite >= 7.7 and trixie has 7.6.0.
+source:
+  url: https://github.com/elementary/pantheon-agent-polkit/archive/refs/tags/8.0.1.tar.gz
+  sha256: f848e3ff88eb5809ebcdbf22b93ae1a92820faf1381fe823822579348ac100ee
+  filename: pantheon-agent-polkit-8.0.1.tar.gz
+  directory: pantheon-agent-polkit-8.0.1
+# Upstream's packaging that matches 8.0.1's meson.build. Later deb-packaging
+# commits still name 8.0.1 in the changelog but already require the next
+# release's libraries.
+sources:
+  - url: https://github.com/elementary/pantheon-agent-polkit/archive/9bed58a600e6adeffb127dcfcd7e19889b4f8431.tar.gz
+    sha256: 49770cbd8c046dcdbaad841ba7e849d08d53a87a5421ee1be7f024efae3cfd2b
+    filename: pantheon-agent-polkit-deb-packaging-9bed58a600e6.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: pantheon-agent-polkit
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: pantheon-agent-polkit-deb-packaging-9bed58a600e6.tar.gz
+files:
+  common:
+    - usr/share/doc/pantheon-agent-polkit/copyright
+verify:
+  install_name: pantheon-agent-polkit
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' pantheon-agent-polkit)" = 8.0.1+tuna1
+    && dpkg -L pantheon-agent-polkit | grep -q -F '/usr/share/doc/pantheon-agent-polkit'
+targets: [trixie]
+# trixie has no published pantheon-wayland-1 or gala yet, so the cell builds both.
+ci:
+  peers:
+    trixie: [gala-trixie, pantheon-wayland-1-trixie]

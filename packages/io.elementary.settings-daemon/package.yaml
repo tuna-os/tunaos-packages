@@ -1,7 +1,7 @@
 schema: 1
 name: io.elementary.settings-daemon
 version: "9.1.0"
-release: tuna1
+release: tuna2
 summary: Pantheon settings daemon
 description: >-
   The Pantheon settings daemon (accounts, housekeeping, system updates).
@@ -77,6 +77,8 @@ outputs:
       patches:
         - path: packages/io.elementary.settings-daemon/patches/0001-require-vala-0.56.19.patch
           sha256: b40886d88b22ff7f251425a39ddbd524c02582591d0553aca2d39a22927fb5cb
+        - path: packages/io.elementary.settings-daemon/patches/0002-build-against-gexiv2-0.16.patch
+          sha256: 6eaf3f5cda8b3bbe6b1f59243563c7a53722c6d30ce1100aa867a7cccc307590
   rpm:
     # Replaces Tumbleweed's pantheon-settings-daemon, which owns the
     # same files and calls gala 8's D-Bus names. Obsoletes swaps it out. Conflicts
@@ -108,10 +110,10 @@ files:
 verify:
   install_name: io.elementary.settings-daemon
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.settings-daemon)" = 9.1.0+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings-daemon)" = 9.1.0+tuna2
     && dpkg -L io.elementary.settings-daemon | grep -q -F 'io.elementary.settings-daemon'
   targets:
     opensuse-tumbleweed:
       install_name: io.elementary.settings-daemon
       smoke: test -x /usr/bin/io.elementary.settings-daemon
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]

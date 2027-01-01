@@ -1,0 +1,32 @@
+Description: Use upstream's current package name
+ Upstream renamed wingpanel-indicator-power to io.elementary.panel.power; that is the
+ name grouper installs.
+ dh_strip -p wingpanel-indicator-power fails once the package is renamed.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -1,4 +1,4 @@
+-Source: wingpanel-indicator-power
++Source: io.elementary.panel.power
+ Section: x11
+ Priority: optional
+ Maintainer: elementary, Inc. <builds@elementary.io>
+@@ -16,7 +16,7 @@
+ Standards-Version: 4.1.1
+ Homepage: https://github.com/elementary/wingpanel-indicator-power
+ 
+-Package: wingpanel-indicator-power
++Package: io.elementary.panel.power
+ Architecture: any
+ Depends: ${misc:Depends}, ${shlibs:Depends}
+ Recommends: gnome-power-manager
+--- a/debian/rules
++++ b/debian/rules
+@@ -14,6 +14,3 @@
+ 
+ override_dh_missing:
+ 	dh_missing --fail-missing --list-missing
+-
+-override_dh_strip:
+-	dh_strip -p wingpanel-indicator-power --dbgsym-migration='wingpanel-indicator-power-dbg (<< 2.1.1)'

@@ -1,0 +1,40 @@
+schema: 1
+name: touchegg
+version: "2.0.18"
+release: tuna1
+summary: Multi-touch gesture recognizer
+description: >-
+  Daemon and client that turn touchpad and touchscreen gestures into desktop
+  actions.
+  Built for grouper (Ubuntu resolute, tunaos-packages#1643) and stingray
+  (Ubuntu stonking, tunaos-packages#1644), which lack it.
+license: GPL-3.0-or-later
+# Upstream's release tag 2.0.18, which carries its own debian/.
+source:
+  url: https://github.com/JoseExposito/touchegg/archive/refs/tags/2.0.18.tar.gz
+  sha256: 7cf0b9239f414d9484495f2a57a28c1c99b3d7a7ae5767d10f0464809ae32e0b
+  filename: touchegg-2.0.18.tar.gz
+  directory: touchegg-2.0.18
+build_system: cmake
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: touchegg-2.0.18.tar.gz
+      patches:
+        - path: packages/touchegg/patches/0001-build-depend-on-systemd-dev.patch
+          sha256: 7c7e0c19818d09480584aafdb72495e2d2875be45548af39b09b875212f5e8ca
+        - path: packages/touchegg/patches/0002-configure-with-cmake-4.patch
+          sha256: 06a24f96150546c593f01fb8088128c45527a9d2ede05446825a0582fa7b1e0e
+files:
+  common:
+    - usr/bin/touchegg
+    - usr/lib/systemd/system/touchegg.service
+verify:
+  install_name: touchegg
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' touchegg)" = 2.0.18+tuna1
+    && test -x /usr/bin/touchegg
+    && test -f /usr/lib/systemd/system/touchegg.service
+targets: [ubuntu, ubuntu-rolling]

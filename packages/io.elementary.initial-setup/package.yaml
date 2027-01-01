@@ -1,11 +1,12 @@
 schema: 1
 name: io.elementary.initial-setup
 version: "8.0.1"
-release: tuna1
+release: tuna2
 summary: Pantheon initial setup
 description: >-
   Creates the first account. The greeter starts it when the disk has no user.
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433),
+  and for flounder (Debian trixie, tunaos-packages#1645).
 license: GPL-3.0-or-later
 # elementary's release tag 8.0.1. The SHA-256 binds the archive bytes admitted.
 source:
@@ -34,6 +35,11 @@ files:
 verify:
   install_name: io.elementary.initial-setup
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' io.elementary.initial-setup)" = 8.0.1+tuna1
+    test "$(dpkg-query -W -f='${Version}' io.elementary.initial-setup)" = 8.0.1+tuna2
     && dpkg -L io.elementary.initial-setup | grep -q -F '/usr/share/doc/io.elementary.initial-setup'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling, trixie, debian]
+# trixie has no published pantheon-wayland-1 or gala yet, so the cell builds both.
+ci:
+  peers:
+    debian: [gala, pantheon-wayland-1]
+    trixie: [gala-trixie, pantheon-wayland-1-trixie]

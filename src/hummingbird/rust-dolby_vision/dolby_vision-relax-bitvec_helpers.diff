@@ -1,0 +1,11 @@
+--- dolby_vision-3.4.0/Cargo.toml
++++ dolby_vision-3.4.0/Cargo.toml
+@@ -74,7 +74,7 @@
+ version = "1.0.1"
+ 
+ [dependencies.bitvec_helpers]
+-version = "4.0.2"
++version = "4.0.1"
+ features = ["bitstream-io"]
+ default-features = false
+ 

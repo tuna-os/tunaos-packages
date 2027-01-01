@@ -54,6 +54,9 @@ KNOWN_UNDECLARED_EDGES = {
     # The greeter presents the DankMaterialShell experience; its packaged
     # runtime needs are greetd and quickshell only.
     ("niri-dms", "dms-greeter"): {"dms"},
+    # Bazaar builds against libgtk-4-dev, a binary of the gtk4 source that the
+    # recipe names by its Debian package and not by the source name.
+    ("gnome-latest", "bazaar"): {"gtk4"},
 }
 
 
@@ -90,8 +93,13 @@ PROVIDES = _provides()
 def _factory_dependencies(recipe: dict, kind: str) -> set[str]:
     block = (recipe.get("dependencies") or {}).get(kind) or {}
     names = list(block.get("common") or [])
-    for target_list in (block.get("targets") or {}).values():
-        names.extend(target_list or [])
+    # A target's dependency is factory-built only if the providing recipe
+    # builds for that target: Arch's `gtk4` is not the Ubuntu-only recipe.
+    for target, target_list in (block.get("targets") or {}).items():
+        names.extend(
+            name for name in target_list or []
+            if target in PACKAGES.get(PROVIDES.get(_base(name)), {}).get("targets", [target])
+        )
     # Capabilities were invisible here. A capability resolves to a different
     # native name per target and a tree edge names one of them, so a
     # capability-declared dependency read as UNDECLARED -- latent until

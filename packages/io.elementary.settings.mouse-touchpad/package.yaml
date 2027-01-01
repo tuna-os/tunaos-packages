@@ -1,0 +1,44 @@
+schema: 1
+name: io.elementary.settings.mouse-touchpad
+version: "9.0.0"
+release: tuna1
+summary: Pantheon mouse and touchpad settings
+description: >-
+  The Mouse & Touchpad panel of io.elementary.settings.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1643).
+license: GPL-2.0-or-later
+# elementary's release tag 9.0.0. The SHA-256 binds the archive bytes admitted.
+# It uses Gtk.Svg. The Vala 0.56.19 backport from tunaos-packages#1196 provides
+# this GTK binding; resolute's own 0.56.18 does not.
+source:
+  url: https://github.com/elementary/settings-mouse-touchpad/archive/refs/tags/9.0.0.tar.gz
+  sha256: b4dc00c1bbb4f383d98dd96f393087f8925413348283d8c9f396a589a90ccc89
+  filename: io.elementary.settings.mouse-touchpad-9.0.0.tar.gz
+  directory: settings-mouse-touchpad-9.0.0
+# Upstream's packaging for 9.0.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/settings-mouse-touchpad/archive/1d5eb87510c0e46ca3a25cb116fd26494b70ee13.tar.gz
+    sha256: 69cdf621b060ded5dac76699279445f17a35961b985b9d599fabe94322bebdf1
+    filename: io.elementary.settings.mouse-touchpad-deb-packaging-1d5eb87510c0.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings.mouse-touchpad-deb-packaging-1d5eb87510c0.tar.gz
+      patches:
+        - path: packages/io.elementary.settings.mouse-touchpad/patches/0001-require-vala-0.56.19.patch
+          sha256: abf7799e82c92be1c264f2f465b7416e63c4bbd42bbf416317195da2a2dfa50a
+files:
+  common:
+    - usr/share/doc/io.elementary.settings.mouse-touchpad/copyright
+verify:
+  install_name: io.elementary.settings.mouse-touchpad
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.mouse-touchpad)" = 9.0.0+tuna1
+    && dpkg -L io.elementary.settings.mouse-touchpad | grep -q '/switchboard-3/.*[.]so$'
+targets: [ubuntu, ubuntu-rolling]

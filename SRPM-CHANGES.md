@@ -2,6 +2,111 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird satyr gcore attach and aarch64 gdb backtraces (2026-12-31)
+
+`src/hummingbird/satyr/` is Fedora Rawhide dist-git packaging (`d242cc030daf`,
+Release 13.1) with two source patches (#1667). Its build-order entry no longer
+carries `distgit:`. No test is skipped, on any architecture, and `%check` is
+unchanged.
+
+The failing case is `/stacktrace/core/from-gdb-limit` in `core_stacktrace`. It
+had two causes, one behind the other.
+
+- ptrace refused. The test helper `dump_core` runs `gcore` as a child, so gdb
+  has to ptrace its parent, which Yama `ptrace_scope=1` refuses.
+  `satyr-test-allow-gcore-ptrace.patch` makes `dump_core` opt in with
+  `prctl(PR_SET_PTRACER, ...)`.
+  - Fan-out run 52552994255 (aarch64 `shared`) and the first x86_64 canary of
+    PR #1677 failed in `core_stacktrace`.
+  - On x86_64 Fedora 44 with `ptrace_scope=1`, `gcore` reported
+    `ptrace: Operation not permitted`.
+- Truncated backtrace on aarch64. gdb prints `0x... [PAC] in func` for a signed
+  return address. satyr's parser expected `in` right after the address and
+  dropped that frame and all after it. `satyr-parse-gdb-pac-marker.patch`
+  accepts the marker. This changes the shipped library, not only the tests.
+  - The aarch64 canary of PR #1677, with the ptrace patch applied, failed with
+    `(2 == 256)`.
+  - On x86_64, adding `[PAC]` to gdb's frames from `#2` on reproduced that exact
+    assertion. With the parser patch the case passes.
+
+The aarch64 result still needs a mock build to confirm it.
+
+## Hummingbird aarch64 skips intel-media-driver-free (2026-12-31)
+
+No spec is vendored; this is set in `scripts/build-chain.sh`, for the
+Hummingbird mock configs only (#1668).
+
+- `intel-media-driver-free` is not dispatched on aarch64: its Rawhide dist-git
+  spec says `ExclusiveArch: i686 x86_64`. x86_64 still builds it.
+
+No mock build was run.
+
+## Hummingbird anaconda without Glade (2026-12-31)
+
+No spec is vendored; this is set in `scripts/build-chain.sh`, for the
+Hummingbird mock configs only (#1668).
+
+- `anaconda` is built with `--without glade`. Fedora 44's `glade-libs` needs
+  `libxml2.so.2`, which Hummingbird's `libxml2` hides. `anaconda-widgets-devel`
+  loses the Glade designer module and catalog.
+
+No mock build was run.
+
+## Hummingbird rust-dolby_vision, serd, srt and zsh vendored to fix their builds (2026-12-31)
+
+`src/hummingbird/{rust-dolby_vision,serd,srt,zsh}/` are Fedora Rawhide dist-git
+packaging with these changes (#1667). Their build-order entries no longer carry
+`distgit:`.
+
+| Spec (dist-git, Release) | Change |
+|---|---|
+| `rust-dolby_vision` (`98a21954d939`, 1.1) | A second patch lowers the `bitvec_helpers` requirement from 4.0.2 to 4.0.1, which Fedora 44 has |
+| `serd` (`b30071b8d4e0`, 2.1) | `-Ddocs=disabled`, so `sphinxygen` does not run; `serd-devel` has no API documentation and the documentation BuildRequires are gone |
+| `srt` (`1858dad7d266`, 1.1) | `USE_ENCLIB=openssl-evp` instead of `gnutls`: no repository in the buildroot has `nettle3.10-devel` |
+| `zsh` (`9ba42af1aba8`, 4.1) | A patch does `#undef newline` before `pcre2.h`: `term.h` defines it as a `cur_term` capability and pcre2 10.50 uses it as a parameter name |
+
+`%autorelease` and `%autochangelog` are replaced by a fixed Release and one
+changelog entry. No mock build was run. Outside mock, on x86_64: `dolby_vision`
+tests pass with `bitvec_helpers` 4.0.1, `srt` unit tests pass with OpenSSL,
+`serd` tests pass with the docs off, and `zsh/pcre` builds and loads against
+Hummingbird's pcre2 10.50 header.
+
+## GTK 4 AT-SPI `Contains` compares with the widget size (2026-12-30)
+
+`src/gnome-49/gtk4`, `src/deps/gtk4` (GNOME 50) and `src/gnome-51/gtk4` carry
+`0001-a11y-contains-compare-with-widget-size.patch` (#1629). Upstream compares
+the point with the widget's origin, so Orca mouse review found no window over
+GTK 4. Releases are bumped to 2. The patch applies to the 4.20.3, 4.21.6 and
+4.24.0 tarballs. No mock build was run and Orca mouse review is not yet
+confirmed. The patch is not yet reported upstream.
+
+`packages/gtk4` rebuilds Ubuntu Resolute's `gtk4` 4.22.4+ds-0ubuntu0.2 with the
+same patch, as `0ubuntu0.2+tuna1`. Its binaries are built with `nocheck`
+(`outputs.deb.native_source.nocheck`). No deb build was run locally.
+
+## Hummingbird xfce-polkit, xfwm4 and Thunar vendored to fix their builds (2026-12-30)
+
+`src/hummingbird/{xfce-polkit,xfwm4,Thunar}/` are Fedora Rawhide dist-git
+packaging with these changes (#1631):
+
+| Spec (Release) | Change |
+|---|---|
+| `xfce-polkit` (18.1) | `%configure` passes gtk3 in `LIBS`: the link failed on `gtk_widget_grab_focus` |
+| `xfwm4` (5.1) | `%configure` passes libxfce4util in `LIBS`: the link failed on `xfce_resource_push_path` and `xfce_textdomain` |
+| `Thunar` (3.1) | `%prep` removes the `;;` from the Catalan `Keywords` in `po/ca.po`: `desktop-file-install` rejected `thunar-bulk-rename.desktop` |
+
+`%autorelease` and `%autochangelog` are replaced by a fixed Release and one
+changelog entry. No mock build was run.
+
+## Hummingbird Plasma 6.7.3 specs replaced by Rawhide dist-git (2026-12-28)
+
+The `xdg-desktop-portal-kde`, `plasma-workspace`, `plasma-desktop` and
+`plasma-systemsettings` directories under `src/hummingbird` were unmodified Plasma 6.7.3 copies. The Qt 6.12 wave
+(#1600) needs Plasma 6.8 like `kwin` and `libplasma`, so the directories are
+removed and their `build-order-hummingbird-desktops.yml` entries now carry
+`distgit:` and import Rawhide at build time. `manifests/catalog.yaml` is
+regenerated with `scripts/build-catalog.py`. No mock build was run.
+
 ## Hummingbird brltty vendored without the linuxdoc manuals (2026-12-26)
 
 `src/hummingbird/brltty/` is Fedora 44's packaging (dist-git branch `f44`, 6.9),

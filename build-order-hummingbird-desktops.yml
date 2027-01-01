@@ -496,7 +496,6 @@ tiers:
       - path: src/hummingbird/rtkit
         distgit: rtkit
       - path: src/hummingbird/rust-dolby_vision
-        distgit: rust-dolby_vision
       - path: src/hummingbird/rust-fd-find
         distgit: rust-fd-find
       - path: src/hummingbird/rust-just
@@ -506,11 +505,9 @@ tiers:
       - path: src/hummingbird/rust-pathrs
         distgit: rust-pathrs
       - path: src/hummingbird/satyr
-        distgit: satyr
       - path: src/hummingbird/seatd
         distgit: seatd
       - path: src/hummingbird/serd
-        distgit: serd
       - path: src/hummingbird/shared-mime-info
         distgit: shared-mime-info
       - path: src/deps/simdutf
@@ -529,7 +526,6 @@ tiers:
       - path: src/hummingbird/squashfs-tools
         distgit: squashfs-tools
       - path: src/hummingbird/srt
-        distgit: srt
       - path: src/hummingbird/taglib
         distgit: taglib
       - path: src/hummingbird/tesseract-tessdata
@@ -585,7 +581,6 @@ tiers:
       - path: src/hummingbird/zix
         distgit: zix
       - path: src/hummingbird/zsh
-        distgit: zsh
       - path: src/hummingbird/zxing-cpp
         distgit: zxing-cpp
 
@@ -1420,10 +1415,8 @@ tiers:
         distgit: waybar
       - path: src/gnome-51/xdg-desktop-portal
       - path: src/hummingbird/xfce-polkit
-        distgit: xfce-polkit
       - path: src/xfce-wayland/xfce4-terminal
       - path: src/hummingbird/xfwm4
-        distgit: xfwm4
 
   - name: layer-10
     packages:
@@ -1471,7 +1464,6 @@ tiers:
   - name: layer-11
     packages:
       - path: src/hummingbird/Thunar
-        distgit: Thunar
       - path: src/hummingbird/brltty
       - path: src/hummingbird/evolution-ews
         distgit: evolution-ews
@@ -1581,6 +1573,7 @@ tiers:
       - path: src/hummingbird/polkit-kde
         distgit: polkit-kde
       - path: src/hummingbird/xdg-desktop-portal-kde
+        distgit: xdg-desktop-portal-kde
 
   - name: layer-17
     packages:
@@ -1628,12 +1621,15 @@ tiers:
   - name: layer-20
     packages:
       - path: src/hummingbird/plasma-workspace
+        distgit: plasma-workspace
 
   - name: layer-21
     packages:
       - path: src/hummingbird/kde-cli-tools
       - path: src/hummingbird/plasma-desktop
+        distgit: plasma-desktop
       - path: src/hummingbird/plasma-systemsettings
+        distgit: plasma-systemsettings
       - path: src/hummingbird/powerdevil
         distgit: powerdevil
 

@@ -1,0 +1,38 @@
+From: TunaOS Package Factory <packages@tunaos.org>
+Subject: [PATCH] MainWindow: skip a user who already has a card
+
+load_users lists every user and adds a card for each, and it runs at
+startup and again on every LightDM.UserList user_added signal. It never
+removes the old cards or checks for a duplicate, so one user_added that
+arrives after startup doubles every card (tuna-os/tunaos#5977).
+
+The guard of packages/io.elementary.greeter, adapted to the 8.1.2 tag,
+where add_card takes a LightDM.User. Drop it when upstream lands a guard.
+Refs: tuna-os/tunaos-packages#1598
+---
+--- a/src/MainWindow.vala
++++ b/src/MainWindow.vala
+@@ -399,7 +399,23 @@
+         }
+     }
+ 
++    private bool has_card (LightDM.User lightdm_user) {
++        for (uint i = 0; i < user_cards.get_length (); i++) {
++            if (user_cards.peek_nth (i).lightdm_user.name == lightdm_user.name) {
++                return true;
++            }
++        }
++
++        return false;
++    }
++
+     private void add_card (LightDM.User lightdm_user) {
++        // load_users runs at startup and again on every user_added signal, and
++        // lists every user each time. Skip a user who already has a card.
++        if (has_card (lightdm_user)) {
++            return;
++        }
++
+         var user_card = new Greeter.UserCard (lightdm_user);
+         user_card.show_all ();
+         user_card.do_connect.connect (do_connect);

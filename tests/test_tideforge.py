@@ -3,11 +3,17 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
+import os
 import re
+import shutil
 import subprocess
+import sys
+import tarfile
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("tideforge", ROOT / "scripts" / "tideforge.py")
@@ -86,6 +92,25 @@ def test_native_renderer_without_downstream_patch_emits_only_changelog(native_re
     tideforge.validate(native_recipe, "ubuntu")
 
     assert set(tideforge.render(native_recipe, "ubuntu")) == {"native-changelog"}
+
+
+def test_native_changelog_entry_describes_the_recipes_own_patch(native_recipe, tmp_path):
+    native = native_recipe["outputs"]["deb"]["native_source"]
+    patch = tmp_path / native["patch"]["path"]
+    patch.write_text("Subject: [PATCH] a11y: say what this patch does\n\n" + patch.read_text())
+    native["patch"]["sha256"] = hashlib.sha256(patch.read_bytes()).hexdigest()
+
+    changelog = tideforge.render(native_recipe, "ubuntu")["native-changelog"]
+
+    assert "\n  * a11y: say what this patch does\n" in changelog
+    assert "password" not in changelog
+
+
+@pytest.mark.parametrize("value", ["yes", 1, None])
+def test_native_nocheck_must_be_a_boolean(native_recipe, value):
+    native_recipe["outputs"]["deb"]["native_source"]["nocheck"] = value
+    with pytest.raises(SystemExit):
+        tideforge.validate(native_recipe, "ubuntu")
 
 
 @pytest.mark.parametrize("defect", [
@@ -170,6 +195,152 @@ def test_upstream_packaging_renders_only_a_parseable_changelog_entry(
         assert result.stdout.strip() == expected
 
 
+@pytest.mark.parametrize("target, suite", [
+    ("ubuntu", "resolute"), ("trixie", "trixie"), ("debian", "sid"),
+])
+def test_upstream_packaging_changelog_names_the_suite_of_the_target_built(
+    upstream_recipe, target, suite
+):
+    """flounder and flounder-sid rebuild the same upstream packaging (#1645)."""
+    upstream_recipe["targets"] = ["ubuntu", "trixie", "debian"]
+    tideforge.validate(upstream_recipe, target)
+    changelog = tideforge.render(upstream_recipe, target)["native-changelog"]
+    assert changelog.startswith(f"hello-tuna (1.2.3+tuna1) {suite}; ")
+
+
+@pytest.mark.parametrize("name", [
+    "elementary-default-settings", "io.elementary.bluetooth-daemon", "io.elementary.stylesheet",
+])
+def test_pantheon_leaf_packages_build_for_both_debian_suites(name):
+    recipe = yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text())
+    for target, suite in (("trixie", "trixie"), ("debian", "sid")):
+        assert target in recipe["targets"]
+        tideforge.validate(recipe, target)
+        assert f") {suite}; " in tideforge.render(recipe, target)["native-changelog"]
+
+
+@pytest.mark.parametrize("name", [
+    "pantheon-files",
+    "pantheon-photos",
+])
+def test_pantheon_apps_build_for_trixie(name):
+    recipe = yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text())
+    assert "trixie" in recipe["targets"]
+    tideforge.validate(recipe, "trixie")
+    assert ") trixie; " in tideforge.render(recipe, "trixie")["native-changelog"]
+
+
+@pytest.mark.parametrize("name, peers", [
+    ("gala", []),
+    ("pantheon-wayland-1", ["gala"]),
+    ("io.elementary.settings-daemon", []),
+    ("io.elementary.session-settings", ["gala"]),
+    ("io.elementary.wingpanel", ["gala"]),
+    ("io.elementary.dock", ["gala"]),
+    ("io.elementary.portals", ["gala", "pantheon-wayland-1"]),
+    ("io.elementary.notifications", ["gala"]),
+    ("pantheon-agent-polkit", ["gala", "pantheon-wayland-1"]),
+    ("io.elementary.terminal", []),
+    ("io.elementary.settings", []),
+])
+def test_pantheon_shell_and_session_build_for_sid(name, peers):
+    """sid has mutter 51, so it takes the gala 9 line (#1645).
+
+    Nothing of the set is served in the sid index, so each cell builds the
+    siblings it needs.
+    """
+    path = ROOT / "packages" / name / "package.yaml"
+    recipe = yaml.safe_load(path.read_text())
+    assert "debian" in recipe["targets"]
+    tideforge.validate(recipe, "debian")
+    assert ") sid; " in tideforge.render(recipe, "debian")["native-changelog"]
+    assert tideforge.cell_peer_recipes(path, "debian") == [
+        ROOT / "packages" / peer / "package.yaml" for peer in peers
+    ]
+
+
+def test_sid_wingpanel_gets_the_mutter_51_patch_its_rules_apply():
+    """debian/rules patches the tree from patches/ where libmutter-51 is found."""
+    sources = _gala("io.elementary.wingpanel")["sources"]
+    [patch] = [item for item in sources if item["filename"] == "wingpanel-mutter51.patch"]
+    assert "debian" in patch["targets"]
+
+
+_WINGPANEL_PEERS = ["gala", "io.elementary.wingpanel"]
+
+
+@pytest.mark.parametrize("name, peers", [
+    ("io.elementary.panel.bluetooth", [*_WINGPANEL_PEERS, "io.elementary.bluetooth-daemon"]),
+    ("io.elementary.panel.datetime", _WINGPANEL_PEERS),
+    ("io.elementary.panel.keyboard-sid", _WINGPANEL_PEERS),
+    ("io.elementary.panel.network", _WINGPANEL_PEERS),
+    ("io.elementary.panel.nightlight", _WINGPANEL_PEERS),
+    ("io.elementary.panel.notifications", [*_WINGPANEL_PEERS, "io.elementary.notifications"]),
+    ("io.elementary.panel.power", _WINGPANEL_PEERS),
+    ("io.elementary.panel.sound", _WINGPANEL_PEERS),
+    ("io.elementary.quick-settings", [*_WINGPANEL_PEERS, "io.elementary.settings-daemon"]),
+    ("io.elementary.applications-menu", [*_WINGPANEL_PEERS, "io.elementary.settings"]),
+    ("io.elementary.initial-setup", ["gala", "pantheon-wayland-1"]),
+    ("io.elementary.greeter", ["gala", "io.elementary.settings-daemon"]),
+    ("pantheon-files", []),
+    ("pantheon-photos", []),
+    ("io.elementary.tasks-sid", []),
+    ("maya-calendar", []),
+])
+def test_pantheon_indicators_menus_and_apps_build_for_sid(name, peers):
+    """The rest of the set on sid, each cell building what sid does not serve (#1645)."""
+    path = ROOT / "packages" / name / "package.yaml"
+    recipe = yaml.safe_load(path.read_text())
+    assert "debian" in recipe["targets"]
+    tideforge.validate(recipe, "debian")
+    assert ") sid; " in tideforge.render(recipe, "debian")["native-changelog"]
+    assert tideforge.cell_peer_recipes(path, "debian") == [
+        ROOT / "packages" / peer / "package.yaml" for peer in peers
+    ]
+
+
+@pytest.mark.parametrize("name", ["io.elementary.panel.keyboard", "io.elementary.tasks"])
+def test_sid_only_recipes_build_the_same_snapshot_as_the_shared_ones(name):
+    """sid lacks a dependency of each; ubuntu's build stays as it was (#1645)."""
+    shared, sid = _gala(name), _gala(f"{name}-sid")
+    assert "debian" not in shared["targets"]
+    assert sid["targets"] == ["debian"]
+    assert sid["outputs"]["deb"]["upstream_packaging"]["source"] == name
+    for field in ("version", "release", "source", "sources"):
+        assert sid[field] == shared[field]
+
+
+def _sid_patch_lines(name):
+    recipe = _gala(name)
+    return [
+        line
+        for patch in recipe["outputs"]["deb"]["upstream_packaging"]["patches"]
+        for line in (ROOT / patch["path"]).read_text().splitlines()
+    ]
+
+
+def test_sid_tasks_does_not_build_depend_on_the_removed_libgdata():
+    assert "-               libgdata-dev," in _sid_patch_lines("io.elementary.tasks-sid")
+
+
+def test_sid_keyboard_shows_the_layout_with_tecla(tmp_path):
+    """sid has no gkbd-capplet; tecla takes the same layout<TAB>variant argument."""
+    lines = _sid_patch_lines("io.elementary.panel.keyboard-sid")
+    assert "-  gkbd-capplet," in lines and "+  tecla," in lines
+    source = tmp_path / "src" / "PopoverWidget.vala"
+    source.parent.mkdir()
+    source.write_text(
+        'string command = "gkbd-keyboard-display \\"--layout=" + get_current_with_variant () + "\\"";\n'
+    )
+    recipe_lines = [line[2:] for line in lines if line.startswith("+\t") and "dh_auto" not in line]
+    assert recipe_lines
+    for command in recipe_lines:
+        subprocess.run(["sh", "-ec", command], cwd=tmp_path, check=True)
+    assert source.read_text() == (
+        'string command = "tecla \\"" + get_current_with_variant () + "\\"";\n'
+    )
+
+
 @pytest.mark.parametrize("defect", [
     "both-modes", "suite", "target", "format", "release", "version", "no-closure",
     "two-closures", "tree-name", "tree-destination", "tree-strip", "tree-filtered",
@@ -183,7 +354,7 @@ def test_upstream_packaging_contract_refuses_invalid_inputs(upstream_recipe, def
     elif defect == "suite":
         upstream["suite"] = "noble"
     elif defect == "target":
-        upstream_recipe["targets"] = ["ubuntu", "debian"]
+        upstream_recipe["targets"] = ["ubuntu", "noble"]
     elif defect == "format":
         upstream["format"] = "2.0"
     elif defect == "release":
@@ -211,6 +382,29 @@ def test_upstream_packaging_contract_refuses_invalid_inputs(upstream_recipe, def
         upstream_recipe["source"]["url"] = "https://github.com/elementary/hello-tuna/archive/main.tar.gz"
     with pytest.raises(SystemExit):
         tideforge.validate(upstream_recipe, "ubuntu")
+
+
+@pytest.fixture
+def in_tree_recipe(upstream_recipe):
+    """touchegg's shape: the release tag itself carries debian/."""
+    upstream_recipe["sources"] = []
+    upstream_recipe["source"]["filename"] = "hello-tuna-1.2.3.tar.gz"
+    upstream_recipe["outputs"]["deb"]["upstream_packaging"]["debian_tree"] = "hello-tuna-1.2.3.tar.gz"
+    return upstream_recipe
+
+
+def test_upstream_packaging_may_live_in_the_release_archive(in_tree_recipe):
+    tideforge.validate(in_tree_recipe, "ubuntu")
+    assert tideforge.upstream_deb_packaging(in_tree_recipe)["in_tree"] is True
+
+
+def test_in_tree_upstream_packaging_takes_no_auxiliary_source(in_tree_recipe):
+    in_tree_recipe["sources"] = [{
+        "url": f"https://github.com/elementary/hello-tuna/archive/{'d' * 40}.tar.gz",
+        "sha256": "b" * 64, "destination": ".",
+    }]
+    with pytest.raises(SystemExit):
+        tideforge.validate(in_tree_recipe, "ubuntu")
 
 
 def test_upstream_packaging_allows_non_deb_targets_and_rpm_only_sources(upstream_recipe):
@@ -1421,7 +1615,9 @@ def test_wingpanel_indicator_rpm_ships_its_plugin(indicator):
     """Wingpanel loads each indicator from the indicatorsdir in wingpanel-9.pc."""
     name = f"io.elementary.panel.{indicator}"
     recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
-    assert recipe["targets"] == ["ubuntu", "opensuse-tumbleweed"]
+    # sid takes the keyboard indicator from its own recipe (#1645).
+    sid = [] if indicator == "keyboard" else ["debian"]
+    assert recipe["targets"] == ["ubuntu", "ubuntu-rolling", "opensuse-tumbleweed", *sid]
     spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
     assert "BuildRequires: pkgconfig(wingpanel-9)" in spec.splitlines()
     listed = spec.split("%files\n", 1)[1].split("\n\n", 1)[0].splitlines()
@@ -1502,7 +1698,7 @@ def rpm_requires(preamble: str) -> set[str]:
 )
 def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, main_file):
     recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
-    assert recipe["targets"] == ["ubuntu", "opensuse-tumbleweed"]
+    assert set(recipe["targets"]) - {"ubuntu-rolling", "trixie", "debian"} == {"ubuntu", "opensuse-tumbleweed"}
     spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
     lines = spec.splitlines()
     for requirement in build_requires:
@@ -1625,3 +1821,557 @@ def test_pantheon_files_rpm_splits_every_installed_file():
     assert verify["install_name"] == "pantheon-files-devel"
     assert "/usr/lib64/pkgconfig/pantheon-files-core.pc" in verify["smoke"]
     assert "/usr/share/vala/vapi/pantheon-files-core.vapi" in verify["smoke"]
+
+
+def _gala(name):
+    return yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text())
+
+
+def test_trixie_gala_builds_the_upstream_line_that_matches_its_mutter():
+    """trixie has mutter 48 and granite 7.6.0 (#1645).
+
+    gala 9 needs mutter 50. gala 8.6.0 and later need granite 7.7 (Granite.Box).
+    """
+    recipe = _gala("gala-trixie")
+    assert (recipe["version"], recipe["targets"]) == ("8.5.1", ["trixie"])
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    # debian/control and its changelog name the source gala, not the recipe.
+    assert changelog.startswith("gala (8.5.1+tuna1) trixie; ")
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == "gala"
+
+
+def test_the_gala_9_targets_are_unchanged_by_the_trixie_recipe():
+    recipe = _gala("gala")
+    assert recipe["version"] == "9.0.0"
+    assert "trixie" not in recipe["targets"]
+    assert {"ubuntu", "opensuse-tumbleweed"} <= set(recipe["targets"])
+    changelog = tideforge.render(recipe, "ubuntu")["native-changelog"]
+    assert changelog.startswith(f"gala (9.0.0+{recipe['release']}) resolute; ")
+
+
+def test_trixie_keeps_the_pantheon_wayland_that_matches_its_gala():
+    """pantheon-wayland 9 depends on gala >= 9.0.0; trixie has gala 8 (#1662)."""
+    path = ROOT / "packages/pantheon-wayland-1-trixie/package.yaml"
+    recipe = _gala("pantheon-wayland-1-trixie")
+    assert (recipe["version"], recipe["targets"]) == ("1.1.0", ["trixie"])
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    assert changelog.startswith("pantheon-wayland-1 (1.1.0+tuna1) trixie; ")
+    assert tideforge.cell_peer_recipes(path, "trixie") == [ROOT / "packages/gala-trixie/package.yaml"]
+    assert "trixie" not in _gala("pantheon-wayland-1")["targets"]
+
+
+@pytest.mark.parametrize("name, version, binary, packaging", [
+    # 9.0.0 is the GTK 4 port to gala 9's D-Bus names.
+    ("io.elementary.wingpanel-trixie", "8.0.4", "io.elementary.wingpanel", "bbb9ac0db21e"),
+    # 8.3.0 and later need granite 7.7.
+    ("io.elementary.dock-trixie", "8.2.0", "io.elementary.dock", "02ee6c5271c8"),
+    # 9.1.0 requires io.elementary.gala.service, which gala 8 does not install.
+    ("io.elementary.session-settings-trixie", "9.0.0",
+     "io.elementary.session-settings", "f97d9dbc460d"),
+    # 9.x needs GTK 4.20; trixie has 4.18.
+    ("io.elementary.settings-daemon-trixie", "8.5.0",
+     "io.elementary.settings-daemon", "3d5fc2b07520"),
+    # 8.2.0 and later use Granite.Box, added in granite 7.7.
+    ("io.elementary.portals-trixie", "8.1.0", "io.elementary.portals", "96d363b9a6f7"),
+])
+def test_pantheon_shell_and_session_build_for_trixie_against_gala_8(
+    name, version, binary, packaging,
+):
+    """trixie has mutter 48, granite 7.6.0 and gala 8 (#1645).
+
+    Their gala and pantheon-wayland siblings are published, so no peers.
+    """
+    recipe = _gala(name)
+    assert (recipe["name"], recipe["version"]) == (name, version)
+    assert recipe["targets"] == ["trixie"]
+    assert "ci" not in recipe
+    assert f"-deb-packaging-{packaging}.tar.gz" in (
+        recipe["outputs"]["deb"]["upstream_packaging"]["debian_tree"])
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    assert changelog.startswith(f"{binary} ({version}+{recipe['release']}) trixie; ")
+
+
+@pytest.mark.parametrize("name, build_depends", [
+    # meson.build asks for systemd.pc, which nothing in trixie's closure pulls.
+    ("io.elementary.portals-trixie", ["systemd-dev"]),
+    # trixie has no libgdk-pixbuf2.0-dev.
+    ("io.elementary.settings-daemon-trixie", ["libgdk-pixbuf-2.0-dev", "systemd-dev"]),
+])
+def test_trixie_pantheon_build_depends_exist_on_trixie(name, build_depends):
+    text = _trixie_packaging_patch(_gala(name), "debian/control")
+    for package in build_depends:
+        assert f"\n+               {package},\n" in text
+    assert "\n+               libgdk-pixbuf2.0-dev,\n" not in text
+
+
+def test_trixie_session_keeps_the_gnome_settings_daemon_autostart_files():
+    """trixie has gnome-settings-daemon 48.
+
+    meson builds /etc/xdg/autostart files below 49, and upstream's 9.0.0
+    install file dropped etc.
+    """
+    recipe = _gala("io.elementary.session-settings-trixie")
+    install = _trixie_packaging_patch(
+        recipe, "debian/io.elementary.session-settings.install")
+    assert "\n+etc\n" in install
+
+
+def test_trixie_session_provides_pantheon_xsession_settings_on_gala_8():
+    """grouper installs the old name; upstream depends on elementary-meta."""
+    recipe = _gala("io.elementary.session-settings-trixie")
+    control = _trixie_packaging_patch(recipe, "debian/control")
+    depends = [line for line in control.splitlines() if line.startswith("+Depends:")]
+    assert depends == [
+        "+Depends: gnome-session-bin, gala (>= 8.5.1), gala (<< 9.0.0), "
+        "xwayland, ${misc:Depends}"
+    ]
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == (
+        "pantheon-xsession-settings")
+
+
+@pytest.mark.parametrize("name, version, binary", [
+    ("io.elementary.initial-setup", "8.0.1", "io.elementary.initial-setup"),
+    # Every terminal 8.x needs granite 7.7; 7.2.0 is the last GTK 3 release.
+    ("io.elementary.terminal-trixie", "7.2.0", "io.elementary.terminal"),
+    # 8.0.2 and later need granite 7.7.
+    ("pantheon-agent-polkit-trixie", "8.0.1", "pantheon-agent-polkit"),
+    # 8.1.1 and later use Granite.CssClass, added in granite 7.7.
+    ("io.elementary.notifications-trixie", "8.1.0", "io.elementary.notifications"),
+])
+def test_pantheon_apps_without_a_gala_line_build_for_trixie(name, version, binary):
+    """trixie has granite 7.6.0 (#1645)."""
+    recipe = _gala(name)
+    assert (recipe["name"], recipe["version"]) == (name, version)
+    # initial-setup shares one recipe with sid; the others are -trixie lines.
+    assert ("debian" in recipe["targets"]) == (name == "io.elementary.initial-setup")
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    assert changelog.startswith(f"{binary} ({version}+{recipe['release']}) trixie; ")
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == binary
+
+
+def test_trixie_terminal_build_depends_on_xauth_for_its_xvfb_tests():
+    """7.2.0 runs its tests under xvfb-run, which fails without xauth.
+
+    trixie's xvfb only recommends xauth, and the cell's build-dep skips
+    recommends; upstream's Build-Depends names xvfb alone.
+    """
+    recipe = _gala("io.elementary.terminal-trixie")
+    tideforge.validate(recipe, "trixie")
+    text = _trixie_packaging_patch(recipe, "debian/control")
+    assert "\n+               xauth,\n" in text
+
+
+@pytest.mark.parametrize("name, version, binary, source, packaging", [
+    # 8.1.2 is the last GTK 3 greeter; it builds against mutter 48.
+    ("io.elementary.greeter-trixie", "8.1.2", "io.elementary.greeter",
+     "io.elementary.greeter", "a888f7d643e3"),
+    # 8.0.0 needs granite 7.7; trixie still has libchamplain-0.12 for 6.3.3.
+    ("io.elementary.tasks-trixie", "6.3.3", "io.elementary.tasks",
+     "io.elementary.tasks", "05936aa1df5e"),
+    # 9.0.0 needs granite 7.7 and GTK 4.20; trixie still has libchamplain-0.12.
+    ("maya-calendar-trixie", "8.0.2", "maya-calendar", "maya-calendar", "fbafda0db8a8"),
+])
+def test_pantheon_greeter_tasks_and_calendar_build_for_trixie(
+    name, version, binary, source, packaging,
+):
+    """The rest of grouper's apt list that trixie lacks (#1645)."""
+    recipe = _gala(name)
+    assert (recipe["name"], recipe["version"]) == (name, version)
+    assert recipe["targets"] == ["trixie"]
+    assert recipe["source"]["url"].endswith(f"/archive/refs/tags/{version}.tar.gz")
+    upstream = recipe["outputs"]["deb"]["upstream_packaging"]
+    assert upstream["suite"] == "trixie"
+    assert f"-deb-packaging-{packaging}.tar.gz" in upstream["debian_tree"]
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    assert changelog.startswith(f"{source} ({version}+{recipe['release']}) trixie; ")
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == binary
+
+
+def test_trixie_greeter_depends_on_what_8_1_2_opens_and_spawns():
+    """The compositor opens gala's io.elementary.desktop.background schema, and
+    the session manager spawns gsd-* helpers. Upstream's Depends names neither,
+    and settings-daemon pulls neither in.
+    """
+    control = _trixie_packaging_patch(_gala("io.elementary.greeter-trixie"), "debian/control")
+    assert "\n+         gala,\n" in control
+    assert "\n+         gnome-settings-daemon,\n" in control
+    assert "\n+               patch,\n" in control
+
+
+def test_trixie_greeter_builds_its_settings_daemon_as_a_peer():
+    path = ROOT / "packages/io.elementary.greeter-trixie/package.yaml"
+    assert tideforge.cell_peer_recipes(path, "trixie") == [
+        ROOT / "packages/io.elementary.settings-daemon-trixie/package.yaml"]
+
+
+def test_trixie_greeter_adds_one_card_per_user(tmp_path):
+    """8.1.2 reloads every user on each user_added signal (#1598).
+
+    The packaging carries the guard into the tree and debian/rules applies it,
+    once, however often the same tree is built.
+    """
+    recipe = _gala("io.elementary.greeter-trixie")
+    carrier = _trixie_packaging_patch(recipe, "debian/rules")
+    name = "0001-skip-users-that-already-have-a-card.patch"
+    guard = (ROOT / "packages/io.elementary.greeter-trixie/patches" / name).read_text()
+    added = carrier.split(f"+++ b/debian/tuna-patches/{name}\n", 1)[1]
+    assert "".join(line[1:] for line in added.splitlines(True)[1:]) == guard
+    assert "if (has_card (lightdm_user)) {" in guard
+    rules = [line for line in carrier.splitlines() if name in line and line.startswith("+\t")]
+    assert len(rules) == 2
+
+
+def _trixie_packaging_patch(recipe, target):
+    """The checksummed packaging patch of the recipe that changes `target`."""
+    found = []
+    for entry in recipe["outputs"]["deb"]["upstream_packaging"]["patches"]:
+        content = (ROOT / entry["path"]).read_bytes()
+        assert hashlib.sha256(content).hexdigest() == entry["sha256"]
+        if f"+++ b/{target}\n" in content.decode():
+            found.append(content.decode())
+    assert len(found) == 1
+    return found[0]
+
+
+@pytest.mark.parametrize("call, fixed", [
+    ("application.run (null)", True),
+    ("application.run (args)", False),
+])
+def test_trixie_terminal_tests_run_the_application_with_an_argv0(tmp_path, call, fixed):
+    """7.2.0's tests pass an empty argument array, which the app reads past.
+
+    local_command_line starts at args[1], so the Application test segfaults.
+    debian/rules gives both calls an argv[0], and stops the build if the
+    calls are not there to be replaced.
+    """
+    recipe = _gala("io.elementary.terminal-trixie")
+    patch = _trixie_packaging_patch(recipe, "debian/rules")
+    # The part of upstream's debian/rules that the patch touches.
+    (tmp_path / "debian").mkdir()
+    (tmp_path / "debian" / "rules").write_text(
+        "%:\n\tdh $@ --buildsystem=meson\n\n"
+        "override_dh_strip:\n"
+        "\tdh_strip --dbgsym-migration='pantheon-terminal-dbg (<< 0.4.3)'\n\n"
+        "override_dh_missing:\n\tdh_missing --fail-missing\n"
+    )
+    subprocess.run(["patch", "-p1", "-s"], input=patch, text=True, cwd=tmp_path, check=True)
+    source = tmp_path / "src" / "tests" / "Application.vala"
+    source.parent.mkdir(parents=True)
+    source.write_text(f"        if ({call} != 0) {{\n" * 2)
+    make = ["make", "-f", "debian/rules", "execute_before_dh_auto_configure"]
+    runs = [subprocess.run(make, cwd=tmp_path, capture_output=True) for _ in range(2)]
+    # A second build of the same tree must behave as the first did.
+    assert [run.returncode == 0 for run in runs] == [fixed, fixed]
+    if fixed:
+        line = '        if (application.run ({ "io.elementary.terminal" }) != 0) {\n'
+        assert source.read_text() == line * 2
+
+
+def test_trixie_dock_finds_a_window_without_find_custom(tmp_path):
+    """dock 8.2.0 passes a uint64 uid to find_custom as a pointer.
+
+    GCC 14 rejects that, so debian/rules replaces the call with upstream's
+    later loop before configure.
+    """
+    recipe = _gala("io.elementary.dock-trixie")
+    patch = _trixie_packaging_patch(recipe, "debian/rules")
+    (tmp_path / "debian").mkdir()
+    (tmp_path / "debian" / "rules").write_text("#!/usr/bin/make -f\n\n%:\n\tdh $@\n\n")
+    subprocess.run(["patch", "-p1", "-s"], input=patch, text=True, cwd=tmp_path, check=True)
+    source = tmp_path / "src" / "WindowSystem" / "WindowSystem.vala"
+    source.parent.mkdir(parents=True)
+    # 8.2.0's find_window, between its neighbours.
+    source.write_text(
+        "    }\n"
+        "\n"
+        "    public Window? find_window (uint64 uid) {\n"
+        "        uint index;\n"
+        "        if (windows.find_custom (uid, (win, uid) => {\n"
+        "            return win.uid == (uint64) uid;\n"
+        "        }, out index)) {\n"
+        "            return windows[index];\n"
+        "        }\n"
+        "\n"
+        "        return null;\n"
+        "    }\n"
+        "\n"
+        "    private async void sync_windows () requires (desktop_integration != null) {\n"
+    )
+    make = ["make", "-f", "debian/rules", "execute_before_dh_auto_configure"]
+    # A second build of the same tree must behave as the first did.
+    for _ in range(2):
+        subprocess.run(make, cwd=tmp_path, capture_output=True, check=True)
+    text = source.read_text()
+    assert "find_custom" not in text
+    assert (
+        "        foreach (var window in windows) {\n"
+        "            if (window.uid == uid) {\n"
+        "                return window;\n"
+        "            }\n"
+        "        }\n"
+        "\n"
+        "        return null;\n"
+    ) in text
+
+
+@pytest.mark.parametrize("multiarch", ["x86_64-linux-gnu", "aarch64-linux-gnu"])
+def test_trixie_portals_checks_accept_the_multiarch_libexecdir(tmp_path, multiarch):
+    """Its packaging is debhelper compat 9, so libexecdir is lib/<multiarch>."""
+    recipe = _gala("io.elementary.portals-trixie")
+    installed = [
+        f"/usr/lib/{multiarch}/xdg-desktop-portal-pantheon",
+        "/usr/share/xdg-desktop-portal/portals/pantheon.portal",
+    ]
+    assert {f"/{path}" for path in recipe["files"]["common"]} <= set(installed)
+    # Stand in for dpkg on the built package.
+    for command, output in (("dpkg", "\n".join(installed)), ("dpkg-query", "8.1.0+tuna1")):
+        stub = tmp_path / command
+        stub.write_text(f"#!/bin/sh\ncat <<'END'\n{output}\nEND\n")
+        stub.chmod(0o755)
+    smoke = tideforge.verify_metadata(recipe, "trixie")["smoke"]
+    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
+    assert subprocess.run(["sh", "-c", smoke], env=env).returncode == 0
+
+
+@pytest.mark.parametrize("name", [
+    "io.elementary.initial-setup", "pantheon-agent-polkit-trixie",
+])
+def test_trixie_pantheon_wayland_users_build_it_and_its_gala_first(name):
+    path = ROOT / "packages" / name / "package.yaml"
+    assert tideforge.cell_peer_recipes(path, "trixie") == [
+        ROOT / "packages" / peer / "package.yaml"
+        for peer in ("gala-trixie", "pantheon-wayland-1-trixie")
+    ]
+
+
+@pytest.mark.parametrize("listed, accepted", [
+    (["base", "middle"], True),
+    (["middle", "base"], False),
+    (["middle"], False),
+])
+def test_a_peer_with_peers_needs_all_of_them_listed_before_it(tmp_path, listed, accepted):
+    for name, peers in (("base", []), ("middle", ["base"]), ("top", listed)):
+        path = tmp_path / name / "package.yaml"
+        path.parent.mkdir()
+        path.write_text(yaml.safe_dump(
+            {"name": name, "targets": ["trixie"], "ci": {"peers": peers}}
+        ))
+    top = tmp_path / "top" / "package.yaml"
+    if accepted:
+        assert [p.parent.name for p in tideforge.cell_peer_recipes(top, "trixie")] == listed
+    else:
+        with pytest.raises(SystemExit):
+            tideforge.cell_peer_recipes(top, "trixie")
+
+
+@pytest.mark.parametrize("peers", [{"noble": ["gala-trixie"]}, {"trixie": "gala-trixie"}])
+def test_per_target_peers_are_validated(peers):
+    recipe = _gala("pantheon-wayland-1-trixie")
+    recipe["ci"] = {"peers": peers}
+    with pytest.raises(SystemExit):
+        tideforge.validate(recipe)
+
+
+@pytest.mark.parametrize("source_name", ["", "../gala", "gala\nevil", 1])
+def test_upstream_packaging_source_name_is_validated(upstream_recipe, source_name):
+    upstream_recipe["outputs"]["deb"]["upstream_packaging"]["source"] = source_name
+    with pytest.raises(SystemExit):
+        tideforge.validate(upstream_recipe)
+
+
+@pytest.mark.parametrize("source_name", [None, "hello-upstream"])
+def test_assembly_names_the_upstream_source_package(upstream_recipe, tmp_path, source_name):
+    """A second recipe for one upstream source cannot share its recipe name."""
+    deb_source = source_name or upstream_recipe["name"]
+    archives = {
+        "primary": {"hello-tuna-1.2.3/meson.build": ""},
+        "packaging": {
+            "top/debian/control": f"Source: {deb_source}\nMaintainer: A <a@b.c>\n",
+            "top/debian/source/format": "3.0 (quilt)\n",
+            "top/debian/changelog": f"{deb_source} (1.2.3) noble; urgency=medium\n",
+        },
+    }
+    cache = tmp_path / ".cache/tideforge/sources"
+    cache.mkdir(parents=True)
+    digests = {}
+    for label, files in archives.items():
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+            for name, text in files.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(text.encode())
+                tar.addfile(info, io.BytesIO(text.encode()))
+        digests[label] = hashlib.sha256(buffer.getvalue()).hexdigest()
+        (cache / digests[label]).write_bytes(buffer.getvalue())
+    upstream_recipe["source"]["sha256"] = digests["primary"]
+    upstream_recipe["sources"][0]["sha256"] = digests["packaging"]
+    upstream = upstream_recipe["outputs"]["deb"]["upstream_packaging"]
+    upstream["format"] = "3.0 (quilt)"
+    if source_name:
+        upstream["source"] = source_name
+    recipe_path = tmp_path / "package.yaml"
+    recipe_path.write_text(yaml.safe_dump(upstream_recipe))
+    root = tmp_path / "work"
+    for name, text in tideforge.render(upstream_recipe, "ubuntu").items():
+        (root / "rendered" / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / "rendered" / name).write_text(text)
+    result = subprocess.run(
+        [sys.executable, "scripts/assemble-deb-source-tree.py", str(recipe_path), str(root), "ubuntu"],
+        cwd=ROOT, env={**os.environ, "HOME": str(tmp_path)}, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    changelog = root / "source/hello-tuna-1.2.3/debian/changelog"
+    assert changelog.read_text().startswith(f"{deb_source} (1.2.3-0tuna1) resolute; ")
+    assert (root / f"source/{deb_source}_1.2.3.orig.tar.gz").is_file()
+
+
+@pytest.mark.parametrize("renamed_to, accepted", [("hello-new", True), ("hello-other", False)])
+def test_assembly_accepts_a_source_package_the_recipe_patch_renames(
+    upstream_recipe, tmp_path, renamed_to, accepted
+):
+    """Upstream renamed the project; its older packaging still says the old name (#1645)."""
+    control = "Source: hello-old\nMaintainer: A <a@b.c>\n"
+    archives = {
+        "primary": {"hello-tuna-1.2.3/meson.build": ""},
+        "packaging": {
+            "top/debian/control": control,
+            "top/debian/source/format": "3.0 (native)\n",
+            "top/debian/changelog": "hello-old (1.2.3) noble; urgency=medium\n",
+        },
+    }
+    cache = tmp_path / ".cache/tideforge/sources"
+    cache.mkdir(parents=True)
+    digests = {}
+    for label, files in archives.items():
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+            for name, text in files.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(text.encode())
+                tar.addfile(info, io.BytesIO(text.encode()))
+        digests[label] = hashlib.sha256(buffer.getvalue()).hexdigest()
+        (cache / digests[label]).write_bytes(buffer.getvalue())
+    upstream_recipe["source"]["sha256"] = digests["primary"]
+    upstream_recipe["sources"][0]["sha256"] = digests["packaging"]
+    # The patch must live in the recipe's directory, so assemble from a copy.
+    repo = tmp_path / "repo"
+    for directory in ("scripts", "manifests"):
+        shutil.copytree(ROOT / directory, repo / directory)
+    relative = f"packages/{upstream_recipe['name']}/patches/rename.patch"
+    patch = repo / relative
+    patch.parent.mkdir(parents=True)
+    patch.write_text(
+        "--- a/debian/control\n+++ b/debian/control\n@@ -1,2 +1,2 @@\n"
+        f"-Source: hello-old\n+Source: {renamed_to}\n Maintainer: A <a@b.c>\n"
+    )
+    upstream = upstream_recipe["outputs"]["deb"]["upstream_packaging"]
+    upstream["source"] = "hello-new"
+    upstream["patches"] = [
+        {"path": relative, "sha256": hashlib.sha256(patch.read_bytes()).hexdigest()}
+    ]
+    recipe_path = patch.parents[1] / "package.yaml"
+    recipe_path.write_text(yaml.safe_dump(upstream_recipe))
+    root = tmp_path / "work"
+    (root / "rendered").mkdir(parents=True)
+    (root / "rendered/native-changelog").write_text(
+        "hello-new (1.2.3+tuna1) resolute; urgency=medium\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "scripts/assemble-deb-source-tree.py", str(recipe_path), str(root), "ubuntu"],
+        cwd=repo, env={**os.environ, "HOME": str(tmp_path)}, capture_output=True, text=True,
+    )
+    if not accepted:
+        assert result.returncode != 0
+        assert "recipe expects 'hello-new'" in result.stderr
+        return
+    assert result.returncode == 0, result.stderr
+    debian = root / "source/hello-tuna-1.2.3/debian"
+    assert (debian / "control").read_text().startswith("Source: hello-new\n")
+    assert (debian / "changelog").read_text().startswith("hello-new (1.2.3+tuna1) ")
+
+
+# The wingpanel content: each is the newest release that builds against
+# libwingpanel-8. The next one, or upstream's main, needs wingpanel-9.
+TRIXIE_WINGPANEL_CONTENT = [
+    ("io.elementary.applications-menu", "8.0.4", "184a5be81900"),
+    ("io.elementary.quick-settings", "1.4.0", "70832be32f46"),
+    # The next packaging commit drops libnotify-dev, which 8.0.0 still needs.
+    ("io.elementary.panel.bluetooth", "8.0.0", "529232b17c93"),
+    ("io.elementary.panel.datetime", "2.4.2", "d3ba5958868c"),
+    ("io.elementary.panel.keyboard", "2.4.2", "b94260ef3927"),
+    ("io.elementary.panel.network", "8.0.1", "a2529e903108"),
+    ("io.elementary.panel.nightlight", "2.1.3", "a45bac6797b5"),
+    ("io.elementary.panel.notifications", "7.1.1", "e8c491ea084c"),
+    ("io.elementary.panel.power", "8.0.2", "0579b279b966"),
+    ("io.elementary.panel.sound", "8.0.3", "3530d68bdf2c"),
+]
+
+
+@pytest.mark.parametrize("binary, version, packaging", TRIXIE_WINGPANEL_CONTENT)
+def test_pantheon_wingpanel_content_builds_for_trixie(binary, version, packaging):
+    """trixie's published wingpanel is 8.0.4, libwingpanel-8 (#1645)."""
+    name = f"{binary}-trixie"
+    recipe = _gala(name)
+    assert (recipe["name"], recipe["version"]) == (name, version)
+    assert recipe["targets"] == ["trixie"]
+    upstream = recipe["outputs"]["deb"]["upstream_packaging"]
+    assert f"-deb-packaging-{packaging}.tar.gz" in upstream["debian_tree"]
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    # The notifications packaging at this commit is quilt, the others native.
+    quilt = binary == "io.elementary.panel.notifications"
+    assert upstream["format"] == ("3.0 (quilt)" if quilt else "3.0 (native)")
+    built = f"{version}{'-0' if quilt else '+'}{recipe['release']}"
+    assert changelog.startswith(f"{binary} ({built}) trixie; ")
+    assert f"= {built}" in recipe["verify"]["smoke"]
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == binary
+    assert "trixie" not in _gala(binary)["targets"]
+    assert "libwingpanel-9" not in str(recipe)
+
+
+@pytest.mark.parametrize(
+    "binary", [b for b, _, _ in TRIXIE_WINGPANEL_CONTENT if b != "io.elementary.quick-settings"])
+def test_trixie_wingpanel_content_uses_the_names_grouper_installs(binary):
+    """These releases' packaging says slingshot-launcher and wingpanel-indicator-*."""
+    control = _trixie_packaging_patch(_gala(f"{binary}-trixie"), "debian/control")
+    added = [line for line in control.splitlines() if line.startswith(("+Source:", "+Package:"))]
+    assert added == [f"+Source: {binary}", f"+Package: {binary}"]
+
+
+@pytest.mark.parametrize("indicator", ["datetime", "network", "power"])
+def test_trixie_indicator_rules_do_not_strip_the_old_package_name(indicator):
+    """dh_strip -p fails on a package debian/control no longer has."""
+    rules = _trixie_packaging_patch(
+        _gala(f"io.elementary.panel.{indicator}-trixie"), "debian/rules")
+    assert f"\n-\tdh_strip -p wingpanel-indicator-{indicator} " in rules
+    assert "\n+\tdh_strip" not in rules
+
+
+def test_trixie_notifications_indicator_depends_on_the_schema_it_opens():
+    """7.1.1 opens io.elementary.notifications unguarded; GLib aborts wingpanel."""
+    control = _trixie_packaging_patch(
+        _gala("io.elementary.panel.notifications-trixie"), "debian/control")
+    assert "\n+Depends: io.elementary.notifications, " in control
+    assert "\n+               libgdk-pixbuf-2.0-dev,\n" in control
+
+
+def test_trixie_quick_settings_depends_on_the_schemas_it_opens():
+    """1.4.0 opens org.gnome.settings-daemon schemas unguarded; GLib aborts wingpanel.
+
+    io.elementary.settings-daemon does not pull their owner in.
+    """
+    control = _trixie_packaging_patch(
+        _gala("io.elementary.quick-settings-trixie"), "debian/control")
+    assert "\n+    gnome-settings-daemon-common,\n" in control
+
+
+def test_trixie_applications_menu_builds_its_switchboard_library_as_a_peer():
+    """Debian has no libswitchboard-3-dev."""
+    path = ROOT / "packages/io.elementary.applications-menu-trixie/package.yaml"
+    assert tideforge.cell_peer_recipes(path, "trixie") == [
+        ROOT / "packages/io.elementary.settings/package.yaml"]

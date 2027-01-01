@@ -1,0 +1,24 @@
+Description: Fit the session to trixie
+ pantheon-shell is elementary-meta's list of shell components, which nothing
+ builds for trixie; the image names them instead. The session requires
+ io.elementary.gala.target, which gala 8.5.1 installs and gala 9 does not.
+ meson builds /etc/xdg/autostart files for gnome-settings-daemon below 49
+ (trixie has 48), so install etc again.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -15,7 +15,7 @@
+ 
+ Package: io.elementary.session-settings
+ Architecture: all
+-Depends: gnome-session-bin, gala (>= 0.3.2~), pantheon-shell, xwayland, ${misc:Depends}
++Depends: gnome-session-bin, gala (>= 8.5.1), gala (<< 9.0.0), xwayland, ${misc:Depends}
+ Breaks: pantheon-xsession-settings (<< 9.0.0)
+ Replaces: pantheon-xsession-settings (<< 9.0.0)
+ Description: Pantheon session for login screen
+--- a/debian/io.elementary.session-settings.install
++++ b/debian/io.elementary.session-settings.install
+@@ -1 +1,2 @@
++etc
+ usr

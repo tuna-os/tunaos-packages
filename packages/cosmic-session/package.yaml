@@ -23,6 +23,9 @@ sources:
     extract: false
 build_system: custom
 build:
+  # Upstream Cargo.toml (epoch-1.9.0) declares rust-version = "1.93"; the Gentoo
+  # ebuild renderer takes it as RUST_MIN_VER without affecting EL/deb.
+  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -32,6 +35,13 @@ build:
     VERGEN_GIT_SHA: 1e4f10b5821982688e4a8a39f819be0bc2ad3e74
     VERGEN_GIT_COMMIT_DATE: "2026-09-23 13:41:35 -0400"
   commands: [cargo build --release --offline --frozen]
+  targets:
+    gentoo:
+      # Clear any target triple set by cargo_env and point CARGO_TARGET_DIR at
+      # $PWD/target so the install step finds target/release.
+      commands:
+        - unset CARGO_BUILD_TARGET
+        - export CARGO_TARGET_DIR="$PWD/target"
 dependencies:
   build:
     capabilities: [rust]
@@ -42,6 +52,7 @@ dependencies:
       ubuntu: [cargo, lld, just, desktop-file-utils]
       debian: [cargo, lld, just, desktop-file-utils]
       trixie: [lld, just, desktop-file-utils]
+      gentoo: [llvm-core/lld, dev-build/just]
   runtime:
     # Native candidate waves must supply the complete session transaction.
     # A missing sibling blocks the gate; an empty Depends cannot prove it.
@@ -57,6 +68,9 @@ dependencies:
       # libwayland-egl1: the COSMIC clients dlopen it, so no shlibs dependency
       # names it; without it the panel and app library crash-loop (#1259).
       trixie: [cosmic-app-library (>= 1.9.0), cosmic-applets (>= 1.9.0), cosmic-bg (>= 1.9.0), cosmic-comp (>= 1.9.0), cosmic-files (>= 1.9.0), cosmic-greeter (>= 1.9.0), cosmic-icon-theme (>= 1.9.0), cosmic-idle (>= 1.9.0), cosmic-initial-setup (>= 1.9.0), cosmic-launcher (>= 1.9.0), cosmic-notifications (>= 1.9.0), cosmic-osd (>= 1.9.0), cosmic-osk (>= 1.9.0), cosmic-panel (>= 1.9.0), cosmic-randr (>= 1.9.0), cosmic-screenshot (>= 1.9.0), cosmic-settings (>= 1.9.0), cosmic-settings-daemon (>= 1.9.0), cosmic-term (>= 1.9.0), cosmic-workspaces (>= 1.9.0), xdg-desktop-portal-cosmic (>= 1.9.0), fonts-open-sans, fonts-noto-mono, xdg-user-dirs, libwayland-egl1]
+      # Sibling COSMIC packages arrive with the cosmic-session wave; omit them
+      # so this leaf cell resolves alone.
+      gentoo: [sys-apps/dbus, sys-apps/systemd, gnome-base/dconf, x11-misc/xdg-user-dirs, media-fonts/open-sans, media-fonts/noto]
 files:
   common:
     - usr/bin/cosmic-session
@@ -79,4 +93,9 @@ verify:
         - cosmic-comp
         - cosmic-icon-theme
         - cosmic-launcher
-targets: [el10, ubuntu, debian, alma10, alma10-kitten, trixie]
+targets: [el10, ubuntu, debian, alma10, alma10-kitten, trixie, gentoo]
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base

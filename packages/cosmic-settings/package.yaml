@@ -22,6 +22,9 @@ sources:
     extract: false
 build_system: custom
 build:
+  # Same libcosmic MSRV as cosmic-settings-daemon; the Gentoo ebuild renderer
+  # takes it as RUST_MIN_VER without affecting EL/deb.
+  rust_version: "1.93"
   environment_by_target:
     alma10:
       PATH: /opt/tunaos/rust-1.93/bin:/usr/bin:/bin
@@ -31,6 +34,18 @@ build:
     VERGEN_GIT_SHA: 7421ff0ab482c942eef23fbe9280edacfbeb35cc
     VERGEN_GIT_COMMIT_DATE: "2026-09-22 14:38:57 -0600"
   commands: [cargo build --release --offline --frozen]
+  targets:
+    gentoo:
+      # Clear any target triple set by cargo_env and point CARGO_TARGET_DIR at
+      # $PWD/target so `just install` finds target/release/cosmic-settings.
+      # Also point clang-sys/bindgen at Gentoo's newest slotted libclang.
+      commands:
+        - unset CARGO_BUILD_TARGET
+        - export CARGO_TARGET_DIR="$PWD/target"
+        - |
+          libclang=$(ls /usr/lib/llvm/*/lib64/libclang.so* | sort -V | tail -n 1) \
+            || { echo "libclang not found under /usr/lib/llvm" >&2; exit 1; }
+          export LIBCLANG_PATH=${libclang%/*}
 dependencies:
   build:
     capabilities: [rust, pkg-config]
@@ -41,6 +56,7 @@ dependencies:
       ubuntu: [cargo, lld, just, libinput-dev, libwayland-dev, libxkbcommon-dev, libsystemd-dev, desktop-file-utils, libpipewire-0.3-dev, clang, libdav1d-dev]
       debian: [cargo, lld, just, libinput-dev, libwayland-dev, libxkbcommon-dev, libsystemd-dev, desktop-file-utils, libpipewire-0.3-dev, clang, libdav1d-dev]
       trixie: [pkg-config, lld, just, libinput-dev, libwayland-dev, libxkbcommon-dev, libsystemd-dev, desktop-file-utils, libpipewire-0.3-dev, clang, libdav1d-dev]
+      gentoo: [llvm-core/clang, llvm-core/lld, dev-build/just, dev-libs/libinput, dev-libs/wayland, x11-libs/libxkbcommon, sys-apps/systemd, virtual/libudev, dev-util/desktop-file-utils, media-video/pipewire, media-libs/dav1d]
   runtime:
     targets:
       el10: [cosmic-icon-theme >= 1.9.0, nm-connection-editor, accountsservice, cosmic-settings-daemon >= 1.9.0, cosmic-randr >= 1.9.0, gettext, iso-codes, NetworkManager, ppd-service]
@@ -53,6 +69,11 @@ dependencies:
       ubuntu: [accountsservice, gettext, iso-codes]
       debian: [accountsservice, gettext, iso-codes]
       trixie: [accountsservice, gettext, iso-codes]
+      # cosmic-icon-theme, cosmic-settings-daemon and cosmic-randr are left out
+      # so this standalone leaf cell resolves until the cosmic-session wave.
+      # The rest covers what the app launches or reads at runtime: nm-applet
+      # ships nm-connection-editor, power-profiles-daemon is EL's ppd-service.
+      gentoo: [dev-libs/libinput, dev-libs/wayland, x11-libs/libxkbcommon, sys-apps/systemd, virtual/libudev, media-video/pipewire, media-libs/dav1d, sys-apps/accountsservice, sys-devel/gettext, app-text/iso-codes, net-misc/networkmanager, gnome-extra/nm-applet, net-vpn/networkmanager-openvpn, sys-power/power-profiles-daemon, x11-misc/xkeyboard-config, sys-auth/polkit, sys-apps/pciutils, dev-util/desktop-file-utils, dev-libs/glib]
 files:
   common:
     - usr/bin/cosmic-settings
@@ -67,4 +88,9 @@ install:
   commands: ["just rootdir={destdir} install"]
 verify:
   smoke: "test -x /usr/bin/cosmic-settings && test -f /usr/share/polkit-1/rules.d/cosmic-settings.rules"
-targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten]
+targets: [el10, ubuntu, debian, trixie, alma10, alma10-kitten, gentoo]
+# Gentoo COSMIC wave (#1253): upstream pop-os 1.9.0 source with the Fedora
+# vendor tarball; fsvm88/cosmic-overlay@b4c81ce is a packaging reference only.
+outputs:
+  gpkg:
+    category: cosmic-base

@@ -33,7 +33,7 @@
 
 Name:           gtk4
 Version:        4.24.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        GTK graphical user interface library
 
 # Rawhide's current spec sources the download.gnome.org path segment from a
@@ -87,6 +87,7 @@ Summary:        GTK graphical user interface library
 License:        LGPL-2.0-or-later AND LGPL-2.1-or-later AND Apache-2.0 AND CC0-1.0 AND MIT AND MIT-open-group AND HPND-sell-variant AND GPL-2.0-or-later AND GPL-3.0-or-later AND OFL-1.1
 URL:            https://www.gtk.org
 Source0:        https://download.gnome.org/sources/gtk/%{gnome_major_minor_version}/gtk-%{version}.tar.xz
+Patch:          0001-a11y-contains-compare-with-widget-size.patch
 
 BuildRequires:  cups-devel
 BuildRequires:  desktop-file-utils
@@ -337,6 +338,9 @@ desktop-file-validate $RPM_BUILD_ROOT%{_datadir}/applications/*.desktop
 %{_mandir}/man1/gtk4-widget-factory.1*
 
 %changelog
+* Wed Dec 30 2026 tuna-os <tuna-os@users.noreply.github.com> - 4.24.0-2
+- Fix AT-SPI Contains so Orca mouse review finds GTK 4 windows (#1629)
+
 * Sat Oct 03 2026 unknown <unknown@users.noreply.github.com> - 4.24.0-1
 - Update to the GNOME 51 stable release
 
