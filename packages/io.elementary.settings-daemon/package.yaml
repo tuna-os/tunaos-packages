@@ -116,4 +116,4 @@ verify:
     opensuse-tumbleweed:
       install_name: io.elementary.settings-daemon
       smoke: test -x /usr/bin/io.elementary.settings-daemon
-targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]

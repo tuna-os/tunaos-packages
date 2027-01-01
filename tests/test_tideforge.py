@@ -222,7 +222,6 @@ def test_pantheon_leaf_packages_build_for_both_debian_suites(name):
 @pytest.mark.parametrize("name", [
     "pantheon-files",
     "pantheon-photos",
-    "io.elementary.settings",
 ])
 def test_pantheon_apps_build_for_trixie(name):
     recipe = yaml.safe_load((ROOT / "packages" / name / "package.yaml").read_text())
@@ -231,6 +230,42 @@ def test_pantheon_apps_build_for_trixie(name):
     assert "debian" not in recipe["targets"]
     tideforge.validate(recipe, "trixie")
     assert ") trixie; " in tideforge.render(recipe, "trixie")["native-changelog"]
+
+
+@pytest.mark.parametrize("name, peers", [
+    ("gala", []),
+    ("pantheon-wayland-1", ["gala"]),
+    ("io.elementary.settings-daemon", []),
+    ("io.elementary.session-settings", ["gala"]),
+    ("io.elementary.wingpanel", ["gala"]),
+    ("io.elementary.dock", ["gala"]),
+    ("io.elementary.portals", ["gala", "pantheon-wayland-1"]),
+    ("io.elementary.notifications", ["gala"]),
+    ("pantheon-agent-polkit", ["gala", "pantheon-wayland-1"]),
+    ("io.elementary.terminal", []),
+    ("io.elementary.settings", []),
+])
+def test_pantheon_shell_and_session_build_for_sid(name, peers):
+    """sid has mutter 51, so it takes the gala 9 line (#1645).
+
+    Nothing of the set is served in the sid index, so each cell builds the
+    siblings it needs.
+    """
+    path = ROOT / "packages" / name / "package.yaml"
+    recipe = yaml.safe_load(path.read_text())
+    assert "debian" in recipe["targets"]
+    tideforge.validate(recipe, "debian")
+    assert ") sid; " in tideforge.render(recipe, "debian")["native-changelog"]
+    assert tideforge.cell_peer_recipes(path, "debian") == [
+        ROOT / "packages" / peer / "package.yaml" for peer in peers
+    ]
+
+
+def test_sid_wingpanel_gets_the_mutter_51_patch_its_rules_apply():
+    """debian/rules patches the tree from patches/ where libmutter-51 is found."""
+    sources = _gala("io.elementary.wingpanel")["sources"]
+    [patch] = [item for item in sources if item["filename"] == "wingpanel-mutter51.patch"]
+    assert "debian" in patch["targets"]
 
 
 @pytest.mark.parametrize("defect", [
@@ -1588,7 +1623,7 @@ def rpm_requires(preamble: str) -> set[str]:
 )
 def test_pantheon_app_rpm_ships_its_main_file(name, build_requires, requires, main_file):
     recipe = tideforge.load_yaml(ROOT / f"packages/{name}/package.yaml")
-    assert set(recipe["targets"]) - {"ubuntu-rolling", "trixie"} == {"ubuntu", "opensuse-tumbleweed"}
+    assert set(recipe["targets"]) - {"ubuntu-rolling", "trixie", "debian"} == {"ubuntu", "opensuse-tumbleweed"}
     spec = tideforge.render(recipe, "opensuse-tumbleweed")[f"{name}.spec"]
     lines = spec.splitlines()
     for requirement in build_requires:

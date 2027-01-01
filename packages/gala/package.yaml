@@ -125,4 +125,4 @@ verify:
       install_name: gala-devel
       smoke: >-
         test -x /usr/bin/gala && pkg-config --modversion gala && ldconfig -p | grep -q -F libgala.so.0
-targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]
