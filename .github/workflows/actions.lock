@@ -201,6 +201,9 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
+    '.github/workflows/tuna-desktop-vendor-release.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-python@v7.1.0'
     '.github/workflows/upstream-drift.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
