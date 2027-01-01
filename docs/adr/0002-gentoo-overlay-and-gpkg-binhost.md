@@ -56,6 +56,10 @@ Every tuna-desktop dependency is already stable on amd64 in `::gentoo`
 
 ## Consequences
 
+- An ebuild that a maintainer admits by name ships as a pinned copy in the
+  recipe's directory (`outputs.gpkg.ebuild`) in place of a generated one.
+  `gui-wm/niri` from GURU is the first
+  ([#1697](https://github.com/tuna-os/tunaos-packages/issues/1697)).
 - The ebuild renderer supports `build_system: custom` only. Other build
   systems fail to prevent untested ebuilds. Support for other
   build systems is a separate change with its own gates.

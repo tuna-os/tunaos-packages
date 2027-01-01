@@ -74,7 +74,10 @@ def test_every_niri_target_has_its_dlopen_libraries_pinned() -> None:
         if mark.name == "parametrize"
     ]
 
-    assert {target for targets, _ in cases for target in targets} == set(recipe["targets"])
+    # gentoo's dependencies are in its vendored ebuild, which
+    # test_gentoo_vendored_ebuild.py checks for the same libraries.
+    covered = {target for targets, _ in cases for target in targets}
+    assert covered == set(recipe["targets"]) - {"gentoo"}
 
 
 def test_niri_applies_the_libdisplay_info_0_4_backport() -> None:
@@ -83,11 +86,12 @@ def test_niri_applies_the_libdisplay_info_0_4_backport() -> None:
     [patch] = [
         source
         for source in recipe.get("sources", [])
-        if source["filename"] == "niri-libdisplay-info-0.4.patch"
+        if source.get("filename") == "niri-libdisplay-info-0.4.patch"
     ]
 
     assert re.fullmatch(r"[0-9a-f]{64}", patch["sha256"])
-    # Every target needs it, and the archive extractor must leave it alone.
+    # Every recipe-built target needs it (gentoo's ebuild holds libdisplay-info
+    # below 0.4 instead), and the archive extractor must leave it alone.
     assert patch["extract"] is False
     assert "targets" not in patch
     assert f"patch -p1 < {patch['destination']}" in recipe["build"]["prepare"]

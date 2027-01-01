@@ -11577,6 +11577,8 @@ packages:
         tideforge: packages/niri
       pkg.tar.zst:
         tideforge: packages/niri
+      gpkg:
+        tideforge: packages/niri
     upstream:
       version: '26.04'
       source: https://github.com/niri-wm/niri/archive/refs/tags/v26.04.tar.gz
@@ -11588,6 +11590,7 @@ packages:
       - debian
       - el10
       - eln
+      - gentoo
       - opensuse-tumbleweed
       - trixie
       - ubuntu
