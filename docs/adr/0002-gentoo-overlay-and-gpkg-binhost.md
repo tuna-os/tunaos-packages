@@ -60,8 +60,8 @@ Every tuna-desktop dependency is already stable on amd64 in `::gentoo`
   recipe's directory (`outputs.gpkg.ebuild`) in place of a generated one.
   `gui-wm/niri` from GURU is the first
   ([#1697](https://github.com/tuna-os/tunaos-packages/issues/1697)).
-- The ebuild renderer supports `build_system: custom` only. Other build
-  systems fail to prevent untested ebuilds. Support for other
+- The ebuild renderer generates ebuilds for `build_system: custom` or `meson`.
+  Other build systems fail to prevent untested ebuilds. Support for other
   build systems is a separate change with its own gates.
 - A consumer enables the binhost (`binrepos.conf`, `verify-signature = true`,
   the factory key lsigned in `/etc/portage/gnupg`) and, to rebuild from
