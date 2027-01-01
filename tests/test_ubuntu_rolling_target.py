@@ -62,7 +62,7 @@ def test_tuna_desktop_renders_for_the_interim_release_with_the_system_layer_shel
     rendered = tideforge.render(recipe, "ubuntu-rolling")
     control = rendered["debian/control"]
     assert "libgtk4-layer-shell-dev (>= 1.1)" in control
-    assert "rustc (>= 1.92)" in control
+    assert "rustc (>= 1.93)" in control
     assert "libgtk4-layer-shell0 (>= 1.1)" in control
     # trixie's private gtk4-layer-shell never reaches this target.
     assert "patchelf" not in control

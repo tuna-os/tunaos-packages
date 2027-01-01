@@ -6,7 +6,7 @@
 # (logind behind it, so no seatd daemon runs).
 package:
   name: tuna-desktop
-  version: "1.0.0_beta4"
+  version: "1.0.0_beta5"
   epoch: 0
   description: "Tuna Desktop: GNOME-style Wayland desktop session in Rust"
   copyright:
@@ -21,6 +21,9 @@ package:
       - glycin-2
       - gnome-session
       - gnome-settings-daemon
+      # The screen recorder's gst-launch-1.0 pipeline; pipewire carries pipewiresrc.
+      - gst-plugins-good
+      - gstreamer
       - gtk-4
       - gtk4-layer-shell
       - libadwaita
@@ -38,6 +41,8 @@ package:
       - pipewire
       - python3
       - sound-theme-freedesktop
+      # Extensions' dbus-talk filter.
+      - xdg-dbus-proxy
 
 environment:
   contents:
@@ -69,14 +74,14 @@ environment:
 
 vars:
   # The release tag; package.version is apk's spelling of it.
-  tag: v1.0.0-beta.4
+  tag: v1.0.0-beta.5
 
 pipeline:
   - uses: git-checkout
     with:
       repository: https://github.com/tuna-os/tuna-desktop.git
       tag: ${{vars.tag}}
-      expected-commit: 30197b98dbfe49c2f6b776fe0bd860ae1c173304
+      expected-commit: e5cbf9c75ad4cdc059a164b267ff8cd55daf21ec
 
   # tuna-geoclue-agent-policy reads GeoClue's packaged config digest from the native package
   # database, and knows pacman, dpkg, rpm and Portage only. On Wolfi the tuna image build stopped
@@ -97,7 +102,7 @@ pipeline:
   - name: install
     runs: |
       d=${{targets.destdir}}
-      for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
+      for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
         install -Dm0755 target/release/$bin "$d/usr/bin/$bin"
       done
       install -Dm0644 share/wayland-sessions/tuna.desktop "$d/usr/share/wayland-sessions/tuna.desktop"
@@ -116,7 +121,11 @@ pipeline:
       cp -a share/tuna-desktop/icons/. "$d/usr/share/tuna-desktop/icons/"
       install -Dm0644 share/pam.d/tuna-lock "$d/etc/pam.d/tuna-lock"
       install -Dm0644 share/pam.d/tuna-lock-fingerprint "$d/etc/pam.d/tuna-lock-fingerprint"
+      install -Dm0644 share/pam.d/tuna-lock-smartcard "$d/etc/pam.d/tuna-lock-smartcard"
       install -Dm0644 share/compat/pam.d/roost-lock "$d/etc/pam.d/roost-lock"
+      install -Dm0644 share/dbus-1/services/org.kde.StatusNotifierWatcher.service "$d/usr/share/dbus-1/services/org.kde.StatusNotifierWatcher.service"
+      install -Dm0644 share/xdg-desktop-portal/portals/tuna-session.portal "$d/usr/share/xdg-desktop-portal/portals/tuna-session.portal"
+      install -Dm0644 share/gnome-control-center/keybindings/50-tuna-shell.xml "$d/usr/share/gnome-control-center/keybindings/50-tuna-shell.xml"
       install -Dm0644 LICENSE "$d/usr/share/licenses/tuna-desktop/LICENSE"
 
   - uses: strip
@@ -130,9 +139,9 @@ test:
   pipeline:
     - name: every program runs and reports the release
       runs: |
-        for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
+        for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
           ! ldd /usr/bin/$bin | grep 'not found'
-          $bin --version | grep -F 1.0.0-beta.4
+          $bin --version | grep -F 1.0.0-beta.5
         done
         test -f /usr/share/wayland-sessions/tuna.desktop
         test -f /usr/lib/systemd/user/tuna-greeter.service

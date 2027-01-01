@@ -151,12 +151,11 @@ def _stage_impl(
             for binary in [
                 "compositor",
                 "session",
-                "shell-host",
                 "shell-gtk",
                 "ibus-bridge",
             ]
         ),
-        "five session executables must remain native package owned",
+        "four session executables must remain native package owned",
     )
     require(
         "usr/share/tuna-desktop/icons" in manifest, "cursor native file ownership manifest missing"
