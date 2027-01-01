@@ -2,6 +2,20 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird gnome-tweaks empty Portuguese keyword (2027-01-01)
+
+`src/hummingbird/gnome-tweaks/` is Fedora Rawhide dist-git packaging
+(`4b6353130d56`, Release 4.1) with one patch (#1668). Its build-order entry no
+longer carries `distgit:`.
+
+- Fan-out run 53041153562 failed in `%check` on x86_64 and aarch64 (`overlay`):
+  `value "...;Preferências;;Letras;..." for key "Keywords[pt]" in group
+  "Desktop Entry" contains an empty keyword`.
+- `gnome-tweaks-pt-empty-keyword.patch` removes the extra `;` from `po/pt.po`.
+  `desktop-file-validate` is unchanged.
+
+No mock build was run.
+
 ## Hummingbird builds protobuf3-c for mozc (2026-12-31)
 
 No spec is vendored; this is set in `manifests/hummingbird-desktops.yaml`

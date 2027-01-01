@@ -1183,7 +1183,6 @@ tiers:
       - path: src/hummingbird/gnome-shell-extension-gsconnect
         distgit: gnome-shell-extension-gsconnect
       - path: src/hummingbird/gnome-tweaks
-        distgit: gnome-tweaks
       - path: src/hummingbird/gpsd
         distgit: gpsd
       - path: src/hummingbird/granite
