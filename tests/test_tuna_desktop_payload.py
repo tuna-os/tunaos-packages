@@ -1,7 +1,6 @@
 """The three tuna-desktop recipes ship the same payload for the packaged tag.
 
-Follows upstream's packaging/arch/PKGBUILD at that tag, for the GTK shell
-binaries (Runa and the other beta.5 services are not packaged yet).
+Follows upstream's packaging/arch/PKGBUILD at that tag.
 """
 from __future__ import annotations
 
@@ -27,6 +26,29 @@ TEXTS = {"recipe": yaml.safe_dump(RECIPE, width=10000), "spec": SPEC.split("%cha
 @pytest.mark.parametrize("name", TEXTS)
 def test_every_recipe_installs_the_data_file(name, source):
     assert source in TEXTS[name]
+
+
+@pytest.mark.parametrize("name", ["spec", "wolfi"])
+def test_every_recipe_has_the_payload_of_the_main_one(name):
+    text = TEXTS[name]
+    sources = {entry["source"] for entry in RECIPE["install"]["files"]}
+    assert not {source for source in sources if source not in text and source not in ("LICENSE", "docs/nested-session.md")}
+    for step in RECIPE["build"]["commands"]:
+        if "runa/" in step and "sed" in step:
+            # The same rewrite that lets Rust 1.96 build Runa.
+            assert step.strip() in text
+    built = re.search(r"cargo build --release --locked --offline (-p .*)", TEXTS["recipe"]).group(1)
+    for crate in re.findall(r"-p (tuna-[a-z0-9-]+)", built):
+        assert f"-p {crate}" in text
+    for program in re.findall(r"target/(?:runa/)?release/([a-z-]+) ", " ".join(RECIPE["install"]["commands"])):
+        assert program.removeprefix("tuna-") in text
+
+
+@pytest.mark.parametrize("name", TEXTS)
+def test_every_recipe_ships_runa_and_its_settings_app(name):
+    for program in ("runa-tuna", "tuna-settings"):
+        assert f"install -Dm0755 target/runa/release/{program}" in TEXTS[name]
+    assert "tuna-desktop-runa-vendor.tar.gz" in TEXTS[name]
 
 
 @pytest.mark.parametrize("name", TEXTS)

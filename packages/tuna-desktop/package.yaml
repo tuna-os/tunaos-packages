@@ -5,14 +5,17 @@ name: tuna-desktop
 # sort it before the final release; Tideforge renders pacman's pkgver without
 # the `~` (1.2.3beta.4), the value upstream's packaging/arch/PKGBUILD derives.
 version: "1.0.0~beta.5"
-release: 1
+release: 2
 summary: "Tuna Desktop: GNOME-style Wayland desktop session in Rust (v1 beta)"
 description: >-
   Tuna Desktop (formerly Roost) is a Smithay-based Wayland desktop that aims
   at GNOME 51 parity: a supervised compositor with a GNOME-style GTK shell,
   optional scrollable tiling and an IBus bridge; login is through GDM. This
-  package ships the seven session binaries (with the X11 frames client and
-  the GDM login screen, tuna-greeter, installed inactive), the
+  package ships Runa (the default shell, drawn with Vulkan), its settings app,
+  the GTK shell it falls back to, the session binaries (with the X11 frames
+  client and the GDM login screen, tuna-greeter, installed inactive), the
+  extensions, accounts, assistance, cloud drive, dictation and read-aloud
+  services, the
   wayland-sessions entry, the lock-screen PAM services, the session target,
   the inactive greeter and Initial Setup units, the shell's GSettings schema,
   the Lockdown portal backend, the image-build GeoClue agent policy helper
@@ -20,7 +23,8 @@ description: >-
   plus the retained session and PAM bridge for the former `roost` name,
   mirroring upstream's own packaging/arch/PKGBUILD. Built for TunaOS Marlin
   (tuna-os/tuna-desktop#69, renamed in tuna-os/tuna-desktop#536).
-license: GPL-3.0-or-later
+# The dictation model is Apache-2.0, its voice detector MIT.
+license: GPL-3.0-or-later AND Apache-2.0 AND MIT
 # Native replacement and PAM backup metadata is declared in outputs.arch.
 provides: [roost]
 # Upstream release tag. Bump `version`, source, the vendor asset below,
@@ -45,6 +49,26 @@ sources:
     filename: tuna-desktop-vendor.tar.gz
     destination: .
     strip_components: 0
+  # Runa's own workspace: Rune and rune-adwaita with Tuna's patches, as
+  # runa/setup leaves them, and the vendored crates of runa/Cargo.lock. It
+  # unpacks into the tag's tree; runa/setup, which fetches, is not run.
+  - url: https://github.com/tuna-os/tunaos-packages/releases/download/tuna-desktop-runa-vendor-v1.0.0-beta.5/tuna-desktop-runa-vendor.tar.gz
+    sha256: "35684babfb9ca95200db54924edb72811045dce34c110ec923fcc9b5b749ea1c"
+    filename: tuna-desktop-runa-vendor.tar.gz
+    destination: .
+    strip_components: 0
+  # Dictation's speech model and voice detector, the commit and hashes that
+  # scripts/tuna-dictation-model names. That script unpacks and checks them.
+  - url: https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/en-es-it-pt.tzf.gz
+    sha256: "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"
+    filename: en-es-it-pt.tzf.gz
+    destination: dictation-models/en-es-it-pt.tzf.gz
+    extract: false
+  - url: https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/silero_vad.onnx.gz
+    sha256: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+    filename: silero_vad.onnx.gz
+    destination: dictation-models/silero_vad.onnx.gz
+    extract: false
   # trixie only: a PRIVATE gtk4-layer-shell 1.3.0 (#836). Trixie ships 1.0.4
   # and tuna-desktop needs >= 1.2 (gtk4-session-lock-sys v1_2). Replacing
   # Debian's libgtk4-layer-shell0 from the factory repo would swap a system
@@ -59,10 +83,9 @@ sources:
     destination: private/gtk4-layer-shell
     targets: [trixie]
 # custom, not cargo: the cargo renderer builds and installs one binary, and
-# the session is seven binaries from six workspace crates (tuna-session ships
-# in tuna-compositor, tuna-ibus-bridge in tuna-shell-host, which has no binary
-# of its own name since v1.0.0-beta.5). Runa, upstream's default shell from
-# beta.5, is not packaged yet; the compositor falls back to tuna-shell-gtk.
+# the session is many binaries from two Cargo workspaces: the release's own
+# and Runa's (upstream ADR 0027), the default shell from v1.0.0-beta.5. The
+# compositor falls back to tuna-shell-gtk when Runa cannot draw.
 build_system: custom
 build:
   environment:
@@ -73,7 +96,7 @@ build:
     TUNA_VERSION: v1.0.0-beta.5
   # The toolchain floor (see dependencies.build). The rpm/deb lists spell it
   # in their own relations; the gentoo ebuild takes it as RUST_MIN_VER.
-  rust_version: "1.93"
+  rust_version: "1.96"
   cargo_config: |
     [source.crates-io]
     replace-with = "vendored-sources"
@@ -114,10 +137,14 @@ build:
     # private library: noble has no gtk4-layer-shell at all, so the factory's
     # libgtk4-layer-shell-dev (packages/gtk4-layer-shell) is the system one.
     noble:
-      commands:
+      commands: &rust197
         - export PATH="/usr/lib/rust-1.97/bin:$PATH"
         - test "$(command -v cargo)" = /usr/lib/rust-1.97/bin/cargo
         - rustc --version && cargo --version
+    # resolute's own rustc is 1.93; rustc-1.97 (resolute-updates) is laid out
+    # as noble's.
+    ubuntu:
+      commands: *rust197
   commands:
     # makepkg builds with LTO on; the pipewire crate compiles C through cc
     # (libspa-sys), whose thin-LTO bitcode loses its symbols at the Rust link.
@@ -131,7 +158,22 @@ build:
     - export CARGO_HOME="$PWD/.cargo-home"
     # The package list of upstream's PKGBUILD build() at the tag: since
     # v1.0.0-beta.4 it adds the X11 frames client and the GDM login screen.
-    - cargo build --release --locked --offline -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk -p tuna-x11-frames -p tuna-greeter
+    - cargo build --release --locked --offline -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk -p tuna-x11-frames -p tuna-greeter -p tuna-extension-ports -p tuna-extensions-app -p tuna-identityd -p tuna-mcp -p tuna-dictation -p tuna-crash-agent -p tuna-portal-accounts -p tuna-clouddrive -p tuna-assisted -p tuna-assist-app -p tuna-read-aloud
+    # Runa. Its crates declare Rust 1.99, but what stops 1.96 and 1.97 (the
+    # newest native compilers of Debian and Ubuntu) is one library function
+    # and a Cargo spelling. Both are written the older way here, with the same
+    # meaning, on every target; --ignore-rust-version passes the declaration.
+    - mkdir -p runa/.cargo
+    - printf '[source.crates-io]\nreplace-with = "vendored-sources"\n[source.vendored-sources]\ndirectory = "vendor"\n[net]\noffline = true\n' > runa/.cargo/config.toml
+    - >-
+      grep -rlF '.map_or_default(' runa/.deps/rune/crates --include='*.rs' | xargs sed -i 's/\.map_or_default(/.map_or_else(Default::default, /'
+    - >-
+      sed -i -E 's|^(rune[a-z0-9-]*) = \{ workspace = true, default-features = false|\1 = { path = "../\1", default-features = false|' runa/.deps/rune/crates/*/Cargo.toml
+    - >-
+      sed -i -E 's|^(rune[a-z0-9-]*) = \{ workspace = true, default-features = false|\1 = { path = "../../crates/\1", default-features = false|' runa/.deps/rune/examples/*/Cargo.toml
+    - >-
+      sed -i 's|^libc = { workspace = true, default-features = false }|libc = { version = "0.2", default-features = false }|' runa/.deps/rune/crates/rune-rand/Cargo.toml
+    - (cd runa && cargo build --release --locked --offline --ignore-rust-version --target-dir ../target/runa)
 dependencies:
   build:
     capabilities: [rust, c-compiler, pkg-config]
@@ -139,7 +181,7 @@ dependencies:
       # Arch ships headers in the library packages; every one consumed at
       # build time is listed here, not only in depends (#118). clang is for
       # bindgen (pipewire/libspa, xkbcommon-adjacent sys crates).
-      arch: [clang, dbus, glib2, gdk-pixbuf2, gtk4, gtk4-layer-shell, libadwaita, libgweather-4, libdrm, libinput, libsecret, libxkbcommon, libxkbcommon-x11, mesa, pipewire, seatd, systemd-libs, wayland]
+      arch: [clang, dbus, glib2, gdk-pixbuf2, gtk4, gtk4-layer-shell, libadwaita, libgweather-4, libdrm, libinput, libsecret, libxkbcommon, libxkbcommon-x11, mesa, pipewire, seatd, systemd-libs, wayland, gstreamer, gst-plugins-base]
       # The same Arch list as pkg-config names, which resolve identically on
       # Fedora 44, Rawhide, ELN and EL10 (mesa -> gbm + egl, seatd -> libseat,
       # systemd-libs -> libsystemd + libudev, wayland -> client + server).
@@ -151,10 +193,10 @@ dependencies:
       # gtk4-layer-shell-devel and libseat-devel are factory products
       # (packages/gtk4-layer-shell, packages/libseat) resolved from the
       # target's published_index.
-      fedora: [clang-devel, rust >= 1.93, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)"]
-      rawhide: [clang-devel, rust >= 1.93, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)"]
-      eln: [clang-devel, rust >= 1.93, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)"]
-      el10: [clang-devel, rust >= 1.93, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)"]
+      fedora: [clang-devel, rust >= 1.96, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gstreamer-app-1.0)"]
+      rawhide: [clang-devel, rust >= 1.96, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gstreamer-app-1.0)"]
+      eln: [clang-devel, rust >= 1.96, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gstreamer-app-1.0)"]
+      el10: [clang-devel, rust >= 1.96, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gstreamer-app-1.0)"]
       # The same list in Debian/Ubuntu -dev names (identical on resolute,
       # stonking and sid; libwayland-dev carries client and server, libegl-dev
       # and libgbm-dev the Mesa half). libclang-dev is bindgen's libclang. The
@@ -163,21 +205,21 @@ dependencies:
       # and sid 1.97). ubuntu-rolling is Ubuntu's current interim release
       # (26.10 stonking, stingray's base), which ships every one of them,
       # gtk4-layer-shell 1.3.0 included.
-      ubuntu: [clang, libclang-dev, "rustc (>= 1.93)", "cargo (>= 1.93)", libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", "libgtk4-layer-shell-dev (>= 1.2)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev]
-      ubuntu-rolling: [clang, libclang-dev, "rustc (>= 1.93)", "cargo (>= 1.93)", libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", "libgtk4-layer-shell-dev (>= 1.2)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev]
-      debian: [clang, libclang-dev, "rustc (>= 1.93)", "cargo (>= 1.93)", libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", "libgtk4-layer-shell-dev (>= 1.2)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev]
+      ubuntu: [clang, libclang-dev, rustc-1.97, cargo-1.97, libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", "libgtk4-layer-shell-dev (>= 1.2)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev]
+      ubuntu-rolling: [clang, libclang-dev, "rustc (>= 1.96)", "cargo (>= 1.96)", libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", "libgtk4-layer-shell-dev (>= 1.2)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev]
+      debian: [clang, libclang-dev, "rustc (>= 1.96)", "cargo (>= 1.96)", libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", "libgtk4-layer-shell-dev (>= 1.2)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev]
       # Tumbleweed resolves the same pkgconfig() names as Fedora (zypper
       # installs by capability). clang-devel is bindgen's libclang; `rust` is
       # the toolchain metapackage (1.99 when this was added), so the 1.93
       # floor reads as on Fedora. gtk4-layer-shell 1.3 and libseat are in
       # Tumbleweed's own repositories, not the factory overlay.
-      opensuse-tumbleweed: [clang-devel, rust >= 1.93, cargo >= 1.93, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)"]
+      opensuse-tumbleweed: [clang-devel, rust >= 1.96, cargo >= 1.96, "pkgconfig(dbus-1)", "pkgconfig(glib-2.0)", "pkgconfig(gdk-pixbuf-2.0)", "pkgconfig(gtk4) >= 4.14", "pkgconfig(gtk4-layer-shell-0) >= 1.2", "pkgconfig(libadwaita-1)", "pkgconfig(gweather4)", "pkgconfig(gtk4-x11)", "pkgconfig(libdrm)", "pkgconfig(libinput)", "pkgconfig(libsecret-1)", "pkgconfig(xkbcommon)", "pkgconfig(xkbcommon-x11)", "pkgconfig(gbm)", "pkgconfig(egl)", "pkgconfig(libpipewire-0.3)", "pkgconfig(libseat)", "pkgconfig(libsystemd)", "pkgconfig(libudev)", "pkgconfig(wayland-client)", "pkgconfig(wayland-server)", "pkgconfig(gstreamer-1.0)", "pkgconfig(gstreamer-app-1.0)"]
       # Debian 13: the sid list without libgtk4-layer-shell-dev (trixie's is
       # 1.0.4; the private 1.3.0 is built from `sources`), plus that build's
       # meson, ninja and wayland-protocols, and patchelf for its RUNPATH. The
       # rust capability names rustc-web/cargo-web 1.96 (trixie main), as
       # trixie's own rustc is 1.85.
-      trixie: [clang, libclang-dev, "rustc-web (>= 1.93)", "cargo-web (>= 1.93)", meson, ninja-build, wayland-protocols, patchelf, libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev]
+      trixie: [clang, libclang-dev, "rustc-web (>= 1.96)", "cargo-web (>= 1.96)", meson, ninja-build, wayland-protocols, patchelf, libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev]
       # Ubuntu 24.04 (gurnard): the resolute list without the rustc/cargo
       # floors, which the rust capability's versioned rustc-1.97/cargo-1.97
       # carry in their names. Every -dev is in noble's own archive at or
@@ -185,12 +227,12 @@ dependencies:
       # libadwaita 1.5, libinput 1.25) except libgtk4-layer-shell-dev, which
       # noble never shipped: it comes from the factory's ubuntu-noble index
       # (packages/gtk4-layer-shell, 1.3.0).
-      noble: [clang, libclang-dev, libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", "libgtk4-layer-shell-dev (>= 1.2)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev]
+      noble: [clang, libclang-dev, libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", "libgtk4-layer-shell-dev (>= 1.2)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev]
       # Gentoo atoms for the same list. The rust capability is cargo.eclass's
       # RUST_DEPEND at build.rust_version; clang is bindgen's libclang. gtk
       # needs its wayland backend (gtk4-layer-shell does too), and
       # xkbcommon-x11 is libxkbcommon[X]. libudev comes from systemd here.
-      gentoo: [llvm-core/clang, sys-apps/dbus, "dev-libs/glib:2", "x11-libs/gdk-pixbuf:2", ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-video/pipewire, sys-auth/seatd, virtual/libudev, dev-libs/wayland]
+      gentoo: [llvm-core/clang, sys-apps/dbus, "dev-libs/glib:2", "x11-libs/gdk-pixbuf:2", ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-video/pipewire, sys-auth/seatd, virtual/libudev, dev-libs/wayland, media-libs/gstreamer, media-libs/gst-plugins-base]
   runtime:
     targets:
       # xdg-dbus-proxy filters extensions' dbus-talk; the screen recorder runs
@@ -208,7 +250,7 @@ dependencies:
       # itself. geocode-glib is not in upstream's list: tuna-shell-gtk links
       # its libgeocode-glib-2.so.0 through libgweather-4 (from v1.0.0-beta.4),
       # and assert-arch-runtime-closure requires every linked library's owner.
-      arch: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg, glycin, fontconfig, adwaita-fonts, gtk4, gtk4-layer-shell, libadwaita, libgweather-4, geocode-glib, libcanberra, libdrm, libinput, libsecret, libx11, libxfixes, libxi, libxkbcommon, libxkbcommon-x11, mesa, pipewire, python, seatd, sound-theme-freedesktop, systemd-libs, wayland, xdg-dbus-proxy, gstreamer, gst-plugins-base, gst-plugins-good, gst-plugin-pipewire]
+      arch: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg, glycin, fontconfig, adwaita-fonts, gtk4, gtk4-layer-shell, libadwaita, libgweather-4, geocode-glib, libcanberra, libdrm, libinput, libsecret, libx11, libxfixes, libxi, libxkbcommon, libxkbcommon-x11, mesa, pipewire, python, seatd, sound-theme-freedesktop, systemd-libs, wayland, xdg-dbus-proxy, gstreamer, gst-plugins-base, gst-plugins-good, gst-plugin-pipewire, vulkan-icd-loader, vulkan-swrast, v4l-utils]
       # The same depends in Fedora/EL package names. RPM derives the ELF
       # library requirements itself; listing them keeps the version floors
       # and the packages it cannot see: libpam is dlopen()ed by the lock
@@ -218,10 +260,10 @@ dependencies:
       # are started or loaded at run time, as in the Arch list. The libcanberra
       # GTK3 module is a separate package everywhere but Arch, and GTK3
       # dlopen()s it (#1439).
-      fedora: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer]
-      rawhide: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer]
-      eln: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer]
-      el10: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer]
+      fedora: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer, vulkan-loader, mesa-vulkan-drivers, v4l-utils]
+      rawhide: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer, vulkan-loader, mesa-vulkan-drivers, v4l-utils]
+      eln: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer, vulkan-loader, mesa-vulkan-drivers, v4l-utils]
+      el10: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer, vulkan-loader, mesa-vulkan-drivers, v4l-utils]
       # Upstream's own .deb Depends (scripts/tuna-release at the tag), beside
       # the ${shlibs:Depends} ELF closure debhelper computes: the GTK 4.14 and
       # gtk4-layer-shell 1.2 floors, the dlopen()ed libpam, the Xlib, XInput
@@ -232,24 +274,24 @@ dependencies:
       # so the ELF closure names its t64 or non-t64 package. dbus-bin is gone:
       # tuna-os/tuna-desktop#691 dropped the session's
       # dbus-update-activation-environment call.
-      ubuntu: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk4-layer-shell0 (>= 1.2)", "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire]
-      ubuntu-rolling: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk4-layer-shell0 (>= 1.2)", "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire]
-      debian: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk4-layer-shell0 (>= 1.2)", "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire]
+      ubuntu: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk4-layer-shell0 (>= 1.2)", "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire, libvulkan1, mesa-vulkan-drivers, v4l-utils]
+      ubuntu-rolling: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk4-layer-shell0 (>= 1.2)", "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire, libvulkan1, mesa-vulkan-drivers, v4l-utils]
+      debian: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk4-layer-shell0 (>= 1.2)", "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire, libvulkan1, mesa-vulkan-drivers, v4l-utils]
       # The resolute list, every name present in noble (24.04 is post-t64).
       # libgtk4-layer-shell0 resolves from the factory's ubuntu-noble index.
-      noble: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk4-layer-shell0 (>= 1.2)", "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire]
+      noble: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk4-layer-shell0 (>= 1.2)", "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire, libvulkan1, mesa-vulkan-drivers, v4l-utils]
       # The Fedora list in openSUSE's shared-library package names (glib2 ->
       # libglib-2_0-0, mesa-libEGL -> Mesa-libEGL1, systemd-libs ->
       # libsystemd0 + libudev1, librsvg2 -> gdk-pixbuf-loader-rsvg), for the
       # same reasons: the floors, the dlopen()ed pam, and the services.
-      opensuse-tumbleweed: [colord, gnome-color-manager, dbus-1, libglib-2_0-0, gnome-settings-daemon, gnome-session-core, gdk-pixbuf-loader-rsvg, fontconfig, libgtk-4-1 >= 4.14, libgtk4-layer-shell0 >= 1.2, libadwaita-1-0, libcanberra0, libcanberra-gtk3-module, libdrm2, libinput10, libsecret-1-0, libX11-6, libXfixes3, libXi6, libxkbcommon0, libxkbcommon-x11-0, Mesa-libEGL1, libgbm1, pipewire, libseat1, python3, sound-theme-freedesktop, libsystemd0, libudev1, libwayland-client0, libwayland-server0, pam, xdg-dbus-proxy, gstreamer, gstreamer-utils, gstreamer-plugins-base, gstreamer-plugins-good, gstreamer-plugin-pipewire]
+      opensuse-tumbleweed: [colord, gnome-color-manager, dbus-1, libglib-2_0-0, gnome-settings-daemon, gnome-session-core, gdk-pixbuf-loader-rsvg, fontconfig, libgtk-4-1 >= 4.14, libgtk4-layer-shell0 >= 1.2, libadwaita-1-0, libcanberra0, libcanberra-gtk3-module, libdrm2, libinput10, libsecret-1-0, libX11-6, libXfixes3, libXi6, libxkbcommon0, libxkbcommon-x11-0, Mesa-libEGL1, libgbm1, pipewire, libseat1, python3, sound-theme-freedesktop, libsystemd0, libudev1, libwayland-client0, libwayland-server0, pam, xdg-dbus-proxy, gstreamer, gstreamer-utils, gstreamer-plugins-base, gstreamer-plugins-good, gstreamer-plugin-pipewire, libvulkan1, libvulkan_lvp, v4l-utils]
       # The sid list without libgtk4-layer-shell0: the private copy ships in
       # this package, and its own ELF needs (libgtk-4-1, libwayland-client0)
       # come through ${shlibs:Depends}.
-      trixie: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire]
+      trixie: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire, libvulkan1, mesa-vulkan-drivers, v4l-utils]
       # The Fedora list in Gentoo atoms, with the same floors and the
       # dlopen()ed pam.
-      gentoo: [x11-misc/colord, gnome-extra/gnome-color-manager, sys-apps/dbus, "dev-libs/glib:2", gnome-base/gnome-settings-daemon, gnome-base/gnome-session, "x11-libs/gdk-pixbuf:2", "gnome-base/librsvg:2", media-libs/fontconfig, ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", media-libs/libcanberra, media-libs/libcanberra-gtk3, x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, x11-libs/libX11, x11-libs/libXfixes, x11-libs/libXi, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-video/pipewire, dev-lang/python, sys-auth/seatd, x11-themes/sound-theme-freedesktop, virtual/libudev, dev-libs/wayland, sys-libs/pam, sys-apps/xdg-dbus-proxy]
+      gentoo: [x11-misc/colord, gnome-extra/gnome-color-manager, sys-apps/dbus, "dev-libs/glib:2", gnome-base/gnome-settings-daemon, gnome-base/gnome-session, "x11-libs/gdk-pixbuf:2", "gnome-base/librsvg:2", media-libs/fontconfig, ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", media-libs/libcanberra, media-libs/libcanberra-gtk3, x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, x11-libs/libX11, x11-libs/libXfixes, x11-libs/libXi, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-video/pipewire, dev-lang/python, sys-auth/seatd, x11-themes/sound-theme-freedesktop, virtual/libudev, dev-libs/wayland, sys-libs/pam, sys-apps/xdg-dbus-proxy, media-libs/vulkan-loader, media-libs/gstreamer, media-libs/gst-plugins-base, media-tv/v4l-utils]
 install:
   commands:
     - install -Dm0755 target/release/tuna-compositor {destdir}/usr/bin/tuna-compositor
@@ -259,6 +301,30 @@ install:
     - install -Dm0755 target/release/tuna-wallpaper-svg {destdir}/usr/bin/tuna-wallpaper-svg
     - install -Dm0755 target/release/tuna-x11-frames {destdir}/usr/bin/tuna-x11-frames
     - install -Dm0755 target/release/tuna-greeter {destdir}/usr/bin/tuna-greeter
+    # Runa, the default shell, and its settings app, from Runa's workspace.
+    - install -Dm0755 target/runa/release/runa-tuna {destdir}/usr/bin/runa-tuna
+    - install -Dm0755 target/runa/release/tuna-settings {destdir}/usr/bin/tuna-settings
+    # The services and apps of v1.0.0-beta.5. Each service starts on demand
+    # (D-Bus) or with the session; nothing enables the cloud drive.
+    - install -Dm0755 target/release/tuna-identityd {destdir}/usr/bin/tuna-identityd
+    - install -Dm0755 target/release/tuna-assisted {destdir}/usr/bin/tuna-assisted
+    - install -Dm0755 target/release/tuna-assist-app {destdir}/usr/bin/tuna-assist-app
+    - install -Dm0755 target/release/tuna-clouddrive {destdir}/usr/bin/tuna-clouddrive
+    - install -Dm0755 target/release/tuna-portal-accounts {destdir}/usr/bin/tuna-portal-accounts
+    - install -Dm0755 target/release/tuna-mcp {destdir}/usr/bin/tuna-mcp
+    - install -Dm0755 target/release/tuna-crash-agent {destdir}/usr/bin/tuna-crash-agent
+    - install -Dm0755 target/release/tuna-read-aloud {destdir}/usr/bin/tuna-read-aloud
+    - install -Dm0755 target/release/tuna-extensions {destdir}/usr/bin/tuna-extensions
+    - install -Dm0755 target/release/tuna-dictation-engine {destdir}/usr/libexec/tuna-dictation-engine
+    # The extension ports: one program and manifest each, and the upstream
+    # schemas they read, compiled into their own directory.
+    - install -d {destdir}/usr/libexec/tuna-extensions {destdir}/usr/share/tuna/extensions/schemas
+    - find target/release -maxdepth 1 -type f -name 'tuna-ext-*' -perm -0100 -exec install -m0755 -t {destdir}/usr/libexec/tuna-extensions {} +
+    - install -m0644 -t {destdir}/usr/share/tuna/extensions share/tuna/extensions/*.toml
+    - install -m0644 -t {destdir}/usr/share/tuna/extensions/schemas share/tuna/extensions/schemas/*.gschema.xml
+    - glib-compile-schemas --strict {destdir}/usr/share/tuna/extensions/schemas
+    - cp -a share/tuna/extensions/icons share/tuna/extensions/screenshots {destdir}/usr/share/tuna/extensions/
+    - TUNA_DICTATION_MODEL_SRC="$PWD/dictation-models" bash scripts/tuna-dictation-model {destdir}/usr/share/tuna-dictation/models
     # Private GNOME 51 scalable cursor fallback (upstream
     # share/tuna-desktop/icons), installed as upstream's PKGBUILD does.
     - install -d {destdir}/usr/share/tuna-desktop/icons
@@ -322,6 +388,37 @@ install:
     - {source: share/gnome-control-center/keybindings/50-tuna-shell.xml, destination: usr/share/gnome-control-center/keybindings/50-tuna-shell.xml}
     - {source: share/compat/wayland-sessions/roost.desktop, destination: usr/share/wayland-sessions/roost.desktop}
     - {source: share/compat/pam.d/roost-lock, destination: etc/pam.d/roost-lock}
+    # The data of those services, Runa's settings app and the extensions.
+    - {source: share/systemd/user/tuna-identityd.service, destination: usr/lib/systemd/user/tuna-identityd.service}
+    - {source: share/systemd/user/tuna-assisted.service, destination: usr/lib/systemd/user/tuna-assisted.service}
+    - {source: share/systemd/user/tuna-clouddrive.service, destination: usr/lib/systemd/user/tuna-clouddrive.service}
+    - {source: share/systemd/user/tuna-portal-accounts.service, destination: usr/lib/systemd/user/tuna-portal-accounts.service}
+    - {source: share/systemd/user/tuna-crash-agent.service, destination: usr/lib/systemd/user/tuna-crash-agent.service}
+    - {source: share/systemd/user/tuna-read-aloud.service, destination: usr/lib/systemd/user/tuna-read-aloud.service}
+    - {source: share/dbus-1/services/org.tunaos.Identity1.service, destination: usr/share/dbus-1/services/org.tunaos.Identity1.service}
+    - {source: share/dbus-1/services/org.tunaos.Assist1.service, destination: usr/share/dbus-1/services/org.tunaos.Assist1.service}
+    - {source: share/dbus-1/services/org.tunaos.portal.Accounts.service, destination: usr/share/dbus-1/services/org.tunaos.portal.Accounts.service}
+    - {source: share/dbus-1/services/org.tuna.ReadAloud.service, destination: usr/share/dbus-1/services/org.tuna.ReadAloud.service}
+    - {source: share/dbus-1/services/org.tuna.Extensions.service, destination: usr/share/dbus-1/services/org.tuna.Extensions.service}
+    - {source: share/applications/org.tunaos.AssistApp.desktop, destination: usr/share/applications/org.tunaos.AssistApp.desktop}
+    - {source: share/applications/org.tuna.Extensions.desktop, destination: usr/share/applications/org.tuna.Extensions.desktop}
+    - {source: share/applications/org.tuna.CloudDrive.desktop, destination: usr/share/applications/org.tuna.CloudDrive.desktop}
+    - {source: share/applications/org.tuna.CloudDrive.Open.desktop, destination: usr/share/applications/org.tuna.CloudDrive.Open.desktop}
+    - {source: runa/.deps/rune-adwaita/apps/tuna-settings/data/org.tunaos.Settings.desktop, destination: usr/share/applications/org.tunaos.Settings.desktop}
+    - {source: runa/.deps/rune-adwaita/apps/tuna-settings/data/org.tunaos.settings.disk.policy, destination: usr/share/polkit-1/actions/org.tunaos.settings.disk.policy}
+    - {source: runa/.deps/rune-adwaita/apps/tuna-settings/data/org.tunaos.Settings.Camera.desktop, destination: etc/xdg/autostart/org.tunaos.Settings.Camera.desktop}
+    - {source: share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg, destination: usr/share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg}
+    - {source: share/gnome-shell/search-providers/org.tuna.Extensions.search-provider.ini, destination: usr/share/gnome-shell/search-providers/org.tuna.Extensions.search-provider.ini}
+    - {source: share/gnome-shell/search-providers/org.tuna.CloudDrive.search-provider.ini, destination: usr/share/gnome-shell/search-providers/org.tuna.CloudDrive.search-provider.ini}
+    - {source: share/mime/packages/org.tuna.CloudDrive.xml, destination: usr/share/mime/packages/org.tuna.CloudDrive.xml}
+    - {source: share/glib-2.0/schemas/org.tuna.speech.gschema.xml, destination: usr/share/glib-2.0/schemas/org.tuna.speech.gschema.xml}
+    - {source: share/glib-2.0/schemas/org.tuna.dictation.gschema.xml, destination: usr/share/glib-2.0/schemas/org.tuna.dictation.gschema.xml}
+    - {source: share/ibus/component/tuna-dictation.xml, destination: usr/share/ibus/component/tuna-dictation.xml}
+    - {source: share/nautilus-python/extensions/tuna-tailscale.py, destination: usr/share/nautilus-python/extensions/tuna-tailscale.py}
+    - {source: share/nautilus-python/extensions/tuna-clouddrive.py, destination: usr/share/nautilus-python/extensions/tuna-clouddrive.py}
+    - {source: share/tuna-desktop/agent-skill/tuna-desktop/SKILL.md, destination: usr/share/tuna-desktop/agent-skill/tuna-desktop/SKILL.md}
+    - {source: share/systemd/user/tuna-clouddrive.service.d-example/placeholders.conf, destination: usr/share/tuna-desktop/examples/tuna-clouddrive/placeholders.conf}
+    - {source: share/tuna-desktop/agent-skill/tuna-desktop/scripts/portal-screenshot.py, destination: usr/share/tuna-desktop/agent-skill/tuna-desktop/scripts/portal-screenshot.py, mode: "0755"}
     - {source: LICENSE, destination: usr/share/licenses/tuna-desktop/LICENSE}
     - {source: docs/nested-session.md, destination: usr/share/doc/tuna-desktop/nested-session.md}
 files:
@@ -333,6 +430,51 @@ files:
     - usr/bin/tuna-wallpaper-svg
     - usr/bin/tuna-x11-frames
     - usr/bin/tuna-greeter
+    - usr/bin/runa-tuna
+    - usr/bin/tuna-settings
+    - usr/bin/tuna-identityd
+    - usr/bin/tuna-assisted
+    - usr/bin/tuna-assist-app
+    - usr/bin/tuna-clouddrive
+    - usr/bin/tuna-portal-accounts
+    - usr/bin/tuna-mcp
+    - usr/bin/tuna-crash-agent
+    - usr/bin/tuna-read-aloud
+    - usr/bin/tuna-extensions
+    - usr/libexec/tuna-dictation-engine
+    - usr/libexec/tuna-extensions
+    - usr/share/tuna/extensions
+    - usr/share/tuna-dictation
+    - usr/lib/systemd/user/tuna-identityd.service
+    - usr/lib/systemd/user/tuna-assisted.service
+    - usr/lib/systemd/user/tuna-clouddrive.service
+    - usr/lib/systemd/user/tuna-portal-accounts.service
+    - usr/lib/systemd/user/tuna-crash-agent.service
+    - usr/lib/systemd/user/tuna-read-aloud.service
+    - usr/share/dbus-1/services/org.tunaos.Identity1.service
+    - usr/share/dbus-1/services/org.tunaos.Assist1.service
+    - usr/share/dbus-1/services/org.tunaos.portal.Accounts.service
+    - usr/share/dbus-1/services/org.tuna.ReadAloud.service
+    - usr/share/dbus-1/services/org.tuna.Extensions.service
+    - usr/share/applications/org.tunaos.AssistApp.desktop
+    - usr/share/applications/org.tuna.Extensions.desktop
+    - usr/share/applications/org.tuna.CloudDrive.desktop
+    - usr/share/applications/org.tuna.CloudDrive.Open.desktop
+    - usr/share/applications/org.tunaos.Settings.desktop
+    - usr/share/polkit-1/actions/org.tunaos.settings.disk.policy
+    - etc/xdg/autostart/org.tunaos.Settings.Camera.desktop
+    - usr/share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg
+    - usr/share/gnome-shell/search-providers/org.tuna.Extensions.search-provider.ini
+    - usr/share/gnome-shell/search-providers/org.tuna.CloudDrive.search-provider.ini
+    - usr/share/mime/packages/org.tuna.CloudDrive.xml
+    - usr/share/glib-2.0/schemas/org.tuna.speech.gschema.xml
+    - usr/share/glib-2.0/schemas/org.tuna.dictation.gschema.xml
+    - usr/share/ibus/component/tuna-dictation.xml
+    - usr/share/nautilus-python/extensions/tuna-tailscale.py
+    - usr/share/nautilus-python/extensions/tuna-clouddrive.py
+    - usr/share/tuna-desktop/agent-skill/tuna-desktop/SKILL.md
+    - usr/share/tuna-desktop/examples/tuna-clouddrive/placeholders.conf
+    - usr/share/tuna-desktop/agent-skill/tuna-desktop/scripts/portal-screenshot.py
     - usr/share/tuna-desktop/icons
     - usr/share/tuna-desktop/greeter/gnome-login.session.conf
     - usr/share/tuna-desktop/initial-setup/gnome-initial-setup.conf
@@ -356,7 +498,7 @@ files:
     - usr/share/doc/tuna-desktop/nested-session.md
 verify:
   # The real session contract, not just "a binary exists": every one of the
-  # seven binaries runs and reports the upstream tag minus its v (want=, kept
+  # binaries runs and reports the upstream tag minus its v (want=, kept
   # equal to TUNA_VERSION); no roost-* binary remains; the visible session
   # entry launches the session supervisor (not the compositor directly) as
   # desktop Tuna; the hidden compat entry launches the same supervisor; the
@@ -372,6 +514,15 @@ verify:
     if [ "$v" != "$want" ]; then echo "tuna-$b --version reports '$v', expected $want" >&2; exit 1; fi;
     if [ -e "/usr/bin/roost-$b" ] || [ -L "/usr/bin/roost-$b" ]; then echo "/usr/bin/roost-$b still installed" >&2; exit 1; fi;
     done
+    && for b in /usr/bin/runa-tuna /usr/bin/tuna-settings /usr/bin/tuna-identityd /usr/bin/tuna-assisted /usr/bin/tuna-assist-app /usr/bin/tuna-clouddrive /usr/bin/tuna-portal-accounts /usr/bin/tuna-mcp /usr/bin/tuna-crash-agent /usr/bin/tuna-read-aloud /usr/libexec/tuna-dictation-engine;
+    do v="$($b --version)"; v="${v##* }";
+    if [ "$v" != "$want" ]; then echo "$b --version reports '$v', expected $want" >&2; exit 1; fi;
+    done
+    && test -x /usr/bin/tuna-extensions
+    && test -n "$(ls /usr/libexec/tuna-extensions/)"
+    && test -f /usr/share/tuna/extensions/schemas/gschemas.compiled
+    && test -s /usr/share/tuna-dictation/models/en-es-it-pt.tzf
+    && test -f /usr/share/applications/org.tunaos.Settings.desktop
     && grep -qx 'Exec=tuna-session' /usr/share/wayland-sessions/tuna.desktop
     && grep -qx 'DesktopNames=Tuna;GNOME;' /usr/share/wayland-sessions/tuna.desktop
     && grep -qx 'Exec=tuna-session' /usr/share/wayland-sessions/roost.desktop
@@ -408,6 +559,18 @@ verify:
       - {path: /usr/bin/tuna-wallpaper-svg, type: file, mode: "0755"}
       - {path: /usr/bin/tuna-x11-frames, type: file, mode: "0755"}
       - {path: /usr/bin/tuna-greeter, type: file, mode: "0755"}
+      - {path: /usr/bin/runa-tuna, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-settings, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-identityd, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-assisted, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-assist-app, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-clouddrive, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-portal-accounts, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-mcp, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-crash-agent, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-read-aloud, type: file, mode: "0755"}
+      - {path: /usr/bin/tuna-extensions, type: file, mode: "0755"}
+      - {path: /usr/libexec/tuna-dictation-engine, type: file, mode: "0755"}
       - {path: /usr/libexec/tuna-geoclue-agent-policy, type: file, mode: "0755"}
       - {path: /usr/share/wayland-sessions/tuna.desktop, type: file, mode: "0644"}
       - {path: /usr/share/wayland-sessions/roost.desktop, type: file, mode: "0644"}

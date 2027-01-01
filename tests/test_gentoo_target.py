@@ -2,7 +2,7 @@
 
 The ebuild is generated from the recipe, so these pin the parts a Gentoo
 consumer depends on: the PMS version and path guppy installs
-(gui-wm/tuna-desktop-1.0.0_beta5), the pinned sources under collision-free
+(gui-wm/tuna-desktop-1.0.0_beta5-r1), the pinned sources under collision-free
 DISTDIR names, cargo.eclass with the recipe's Rust floor, the recipe's own
 commands, and the gpkg wiring through the cell, cache and publisher.
 """
@@ -25,7 +25,7 @@ tideforge = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(tideforge)
 
 TUNA = yaml.safe_load((ROOT / "packages" / "tuna-desktop" / "package.yaml").read_text(encoding="utf-8"))
-EBUILD_PATH = "gui-wm/tuna-desktop/tuna-desktop-1.0.0_beta5.ebuild"
+EBUILD_PATH = "gui-wm/tuna-desktop/tuna-desktop-1.0.0_beta5-r1.ebuild"
 
 
 @pytest.mark.parametrize(
@@ -75,9 +75,9 @@ def test_every_overlay_declares_the_categories_gentoo_does_not_have():
 
 def test_the_ebuild_uses_cargo_eclass_at_the_recipe_floor():
     ebuild = tideforge.render(TUNA, "gentoo")[EBUILD_PATH]
-    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    assert ebuild.index('RUST_MIN_VER="1.96"') < ebuild.index("inherit cargo")
     assert "${RUST_DEPEND}" in ebuild.split('BDEPEND="', 1)[1]
-    assert 'LICENSE="GPL-3+"' in ebuild
+    assert 'LICENSE="GPL-3+ Apache-2.0 MIT"' in ebuild
     assert 'KEYWORDS="amd64"' in ebuild
     assert "cargo_gen_config" in ebuild
     assert "cargo_env bash -euo pipefail <<'TIDEFORGE_EOF'" in ebuild
@@ -248,7 +248,7 @@ def test_spdx_expressions_map_to_gentoo_licenses(spdx, expected):
 
 
 def test_gpkg_name_overrides_the_ebuild_atom():
-    recipe = dict(TUNA, outputs={"gpkg": {"category": "cosmic-base", "name": "cosmic-icons"}})
+    recipe = dict(TUNA, release=1, outputs={"gpkg": {"category": "cosmic-base", "name": "cosmic-icons"}})
     assert tideforge.gentoo_atom(recipe) == "cosmic-base/cosmic-icons"
     assert tideforge.gentoo_pf(recipe) == "cosmic-icons-1.0.0_beta5"
     assert tideforge.gentoo_atom(TUNA) == "gui-wm/tuna-desktop"
@@ -263,6 +263,7 @@ def test_a_meson_recipe_renders_an_eclass_ebuild():
     recipe.update(
         name="pop-icon-theme",
         version="3.5.0",
+        release=1,
         license="CC-BY-SA-4.0",
         build_system="meson",
         source={"url": "https://github.com/pop-os/icon-theme/archive/v3.5.0.tar.gz",
@@ -284,6 +285,7 @@ def _meson_recipe():
     recipe.update(
         name="pop-icon-theme",
         version="3.5.0",
+        release=1,
         license="CC-BY-SA-4.0",
         build_system="meson",
         source={"url": "https://github.com/pop-os/icon-theme/archive/v3.5.0.tar.gz",
