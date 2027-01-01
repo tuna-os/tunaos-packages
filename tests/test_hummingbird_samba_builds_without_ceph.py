@@ -106,7 +106,7 @@ def test_gstreamer_bad_drops_opencv_and_onnx_on_hummingbird(tmp_path, backend, c
 
 
 @pytest.mark.parametrize("backend", ["podman", "mock"])
-@pytest.mark.parametrize("package", ["giflib", "opus", "wavpack", "openjph"])
+@pytest.mark.parametrize("package", ["giflib", "opus", "wavpack", "openjph", "libdeflate"])
 @pytest.mark.parametrize(("config", "expected"), [
     ("hummingbird-ci", ["mingw"]),
     ("hummingbird-ci-aarch64", ["mingw"]),

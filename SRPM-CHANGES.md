@@ -2,6 +2,17 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird libdeflate without MinGW, llvm changelog staged (2027-01-01)
+
+Two of the aarch64 `shared` failures in #1688. No spec is vendored or edited.
+
+- `libdeflate`: built with `--without mingw` under the Hummingbird mock configs.
+  Rawhide's ucrt64 `%mingw_debug_package` defines a second
+  `libdeflate-debuginfo` on Fedora 44, as for `giflib` (#1510).
+- `llvm`: no SRPM, because the spec ends in `%include %{_sourcedir}/changelog`
+  and source staging left `changelog` out of `SOURCES`. It is now staged, for
+  every package.
+
 ## Hummingbird satyr gcore attach and aarch64 gdb backtraces (2026-12-31)
 
 `src/hummingbird/satyr/` is Fedora Rawhide dist-git packaging (`d242cc030daf`,
