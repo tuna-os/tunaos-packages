@@ -1,14 +1,14 @@
 --- a/packaging/marlin/tuna-geoclue-agent-policy
 +++ b/packaging/marlin/tuna-geoclue-agent-policy
-@@ -6,6 +6,7 @@
- retains its normal precedence. Refuse changed administrator-owned inputs.
- This is an image construction step, never a session/runtime authorization fix.
+@@ -14,6 +14,7 @@
+ build sandbox that installs into a staging root.
  """
+ import argparse
 +import base64
  import configparser
  import hashlib
  import json
-@@ -21,6 +22,8 @@
+@@ -29,6 +30,8 @@
  DIRECTORY = MAIN.parent / 'conf.d'
  OUTPUT = DIRECTORY / '00-tuna-desktop-agent.conf'
  RECEIPT = Path('/usr/share/tuna-desktop/geoclue-agent-policy.json')
@@ -17,11 +17,20 @@
  
  
  def immutable(path):
-@@ -116,6 +119,35 @@
+@@ -75,6 +78,8 @@
+         return 'rpm'
+     if Path('/var/db/pkg').is_dir():
+         return 'portage'
++    if any(Path(path).is_file() for path in APK_DATABASES):
++        return 'apk'
+     return None
+ 
+ 
+@@ -157,6 +162,34 @@
+         if len(packages) != 1:
              raise RuntimeError('GeoClue main policy native package owner is ambiguous')
          package = packages[0]
-         backend = 'portage'
-+    elif any(Path(path).is_file() for path in APK_DATABASES):
++    elif backend == 'apk':
 +        # apk (Wolfi): the installed database records each file's digest as
 +        # Z:Q1<base64 SHA-1>, under its F: directory and R: name.
 +        database_path = next(Path(path) for path in APK_DATABASES if Path(path).is_file())
@@ -49,7 +58,6 @@
 +        if len(packages) != 1:
 +            raise RuntimeError('GeoClue main policy native package owner is ambiguous')
 +        package = packages[0]
-+        backend = 'apk'
      else:
          raise RuntimeError('supported original native package database unavailable')
      algorithms = {32: 'md5', 40: 'sha1', 64: 'sha256', 128: 'sha512'}

@@ -15,10 +15,10 @@
 %global debug_package %{nil}
 # The upstream tag minus its v. RPM's Version writes the prerelease `-` as `~`
 # so it sorts before the final release.
-%global upstream_version 1.0.0-beta.4
+%global upstream_version 1.0.0-beta.5
 
 Name:           tuna-desktop
-Version:        1.0.0~beta.4
+Version:        1.0.0~beta.5
 Release:        1%{?dist}
 Summary:        Tuna Desktop: GNOME-style Wayland desktop session in Rust (v1 beta)
 License:        GPL-3.0-or-later
@@ -30,11 +30,11 @@ Source0:        %{url}/archive/refs/tags/v%{upstream_version}.tar.gz#/tuna-deskt
 Source1:        https://github.com/tuna-os/tunaos-packages/releases/download/tuna-desktop-vendor-v%{upstream_version}/tuna-desktop-vendor.tar.gz
 
 # The recipe's fedora BuildRequires. The floors: GTK 4.14 (shell-gtk's
-# v4_14), gtk4-layer-shell 1.1 (gtk4-session-lock-sys v1_1) and Rust 1.92,
-# the highest rust-version in the tag's Cargo.lock. clang-devel is bindgen's
+# v4_14), gtk4-layer-shell 1.2 (gtk4-session-lock-sys v1_2) and Rust 1.93,
+# the highest rust-version among the locked crates built here. clang-devel is bindgen's
 # libclang (pipewire/libspa).
-BuildRequires:  cargo >= 1.92
-BuildRequires:  rust >= 1.92
+BuildRequires:  cargo >= 1.93
+BuildRequires:  rust >= 1.93
 BuildRequires:  gcc
 BuildRequires:  clang-devel
 BuildRequires:  pkgconf-pkg-config
@@ -42,7 +42,7 @@ BuildRequires:  pkgconfig(dbus-1)
 BuildRequires:  pkgconfig(glib-2.0)
 BuildRequires:  pkgconfig(gdk-pixbuf-2.0)
 BuildRequires:  pkgconfig(gtk4) >= 4.14
-BuildRequires:  pkgconfig(gtk4-layer-shell-0) >= 1.1
+BuildRequires:  pkgconfig(gtk4-layer-shell-0) >= 1.2
 BuildRequires:  pkgconfig(libadwaita-1)
 BuildRequires:  pkgconfig(gweather4)
 BuildRequires:  pkgconfig(gtk4-x11)
@@ -75,7 +75,7 @@ Requires:       fontconfig
 Requires:       libcanberra
 Requires:       sound-theme-freedesktop
 Requires:       gtk4 >= 4.14
-Requires:       gtk4-layer-shell >= 1.1
+Requires:       gtk4-layer-shell >= 1.2
 Requires:       libadwaita
 Requires:       libdrm
 Requires:       libinput
@@ -95,6 +95,13 @@ Requires:       libwayland-server
 Requires:       pam
 # Interpreter of the shipped tuna-geoclue-agent-policy (upstream PKGBUILD).
 Requires:       python3
+# Extensions' dbus-talk filter, and the screen recorder's gst-launch-1.0
+# pipeline (PipeWire source, VP8).
+Requires:       xdg-dbus-proxy
+Requires:       gstreamer1
+Requires:       gstreamer1-plugins-base
+Requires:       gstreamer1-plugins-good
+Requires:       pipewire-gstreamer
 # The former name (tuna-os/tuna-desktop#505), as on every other target.
 Provides:       roost
 
@@ -102,7 +109,7 @@ Provides:       roost
 Tuna Desktop (formerly Roost) is a Smithay-based Wayland desktop that aims
 at GNOME 51 parity: a supervised compositor with a GNOME-style GTK shell,
 optional scrollable tiling and an IBus bridge; login is through GDM. This
-package ships the eight session binaries (with the X11 frames client and the
+package ships the seven session binaries (with the X11 frames client and the
 GDM login screen, tuna-greeter, installed inactive), the wayland-sessions
 entry, the lock-screen PAM services, the session target, the inactive greeter
 and Initial Setup units, the shell's GSettings schema, the Lockdown portal
@@ -121,6 +128,11 @@ replace-with = "vendored-sources"
 [source.vendored-sources]
 directory = "vendor"
 
+[source."git+https://github.com/hanthor/jxl-oxide?rev=50092d2"]
+git = "https://github.com/hanthor/jxl-oxide"
+rev = "50092d2"
+replace-with = "vendored-sources"
+
 [net]
 offline = true
 EOF
@@ -135,7 +147,7 @@ export CARGO_HOME="$PWD/.cargo-home"
 cargo build --release --locked --offline -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk -p tuna-x11-frames -p tuna-greeter
 
 %install
-for b in compositor session shell-host shell-gtk ibus-bridge wallpaper-svg x11-frames greeter; do
+for b in compositor session shell-gtk ibus-bridge wallpaper-svg x11-frames greeter; do
     install -Dm0755 target/release/tuna-$b %{buildroot}%{_bindir}/tuna-$b
 done
 # Private GNOME 51 scalable cursor fallback.
@@ -162,6 +174,13 @@ install -Dm0644 share/glib-2.0/schemas/org.tuna.shell.gschema.xml %{buildroot}%{
 # its fingerprint unlock (pam_fprintd).
 install -Dm0644 share/pam.d/tuna-lock %{buildroot}%{_sysconfdir}/pam.d/tuna-lock
 install -Dm0644 share/pam.d/tuna-lock-fingerprint %{buildroot}%{_sysconfdir}/pam.d/tuna-lock-fingerprint
+# Smart-card unlock (pam_sss).
+install -Dm0644 share/pam.d/tuna-lock-smartcard %{buildroot}%{_sysconfdir}/pam.d/tuna-lock-smartcard
+# The early tray watcher (tuna-shell-gtk), the compositor's SaveRestore
+# portal and Tuna's keys in Settings > Keyboard.
+install -Dm0644 share/dbus-1/services/org.kde.StatusNotifierWatcher.service %{buildroot}%{_datadir}/dbus-1/services/org.kde.StatusNotifierWatcher.service
+install -Dm0644 share/xdg-desktop-portal/portals/tuna-session.portal %{buildroot}%{_datadir}/xdg-desktop-portal/portals/tuna-session.portal
+install -Dm0644 share/gnome-control-center/keybindings/50-tuna-shell.xml %{buildroot}%{_datadir}/gnome-control-center/keybindings/50-tuna-shell.xml
 # Retained legacy bridge (tuna-desktop#780): the hidden roost.desktop keeps a
 # session GDM remembers as "roost" starting Tuna Desktop, and roost-lock
 # serves a session started before the upgrade. The roost-* binary links went
@@ -174,7 +193,7 @@ install -Dm0644 share/compat/pam.d/roost-lock %{buildroot}%{_sysconfdir}/pam.d/r
 # The recipe's verify smoke, against the built tree: every binary reports
 # the upstream tag minus its v, and the session entries launch the
 # supervisor.
-for b in compositor session shell-host shell-gtk ibus-bridge wallpaper-svg x11-frames greeter; do
+for b in compositor session shell-gtk ibus-bridge wallpaper-svg x11-frames greeter; do
     v="$(%{buildroot}%{_bindir}/tuna-$b --version)"
     test "${v##* }" = "%{upstream_version}" || { echo "tuna-$b --version reports '$v'" >&2; exit 1; }
 done
@@ -189,7 +208,6 @@ grep -qx 'NoDisplay=true' %{buildroot}%{_datadir}/wayland-sessions/roost.desktop
 %doc docs/nested-session.md
 %{_bindir}/tuna-compositor
 %{_bindir}/tuna-session
-%{_bindir}/tuna-shell-host
 %{_bindir}/tuna-shell-gtk
 %{_bindir}/tuna-ibus-bridge
 %{_bindir}/tuna-wallpaper-svg
@@ -201,6 +219,9 @@ grep -qx 'NoDisplay=true' %{buildroot}%{_datadir}/wayland-sessions/roost.desktop
 %{_datadir}/glib-2.0/schemas/org.tuna.shell.gschema.xml
 %{_datadir}/xdg-desktop-portal/portals/tuna.portal
 %{_datadir}/xdg-desktop-portal/tuna-portals.conf
+%{_datadir}/xdg-desktop-portal/portals/tuna-session.portal
+%{_datadir}/dbus-1/services/org.kde.StatusNotifierWatcher.service
+%{_datadir}/gnome-control-center/keybindings/50-tuna-shell.xml
 %{_libexecdir}/tuna-geoclue-agent-policy
 %{_datadir}/wayland-sessions/tuna.desktop
 %{_datadir}/wayland-sessions/roost.desktop
@@ -209,9 +230,15 @@ grep -qx 'NoDisplay=true' %{buildroot}%{_datadir}/wayland-sessions/roost.desktop
 %{_prefix}/lib/systemd/user/tuna-initial-setup.service
 %config(noreplace) %{_sysconfdir}/pam.d/tuna-lock
 %config(noreplace) %{_sysconfdir}/pam.d/tuna-lock-fingerprint
+%config(noreplace) %{_sysconfdir}/pam.d/tuna-lock-smartcard
 %config(noreplace) %{_sysconfdir}/pam.d/roost-lock
 
 %changelog
+* Fri Jan 01 2027 TunaOS Package Factory <packages@tunaos.org> - 1.0.0~beta.5-1
+- Tuna Desktop v1.0.0-beta.5 for Hummingbird, with the GTK shell (Runa is not
+  packaged yet); drops the tuna-shell-host binary upstream removed and adds
+  the smart-card PAM service, the tray watcher activation file, the
+  SaveRestore portal and the Settings keybindings
 * Sat Dec 05 2026 TunaOS Package Factory <packages@tunaos.org> - 1.0.0~beta.4-1
 - Tuna Desktop v1.0.0-beta.4 for Hummingbird; ships tuna-x11-frames, the
   inactive GDM login screen (tuna-greeter) and Initial Setup units, the

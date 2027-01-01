@@ -153,12 +153,11 @@ before the `tuna-desktop` `el10` cells can build. Tumbleweed's runtime
 
 The `ubuntu` and `debian` lists use the same Debian package names: resolute
 and sid ship every build dependency, including `libgtk4-layer-shell-dev` and a
-`rustc` newer than 1.92. The runtime `Depends` repeat upstream's own `.deb`
-(`scripts/tuna-release` in tuna-desktop) next to `${shlibs:Depends}`, plus
-`dbus-bin` for `dbus-update-activation-environment`. Publish with
+`rustc` of at least 1.93. The runtime `Depends` repeat upstream's own `.deb`
+(`scripts/tuna-release` in tuna-desktop) next to `${shlibs:Depends}`. Publish with
 `publish-tideforge-debs.yml`, `packages: tuna-desktop`.
 
-`trixie` (Debian 13) ships gtk4-layer-shell 1.0.4, below the 1.1 floor.
+`trixie` (Debian 13) ships gtk4-layer-shell 1.0.4, below the 1.2 floor.
 The factory does not replace that system library, because every consumer on
 the image would then get the new one. Instead, the `trixie` build compiles a
 private gtk4-layer-shell 1.3.0 (the `sources` entry with `targets: [trixie]`).

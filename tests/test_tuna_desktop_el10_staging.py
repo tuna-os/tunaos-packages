@@ -124,7 +124,7 @@ def test_six_native_candidates_preserve_production_pin(tmp_path):
             ).read_text()
         )
         assert candidate["targets"] == [cell["target"]]
-        assert "pkgconfig(gtk4-layer-shell-0) >= 1.1" in cell["build_requires"]
+        assert "pkgconfig(gtk4-layer-shell-0) >= 1.2" in cell["build_requires"]
         assert "pkgconfig(gtk-layer-shell-0)" not in cell["build_requires"]
         assert "--locked --offline" in candidate["build"]["commands"][-1]
 
