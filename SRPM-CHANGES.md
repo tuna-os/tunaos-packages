@@ -13,6 +13,8 @@ three are Rawhide dist-git imports in the new `bootstrap-12`, declared in
 - `vulkan-loader`: BuildRequires `vulkan-headers = 1.4.370.0`.
 - `enchant2`: Fedora 44's `nuspell` needs `libicuuc.so.77`; ours links the
   target's ICU.
+- Both mock configs exclude `pandoc* ghc-pandoc*` from `[tunaos-hummingbird]`:
+  the served fc43 `pandoc-cli` needs GLIBC_2.44 and blocked `nuspell` (#557).
 
 No mock build was run.
 
