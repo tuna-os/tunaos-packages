@@ -43,8 +43,11 @@ def compare_arch(recipe: dict, official: dict, architecture: str) -> dict:
     expected_build = recipe_dependencies(recipe, "build", "arch")
     official_runtime = {package_name(value) for value in official.get("depends", [])}
     official_build = {package_name(value) for value in official.get("makedepends", [])}
+    # A hold names the one newer Arch version the recipe knowingly does not
+    # follow yet. Arch's next release no longer matches it and fails again.
+    held = recipe.get("arch_version_hold", {}).get("version") == official["pkgver"]
     checks = {
-        "version": {"expected": pacman_version(recipe["version"]), "official": official["pkgver"], "matches": pacman_version(recipe["version"]) == official["pkgver"]},
+        "version": {"expected": pacman_version(recipe["version"]), "official": official["pkgver"], "matches": pacman_version(recipe["version"]) == official["pkgver"], "held": held},
         "release": {"expected": str(recipe.get("release", 1)), "official": official["pkgrel"], "matches": str(recipe.get("release", 1)) == official["pkgrel"]},
         "description": {"expected": recipe["summary"], "official": official["pkgdesc"], "matches": recipe["summary"] == official["pkgdesc"]},
         "architecture": {"expected": architecture, "official": official["arch"], "matches": architecture == official["arch"]},
@@ -71,9 +74,12 @@ def compare_arch(recipe: dict, official: dict, architecture: str) -> dict:
 
 
 def has_divergence(report: dict) -> bool:
-    required_checks = ("version", "architecture")
-    return any(not report["checks"][check]["matches"] for check in required_checks) or bool(
-        report["runtime_dependencies"]["missing_from_recipe"]
+    checks = report["checks"]
+    version_diverges = not checks["version"]["matches"] and not checks["version"]["held"]
+    return (
+        version_diverges
+        or not checks["architecture"]["matches"]
+        or bool(report["runtime_dependencies"]["missing_from_recipe"])
     )
 
 

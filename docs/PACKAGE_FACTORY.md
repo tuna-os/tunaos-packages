@@ -524,11 +524,14 @@ library.
 
 The `gentoo` target (format `gpkg`, [ADR 0002](adr/0002-gentoo-overlay-and-gpkg-binhost.md))
 renders a recipe into an ebuild in a one-package overlay named `tunaos`. The
-recipe must use `build_system: custom` and declare `outputs.gpkg.category`
-(the ebuild's category, e.g. `gui-wm`). A recipe that needs the `rust`
-capability inherits `cargo.eclass`; `build.rust_version` sets its
-`RUST_MIN_VER`. The cell emerges the ebuild inside the target's stage3 into a
-gpkg, and its verify installs that gpkg into a fresh stage3 with no overlay.
+recipe must declare `outputs.gpkg.category` (the ebuild's category, e.g.
+`gui-wm`), and must use `build_system: custom` or `meson` unless it sets
+`outputs.gpkg.ebuild`. That key ships a maintainer-admitted ebuild, plus the
+`files/` directory beside it, in place of a generated one; `packages/niri` is
+the example. A generated ebuild for a recipe that needs the `rust` capability
+inherits `cargo.eclass`; `build.rust_version` sets its `RUST_MIN_VER`. The cell
+emerges the ebuild inside the target's stage3 into a gpkg, and its verify
+installs that gpkg into a fresh stage3 with no overlay.
 `publish-tideforge-gentoo.yml` signs the gpkgs into the binhost at
 `https://repo.tunaos.org/gentoo/binpkgs/<arch>/` and serves the overlay as
 `https://repo.tunaos.org/gentoo/overlay/tunaos-overlay.zip`.

@@ -31,12 +31,14 @@ source:
   url: https://github.com/tuna-os/tuna-desktop/archive/refs/tags/v1.0.0-beta.4.tar.gz
   sha256: "596dcc1e5ab57196317c6c625d78b8d15ce78548c9ba531fdf0a14c4e516d9f6"
   directory: tuna-desktop-1.0.0-beta.4
-# Vendored crates.io closure (`cargo vendor --locked --versioned-dirs` from the
+# Vendored crate closure (`cargo vendor --locked --versioned-dirs` from the
 # exact tag above, deterministic tar, verified with `cargo metadata
 # --locked --offline`), shipped as an immutable release asset like xfwl4 so
-# the build never fetches crates. Cargo.lock has no git dependencies
-# (third-party/ crates are in-tree path dependencies), so the config needs
-# only the crates-io replacement.
+# the build never fetches crates. build.cargo_config replaces crates.io and
+# each git source in Cargo.lock with the vendored directory; every git source
+# needs its own block there. beta.5's lock takes jxl-oxide from git at
+# 50092d2; beta.4's lock has no git sources and does not use that block.
+# (third-party/ crates are in-tree path dependencies.)
 sources:
   - url: https://github.com/tuna-os/tunaos-packages/releases/download/tuna-desktop-vendor-v1.0.0-beta.4/tuna-desktop-vendor.tar.gz
     sha256: "d868f0c376a6a527b639ec73531afc0899cf95dcca41aac5943b9b5817b08934"
@@ -76,6 +78,11 @@ build:
 
     [source.vendored-sources]
     directory = "vendor"
+
+    [source."git+https://github.com/hanthor/jxl-oxide?rev=50092d2"]
+    git = "https://github.com/hanthor/jxl-oxide"
+    rev = "50092d2"
+    replace-with = "vendored-sources"
 
     [net]
     offline = true

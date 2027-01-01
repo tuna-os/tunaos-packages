@@ -158,11 +158,52 @@ def gentoo_category(recipe: Mapping[str, Any] | NormalizedRecipe) -> str:
 def gentoo_distfile(
     recipe: Mapping[str, Any] | NormalizedRecipe, source: Mapping[str, Any], index: int
 ) -> str:
-    """A source's DISTDIR name: `${P}-<fetched filename>`."""
+    """A source's DISTDIR name: `${P}-<fetched filename>`.
+
+    A vendored ebuild names its auxiliary distfiles itself (cargo.eclass finds
+    a crate by its file name), so those keep the fetched filename.
+    """
     raw = recipe.raw if isinstance(recipe, NormalizedRecipe) else recipe
+    if index and vendored_ebuild(raw):
+        return source_filename(source, index)
     return (
         f"{raw['name']}-{gentoo_version(raw['version'])}-{source_filename(source, index)}"
     )
+
+
+def vendored_ebuild(recipe: Mapping[str, Any] | NormalizedRecipe) -> str:
+    """`outputs.gpkg.ebuild`: an admitted ebuild shipped instead of a generated one.
+
+    The path is relative to the recipe's directory. A `files/` directory beside
+    the ebuild goes into the overlay with it.
+    """
+    raw = recipe.raw if isinstance(recipe, NormalizedRecipe) else recipe
+    value = raw.get("outputs", {}).get("gpkg", {}).get("ebuild", "")
+    if not isinstance(value, str) or (
+        value and (not value.endswith(".ebuild") or value.startswith("/") or ".." in value)
+    ):
+        fail("outputs.gpkg.ebuild must be a relative path to an .ebuild file")
+    return value
+
+
+def overlay_skeleton() -> dict[str, str]:
+    return {
+        "profiles/repo_name": f"{GENTOO_REPO_NAME}\n",
+        "profiles/categories": "".join(f"{item}\n" for item in GENTOO_OVERLAY_CATEGORIES),
+        "metadata/layout.conf": "masters = gentoo\nthin-manifests = true\nsign-manifests = false\n",
+    }
+
+
+def render_vendored(model: NormalizedRecipe, root: Path) -> dict[str, str]:
+    source = root / "packages" / model.raw["name"] / vendored_ebuild(model)
+    if not source.is_file():
+        fail(f"outputs.gpkg.ebuild: {source} does not exist")
+    package = f"{gentoo_category(model)}/{gentoo_name(model)}"
+    rendered = overlay_skeleton()
+    rendered[f"{package}/{gentoo_pf(model)}.ebuild"] = source.read_text(encoding="utf-8")
+    for path in sorted((source.parent / "files").glob("*")):
+        rendered[f"{package}/files/{path.name}"] = path.read_text(encoding="utf-8")
+    return rendered
 
 
 def rust_version(recipe: Mapping[str, Any] | NormalizedRecipe) -> str:
@@ -193,10 +234,11 @@ def render_ebuild(
     targets_path: Path | None = None,
 ) -> dict[str, str]:
     """Render a one-package Gentoo overlay: the ebuild plus the repo skeleton."""
-    del root
     target_name = target.name if isinstance(target, TargetSpec) else target
     model = ensure_model(recipe).for_target(target_name, targets_path=targets_path)
     raw = model.raw
+    if vendored_ebuild(model):
+        return render_vendored(model, root)
     if model.build_system not in GENTOO_BUILD_SYSTEMS:
         fail(f"{target_name}: the ebuild renderer supports build_system: custom or meson only")
     meson = model.build_system == "meson"
@@ -343,9 +385,7 @@ src_install() {{
 }}
 """
     return {
-        "profiles/repo_name": f"{GENTOO_REPO_NAME}\n",
-        "profiles/categories": "".join(f"{item}\n" for item in GENTOO_OVERLAY_CATEGORIES),
-        "metadata/layout.conf": "masters = gentoo\nthin-manifests = true\nsign-manifests = false\n",
+        **overlay_skeleton(),
         f"{category}/{gentoo_name(raw)}/{pf}.ebuild": ebuild,
     }
 
@@ -374,7 +414,7 @@ class EbuildBackend:
                 fail(
                     f"license {recipe.license!r} has no Gentoo mapping in GENTOO_LICENSES"
                 )
-            if recipe.build_system not in GENTOO_BUILD_SYSTEMS:
+            if not vendored_ebuild(recipe) and recipe.build_system not in GENTOO_BUILD_SYSTEMS:
                 fail(
                     f"a gpkg target needs build_system: {' or '.join(sorted(GENTOO_BUILD_SYSTEMS))} "
                     "(the only ones the ebuild renderer supports)"

@@ -2732,6 +2732,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2757,6 +2758,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2872,6 +2874,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2897,6 +2900,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2947,6 +2951,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2972,6 +2977,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -2996,6 +3002,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -3021,6 +3028,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -3060,6 +3068,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -3085,6 +3094,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -11567,6 +11577,8 @@ packages:
         tideforge: packages/niri
       pkg.tar.zst:
         tideforge: packages/niri
+      gpkg:
+        tideforge: packages/niri
     upstream:
       version: '26.04'
       source: https://github.com/niri-wm/niri/archive/refs/tags/v26.04.tar.gz
@@ -11578,6 +11590,7 @@ packages:
       - debian
       - el10
       - eln
+      - gentoo
       - opensuse-tumbleweed
       - trixie
       - ubuntu
@@ -14366,6 +14379,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:
@@ -14391,6 +14405,7 @@ packages:
       - el10
       - eln
       - opensuse-tumbleweed
+      - trixie
       - ubuntu
     membership: runtime
     referenced_by:

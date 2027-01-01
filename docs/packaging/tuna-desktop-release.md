@@ -37,17 +37,33 @@ python3 -m pytest -q tests/test_prepare_tuna_desktop_release.py tests/test_tidef
 python3 scripts/tideforge.py validate packages/tuna-desktop/package.yaml
 ```
 
+If your `gh` login cannot create releases, dispatch the
+`tuna-desktop-vendor-release` workflow on `main` with the tag as input. It
+creates the vendor release and discards its recipe edits. Then run the script
+without `--publish` to fill the recipe; it checks the published asset.
+
 The script:
 
 1. Downloads `archive/refs/tags/<tag>.tar.gz` and records its sha256. It checks that the top-level directory is `tuna-desktop-<tag without v>`.
 2. Runs `cargo vendor --locked --versioned-dirs` in the extracted tag. It packs `vendor/` as a deterministic tar: `--sort=name --format=gnu --owner=0 --group=0 --numeric-owner`, normalized modes, the tag commit's time as `--mtime`, and `gzip -n -9`. It packs twice and stops if the two hashes differ.
-3. Extracts the tag archive again into a fresh directory, unpacks the vendor tar there, and writes the recipe's own `cargo_config` to `.cargo/config.toml`. Then it runs `cargo metadata --locked --offline`.
+3. Extracts the tag archive again into a fresh directory, unpacks the vendor tar there, and writes the recipe's own `cargo_config` to `.cargo/config.toml`. Then it runs `cargo metadata --locked --offline` with an empty `CARGO_HOME`, so that nothing `cargo vendor` fetched can stand in for a missing replacement.
 4. Finds release `tuna-desktop-vendor-<tag>` in `tuna-os/tunaos-packages` through `gh api` REST requests on `github.com`. It does not use `gh release` or GraphQL. Only HTTP 404 means that the release is absent. Authentication, rate-limit, server or transport errors stop the script before it edits the recipe.
 
    With `--publish`, it creates a missing release, not a draft, prerelease or latest release. It uploads the exact gzip bytes with the fixed asset name. The API supplies the URL on `uploads.github.com`. The script does not overwrite assets or retry uploads.
 
    It then downloads the asset from its public URL. The SHA-256 must equal the local build's hash. Without `--publish`, a missing release stops the script before it edits the recipe. Creation, upload or hash errors also stop it before it edits the recipe.
 5. Rewrites only the six fields and deletes the `# PLACEHOLDER:` comments. Each edit must match exactly once. Then it validates the result with Tideforge and the tag-consistency check before it writes the file.
+
+### Runa
+
+A tag with a `runa/` workspace (beta.5 and later) also gets release
+`tuna-desktop-runa-vendor-<tag>` with `tuna-desktop-runa-vendor.tar.gz`.
+`runa/setup` fetches Rune and rune-adwaita over the network, so the script
+runs it here, without the release token. The asset holds the patched
+`runa/.deps/` checkouts and `runa/vendor/`, without Git data. Unpack it in the
+tag's tree and put the script's `RUNA_CARGO_CONFIG` in
+`runa/.cargo/config.toml` to build offline; do not run `runa/setup` again.
+Runa needs Rust 1.99. The recipe does not build it yet (#1699).
 
 Use `--keep DIR` to keep the downloads and the vendor tar for inspection. Run
 the script again with the same tag to check an existing release: it rebuilds
@@ -234,6 +250,7 @@ The script does not edit the spec. For each new tag, do these steps:
 2. Set `Version:` to the `~` form and reset `Release:` to 1.
 3. Add a `%changelog` entry.
 4. Replace the two lines of `sources` with the SHA-512 values of the tag archive and of the vendor asset (`sha512sum`).
+5. Make the `.cargo/config.toml` block in `%prep` replace the same sources as the recipe's `build.cargo_config`. For beta.5, that adds the block for the `jxl-oxide` git source.
 
 When the spec and the recipe have different versions,
 `tests/test_hummingbird_recipe_sync.py` fails. To publish, run

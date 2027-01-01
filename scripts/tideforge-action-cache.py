@@ -32,7 +32,7 @@ COMMON_RENDERERS = (
     "scripts/fetch-tideforge-sources.py",
 )
 FORMAT_RENDERERS = {
-    "deb": ("scripts/assemble-deb-source-tree.py",),
+    "deb": ("scripts/assemble-deb-source-tree.py", "scripts/enable-deb-backports.sh"),
     "rpm": (),
     "pkg.tar.zst": ("scripts/arch-native-policy.sh",),
     "gpkg": ("scripts/gentoo-build-cell.sh", "scripts/normalize-gpkg.py"),

@@ -27,6 +27,7 @@ def fixture(tmp_path: pathlib.Path, **overrides) -> argparse.Namespace:
         "tideforge.py",
         "factory_contract.py",
         "assemble-deb-source-tree.py",
+        "enable-deb-backports.sh",
         "build-chain.sh",
         "run-package-factory-cell.sh",
         "fetch-tideforge-sources.py",
@@ -117,6 +118,7 @@ def test_renderer_inputs_are_partitioned_by_package_format(tmp_path):
     assert "scripts/build-chain.sh" not in rpm["renderer_inputs"]
     assert "scripts/assemble-deb-source-tree.py" not in rpm["renderer_inputs"]
     assert "scripts/assemble-deb-source-tree.py" in deb["renderer_inputs"]
+    assert "scripts/enable-deb-backports.sh" in deb["renderer_inputs"]
     assert "scripts/build-chain.sh" not in deb["renderer_inputs"]
     assert "scripts/run-package-factory-cell.sh" in rpm["renderer_inputs"]
     assert "scripts/run-package-factory-cell.sh" in deb["renderer_inputs"]
