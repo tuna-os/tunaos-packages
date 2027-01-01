@@ -1,0 +1,54 @@
+schema: 1
+name: io.elementary.greeter-trixie
+version: "8.1.2"
+release: tuna1
+summary: Pantheon LightDM greeter
+description: >-
+  The Pantheon login greeter for LightDM, with its compositor.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# A second recipe beside packages/io.elementary.greeter: that snapshot is the
+# GTK 4 port, which needs granite 7.7 and gala 9. 8.1.2 is the newest release;
+# its compositor builds against mutter 48 (libmutter-16).
+source:
+  url: https://github.com/elementary/greeter/archive/refs/tags/8.1.2.tar.gz
+  sha256: 251963b6a49849b66bb3902aba552c5e94c22ebee5c1b8bfaf91edbf64301898
+  filename: io.elementary.greeter-8.1.2.tar.gz
+  directory: greeter-8.1.2
+# The newest packaging commit that matches 8.1.2: it names trixie's
+# liblightdm-gobject-dev. Later commits package the GTK 4 port.
+sources:
+  - url: https://github.com/elementary/greeter/archive/a888f7d643e3e8e368f178ea7c9c724dc2e11810.tar.gz
+    sha256: d2fa9ba678cc83bbb7516c8276f79c50d8eca497f5d9939650a5b435f84b096f
+    filename: io.elementary.greeter-deb-packaging-a888f7d643e3.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.greeter
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: io.elementary.greeter-deb-packaging-a888f7d643e3.tar.gz
+      # Applies patches/0001 (one card per user) from debian/rules, and adds
+      # what 8.1.2 needs at run time but upstream's Depends never names: gala
+      # ships the io.elementary.desktop.background schema its compositor opens,
+      # and its session manager starts gsd-* helpers.
+      patches:
+        - path: packages/io.elementary.greeter-trixie/patches/0002-apply-the-user-card-guard-in-debian-rules.patch
+          sha256: c201b9719c672c31ec7f8d6fadd46b327a5d99d8518896e4d182c73d08341ed8
+files:
+  common:
+    - usr/sbin/io.elementary.greeter
+verify:
+  install_name: io.elementary.greeter
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.greeter)" = 8.1.2+tuna1
+    && dpkg -L io.elementary.greeter | grep -q -F '/usr/sbin/io.elementary.greeter'
+targets: [trixie]
+# gala is taken from the served index, as the other trixie recipes take it;
+# settings-daemon may not be there yet, so the cell builds it.
+ci:
+  peers:
+    trixie: [io.elementary.settings-daemon-trixie]

@@ -5962,6 +5962,20 @@ packages:
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
+  - name: io.elementary.greeter-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.greeter-trixie
+    upstream:
+      version: 8.1.2
+      source: https://github.com/elementary/greeter/archive/refs/tags/8.1.2.tar.gz
+      sha256: 251963b6a49849b66bb3902aba552c5e94c22ebee5c1b8bfaf91edbf64301898
+    targets:
+      - trixie
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
   - name: io.elementary.initial-setup
     family: tideforge
     packaging:
@@ -6631,6 +6645,20 @@ packages:
     targets:
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: io.elementary.tasks-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/io.elementary.tasks-trixie
+    upstream:
+      version: 6.3.3
+      source: https://github.com/elementary/tasks/archive/refs/tags/6.3.3.tar.gz
+      sha256: c84d9264387fd4cec02d85baeb83b77265f0007d8689cdc81fe5045c8f7fecfe
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
@@ -10949,6 +10977,20 @@ packages:
     targets:
       - ubuntu
       - ubuntu-rolling
+    membership: runtime
+    referenced_by:
+      - .github/workflows/package-factory.yml
+  - name: maya-calendar-trixie
+    family: tideforge
+    packaging:
+      deb:
+        tideforge: packages/maya-calendar-trixie
+    upstream:
+      version: 8.0.2
+      source: https://github.com/elementary/calendar/archive/refs/tags/8.0.2.tar.gz
+      sha256: cceb06fac3e9f63b160bed62bf56259b0075c63c425b069bf8ba329057938a14
+    targets:
+      - trixie
     membership: runtime
     referenced_by:
       - .github/workflows/package-factory.yml
