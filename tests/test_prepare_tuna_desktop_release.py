@@ -449,3 +449,89 @@ def test_vendor_release_workflow_publishes_only_by_dispatch_on_main() -> None:
     (publish,) = [s for s in job["steps"] if "prepare-tuna-desktop-release.py" in s.get("run", "")]
     assert publish["run"] == 'python3 scripts/prepare-tuna-desktop-release.py "$TAG" --publish'
     assert publish["env"] == {"TAG": "${{ inputs.tag }}", "GH_TOKEN": "${{ github.token }}"}
+
+
+def _crate(path: Path, name: str, extra: str = "") -> None:
+    (path / "src").mkdir(parents=True)
+    (path / "src" / "lib.rs").write_text("")
+    (path / "Cargo.toml").write_text(
+        f'[package]\nname = "{name}"\nversion = "0.1.0"\nedition = "2021"\n{extra}'
+    )
+
+
+def test_tag_with_runa_also_publishes_its_offline_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """runa/setup fetches Rune over the network, so its result ships as a second asset."""
+    top = "tuna-desktop-1.0.0-beta.5"
+    source = tmp_path / top
+    _crate(source, "root-fixture")
+    runa = source / "runa"
+    _crate(runa, "runa-fixture",
+           '[workspace]\nexclude = [".deps"]\n[dependencies]\n'
+           'rune = { path = ".deps/rune" }\n')
+    # Stands in for upstream's setup: leaves a checkout behind, with its Git data.
+    setup = runa / "setup"
+    setup.write_text(
+        '#!/usr/bin/env bash\nset -eu\ncd "$(dirname "$0")"\n'
+        'mkdir -p .deps/rune/src .deps/rune/.git .deps/rune-adwaita\n'
+        'printf \'[package]\\nname = "rune"\\nversion = "0.1.0"\\nedition = "2021"\\n\' > .deps/rune/Cargo.toml\n'
+        ': > .deps/rune/src/lib.rs\n: > .deps/rune/.git/HEAD\n: > .deps/rune.stamp\n'
+        'echo "token=${GH_TOKEN:-none}${GITHUB_TOKEN:-}" > .deps/rune-adwaita/env\n'
+    )
+    setup.chmod(0o755)
+    # The lockfile a real tag carries; .deps is not part of the tag.
+    subprocess.run([str(setup)], check=True)
+    subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=runa, check=True)
+    subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=source, check=True)
+    prepare.shutil.rmtree(runa / ".deps")
+    # cargo vendor makes no directory for a fixture without dependencies.
+    (source / "vendor").mkdir()
+    (runa / "vendor").mkdir()
+    archive = tmp_path / "source.tar.gz"
+    with tarfile.open(archive, "w:gz") as packed:
+        packed.add(source, arcname=top)
+
+    published: dict[str, str] = {}
+    work = tmp_path / "work"
+    recipe = tmp_path / "package.yaml"
+    recipe.write_text(RECIPE.read_text())
+    monkeypatch.setenv("GH_TOKEN", "secret")
+    monkeypatch.setenv("GITHUB_TOKEN", "secret")
+    monkeypatch.setattr(sys, "argv", [
+        "prepare-tuna-desktop-release.py", "v1.0.0-beta.5",
+        "--recipe", str(recipe), "--keep", str(work), "--publish",
+    ])
+    monkeypatch.setattr(prepare, "urlopen", lambda request: io.BytesIO(archive.read_bytes()))
+    monkeypatch.setattr(prepare, "release_asset_sha",
+                        lambda tag, workdir, kind="vendor": published.get(kind))
+    monkeypatch.setattr(prepare, "publish",
+                        lambda tag, path, digest, kind="vendor": published.update({kind: digest}))
+    real_run = subprocess.run
+    # Only the catalog rebuild would write to this checkout.
+    monkeypatch.setattr(prepare.subprocess, "run", lambda command, **kwargs: (
+        subprocess.CompletedProcess(command, 0)
+        if str(command[-1]).endswith("build-catalog.py") else real_run(command, **kwargs)
+    ))
+
+    assert prepare.main() == 0
+
+    asset = work / "tuna-desktop-runa-vendor.tar.gz"
+    assert published == {
+        "vendor": prepare.sha256(work / "tuna-desktop-vendor.tar.gz"),
+        "runa-vendor": prepare.sha256(asset),
+    }
+    with tarfile.open(asset) as packed:
+        names = packed.getnames()
+        env = packed.extractfile("runa/.deps/rune-adwaita/env")
+        assert env is not None and env.read() == b"token=none\n"
+    assert "runa/.deps/rune/Cargo.toml" in names
+    assert "runa/vendor" in names
+    assert not [n for n in names if ".git" in Path(n).parts or n.endswith(".stamp")]
+
+
+def test_runa_release_and_asset_are_separate_from_the_main_vendor() -> None:
+    assert prepare.vendor_url("v1.0.0-beta.5", "runa-vendor") == (
+        "https://github.com/tuna-os/tunaos-packages/releases/download/"
+        "tuna-desktop-runa-vendor-v1.0.0-beta.5/tuna-desktop-runa-vendor.tar.gz"
+    )

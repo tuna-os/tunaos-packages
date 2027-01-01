@@ -54,6 +54,17 @@ The script:
    It then downloads the asset from its public URL. The SHA-256 must equal the local build's hash. Without `--publish`, a missing release stops the script before it edits the recipe. Creation, upload or hash errors also stop it before it edits the recipe.
 5. Rewrites only the six fields and deletes the `# PLACEHOLDER:` comments. Each edit must match exactly once. Then it validates the result with Tideforge and the tag-consistency check before it writes the file.
 
+### Runa
+
+A tag with a `runa/` workspace (beta.5 and later) also gets release
+`tuna-desktop-runa-vendor-<tag>` with `tuna-desktop-runa-vendor.tar.gz`.
+`runa/setup` fetches Rune and rune-adwaita over the network, so the script
+runs it here, without the release token. The asset holds the patched
+`runa/.deps/` checkouts and `runa/vendor/`, without Git data. Unpack it in the
+tag's tree and put the script's `RUNA_CARGO_CONFIG` in
+`runa/.cargo/config.toml` to build offline; do not run `runa/setup` again.
+Runa needs Rust 1.99. The recipe does not build it yet (#1699).
+
 Use `--keep DIR` to keep the downloads and the vendor tar for inspection. Run
 the script again with the same tag to check an existing release: it rebuilds
 the asset and compares it with the published one.
