@@ -95,6 +95,8 @@ jobs:
     if: inputs.verify_run_id == ''
     name: ${{ matrix.package }} (${{ matrix.distro }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    # 36 runs in 30 days: jobs ran 1-5.8 min, cosmic-comp peaked at 15.7 min (#1360).
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
