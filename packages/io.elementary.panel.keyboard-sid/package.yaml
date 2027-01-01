@@ -1,0 +1,49 @@
+schema: 1
+name: io.elementary.panel.keyboard-sid
+version: "2.4.2+git20261215.6e392db"
+release: tuna1
+summary: Pantheon keyboard indicator
+description: >-
+  The wingpanel keyboard indicator for flounder-sid (Debian sid, tunaos-packages#1645),
+  which has tecla in place of gkbd-capplet.
+  Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# The same snapshot as packages/io.elementary.panel.keyboard, which keeps Ubuntu's build.
+source:
+  url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/6e392db6865b75adaaa1fe8ef663f34460035398.tar.gz
+  sha256: 14e91839b8ee57cdb4b23a488e5d4de9f997f8b19bcc2c0f6366d1dd042940f6
+  filename: io.elementary.panel.keyboard-2.4.2+git20261215.6e392db.tar.gz
+  directory: panel-keyboard-6e392db6865b75adaaa1fe8ef663f34460035398
+sources:
+  - url: https://github.com/elementary/wingpanel-indicator-keyboard/archive/176926842d887e196e16e95eab0026b33b4ff752.tar.gz
+    sha256: 35a368721993d264feb4b0308b964c462e0e902407f33222038a0de4f3e359d0
+    filename: io.elementary.panel.keyboard-deb-packaging-176926842d88.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.panel.keyboard
+      suite: sid
+      format: "3.0 (native)"
+      debian_tree: io.elementary.panel.keyboard-deb-packaging-176926842d88.tar.gz
+      snapshot: {base: "2.4.2", commit: 6e392db6865b75adaaa1fe8ef663f34460035398, date: "20261215"}
+      patches:
+        - path: packages/io.elementary.panel.keyboard-sid/patches/0001-require-vala-0.56.19.patch
+          sha256: deed0fc355cabe6e370fe6a585ea3863322564ffae450c704cbe20ae0aabc3fd
+        - path: packages/io.elementary.panel.keyboard-sid/patches/0002-show-the-layout-with-tecla.patch
+          sha256: 56a81cdd37f385a7b38205520d62390a1c346bf3fef858c911803bd368378b89
+files:
+  common:
+    - usr/share/doc/io.elementary.panel.keyboard/copyright
+verify:
+  install_name: io.elementary.panel.keyboard
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.keyboard)" = 2.4.2+git20261215.6e392db+tuna1
+    && dpkg -L io.elementary.panel.keyboard | grep -q -F '/usr/share/doc/io.elementary.panel.keyboard'
+targets: [debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala, io.elementary.wingpanel]

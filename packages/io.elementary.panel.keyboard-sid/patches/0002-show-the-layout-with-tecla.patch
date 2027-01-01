@@ -1,0 +1,29 @@
+Description: Show the keyboard layout with tecla
+ sid removed gkbd-capplet (libgnomekbd). tecla is GNOME's replacement and takes
+ the layout and variant as one argument, split at the tab the indicator already
+ puts between them.
+Forwarded: no
+---
+--- a/debian/control
++++ b/debian/control
+@@ -21,7 +21,7 @@
+ Architecture: any
+ Depends:
+   gala (>= 9.0.0),
+-  gkbd-capplet,
++  tecla,
+   xkb-data,
+   ${misc:Depends},
+   ${shlibs:Depends}
+--- a/debian/rules
++++ b/debian/rules
+@@ -12,3 +12,9 @@
+ %:
+ 	dh $@ --buildsystem=meson
+ 
++# sid has no gkbd-keyboard-display. A native package has no quilt, so point
++# "Show keyboard layout" at tecla here; the grep fails the build if the line moved.
++override_dh_auto_configure:
++	sed -i 's/gkbd-keyboard-display \\"--layout=/tecla \\"/' src/PopoverWidget.vala
++	grep -q 'tecla \\"' src/PopoverWidget.vala
++	dh_auto_configure

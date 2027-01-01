@@ -37,8 +37,9 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.initial-setup)" = 8.0.1+tuna2
     && dpkg -L io.elementary.initial-setup | grep -q -F '/usr/share/doc/io.elementary.initial-setup'
-targets: [ubuntu, ubuntu-rolling, trixie]
+targets: [ubuntu, ubuntu-rolling, trixie, debian]
 # trixie has no published pantheon-wayland-1 or gala yet, so the cell builds both.
 ci:
   peers:
+    debian: [gala, pantheon-wayland-1]
     trixie: [gala-trixie, pantheon-wayland-1-trixie]
