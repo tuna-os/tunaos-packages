@@ -20,6 +20,8 @@ BuildRequires:  kf6-rpm-macros
 BuildRequires:  cmake(PlasmaWaylandProtocols)
 BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6GuiPrivate)
+BuildRequires:  cmake(Qt6Qml)
+BuildRequires:  cmake(Qt6Quick)
 BuildRequires:  pkgconfig(wayland-protocols)
 
 BuildRequires:  cmake(Qt6WaylandClient)

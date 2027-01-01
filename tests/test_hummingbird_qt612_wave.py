@@ -159,3 +159,16 @@ def test_x86_64_rebuilds_what_it_serves_too_old_for_samba_and_gstreamer():
 def test_x86_64_holds_gstreamer_bad_free_back():
     """It builds only against Fedora 44's OpenCV and FFmpeg, which no image has."""
     assert "gstreamer1-plugins-bad-free" not in max(documented_lists(), key=len)
+
+
+def test_local_kf6_specs_with_qml_files_build_require_qt_declarative():
+    """PySide6 used to pull qtdeclarative in; without it CMake skips the QML module."""
+    checked = []
+    for spec in sorted((ROOT / "src" / "hummingbird").glob("kf6-*/*.spec")):
+        recipe = spec.read_text().split("\n%changelog")[0]
+        files = recipe[recipe.index("\n%files"):]
+        if not re.search(r"_qmldir\}|/qt6/qml/", files):
+            continue
+        checked.append(spec.stem)
+        assert re.search(r"(?m)^BuildRequires:\s+cmake\(Qt6(Qml|Quick)\)", recipe), spec.stem
+    assert "kf6-kguiaddons" in checked

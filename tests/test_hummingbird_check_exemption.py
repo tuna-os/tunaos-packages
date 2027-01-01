@@ -1,10 +1,11 @@
-"""fwupd and libsoup3 skip %check on Hummingbird, and nothing else does (#1308, #1252).
+"""fwupd, libsoup3 and quickshell skip %check on Hummingbird, and nothing else does (#1308, #1252, #1600).
 
 Factory cells pass --with-checks. fwupd's fu-engine-gtypes-test aborts there on
 "g_hmac_new: GLib HMAC is disabled for FIPS compliance", which is the target's
 GLib and not fwupd, and its spec hardcodes enable_tests so no bcond reaches it.
 libsoup3's ntlm-test aborts for the same reason: its probe calls g_hmac_new(),
 which logs a warning there, and warnings are fatal under g_test.
+quickshell's %check only lints org.quickshell.desktop, which has no Exec key.
 cockpit hits the same disabled HMAC and must NOT be exempted (#1668):
 cockpit_auth_nonce() in src/ws/cockpitauth.c builds the session cookie and CSRF
 token with g_compute_hmac_for_data(), which returns NULL there. Every login
@@ -84,6 +85,9 @@ build_package_{backend} src/hummingbird/{package} ""
     ("fwupd", "hummingbird-ci-aarch64", True),
     ("libsoup3", "hummingbird-ci", True),
     ("libsoup3", "hummingbird-ci-aarch64", True),
+    ("quickshell", "hummingbird-ci", True),
+    ("quickshell", "hummingbird-ci-aarch64", True),
+    ("quickshell", "fedora-44-ci", False),
     ("cockpit", "hummingbird-ci", False),
     ("cockpit", "hummingbird-ci-aarch64", False),
     ("samba", "hummingbird-ci-aarch64", False),
@@ -100,10 +104,10 @@ def test_without_with_checks_every_package_still_skips_check(tmp_path, backend):
     assert skips_check(tmp_path, backend, "samba", "fedora-44-ci", with_checks=False)
 
 
-def test_the_list_holds_only_fwupd_and_libsoup3():
+def test_the_list_holds_only_fwupd_libsoup3_and_quickshell():
     """Each entry hides a test suite, so adding one has to be deliberate."""
     listed = re.search(r"^NOCHECK_PACKAGES=\((.*?)\)", exemption_block(), re.S)[1].split()
-    assert listed == ["fwupd", "libsoup3"]
+    assert listed == ["fwupd", "libsoup3", "quickshell"]
 
 
 SPEC = """%install

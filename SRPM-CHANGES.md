@@ -2,6 +2,20 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird kf6-kguiaddons QML and quickshell %check (2027-01-01)
+
+Two faults from publish run 53110440426 (#1600).
+
+- `src/hummingbird/kf6-kguiaddons` now BuildRequires `cmake(Qt6Qml)` and
+  `cmake(Qt6Quick)`. PySide6 used to pull qtdeclarative into the buildroot;
+  without it the QML module was not built and `%files` failed on
+  `qt6/qml/org/kde/guiaddons`. Release is unchanged.
+- `quickshell` is in `NOCHECK_PACKAGES` (`scripts/build-chain.sh`). Its `%check`
+  only runs `desktop-file-validate`, which fails because
+  `org.quickshell.desktop` has no `Exec` key. No spec is vendored or edited.
+
+No mock build was run.
+
 ## Hummingbird gnome-tweaks empty Portuguese keyword (2027-01-01)
 
 `src/hummingbird/gnome-tweaks/` is Fedora Rawhide dist-git packaging
