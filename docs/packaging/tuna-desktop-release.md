@@ -63,7 +63,32 @@ runs it here, without the release token. The asset holds the patched
 `runa/.deps/` checkouts and `runa/vendor/`, without Git data. Unpack it in the
 tag's tree and put the script's `RUNA_CARGO_CONFIG` in
 `runa/.cargo/config.toml` to build offline; do not run `runa/setup` again.
-Runa needs Rust 1.99. The recipe does not build it yet (#1699).
+
+Runa needs Rust 1.99 (`runa/Cargo.toml` `rust-version`), so the recipe builds
+it only on the targets whose toolchain meets that floor. The asset is a
+`sources:` entry and the `runa/` build, install, `files.targets`,
+`verify.targets` and `verify.artifact` entries are scoped to those targets
+(`build.targets`, `install.targets`; see #1699). The build runs
+`cargo build --release --locked --offline --manifest-path runa/Cargo.toml
+--target-dir target/runa` and installs `runa-tuna` and `tuna-settings` in
+`/usr/bin`. The script keeps the asset's URL and hash in step with the tag.
+
+| Target | Runa | Toolchain |
+| --- | --- | --- |
+| `arch`, `rawhide`, `opensuse-tumbleweed` | built (`rust >= 1.99`) | current stable or newer |
+| `fedora` (44), `eln`, `el10` | not built | 1.93 |
+| `ubuntu` (resolute), `ubuntu-rolling`, `debian` (sid) | not built | 1.97 |
+| `trixie` | not built | `rustc-web` 1.96 |
+| `noble` | not built | `rustc-1.97` |
+| `gentoo` | not built | `build.rust_version` is one value for the whole recipe |
+| Hummingbird, wolfi | not built | 1.97, 1.96 |
+
+A target moves to the first row by adding `rust >= 1.99` to its build list
+and to each of the Runa entries above. The runtime lists of the Runa targets
+add the Vulkan loader and Mesa's software driver, as upstream's PKGBUILD
+does. The other beta.5 binaries and data files of the PKGBUILD (including
+Settings' desktop file, polkit policy and camera autostart) are not packaged
+yet.
 
 Use `--keep DIR` to keep the downloads and the vendor tar for inspection. Run
 the script again with the same tag to check an existing release: it rebuilds

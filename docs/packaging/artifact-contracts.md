@@ -34,8 +34,10 @@ verify:
   `post-remove`. They map to `%pre`, `%post`, `%preun` and `%postun` in an RPM
   and to `preinst`, `postinst`, `prerm` and `postrm` in a DEB. `contains` is an
   optional piece of text that must appear in the script body.
-- Every entry takes optional `formats: [rpm, deb]` and `package: <name>`, so you
-  can limit an entry to a split package or to one format.
+- Every entry takes optional `formats: [rpm, deb]`, `package: <name>` and
+  `targets: [<target>, ...]`, so you can limit an entry to a split package, to
+  one format or to the factory targets that ship the path. The factory cell
+  passes its target with `--target`; without it every entry applies.
 
 Extraction has fixed limits and never writes to disk. RPM metadata comes from
 the header sections only. The reader sets a cap on decompressed bytes, an entry

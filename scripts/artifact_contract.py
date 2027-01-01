@@ -448,12 +448,18 @@ def validate_contract(block) -> None:
                 )
         if "package" in item and (not isinstance(item["package"], str) or not item["package"]):
             raise ContractError(f"{where}.package must be a string")
+        if "targets" in item and (
+            not isinstance(item["targets"], list)
+            or not item["targets"]
+            or not all(isinstance(name, str) and name for name in item["targets"])
+        ):
+            raise ContractError(f"{where}.targets must be a non-empty list of target names")
 
     for i, item in enumerate(block.get("files", [])):
         where = f"verify.artifact.files[{i}]"
         if not isinstance(item, dict) or not isinstance(item.get("path"), str):
             raise ContractError(f"{where} must be a mapping with a path")
-        extra = set(item) - {"path", "type", "mode", "config", "formats", "package"}
+        extra = set(item) - {"path", "type", "mode", "config", "formats", "package", "targets"}
         if extra:
             raise ContractError(f"unknown {where} key(s): {sorted(extra)}")
         try:
@@ -485,32 +491,34 @@ def validate_contract(block) -> None:
             or not item["path"].startswith("/")
         ):
             raise ContractError(f"{where} must be an absolute path")
-        if set(item) - {"path", "formats", "package"}:
+        if set(item) - {"path", "formats", "package", "targets"}:
             raise ContractError(f"unknown {where} key(s)")
         scope(item, where)
     for i, item in enumerate(block.get("scriptlets", [])):
         where = f"verify.artifact.scriptlets[{i}]"
         if not isinstance(item, dict) or item.get("name") not in SCRIPTLETS:
             raise ContractError(f"{where}.name must be one of {list(SCRIPTLETS)}")
-        if set(item) - {"name", "contains", "formats", "package"}:
+        if set(item) - {"name", "contains", "formats", "package", "targets"}:
             raise ContractError(f"unknown {where} key(s)")
         if "contains" in item and (not isinstance(item["contains"], str) or not item["contains"]):
             raise ContractError(f"{where}.contains must be a non-empty string")
         scope(item, where)
 
 
-def _applies(item: dict, model: Model) -> bool:
+def _applies(item: dict, model: Model, target: str | None = None) -> bool:
     if "formats" in item and model.format not in item["formats"]:
+        return False
+    if target and "targets" in item and target not in item["targets"]:
         return False
     return "package" not in item or item["package"] == model.name
 
 
-def check(model: Model, block: dict) -> list[str]:
+def check(model: Model, block: dict, target: str | None = None) -> list[str]:
     """Findings for one artifact; an empty list means the contract holds."""
     findings = []
     label = f"{model.format} {model.name}"
     for item in block.get("files", []):
-        if not _applies(item, model):
+        if not _applies(item, model, target):
             continue
         path = item["path"]
         entry = model.files.get(path)
@@ -538,12 +546,12 @@ def check(model: Model, block: dict) -> list[str]:
             )
     for item in block.get("absent", []):
         item = {"path": item} if isinstance(item, str) else item
-        if _applies(item, model) and item["path"] in model.files:
+        if _applies(item, model, target) and item["path"] in model.files:
             findings.append(
                 f"{label}: {item['path']}: must not ship but is present in the artifact"
             )
     for item in block.get("scriptlets", []):
-        if not _applies(item, model):
+        if not _applies(item, model, target):
             continue
         body = model.scriptlets.get(item["name"])
         if body is None:
@@ -561,6 +569,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("recipe", type=Path)
     parser.add_argument("artifacts", type=Path, nargs="+")
+    parser.add_argument("--target", help="factory target; entries scoped by `targets` apply only to it")
     args = parser.parse_args(argv)
     recipe = yaml.safe_load(args.recipe.read_text()) or {}
     block = (recipe.get("verify") or {}).get("artifact")
@@ -581,7 +590,7 @@ def main(argv=None) -> int:
         return 0
     findings = []
     for path, model in models:
-        found = check(model, block)
+        found = check(model, block, args.target)
         findings += [f"{path.name}: {line}" for line in found]
     named = {model.name for _, model in models}
     for item in [*block.get("files", []), *block.get("scriptlets", [])]:

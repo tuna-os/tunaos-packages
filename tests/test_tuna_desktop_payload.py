@@ -1,7 +1,8 @@
 """The three tuna-desktop recipes ship the same payload for the packaged tag.
 
 Follows upstream's packaging/arch/PKGBUILD at that tag, for the GTK shell
-binaries (Runa and the other beta.5 services are not packaged yet).
+binaries and Runa (runa-tuna, tuna-settings) on the targets whose Rust meets
+Runa's 1.99 floor; the other beta.5 services are not packaged yet.
 """
 from __future__ import annotations
 
@@ -84,3 +85,22 @@ def test_the_release_doc_states_the_current_floors():
     doc = (ROOT / "docs/packaging/tuna-desktop-release.md").read_text()
     assert f"`rustc` of at least {RECIPE['build']['rust_version']}" in " ".join(doc.split())
     assert f"below the {LAYER_SHELL_FLOOR} floor" in " ".join(doc.split())
+
+
+def test_runa_is_a_scoped_offline_source_and_the_hummingbird_spec_leaves_it_out():
+    runa = [s for s in RECIPE["sources"] if s.get("filename") == "tuna-desktop-runa-vendor.tar.gz"]
+    assert len(runa) == 1 and runa[0]["targets"] == ["arch", "rawhide", "opensuse-tumbleweed"]
+    assert "tuna-desktop-runa-vendor-v1.0.0-beta.5" in runa[0]["url"]
+    assert "runa-tuna" not in SPEC.split("%changelog")[0].replace("Runa (runa-tuna", "")
+    assert "runa-vendor" not in SPEC.split("%changelog")[0]
+
+
+def test_runa_targets_check_runa_tuna_and_declare_it_in_the_artifact():
+    assert set(RECIPE["files"]["targets"]) == set(RECIPE["verify"]["targets"]) == set(RECIPE["build"]["targets"]) - {"trixie", "noble"}
+    for smoke in (t["smoke_append"] for t in RECIPE["verify"]["targets"].values()):
+        assert 'test -x "/usr/bin/$b"' in smoke and "--version" in smoke
+    artifact = {i["path"]: i for i in RECIPE["verify"]["artifact"]["files"]}
+    for binary in ("runa-tuna", "tuna-settings"):
+        assert artifact[f"/usr/bin/{binary}"]["mode"] == "0755"
+        # The contract reader parses RPM and DEB only, so arch is not listed.
+        assert artifact[f"/usr/bin/{binary}"]["targets"] == ["rawhide", "opensuse-tumbleweed"]

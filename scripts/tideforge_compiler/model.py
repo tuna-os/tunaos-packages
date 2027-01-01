@@ -333,7 +333,7 @@ class VerifySpec:
             for name, override in raw_targets.items():
                 if isinstance(override, Mapping):
                     values: dict[str, Any] = {}
-                    for key in ("smoke", "install_name"):
+                    for key in ("smoke", "smoke_append", "install_name"):
                         if key in override:
                             values[key] = override[key]
                     if "deferred_runtime_dependencies" in override:
@@ -355,7 +355,7 @@ class VerifySpec:
             "install_name": self.install_name or default_name,
         }
         resolved.update(self.targets.get(target, {}))
-        return resolved
+        return _append_smoke(resolved)
 
 
 @dataclass(frozen=True)
@@ -528,14 +528,22 @@ def target_recipe(
             ):
                 fail("build.environment_by_target declares an unknown or unsupported target")
             validate_environment_mapping(environment)
-    if not mapping:
+    files = recipe.get("files")
+    by_target = files.get("targets") if isinstance(files, dict) else None
+    if not mapping and not by_target:
         return dict(recipe) if not isinstance(recipe, dict) else recipe
     result = copy.deepcopy(dict(recipe))
-    build = result.setdefault("build", {})
-    build.pop("environment_by_target", None)
-    environment = dict(build.get("environment", {}))
-    environment.update(mapping.get(target, {}))
-    build["environment"] = environment
+    if mapping:
+        build = result.setdefault("build", {})
+        build.pop("environment_by_target", None)
+        environment = dict(build.get("environment", {}))
+        environment.update(mapping.get(target, {}))
+        build["environment"] = environment
+    if by_target:
+        # Paths only some targets ship join files.common for those targets.
+        merged = result["files"]
+        merged.pop("targets")
+        merged["common"] = [*merged.get("common", []), *by_target.get(target, [])]
     return result
 
 
@@ -547,6 +555,14 @@ def provides_entries(recipe: Mapping[str, Any] | NormalizedRecipe) -> list[str]:
     if isinstance(provides, str):
         provides = [provides]
     return [str(item) for item in provides]
+
+
+def _append_smoke(resolved: dict[str, Any]) -> dict[str, Any]:
+    """Fold a target's `smoke_append` checks into its smoke, joined with `&&`."""
+    extra = resolved.pop("smoke_append", None)
+    if extra:
+        resolved["smoke"] = f"{resolved['smoke']}\n&& {extra}" if resolved.get("smoke") else extra
+    return resolved
 
 
 def verify_metadata(
@@ -566,10 +582,10 @@ def verify_metadata(
         {
             key: value
             for key, value in (block.get("targets") or {}).get(target, {}).items()
-            if key in {"smoke", "install_name", "deferred_runtime_dependencies"}
+            if key in {"smoke", "smoke_append", "install_name", "deferred_runtime_dependencies"}
         }
     )
-    return resolved
+    return _append_smoke(resolved)
 
 
 def portable_payload_contract(

@@ -8,6 +8,9 @@
 # dependency floors, build commands and installed files follow it, and
 # tests/test_hummingbird_recipe_sync.py fails when the two disagree on the
 # release. Bump both together (docs/packaging/tuna-desktop-release.md).
+# Runa, upstream's default shell from beta.5, is not built here: it needs
+# Rust 1.99 and this root ships 1.97, so it has no Source for the Runa vendor
+# asset either (#1699).
 %bcond check 1
 
 # The release binaries are what upstream ships and what every other target
@@ -19,7 +22,7 @@
 
 Name:           tuna-desktop
 Version:        1.0.0~beta.5
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Tuna Desktop: GNOME-style Wayland desktop session in Rust (v1 beta)
 License:        GPL-3.0-or-later
 URL:            https://github.com/tuna-os/tuna-desktop
@@ -234,6 +237,10 @@ grep -qx 'NoDisplay=true' %{buildroot}%{_datadir}/wayland-sessions/roost.desktop
 %config(noreplace) %{_sysconfdir}/pam.d/roost-lock
 
 %changelog
+* Fri Jan 01 2027 TunaOS Package Factory <packages@tunaos.org> - 1.0.0~beta.5-2
+- Still the GTK shell only: Runa (runa-tuna, tuna-settings) needs Rust 1.99 and
+  this root ships 1.97, so it is packaged for the recipe's arch, rawhide and
+  opensuse-tumbleweed targets only (tuna-os/tunaos-packages#1699)
 * Fri Jan 01 2027 TunaOS Package Factory <packages@tunaos.org> - 1.0.0~beta.5-1
 - Tuna Desktop v1.0.0-beta.5 for Hummingbird, with the GTK shell (Runa is not
   packaged yet); drops the tuna-shell-host binary upstream removed and adds
