@@ -138,7 +138,7 @@ def test_debian_trixie_publishes_and_verifies_its_install_name():
 
 
 # Runa needs Rust 1.99 (runa/Cargo.toml rust-version); only these targets meet it (#1699).
-RUNA_TARGETS = {"arch", "rawhide", "opensuse-tumbleweed"}
+RUNA_TARGETS = {"arch", "fedora", "rawhide", "eln", "el10", "debian", "opensuse-tumbleweed"}
 
 
 @pytest.mark.parametrize("target", TUNA["targets"])
@@ -149,7 +149,8 @@ def test_runa_is_built_and_shipped_only_where_rust_meets_its_floor(target):
     if target in RUNA_TARGETS:
         assert "(cd runa && cargo build --release --locked --offline" in rendered
         assert "runa/.cargo/config.toml" in rendered
-        assert "tuna-desktop-runa-vendor.tar.gz" in rendered
+        assert any(i.get("filename") == "tuna-desktop-runa-vendor.tar.gz"
+                   for i in tideforge.source_entries(TUNA, target))
         for binary in ("runa-tuna", "tuna-settings"):
             assert f"/usr/bin/{binary}" in rendered
             assert "/usr/bin/$b" in smoke or binary in smoke
@@ -161,6 +162,8 @@ def test_runa_is_built_and_shipped_only_where_rust_meets_its_floor(target):
         for text in (rendered, smoke):
             assert "runa" not in text
         assert "1.99" not in build_depends
+        assert all(i.get("filename") != "tuna-desktop-runa-vendor.tar.gz"
+                   for i in tideforge.source_entries(TUNA, target))
     # The GTK shell is built the same way everywhere.
     assert "-p tuna-shell-gtk" in rendered
 
@@ -169,7 +172,8 @@ def test_runa_is_built_and_shipped_only_where_rust_meets_its_floor(target):
 def test_the_runa_smoke_is_valid_shell_and_needs_v4l_utils(target):
     smoke = tideforge.verify_metadata(TUNA, target)["smoke"]
     subprocess.run(["bash", "-n"], input=smoke, text=True, check=True)
-    assert "v4l-utils" in TUNA["dependencies"]["runtime"]["targets"][target]
+    runtime = " ".join(TUNA["dependencies"]["runtime"]["targets"][target])
+    assert "v4l-utils" in runtime and "vulkan" in runtime
 
 
 def test_files_targets_cannot_name_a_target_the_recipe_does_not_enable():
@@ -186,4 +190,4 @@ def test_smoke_append_extends_the_common_smoke_and_cannot_replace_it():
         tideforge.validate_verify(recipe)
     common = TUNA["verify"]["smoke"]
     assert tideforge.verify_metadata(TUNA, "rawhide")["smoke"].startswith(common)
-    assert tideforge.verify_metadata(TUNA, "fedora")["smoke"] == common
+    assert tideforge.verify_metadata(TUNA, "ubuntu")["smoke"] == common

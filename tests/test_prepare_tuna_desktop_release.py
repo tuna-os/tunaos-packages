@@ -106,7 +106,7 @@ def release_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Control subprocesses and public HTTP responses; never contact GitHub."""
     recipe = tmp_path / "package.yaml"
     # The fixture's tag has no runa/ workspace, so its recipe names no Runa asset.
-    original = re.sub(r"  # Runa's offline sources.*?targets: \[arch, rawhide, opensuse-tumbleweed\]\n",
+    original = re.sub(r"  # Runa's offline sources.*?targets: \[[^\]]*\]\n(?=# custom,)",
                       "", RECIPE.read_text(), flags=re.S)
     assert "runa-vendor" not in original
     recipe.write_text(original)
