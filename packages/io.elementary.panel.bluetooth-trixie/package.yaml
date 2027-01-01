@@ -1,0 +1,43 @@
+schema: 1
+name: io.elementary.panel.bluetooth-trixie
+version: "8.0.0"
+release: tuna1
+summary: Pantheon bluetooth indicator
+description: >-
+  The wingpanel bluetooth indicator.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: LGPL-2.1-or-later
+# A second recipe beside packages/io.elementary.panel.bluetooth: upstream's main is the GTK 4 port, which needs wingpanel-9.
+# 8.0.0 is the newest release that builds against libwingpanel-8.
+source:
+  url: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/refs/tags/8.0.0.tar.gz
+  sha256: 06636f6bd762550a3dd8421070a8618ec87f03b1b466afe1c4943f35b21a8a6c
+  filename: io.elementary.panel.bluetooth-8.0.0.tar.gz
+  directory: panel-bluetooth-8.0.0
+# The newest packaging commit that matches this release's meson.build.
+sources:
+  - url: https://github.com/elementary/wingpanel-indicator-bluetooth/archive/529232b17c9372b77401497a734d0c639ceedfa9.tar.gz
+    sha256: f24a1ebdf5918a8f4f7c4ac21c4ab512249cb4246a210e8c837a4b5b91a15c06
+    filename: io.elementary.panel.bluetooth-deb-packaging-529232b17c93.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.panel.bluetooth
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: io.elementary.panel.bluetooth-deb-packaging-529232b17c93.tar.gz
+      patches:
+        - path: packages/io.elementary.panel.bluetooth-trixie/patches/0001-use-current-package-names.patch
+          sha256: e7df3ca54d8324a9f0022ac7b48b39c1245109fc0b7e9f3d896523290af31fbd
+files:
+  common:
+    - usr/share/doc/io.elementary.panel.bluetooth/copyright
+verify:
+  install_name: io.elementary.panel.bluetooth
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.panel.bluetooth)" = 8.0.0+tuna1
+    && dpkg -L io.elementary.panel.bluetooth | grep -q '/wingpanel/.*[.]so$'
+targets: [trixie]

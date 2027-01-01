@@ -1,0 +1,39 @@
+Description: find a window without find_custom
+ dock 8.2.0 passes a uint64 uid to GenericArray.find_custom as a pointer, and
+ GCC 14 makes that -Wint-conversion an error. debian/find-window.diff is the
+ plain loop that upstream has since used. A native package has no quilt and the
+ factory only patches debian/, so debian/rules applies it before configure
+ (tunaos-packages#1645).
+Forwarded: not-needed
+---
+--- a/debian/rules
++++ b/debian/rules
+@@ -3,3 +3,8 @@
+ %:
+ 	dh $@
++
++# 8.2.0 passes a uint64 uid to find_custom as a pointer, which GCC 14 rejects.
++# The reverse dry run skips a tree that an earlier build already patched.
++execute_before_dh_auto_configure:
++	patch -p1 -R -f -s --dry-run -i debian/find-window.diff >/dev/null || patch -p1 -N -i debian/find-window.diff
+ 
+--- /dev/null
++++ b/debian/find-window.diff
+@@ -0,0 +1,17 @@
++--- a/src/WindowSystem/WindowSystem.vala
+++++ b/src/WindowSystem/WindowSystem.vala
++@@ -44,10 +44,9 @@
++     public Window? find_window (uint64 uid) {
++-        uint index;
++-        if (windows.find_custom (uid, (win, uid) => {
++-            return win.uid == (uint64) uid;
++-        }, out index)) {
++-            return windows[index];
+++        foreach (var window in windows) {
+++            if (window.uid == uid) {
+++                return window;
+++            }
++         }
++ 
++         return null;
++     }

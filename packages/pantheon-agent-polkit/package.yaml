@@ -1,7 +1,7 @@
 schema: 1
 name: pantheon-agent-polkit
 version: "8.1.0"
-release: tuna1
+release: tuna2
 summary: Pantheon polkit agent
 description: >-
   The Pantheon authentication agent for polkit.
@@ -34,6 +34,10 @@ files:
 verify:
   install_name: pantheon-agent-polkit
   smoke: >-
-    test "$(dpkg-query -W -f='${Version}' pantheon-agent-polkit)" = 8.1.0+tuna1
+    test "$(dpkg-query -W -f='${Version}' pantheon-agent-polkit)" = 8.1.0+tuna2
     && dpkg -L pantheon-agent-polkit | grep -q -F '/usr/share/doc/pantheon-agent-polkit'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala, pantheon-wayland-1]

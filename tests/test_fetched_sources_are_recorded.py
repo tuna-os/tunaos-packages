@@ -119,6 +119,15 @@ def test_an_unrecorded_download_fails_and_is_named(chain):
         assert "record-source-hashes.sh" in said
 
 
+def test_a_changelog_the_spec_includes_is_staged(chain):
+    """llvm ends in `%include %{_sourcedir}/changelog`, so no SRPM without it (#1688)."""
+    chain.record()
+    (chain.package / "changelog").write_text("* entry\n")
+    result = chain.prepare()
+    assert result.returncode == 0, result.stderr
+    assert (chain.build / "SOURCES/changelog").read_text() == "* entry\n"
+
+
 def test_a_stale_sources_file_does_not_cover_the_new_archive(chain):
     chain.record("demo-0.tar.xz")
     result = chain.prepare()

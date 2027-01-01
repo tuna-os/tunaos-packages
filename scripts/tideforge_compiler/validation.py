@@ -144,16 +144,29 @@ def validate_verify(recipe: Mapping[str, Any]) -> None:
                 )
 
 
-def cell_peers(recipe: Mapping[str, Any] | NormalizedRecipe) -> list[str]:
+def cell_peers(
+    recipe: Mapping[str, Any] | NormalizedRecipe, target: str | None = None
+) -> list[str]:
     """`ci.peers`: sibling recipes that this recipe's cell builds before its own.
 
     A cell resolves other recipes from the published index only, so recipes
     that must move together could neither pass before publication nor be
     published before they pass. The cell builds each peer first and resolves
     against it. The peer stays evidence: only the peer's own cell ships it.
+
+    A list applies to every target. A mapping of target to list applies per
+    target, for a peer that only one of them builds (gala-trixie).
     """
     raw = recipe.raw if isinstance(recipe, NormalizedRecipe) else recipe
     peers = (raw.get("ci") or {}).get("peers", [])
+    if isinstance(peers, Mapping):
+        if not set(peers) <= set(raw["targets"]):
+            fail("ci.peers names a target the recipe does not enable")
+        if target is None:
+            for item in peers:
+                cell_peers(raw, item)
+            return []
+        peers = peers.get(target, [])
     if not isinstance(peers, list) or not all(
         isinstance(item, str) and re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", item) for item in peers
     ):
@@ -183,17 +196,23 @@ def cell_alma_candidate(recipe: Mapping[str, Any] | NormalizedRecipe) -> bool:
 
 
 def cell_peer_recipes(recipe_path: Path, target: str) -> list[Path]:
-    """Each peer's `packages/<name>/package.yaml`, in the declared build order."""
+    """Each peer's `packages/<name>/package.yaml`, in the declared build order.
+
+    A peer may have peers of its own only if this recipe lists all of them
+    before it: the cell installs exactly the listed builds.
+    """
     paths = []
-    for name in cell_peers(load_yaml(recipe_path)):
+    names = cell_peers(load_yaml(recipe_path), target)
+    for index, name in enumerate(names):
         path = recipe_path.parent.parent / name / "package.yaml"
         if not path.is_file():
             fail(f"ci.peers names {name}, but {path} does not exist")
         peer = load_yaml(path)
         if target not in peer["targets"]:
             fail(f"ci.peers names {name}, which does not enable target {target}")
-        if cell_peers(peer):
-            fail(f"ci.peers names {name}, which has peers of its own")
+        unlisted = [item for item in cell_peers(peer, target) if item not in names[:index]]
+        if unlisted:
+            fail(f"ci.peers must list {', '.join(unlisted)} before {name}, which needs it")
         paths.append(path)
     return paths
 
@@ -260,12 +279,14 @@ def validate_common(
     if not isinstance(requested, list) or not requested:
         fail("targets must be a non-empty list")
     cell_alma_candidate(recipe)
+    cell_peers(recipe)
     for item in requested:
         if item not in targets:
             fail(f"unknown target: {item}")
         # The other cells do not read peers: ignoring the key would look like
         # an unexplained missing dependency.
-        if cell_peers(recipe) and targets[item].format != "deb" and item != "opensuse-tumbleweed":
+        ignored = targets[item].format != "deb" and item != "opensuse-tumbleweed"
+        if ignored and cell_peers(recipe, item):
             fail(f"ci.peers is not supported on target {item}")
         try:
             factory_contract.recipe_architectures(recipe, item, dict(targets[item].raw))

@@ -324,6 +324,15 @@ def collect() -> dict:
                 pk["missing_on_disk"] = True
 
     # ── manifests/target-queues/*.yaml ───────────────────────────────────
+    # A queue entry has one payload per format, so a recipe is only that
+    # payload when it admits every queued target of the format.
+    unadmitted: set[tuple[str, str, str]] = set()
+    for queue_file in glob.glob(os.path.join(ROOT, "manifests/target-queues/*.yaml")):
+        stack = os.path.splitext(os.path.basename(queue_file))[0]
+        for target, queue in (load_yaml(queue_file).get("queues") or {}).items():
+            for name in queue.get("roots") or []:
+                if (name, target) not in recipe_targets:
+                    unadmitted.add((stack, name, queue.get("format", "rpm")))
     for queue_file in sorted(
             glob.glob(os.path.join(ROOT, "manifests/target-queues/*.yaml"))):
         data = load_yaml(queue_file)
@@ -340,7 +349,7 @@ def collect() -> dict:
                     e["referenced_by"].append(rel)
                 pk = e["packaging"].setdefault(fmt, {})
                 recipe_dir = os.path.join(ROOT, "packages", name)
-                if (impl.startswith("tideforge") and (name, target) in recipe_targets
+                if (impl.startswith("tideforge") and (stack, name, fmt) not in unadmitted
                         and os.path.isdir(recipe_dir)):
                     pk.setdefault("tideforge", f"packages/{name}")
                     if not e["upstream"].get("version"):

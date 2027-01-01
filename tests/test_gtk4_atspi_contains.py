@@ -2,8 +2,8 @@
 
 GTK compares the point with the widget's origin instead, so a toplevel at 0,0
 contains nothing and Orca's mouse review finds no window under the pointer.
-This applies each built gtk4 spec's patches to the upstream method and
-evaluates the comparison that results.
+This applies the patches of each built gtk4 spec, and of the Ubuntu recipe, to
+the upstream method and evaluates the comparison that results.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "gtk/a11y/gtkatspicomponent.c"
@@ -30,16 +31,23 @@ UPSTREAM = """\
 """
 
 
-@pytest.mark.parametrize("package", ["src/gnome-49/gtk4", "src/deps/gtk4", "src/gnome-51/gtk4"])
+def patches(package: Path) -> list[Path]:
+    """The patches an RPM spec or a native Debian recipe applies."""
+    if (package / "package.yaml").exists():
+        recipe = yaml.safe_load((package / "package.yaml").read_text())
+        return [ROOT / recipe["outputs"]["deb"]["native_source"]["patch"]["path"]]
+    spec = (package / "gtk4.spec").read_text()
+    return [package / name for name in re.findall(r"^Patch\d*:\s*(\S+)", spec, re.MULTILINE)]
+
+
+@pytest.mark.parametrize("package", ["src/gnome-49/gtk4", "src/deps/gtk4", "src/gnome-51/gtk4", "packages/gtk4"])
 def test_contains_is_true_inside_a_toplevel_and_false_outside(tmp_path, package):
     spec_dir = ROOT / package
     target = tmp_path / SOURCE
     target.parent.mkdir(parents=True)
     target.write_text(UPSTREAM)
 
-    spec = (spec_dir / "gtk4.spec").read_text()
-    for name in re.findall(r"^Patch\d*:\s*(\S+)", spec, re.MULTILINE):
-        patch = spec_dir / name
+    for patch in patches(spec_dir):
         if SOURCE in patch.read_text():
             subprocess.run(["patch", "-p1", "-i", str(patch)], cwd=tmp_path, check=True)
 

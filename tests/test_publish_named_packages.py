@@ -156,7 +156,8 @@ def test_bootstrap_07_to_09_are_declared_and_mirrored_after_bootstrap_06():
         at = [t["name"] for t in tiers].index("bootstrap-07")
         assert tiers[at - 1]["name"] == "bootstrap-06"
         assert tiers[at:at + 3] == expected
-    assert order[at + 3]["name"] == "layer-00"
+    # protobuf3 and protobuf3-c follow, for mozc (#1668).
+    assert [t["name"] for t in order[at + 3:at + 6]] == ["bootstrap-10", "bootstrap-11", "layer-00"]
 
 
 # --- the cell script ---------------------------------------------------------

@@ -106,7 +106,7 @@ def test_gstreamer_bad_drops_opencv_and_onnx_on_hummingbird(tmp_path, backend, c
 
 
 @pytest.mark.parametrize("backend", ["podman", "mock"])
-@pytest.mark.parametrize("package", ["giflib", "opus", "wavpack", "openjph"])
+@pytest.mark.parametrize("package", ["giflib", "opus", "wavpack", "openjph", "libdeflate"])
 @pytest.mark.parametrize(("config", "expected"), [
     ("hummingbird-ci", ["mingw"]),
     ("hummingbird-ci-aarch64", ["mingw"]),
@@ -115,3 +115,14 @@ def test_gstreamer_bad_drops_opencv_and_onnx_on_hummingbird(tmp_path, backend, c
 def test_these_packages_drop_mingw_on_hummingbird(tmp_path, backend, package, config, expected):
     """Fedora 44 cannot build their Rawhide MinGW subpackages (#1308)."""
     assert without_flags(tmp_path, backend, package, config) == {"srpm": expected, "mock": expected}
+
+
+@pytest.mark.parametrize("backend", ["podman", "mock"])
+@pytest.mark.parametrize(("config", "expected"), [
+    ("hummingbird-ci", ["glade"]),
+    ("hummingbird-ci-aarch64", ["glade"]),
+    ("fedora-44-ci", []),
+])
+def test_anaconda_drops_glade_on_hummingbird(tmp_path, backend, config, expected):
+    """Fedora 44's glade-libs needs libxml2.so.2, which Hummingbird's libxml2 hides (#1668)."""
+    assert without_flags(tmp_path, backend, "anaconda", config) == {"srpm": expected, "mock": expected}

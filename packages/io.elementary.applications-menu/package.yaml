@@ -5,8 +5,9 @@ release: tuna1
 summary: Pantheon applications menu
 description: >-
   The wingpanel applications menu.
-  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
-  Tumbleweed, tunaos-packages#1272), which lack it.
+  Built for grouper (Ubuntu resolute, tunaOS#5433), stingray (Ubuntu stonking,
+  tunaos-packages#1644) and sailfin (openSUSE Tumbleweed,
+  tunaos-packages#1272), which lack it.
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 8.0.4 tag
 # builds against pkg-config wingpanel (wingpanel 8, GTK 3); the published
@@ -94,4 +95,8 @@ verify:
     opensuse-tumbleweed:
       install_name: io.elementary.applications-menu
       smoke: test -f /usr/lib64/wingpanel-9/libslingshot.so
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala, io.elementary.wingpanel, io.elementary.settings]

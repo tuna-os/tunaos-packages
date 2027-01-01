@@ -1,0 +1,42 @@
+schema: 1
+name: io.elementary.mail
+version: "8.0.2"
+release: tuna1
+summary: Pantheon email client
+description: >-
+  The email client of the Pantheon desktop.
+  Built for grouper (Ubuntu resolute, tunaos-packages#1643) and stingray
+  (Ubuntu stonking, tunaos-packages#1644), which lack Pantheon.
+# Upstream's control depends on io.elementary.portals (>= 7.1.0). The served
+# index already has it, so this recipe declares no ci.peers.
+license: GPL-3.0-or-later
+# elementary's release tag 8.0.2. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/mail/archive/refs/tags/8.0.2.tar.gz
+  sha256: bc59cf2964a54e6f0d61fde1eb1beb2595c7393f7c0a3e20a9937404e87295b2
+  filename: io.elementary.mail-8.0.2.tar.gz
+  directory: mail-8.0.2
+# Upstream's packaging for 8.0.2: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/mail/archive/b6f739341e5d117ab174284ed8945b1252b7e5f8.tar.gz
+    sha256: 305ce72a685ef84b7e36d86863602bcc73529c77b78ed56ff878a83d4d29b7eb
+    filename: io.elementary.mail-deb-packaging-b6f739341e5d.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.mail-deb-packaging-b6f739341e5d.tar.gz
+files:
+  common:
+    - usr/bin/io.elementary.mail
+verify:
+  install_name: io.elementary.mail
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.mail)" = 8.0.2+tuna1
+    && dpkg -L io.elementary.mail | grep -q -x '/usr/bin/io.elementary.mail'
+targets: [ubuntu, ubuntu-rolling]

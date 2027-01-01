@@ -156,7 +156,9 @@ Do not keep a runtime shim or force an unrelated backport.
 binding smoke checks prove that `InterfaceContrast`,
 `gtk_interface_color_scheme` and `class Svg` are available. Settings-daemon
 9.1.0 is unpinned on the backport. Wingpanel, the eight indicators,
-applications-menu and quick-settings require it too. The patches of the ten
+applications-menu and quick-settings require it too. So does
+`io.elementary.settings.mouse-touchpad` and
+`io.elementary.settings.datetime` 9.0.0, for `Gtk.Svg`. The patches of the ten
 plugins also require `libwingpanel-9-dev (>= 8.0.4+git20261208)`, so a build
 cannot use a wingpanel without `Wingpanel.ServerType`.
 
@@ -180,8 +182,9 @@ publish them together (tunaos-packages#1450):
 | `io.elementary.portals` | tag 9.0.0 | `8b554d5` | `DesktopIntegration` |
 | `io.elementary.session-settings` | tag 9.1.0 | `95b0289` | `io.elementary.gala.service` |
 
-`io.elementary.settings-daemon` 9.1.0 already uses the gala 9 names. No other
-recipe uses the old names.
+`io.elementary.settings-daemon` 9.1.0, `io.elementary.settings.power` 9.0.0
+and `io.elementary.settings.keyboard` 9.1.0 already use the gala 9 names.
+No other recipe uses the old names.
 
 - Wingpanel stops at `b8c8d69`. `426ac8d` changes the `libwingpanel-9` soname
   from 8 to 0 under the same package name. To move past it, rebuild every plugin
@@ -212,6 +215,30 @@ archive candidate misses a versioned `Build-Depends` and the published index
 has a matching version, `scripts/apt-version-gap-pins.sh` temporarily raises
 only that source package from the published host to priority 600 for the build.
 
+#### pantheon-wayland 9 and the display plug
+
+`pantheon-wayland-1` 9.0.0 ships `libpantheon-wayland.so.9` under the same binary
+package name (tunaos-packages#1662). It is published for `ubuntu` and
+`ubuntu-rolling`. What links it (`io.elementary.initial-setup`,
+`io.elementary.portals`, `pantheon-agent-polkit` and
+`io.elementary.settings.display`) takes it from the served index.
+
+trixie has gala 8, and pantheon-wayland 9 depends on gala 9. So
+`pantheon-wayland-1-trixie` stays on 1.1.0.
+
+#### The gala 8 set on trixie
+
+trixie builds gala 8 (`packages/gala-trixie`), so the shell and session parts have
+their own `-trixie` recipes (tunaos-packages#1645):
+
+| Recipe | Version | What stops a newer release |
+|---|---|---|
+| `io.elementary.wingpanel-trixie` | 8.0.4 | 9.0.0 uses the gala 9 names |
+| `io.elementary.dock-trixie` | 8.2.0 | 8.3.0 needs granite 7.7 |
+| `io.elementary.session-settings-trixie` | 9.0.0 | 9.1.0 needs `io.elementary.gala.service` |
+| `io.elementary.settings-daemon-trixie` | 8.5.0 | 9.0.0 needs GTK 4.20 |
+| `io.elementary.portals-trixie` | 8.1.0 | 8.2.0 needs granite 7.7 |
+
 #### Tumbleweed's own builds
 
 openSUSE Tumbleweed ships its own builds of three of these. On 2026-12-22 we
@@ -240,7 +267,7 @@ carry no patches. We did not test these builds in a session.
 
 Some upstream projects keep their own `debian/` directory.
 elementary keeps it on a `deb-packaging` branch of each repository.
-Pantheon uses this shape on grouper (tunaOS#5433).
+Pantheon uses this shape on grouper (tunaOS#5433), and on flounder and flounder-sid (tunaos-packages#1645).
 Use `outputs.deb.upstream_packaging` to rebuild that packaging:
 
 ```yaml
@@ -262,16 +289,24 @@ outputs:
 targets: [ubuntu]
 ```
 
+A project that tags `debian/` into its releases, such as touchegg, has no
+packaging commit. Declare no auxiliary source, and set `debian_tree` to the
+`source.filename` of the release archive.
+
 The validator enforces these rules:
 
 - The primary source is the release-tag archive of `version`.
-- The only auxiliary source is a packaging commit from the same GitHub repository.
+- Unless `debian/` is in the release archive, the only auxiliary source is a packaging commit from the same GitHub repository.
   Pin a full commit, not a branch name.
 - Pick the newest packaging commit whose changelog names the release.
   A newer commit can depend on source changes after the tag.
 - `release` is `tunaN`. The Debian version is `<version>+tunaN` for a native tree.
   It is `<version>-0tunaN` for a quilt tree.
-- Only the `ubuntu` target (`resolute`) accepts this shape now.
+- The accepted deb targets are `ubuntu` (`resolute`), `ubuntu-rolling` (`stonking`),
+  `trixie` (`trixie`) and `debian` (`sid`). One recipe can list more than one of them.
+- `suite` must be the suite of one of the listed targets.
+  Each target publishes to its own repository.
+  The changelog names the suite of the target being built, not the value of `suite`.
 - With no `debian/source/format` file, declare `format: "1.0"`.
 
 ### Snapshots when no tag builds
@@ -314,6 +349,9 @@ Do not replace the Pantheon greeter with another greeter.
 
 Assembly stops if the release archive already contains `debian/`.
 It also stops if `debian/control` names another source, or if the source format differs.
+The expected source name is the recipe name.
+A second recipe for one upstream source sets `upstream_packaging.source` instead.
+For example, `gala-trixie` sets `source: gala`.
 It also stops if the first entry in the changelog names another release.
 
 Assembly then makes only these changes to the upstream `debian/` tree:
@@ -375,12 +413,24 @@ For these, name the sibling in the recipe that needs it:
 ci: {peers: [gala]}
 ```
 
+A list applies to every target of the recipe.
+When only one target needs the peer, use a mapping from target to list:
+
+```yaml
+ci:
+  peers:
+    trixie: [gala-trixie]
+```
+
 The cell builds each peer from its recipe in this repository.
 The peer then outranks the archive and the published index, in the build and in verify.
 The PR gate, the push to `main` and the publishers use the same scripts, so they all do this.
 
 - Peers are for DEB targets and openSUSE Tumbleweed. The validator rejects other targets.
-- A peer must enable the same target, and cannot have peers of its own.
+- A peer must enable the same target.
+- A peer may have peers of its own only if the recipe lists all of them before it,
+  for example `trixie: [gala-trixie, pantheon-wayland-1-trixie]`.
+  The earlier peer is then built twice: once on its own, and once for the later peer.
 - The peer's recipe is part of the action key of the cell.
 - The cell keeps the peer in `artifacts/peers/`. Publishers do not ship it from there:
   add the peer to the wave as a package of its own.

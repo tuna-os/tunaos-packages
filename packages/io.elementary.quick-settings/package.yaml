@@ -5,8 +5,9 @@ release: tuna1
 summary: Pantheon quick settings
 description: >-
   The wingpanel quick-settings indicator.
-  Built for grouper (Ubuntu resolute, tunaOS#5433) and sailfin (openSUSE
-  Tumbleweed, tunaos-packages#1272), which lack it.
+  Built for grouper (Ubuntu resolute, tunaOS#5433), stingray (Ubuntu stonking,
+  tunaos-packages#1644) and sailfin (openSUSE Tumbleweed,
+  tunaos-packages#1272), which lack it.
 license: GPL-3.0-or-later
 # Snapshot of elementary's main (owner decision, tunaOS#5433): the 1.4.0 tag
 # builds against pkg-config wingpanel (wingpanel 8, GTK 3); main is ported to
@@ -98,4 +99,8 @@ verify:
     opensuse-tumbleweed:
       install_name: io.elementary.quick-settings
       smoke: test -f /usr/lib64/wingpanel-9/libquick-settings.so
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala, io.elementary.wingpanel, io.elementary.settings-daemon]

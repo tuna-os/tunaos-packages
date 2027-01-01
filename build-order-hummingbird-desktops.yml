@@ -107,6 +107,17 @@ tiers:
     packages:
       - path: src/hummingbird/gnome-user-share
 
+  - name: bootstrap-10
+    packages:
+      - path: src/hummingbird/protobuf3
+        distgit: protobuf3
+
+  - name: bootstrap-11
+    packages:
+      - path: src/hummingbird/protobuf3-c
+        distgit: protobuf3-c
+        build_with: [protobuf3]
+
   - name: layer-00
     packages:
       - path: src/hummingbird/7zip
@@ -415,8 +426,6 @@ tiers:
         distgit: polkit-qt-1
       - path: src/hummingbird/pop-icon-theme
         distgit: pop-icon-theme
-      - path: src/hummingbird/protobuf3
-        distgit: protobuf3
       - path: src/hummingbird/pugixml
         distgit: pugixml
       - path: src/hummingbird/pycairo
@@ -496,7 +505,6 @@ tiers:
       - path: src/hummingbird/rtkit
         distgit: rtkit
       - path: src/hummingbird/rust-dolby_vision
-        distgit: rust-dolby_vision
       - path: src/hummingbird/rust-fd-find
         distgit: rust-fd-find
       - path: src/hummingbird/rust-just
@@ -506,11 +514,9 @@ tiers:
       - path: src/hummingbird/rust-pathrs
         distgit: rust-pathrs
       - path: src/hummingbird/satyr
-        distgit: satyr
       - path: src/hummingbird/seatd
         distgit: seatd
       - path: src/hummingbird/serd
-        distgit: serd
       - path: src/hummingbird/shared-mime-info
         distgit: shared-mime-info
       - path: src/deps/simdutf
@@ -529,7 +535,6 @@ tiers:
       - path: src/hummingbird/squashfs-tools
         distgit: squashfs-tools
       - path: src/hummingbird/srt
-        distgit: srt
       - path: src/hummingbird/taglib
         distgit: taglib
       - path: src/hummingbird/tesseract-tessdata
@@ -585,7 +590,6 @@ tiers:
       - path: src/hummingbird/zix
         distgit: zix
       - path: src/hummingbird/zsh
-        distgit: zsh
       - path: src/hummingbird/zxing-cpp
         distgit: zxing-cpp
 
@@ -1153,7 +1157,6 @@ tiers:
       - path: src/hummingbird/gnome-shell-extension-gsconnect
         distgit: gnome-shell-extension-gsconnect
       - path: src/hummingbird/gnome-tweaks
-        distgit: gnome-tweaks
       - path: src/hummingbird/gpsd
         distgit: gpsd
       - path: src/hummingbird/granite
@@ -1205,6 +1208,7 @@ tiers:
         bootstrap: true
       - path: src/hummingbird/mozc
         distgit: mozc
+        build_with: [protobuf3-c]
       - path: src/hummingbird/nanosvg
         distgit: nanosvg
       - path: src/hummingbird/niri

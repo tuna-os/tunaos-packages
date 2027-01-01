@@ -1,0 +1,22 @@
+Description: Use upstream's current package name
+ Upstream renamed wingpanel-indicator-bluetooth to io.elementary.panel.bluetooth; that is the
+ name grouper installs.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -1,4 +1,4 @@
+-Source: wingpanel-indicator-bluetooth
++Source: io.elementary.panel.bluetooth
+ Section: x11
+ Priority: optional
+ Maintainer: elementary LLC <builds@elementary.io>
+@@ -15,7 +15,7 @@
+ Standards-Version: 4.1.1
+ Homepage: https://github.com/elementary/wingpanel-indicator-bluetooth
+ 
+-Package: wingpanel-indicator-bluetooth
++Package: io.elementary.panel.bluetooth
+ Architecture: any
+ Depends: ${misc:Depends}, ${shlibs:Depends}
+ Enhances: wingpanel

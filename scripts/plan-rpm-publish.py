@@ -106,7 +106,7 @@ def plan(target_name: str, packages: list[str], arches: list[str] | None) -> dic
     if "{arch}" not in r2_path:
         # One prefix for every arch would mix them in one repository. Such a
         # path belongs to the arch whose published_index serves it (fedora:
-        # xfce/44-x86_64).
+        # xfce/45-x86_64).
         served = f"{SERVED_ROOT}{r2_path}/"
         owners = [arch for arch, urls in target.published_index.items() if served in urls]
         foreign = sorted(set(selected) - set(owners))

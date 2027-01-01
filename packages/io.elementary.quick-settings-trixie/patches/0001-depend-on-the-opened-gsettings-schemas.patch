@@ -1,0 +1,16 @@
+Description: Depend on the package that owns the schemas the indicator opens
+ It opens org.gnome.settings-daemon.plugins.media-keys and .peripherals.touchscreen
+ without looking them up, so GLib aborts wingpanel when they are missing.
+ io.elementary.settings-daemon does not pull in gnome-settings-daemon-common.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -20,6 +20,7 @@
+ Package: io.elementary.quick-settings
+ Architecture: any
+ Depends:
++    gnome-settings-daemon-common,
+     io.elementary.settings-daemon (>= 8.3.0),
+     ${misc:Depends},
+     ${shlibs:Depends}

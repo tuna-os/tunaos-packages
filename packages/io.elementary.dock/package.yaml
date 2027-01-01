@@ -5,8 +5,9 @@ release: tuna1
 summary: Pantheon dock
 description: >-
   The Pantheon dock.
-  Built for grouper (Ubuntu resolute, tunaOS#5433), which lacks it, and sailfin
-  (openSUSE Tumbleweed, tunaos-packages#1462), whose own build needs gala 8.
+  Built for grouper (Ubuntu resolute, tunaOS#5433), which lacks it, stingray
+  (tunaos-packages#1644) and sailfin (openSUSE Tumbleweed, tunaos-packages#1462),
+  whose own build needs gala 8.
 license: GPL-3.0-or-later
 # Snapshot of elementary's main: the 9.0.0 tag still calls org.pantheon.gala,
 # and gala 9 exports io.elementary.gala (8ec6893, after the tag). Moves
@@ -93,4 +94,8 @@ verify:
     opensuse-tumbleweed:
       install_name: io.elementary.dock
       smoke: test -x /usr/bin/io.elementary.dock
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala]

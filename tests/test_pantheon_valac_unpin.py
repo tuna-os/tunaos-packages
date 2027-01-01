@@ -6,6 +6,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = (
     ("io.elementary.settings-daemon", "9.1.0"),
+    ("io.elementary.settings.datetime", "9.0.0"),
+    ("io.elementary.settings.mouse-touchpad", "9.0.0"),
     ("io.elementary.wingpanel", "8.0.4+git20261216.b8c8d69"),
 )
 # Wingpanel's plugins: they need the wingpanel that has Wingpanel.ServerType.
@@ -135,7 +137,11 @@ def test_packages_that_need_gala_9_say_so():
 
 
 def test_cells_resolve_the_published_gala_9():
-    """The published index serves gala 9, so no cell builds its own."""
+    """The published indexes serve gala 9, so no cell builds its own.
+
+    sid's index serves none yet (tunaos-packages#1645), so only its cells do.
+    """
     # settings-daemon is not in the set, but its Tumbleweed RPM requires gala 9.
     for package in (*GALA_9_SET, "io.elementary.settings-daemon"):
-        assert "peers" not in (_recipe(package).get("ci") or {}), package
+        peers = (_recipe(package).get("ci") or {}).get("peers", {})
+        assert not peers or set(peers) == {"debian"}, package

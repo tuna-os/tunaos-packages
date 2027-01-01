@@ -129,4 +129,4 @@ verify:
         test -x /usr/bin/io.elementary.files
         && test -f /usr/lib64/pkgconfig/pantheon-files-core.pc
         && test -f /usr/share/vala/vapi/pantheon-files-core.vapi
-targets: [ubuntu, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, trixie, debian]

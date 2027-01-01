@@ -1,0 +1,44 @@
+schema: 1
+name: io.elementary.settings.datetime
+version: "9.0.0"
+release: tuna1
+summary: Pantheon date and time settings
+description: >-
+  The Date & Time panel of io.elementary.settings.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1643).
+license: GPL-3.0-or-later AND LGPL-2.1-or-later
+# elementary's release tag 9.0.0. The SHA-256 binds the archive bytes admitted.
+# It uses Gtk.Svg. The Vala 0.56.19 backport from tunaos-packages#1196 provides
+# this GTK binding; resolute's own 0.56.18 does not.
+source:
+  url: https://github.com/elementary/settings-datetime/archive/refs/tags/9.0.0.tar.gz
+  sha256: 956349bbf96421ec1b9de05c17668ef1fa46b6c7c7842eac0bf445b8a6861422
+  filename: io.elementary.settings.datetime-9.0.0.tar.gz
+  directory: settings-datetime-9.0.0
+# Upstream's packaging for 9.0.0: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/settings-datetime/archive/35c1e3d4c93ea53453fb93a185fa05daecc25f4a.tar.gz
+    sha256: 9b9ce7f9832d242c4fdd0394fe8e3bf5895d5b29f22b7bd48fc42e14d87a7838
+    filename: io.elementary.settings.datetime-deb-packaging-35c1e3d4c93e.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings.datetime-deb-packaging-35c1e3d4c93e.tar.gz
+      patches:
+        - path: packages/io.elementary.settings.datetime/patches/0001-require-vala-0.56.19.patch
+          sha256: 700b5a1e9480527e0debd88a7eb83b2fdacd6bef996c4f8613bb30868976e660
+files:
+  common:
+    - usr/share/doc/io.elementary.settings.datetime/copyright
+verify:
+  install_name: io.elementary.settings.datetime
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.datetime)" = 9.0.0+tuna1
+    && dpkg -L io.elementary.settings.datetime | grep -q '/switchboard-3/.*[.]so$'
+targets: [ubuntu, ubuntu-rolling]

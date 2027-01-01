@@ -5,6 +5,8 @@ Verifies target extraction, architecture derivation, and shadowing detection.
 from __future__ import annotations
 
 import importlib.util
+import io
+import json
 from pathlib import Path
 
 import pytest
@@ -133,3 +135,53 @@ def test_annotate_withdrawn_with_nothing_recorded() -> None:
 
     assert shadowing_mod.annotate_withdrawn(rows, {}, "hummingbird") == 1
     assert rows[0]["withdrawn"] is False
+
+
+def test_warn_only_summarizes_findings_but_fails_on_an_unreadable_index(
+    tmp_path, monkeypatch
+) -> None:
+    """The scheduled run's contract: served indexes come from the GHCR shim,
+    findings are shown without failing, and a target that could not be read
+    is named and fails the run."""
+    requested: list[str] = []
+
+    def urlopen(request, timeout):
+        requested.append(request.full_url)
+        if "public-hummingbird" in request.full_url:
+            raise OSError("boom")
+        evr = "1" if request.full_url.startswith("http://127.0.0.1:8735/") else "2"
+        if request.full_url.endswith("repomd.xml"):
+            body = (
+                '<repomd xmlns="http://linux.duke.edu/metadata/repo">'
+                '<revision>1</revision><data type="primary">'
+                f'<location href="repodata/{evr}-primary.xml"/></data></repomd>'
+            )
+        else:
+            body = (
+                '<metadata xmlns="http://linux.duke.edu/metadata/common">'
+                '<package type="rpm"><name>sudo</name><arch>x86_64</arch>'
+                f'<version epoch="0" ver="{evr}" rel="1"/></package></metadata>'
+            )
+        return io.BytesIO(body.encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr("subprocess.run", lambda *args, **kwargs: None)
+    summary = tmp_path / "summary.md"
+    report = tmp_path / "report.json"
+
+    code = shadowing_mod.main([
+        "--warn-only", "--cache", str(tmp_path / "cache"),
+        "--report-json", str(report), "--summary", str(summary),
+    ])
+
+    assert code == 2
+    assert any(u.startswith("http://127.0.0.1:8735/xfce/45-x86_64/") for u in requested)
+    assert not any("repo.tunaos.org" in u for u in requested)
+    text = summary.read_text()
+    assert "| fedora | sudo | 0:1-1 | 0:2-1 | no |" in text
+    assert "hummingbird: index could not be read" in text
+    assert json.loads(report.read_text())["unreadable"] == ["hummingbird"]
+
+    assert shadowing_mod.main([
+        "--warn-only", "--target", "fedora", "--cache", str(tmp_path / "cache"),
+    ]) == 0

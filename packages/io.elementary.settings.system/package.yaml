@@ -1,0 +1,39 @@
+schema: 1
+name: io.elementary.settings.system
+version: "8.2.3"
+release: tuna1
+summary: Pantheon system settings
+description: >-
+  The System panel of io.elementary.settings.
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaos-packages#1643).
+license: GPL-3.0-or-later AND LGPL-3.0-or-later
+# elementary's release tag 8.2.3. The SHA-256 binds the archive bytes admitted.
+source:
+  url: https://github.com/elementary/settings-system/archive/refs/tags/8.2.3.tar.gz
+  sha256: cb89517e7e00b42ccbe42df0b4122438e5751b5bfdfe155c84c2c2fb51528c3f
+  filename: io.elementary.settings.system-8.2.3.tar.gz
+  directory: settings-system-8.2.3
+# Upstream's packaging for 8.2.3: the newest deb-packaging commit whose
+# changelog names this release. It holds only debian/.
+sources:
+  - url: https://github.com/elementary/settings-system/archive/9a4b6d326a15320e2741357fe6d912d24ee5742c.tar.gz
+    sha256: 24d9562717232b58a2cec75451ba0a475ecd1ff71691abb9c0ba705370f8e925
+    filename: io.elementary.settings.system-deb-packaging-9a4b6d326a15.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      suite: resolute
+      format: "3.0 (native)"
+      debian_tree: io.elementary.settings.system-deb-packaging-9a4b6d326a15.tar.gz
+files:
+  common:
+    - usr/share/doc/io.elementary.settings.system/copyright
+verify:
+  install_name: io.elementary.settings.system
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.settings.system)" = 8.2.3+tuna1
+    && dpkg -L io.elementary.settings.system | grep -q '/switchboard-3/.*[.]so$'
+targets: [ubuntu, ubuntu-rolling]

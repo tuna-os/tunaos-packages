@@ -1,0 +1,15 @@
+Description: Do not build-depend on libgdata-dev
+ sid removed libgdata. meson.build only looks it up with an evolution-data-server
+ older than 3.46, and sid has a newer one.
+Forwarded: no
+---
+--- a/debian/control
++++ b/debian/control
+@@ -8,7 +8,6 @@
+                libedataserver1.2-dev,
+                libgeoclue-2-dev,
+                libgeocode-glib-dev,
+-               libgdata-dev,
+                libgranite-7-dev,
+                libgtk-4-dev,
+                libical-dev,

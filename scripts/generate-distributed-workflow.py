@@ -118,6 +118,8 @@ def generate_workflow(manifest_path, output_path, workflow_name='Distributed Bui
                 **({} if prev_consolidate_job == 'seed-repo'
                    else {'if': '${{ !cancelled() }}'}),
                 'runs-on': 'ubuntu-latest',
+                # Provisional cap: no runs in the last 30 days, so p95 is unknown (#1360).
+                'timeout-minutes': 60,
                 'strategy': {
                     'fail-fast': False,
                     'matrix': {

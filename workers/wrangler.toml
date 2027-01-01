@@ -44,7 +44,8 @@ GHCR_ROUTES = '''
   "tideforge/ubuntu/": "tuna-os/tunaos-repo/tideforge-ubuntu:current",
   "xfce/10-stream-aarch64/": "tuna-os/tunaos-repo/xfce-10-stream-aarch64:current",
   "xfce/10-stream-x86_64/": "tuna-os/tunaos-repo/xfce-10-stream-x86_64:current",
-  "xfce/44-x86_64/": "tuna-os/tunaos-repo/xfce-44-x86_64:current"
+  "xfce/44-x86_64/": "tuna-os/tunaos-repo/xfce-44-x86_64:current",
+  "xfce/45-x86_64/": "tuna-os/tunaos-repo/xfce-45-x86_64:current"
 }
 '''
 

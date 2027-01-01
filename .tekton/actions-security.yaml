@@ -204,6 +204,6 @@ spec:
                   python3 scripts/check-job-installs.py; } || failed="$failed job-installs"
                 echo "==> timeout-audit"
                 { retry python3 -m pip install -q PyYAML==6.0.4 &&
-                  python3 scripts/timeout-audit.py --dir .; } || failed="$failed timeout-audit"
+                  python3 scripts/timeout-audit.py --dir . --check; } || failed="$failed timeout-audit"
                 if [ -n "$failed" ]; then echo "FAILED:$failed"; exit 1; fi
                 echo "job-installs and timeout-audit passed"

@@ -5,7 +5,8 @@ release: tuna1
 summary: Pantheon Bluetooth daemon
 description: >-
   Ships the GSettings schema io.elementary.desktop.bluetooth: without it wingpanel-indicator-bluetooth aborts (gurnard run 46154695400).
-  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433).
+  Built for grouper (Ubuntu resolute), which lacks Pantheon (tunaOS#5433), and for flounder and flounder-sid
+  (Debian trixie and sid, tunaos-packages#1645).
 license: GPL-3.0-or-later
 # elementary's release tag 1.1.0. The SHA-256 binds the archive bytes admitted.
 source:
@@ -36,4 +37,4 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.bluetooth-daemon)" = 1.1.0+tuna1
     && dpkg -L io.elementary.bluetooth-daemon | grep -q -F 'io.elementary.bluetooth'
-targets: [ubuntu]
+targets: [ubuntu, ubuntu-rolling, trixie, debian]

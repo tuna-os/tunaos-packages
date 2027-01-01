@@ -151,11 +151,11 @@ def test_each_arch_builds_and_verifies_on_its_own_native_runner():
 
 
 def test_a_path_without_arch_is_published_only_by_the_arch_it_serves():
-    """fedora's r2_path is xfce/44-x86_64. aarch64 RPMs synced there would
+    """fedora's r2_path is xfce/45-x86_64. aarch64 RPMs synced there would
     land in the x86_64 repository."""
     rows = publish_rows(planned("--target", "fedora", "--packages", "tuna-desktop", "--arches", "x86_64"))
-    assert rows["x86_64"]["src"] == "xfce/44-x86_64"
-    assert rows["x86_64"]["served"] == "https://repo.tunaos.org/xfce/44-x86_64/"
+    assert rows["x86_64"]["src"] == "xfce/45-x86_64"
+    assert rows["x86_64"]["served"] == "https://repo.tunaos.org/xfce/45-x86_64/"
     result = run("--target", "fedora", "--packages", "tuna-desktop", "--arches", "x86_64,aarch64")
     assert result.returncode != 0
     assert "refusing to publish ['aarch64']" in result.stderr

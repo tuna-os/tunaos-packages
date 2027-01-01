@@ -1,0 +1,22 @@
+Description: Use upstream's current package name
+ Upstream renamed wingpanel-indicator-nightlight to io.elementary.panel.nightlight; that is the
+ name grouper installs.
+Forwarded: not-needed
+---
+--- a/debian/control
++++ b/debian/control
+@@ -1,4 +1,4 @@
+-Source: wingpanel-indicator-nightlight
++Source: io.elementary.panel.nightlight
+ Section: x11
+ Priority: optional
+ Maintainer: elementary, Inc. <builds@elementary.io>
+@@ -13,7 +13,7 @@
+ Standards-Version: 4.1.1
+ Homepage: https://github.com/elementary/wingpanel-indicator-nightlight
+ 
+-Package: wingpanel-indicator-nightlight
++Package: io.elementary.panel.nightlight
+ Architecture: any
+ Depends: ${misc:Depends}, ${shlibs:Depends}
+ Enhances: wingpanel

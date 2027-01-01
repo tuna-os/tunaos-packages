@@ -1,0 +1,16 @@
+Description: build-depend on xauth for the xvfb-run tests
+ meson's default test setup runs the tests through xvfb-run, which fails with
+ "xauth command not found". trixie's xvfb only recommends xauth, and the cell's
+ build-dep skips recommends (tunaos-packages#1645).
+Forwarded: no
+---
+--- a/debian/control
++++ b/debian/control
+@@ -13,6 +13,7 @@
+                libxml2-utils,
+                meson,
+                valac (>= 0.16),
++               xauth,
+                xvfb
+ Standards-Version: 4.1.1
+ Homepage: https://github.com/elementary/terminal
