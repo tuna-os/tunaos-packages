@@ -102,7 +102,7 @@ def test_runa_is_a_scoped_offline_source_in_the_recipe_and_the_hummingbird_spec(
     assert "tar --extract --file %{SOURCE2}" in spec
     assert "(cd runa && cargo build --release --locked --offline --target-dir ../target/runa)" in spec
     # The offline build never runs upstream's fetching script (comments may name it).
-    assert "runa/setup" not in "\n".join(l for l in spec.splitlines() if not l.startswith("#"))
+    assert "runa/setup" not in "\n".join(line for line in spec.splitlines() if not line.startswith("#"))
     for binary in ("runa-tuna", "tuna-settings"):
         assert f"install -Dm0755 target/runa/release/{binary} %{{buildroot}}%{{_bindir}}/{binary}" in spec
         assert f"%{{_bindir}}/{binary}\n" in spec
