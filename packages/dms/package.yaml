@@ -13,6 +13,9 @@ build_system: data
 dependencies:
   runtime:
     common: [quickshell]
+    targets:
+      # QML imports are loaded at run time, so dh_shlibdeps cannot see them.
+      trixie: [qml6-module-qtcore, qml6-module-qtquick-effects, qml6-module-qt-labs-folderlistmodel, qml6-module-qtmultimedia]
 files:
   common: [usr/share/dankmaterialshell, usr/lib/sysusers.d/dms-greeter.conf, usr/lib/tmpfiles.d/dms-greeter.conf]
 install:

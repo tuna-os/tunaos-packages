@@ -107,6 +107,24 @@ def test_quickshell_trixie_build_and_runtime_contract() -> None:
     assert "qml6-module-qtquick" in tideforge.target_runtime_dependencies(recipe, "trixie")
 
 
+def test_dms_qml_payloads_declare_their_trixie_imports() -> None:
+    """The v1.5.2 imports that quickshell's own Depends closure does not bring."""
+    imported = {
+        "qml6-module-qtcore",
+        "qml6-module-qtquick-effects",
+        "qml6-module-qt-labs-folderlistmodel",
+    }
+    # dms also plays sounds and a video screensaver; the greeter does neither.
+    for name, needed in (("dms", imported | {"qml6-module-qtmultimedia"}), ("dms-greeter", imported)):
+        recipe = _load_recipe(name)
+        assert needed <= set(tideforge.target_runtime_dependencies(recipe, "trixie")), name
+        control = tideforge.render_deb(recipe, "trixie")["debian/control"]
+        for module in needed:
+            assert module in control, (name, module)
+        # Debian's package names must not leak into the other targets.
+        assert not needed & set(tideforge.target_runtime_dependencies(recipe, "el10")), name
+
+
 def test_dms_stack_cells_build_their_unpublished_siblings() -> None:
     packages = ROOT / "packages"
     for name, needed in {

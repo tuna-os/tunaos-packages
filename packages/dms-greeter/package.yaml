@@ -16,6 +16,9 @@ build_system: data
 dependencies:
   runtime:
     common: [greetd, quickshell]
+    targets:
+      # QML imports are loaded at run time, so dh_shlibdeps cannot see them.
+      trixie: [qml6-module-qtcore, qml6-module-qtquick-effects, qml6-module-qt-labs-folderlistmodel]
 files:
   common:
     - usr/bin/dms-greeter
