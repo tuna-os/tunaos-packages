@@ -72,7 +72,10 @@ those targets (`build.targets`, `install.targets`; see #1699). The build runs
 `cargo build --release --locked --offline --target-dir ../target/runa` inside
 `runa/` (cargo reads `.cargo/config.toml` from the current directory, not the
 manifest's) and installs `runa-tuna` and `tuna-settings` in
-`/usr/bin`. The script keeps the asset's URL and hash in step with the tag.
+`/usr/bin`. The build sets `CARGO_PROFILE_RELEASE_LTO=off`,
+`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16` and `CARGO_BUILD_JOBS=2`: Runa's
+fat-LTO release profile got rustc SIGKILLed (`signal: 9, SIGKILL`, run
+53210553278) on the arch, fedora, rawhide and Hummingbird builders. The script keeps the asset's URL and hash in step with the tag.
 The Hummingbird spec (`src/hummingbird/tuna-desktop`) takes the same asset as
 `Source2`; bump its URL tag and its `sources` SHA512 with the recipe.
 

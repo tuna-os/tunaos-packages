@@ -149,6 +149,8 @@ def test_runa_is_built_and_shipped_only_where_rust_meets_its_floor(target):
     if target in RUNA_TARGETS:
         assert "(cd runa && cargo build --release --locked --offline" in rendered
         assert "runa/.cargo/config.toml" in rendered
+        # Fat LTO got rustc SIGKILLed (out of memory) on the canary builders.
+        assert rendered.index("CARGO_PROFILE_RELEASE_LTO=off") < rendered.index("(cd runa && cargo build")
         assert any(i.get("filename") == "tuna-desktop-runa-vendor.tar.gz"
                    for i in tideforge.source_entries(TUNA, target))
         for binary in ("runa-tuna", "tuna-settings"):

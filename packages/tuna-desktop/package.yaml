@@ -143,11 +143,16 @@ build:
     # below runs after. runa/.cargo/config.toml is the script's
     # RUNA_CARGO_CONFIG: it wins over the root workspace's and points at the
     # unpacked runa/vendor. Cargo reads .cargo/config.toml from the current
-    # directory, not the manifest's, so the build runs inside runa/.
+    # directory, not the manifest's, so the build runs inside runa/. Runa's
+    # release profile (fat LTO, one codegen unit) made the kernel SIGKILL
+    # rustc (`signal: 9, SIGKILL`, run 53210553278) while it built both
+    # binaries at once on the Fedora-family, Arch and Hummingbird builders, so
+    # the profile is overridden here with no LTO, 16 codegen units and two jobs.
     arch: &runa_build
       commands:
         - export CFLAGS="${CFLAGS:-} -ffat-lto-objects"
         - export CARGO_HOME="$PWD/.cargo-home"
+        - export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_BUILD_JOBS=2
         - mkdir -p runa/.cargo
         - |-
           printf %s '[source.crates-io]

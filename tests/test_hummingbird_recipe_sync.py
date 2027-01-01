@@ -125,3 +125,8 @@ def test_the_dual_maintained_list_is_current() -> None:
         f"dual-maintained packages changed: {both}; update DUAL_MAINTAINED "
         "so the sync tests cover exactly the packages that exist twice."
     )
+
+
+def test_hummingbird_tuna_desktop_builds_runa_without_fat_lto():
+    spec = (ROOT / "src/hummingbird/tuna-desktop/tuna-desktop.spec").read_text()
+    assert spec.index("CARGO_PROFILE_RELEASE_LTO=off") < spec.index("(cd runa && cargo build")

@@ -175,7 +175,10 @@ export CFLAGS="${CFLAGS:-} -ffat-lto-objects"
 export CARGO_HOME="$PWD/.cargo-home"
 cargo build --release --locked --offline -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk -p tuna-x11-frames -p tuna-greeter
 # Runa, a workspace of its own, into a target directory of its own. Cargo reads
-# .cargo/config.toml from the current directory, not the manifest's.
+# .cargo/config.toml from the current directory, not the manifest's. Runa's
+# fat-LTO release profile made rustc die with `signal: 9, SIGKILL` here (run
+# 53210553278), so build it with no LTO, 16 codegen units and two jobs.
+export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_BUILD_JOBS=2
 (cd runa && cargo build --release --locked --offline --target-dir ../target/runa)
 
 %install
@@ -280,6 +283,8 @@ grep -qx 'NoDisplay=true' %{buildroot}%{_datadir}/wayland-sessions/roost.desktop
   tuna-desktop-runa-vendor asset; this root's Rust (1.100.1 and up) meets its
   1.99 floor. Requires vulkan-loader, mesa-vulkan-drivers and v4l-utils
   (tuna-os/tunaos-packages#1699)
+- Build Runa without LTO, with 16 codegen units and two jobs: its fat-LTO
+  profile got rustc SIGKILLed (out of memory) in the canary
 * Fri Jan 01 2027 TunaOS Package Factory <packages@tunaos.org> - 1.0.0~beta.5-1
 - Tuna Desktop v1.0.0-beta.5 for Hummingbird, with the GTK shell (Runa is not
   packaged yet); drops the tuna-shell-host binary upstream removed and adds
