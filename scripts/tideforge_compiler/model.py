@@ -561,7 +561,7 @@ def _append_smoke(resolved: dict[str, Any]) -> dict[str, Any]:
     """Fold a target's `smoke_append` checks into its smoke, joined with `&&`."""
     extra = resolved.pop("smoke_append", None)
     if extra:
-        resolved["smoke"] = f"{resolved['smoke']}\n&& {extra}" if resolved.get("smoke") else extra
+        resolved["smoke"] = f"{resolved['smoke']} && {extra}" if resolved.get("smoke") else extra
     return resolved
 
 

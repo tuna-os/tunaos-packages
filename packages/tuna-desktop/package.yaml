@@ -131,7 +131,8 @@ build:
     # with other features. The environment is set here too, as `commands`
     # below runs after. runa/.cargo/config.toml is the script's
     # RUNA_CARGO_CONFIG: it wins over the root workspace's and points at the
-    # unpacked runa/vendor.
+    # unpacked runa/vendor. Cargo reads .cargo/config.toml from the current
+    # directory, not the manifest's, so the build runs inside runa/.
     arch: &runa_build
       commands:
         - export CFLAGS="${CFLAGS:-} -ffat-lto-objects"
@@ -147,7 +148,7 @@ build:
           [net]
           offline = true
           ' > runa/.cargo/config.toml
-        - cargo build --release --locked --offline --manifest-path runa/Cargo.toml --target-dir target/runa
+        - (cd runa && cargo build --release --locked --offline --target-dir ../target/runa)
     rawhide: *runa_build
     opensuse-tumbleweed: *runa_build
     # Noble's rustc/cargo are 1.75. Its rustc-1.97/cargo-1.97 (the rust
@@ -253,8 +254,9 @@ dependencies:
       # its libgeocode-glib-2.so.0 through libgweather-4 (from v1.0.0-beta.4),
       # and assert-arch-runtime-closure requires every linked library's owner.
       # Runa draws with Vulkan, and Mesa's software driver gives a computer
-      # whose graphics card has none a desktop too (upstream depends).
-      arch: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg, glycin, fontconfig, adwaita-fonts, gtk4, gtk4-layer-shell, libadwaita, libgweather-4, geocode-glib, libcanberra, libdrm, libinput, libsecret, libx11, libxfixes, libxi, libxkbcommon, libxkbcommon-x11, mesa, pipewire, python, seatd, sound-theme-freedesktop, systemd-libs, vulkan-icd-loader, vulkan-swrast, wayland, xdg-dbus-proxy, gstreamer, gst-plugins-base, gst-plugins-good, gst-plugin-pipewire]
+      # whose graphics card has none a desktop too; v4l-utils (v4l2-ctl) is for
+      # Settings' Webcam panel (upstream depends).
+      arch: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg, glycin, fontconfig, adwaita-fonts, gtk4, gtk4-layer-shell, libadwaita, libgweather-4, geocode-glib, libcanberra, libdrm, libinput, libsecret, libx11, libxfixes, libxi, libxkbcommon, libxkbcommon-x11, mesa, pipewire, python, seatd, sound-theme-freedesktop, systemd-libs, vulkan-icd-loader, vulkan-swrast, wayland, xdg-dbus-proxy, gstreamer, gst-plugins-base, gst-plugins-good, gst-plugin-pipewire, v4l-utils]
       # The same depends in Fedora/EL package names. RPM derives the ELF
       # library requirements itself; listing them keeps the version floors
       # and the packages it cannot see: libpam is dlopen()ed by the lock
@@ -265,7 +267,7 @@ dependencies:
       # GTK3 module is a separate package everywhere but Arch, and GTK3
       # dlopen()s it (#1439).
       fedora: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer]
-      rawhide: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer, vulkan-loader, mesa-vulkan-drivers]
+      rawhide: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer, vulkan-loader, mesa-vulkan-drivers, v4l-utils]
       eln: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer]
       el10: [colord, gnome-color-manager, dbus, glib2, gnome-settings-daemon, gnome-session, gdk-pixbuf2, librsvg2, fontconfig, gtk4 >= 4.14, gtk4-layer-shell >= 1.2, libadwaita, libcanberra, libcanberra-gtk3, libdrm, libinput, libsecret, libX11, libXfixes, libXi, libxkbcommon, libxkbcommon-x11, mesa-libEGL, mesa-libgbm, pipewire, libseat, python3, sound-theme-freedesktop, systemd-libs, libwayland-client, libwayland-server, pam, xdg-dbus-proxy, gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good, pipewire-gstreamer]
       # Upstream's own .deb Depends (scripts/tuna-release at the tag), beside
@@ -288,7 +290,7 @@ dependencies:
       # libglib-2_0-0, mesa-libEGL -> Mesa-libEGL1, systemd-libs ->
       # libsystemd0 + libudev1, librsvg2 -> gdk-pixbuf-loader-rsvg), for the
       # same reasons: the floors, the dlopen()ed pam, and the services.
-      opensuse-tumbleweed: [colord, gnome-color-manager, dbus-1, libglib-2_0-0, gnome-settings-daemon, gnome-session-core, gdk-pixbuf-loader-rsvg, fontconfig, libgtk-4-1 >= 4.14, libgtk4-layer-shell0 >= 1.2, libadwaita-1-0, libcanberra0, libcanberra-gtk3-module, libdrm2, libinput10, libsecret-1-0, libX11-6, libXfixes3, libXi6, libxkbcommon0, libxkbcommon-x11-0, Mesa-libEGL1, libgbm1, pipewire, libseat1, python3, sound-theme-freedesktop, libsystemd0, libudev1, libwayland-client0, libwayland-server0, pam, xdg-dbus-proxy, gstreamer, gstreamer-utils, gstreamer-plugins-base, gstreamer-plugins-good, gstreamer-plugin-pipewire, libvulkan1, libvulkan_lvp]
+      opensuse-tumbleweed: [colord, gnome-color-manager, dbus-1, libglib-2_0-0, gnome-settings-daemon, gnome-session-core, gdk-pixbuf-loader-rsvg, fontconfig, libgtk-4-1 >= 4.14, libgtk4-layer-shell0 >= 1.2, libadwaita-1-0, libcanberra0, libcanberra-gtk3-module, libdrm2, libinput10, libsecret-1-0, libX11-6, libXfixes3, libXi6, libxkbcommon0, libxkbcommon-x11-0, Mesa-libEGL1, libgbm1, pipewire, libseat1, python3, sound-theme-freedesktop, libsystemd0, libudev1, libwayland-client0, libwayland-server0, pam, xdg-dbus-proxy, gstreamer, gstreamer-utils, gstreamer-plugins-base, gstreamer-plugins-good, gstreamer-plugin-pipewire, libvulkan1, libvulkan_lvp, v4l-utils]
       # The sid list without libgtk4-layer-shell0: the private copy ships in
       # this package, and its own ELF needs (libgtk-4-1, libwayland-client0)
       # come through ${shlibs:Depends}.

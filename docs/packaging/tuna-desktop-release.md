@@ -69,8 +69,9 @@ it only on the targets whose toolchain meets that floor. The asset is a
 `sources:` entry and the `runa/` build, install, `files.targets`,
 `verify.targets` and `verify.artifact` entries are scoped to those targets
 (`build.targets`, `install.targets`; see #1699). The build runs
-`cargo build --release --locked --offline --manifest-path runa/Cargo.toml
---target-dir target/runa` and installs `runa-tuna` and `tuna-settings` in
+`cargo build --release --locked --offline --target-dir ../target/runa` inside
+`runa/` (cargo reads `.cargo/config.toml` from the current directory, not the
+manifest's) and installs `runa-tuna` and `tuna-settings` in
 `/usr/bin`. The script keeps the asset's URL and hash in step with the tag.
 
 | Target | Runa | Toolchain |

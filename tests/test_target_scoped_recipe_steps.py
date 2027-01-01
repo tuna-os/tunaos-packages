@@ -147,12 +147,12 @@ def test_runa_is_built_and_shipped_only_where_rust_meets_its_floor(target):
     smoke = tideforge.verify_metadata(TUNA, target)["smoke"]
     build_depends = " ".join(TUNA["dependencies"]["build"]["targets"][target])
     if target in RUNA_TARGETS:
-        assert "--manifest-path runa/Cargo.toml" in rendered
+        assert "(cd runa && cargo build --release --locked --offline" in rendered
         assert "runa/.cargo/config.toml" in rendered
         assert "tuna-desktop-runa-vendor.tar.gz" in rendered
         for binary in ("runa-tuna", "tuna-settings"):
             assert f"/usr/bin/{binary}" in rendered
-            assert f"/usr/bin/$b" in smoke or binary in smoke
+            assert "/usr/bin/$b" in smoke or binary in smoke
         assert "for b in runa-tuna tuna-settings" in smoke
         assert "1.99" in build_depends
         # The offline build never runs upstream's fetching script.
@@ -163,6 +163,13 @@ def test_runa_is_built_and_shipped_only_where_rust_meets_its_floor(target):
         assert "1.99" not in build_depends
     # The GTK shell is built the same way everywhere.
     assert "-p tuna-shell-gtk" in rendered
+
+
+@pytest.mark.parametrize("target", sorted(RUNA_TARGETS))
+def test_the_runa_smoke_is_valid_shell_and_needs_v4l_utils(target):
+    smoke = tideforge.verify_metadata(TUNA, target)["smoke"]
+    subprocess.run(["bash", "-n"], input=smoke, text=True, check=True)
+    assert "v4l-utils" in TUNA["dependencies"]["runtime"]["targets"][target]
 
 
 def test_files_targets_cannot_name_a_target_the_recipe_does_not_enable():
