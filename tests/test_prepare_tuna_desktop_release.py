@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -388,3 +389,63 @@ def test_real_offline_metadata_requires_valid_vendored_registry_dependency(
             prepare.offline_metadata(archive, vendor, top, config, work)
         assert not stale.exists()
         assert not (work / top / "target").exists()
+
+
+def test_offline_metadata_ignores_the_cache_cargo_vendor_filled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A git source that cargo_config does not replace must fail, even if cached."""
+    monkeypatch.setenv("CARGO_HOME", str(tmp_path / "filled-cargo-home"))
+    dependency = tmp_path / "git-dependency"
+    (dependency / "src").mkdir(parents=True)
+    (dependency / "src" / "lib.rs").write_text("")
+    (dependency / "Cargo.toml").write_text(
+        '[package]\nname = "tuna-git-fixture"\nversion = "1.0.0"\nedition = "2021"\n'
+    )
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+           "-c", "commit.gpgsign=false", "-C", str(dependency)]
+    for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "fixture"]):
+        subprocess.run([*git, *args], check=True)
+    top = "tuna-desktop-1.0.0"
+    source = tmp_path / top
+    (source / "src").mkdir(parents=True)
+    (source / "src" / "lib.rs").write_text("")
+    (source / "Cargo.toml").write_text(
+        '[package]\nname = "offline-fixture"\nversion = "0.1.0"\nedition = "2021"\n'
+        f'[dependencies]\ntuna-git-fixture = {{ git = "{dependency.as_uri()}" }}\n'
+    )
+    # Fills CARGO_HOME with the git checkout, as `cargo vendor` does.
+    subprocess.run(["cargo", "generate-lockfile"], cwd=source, check=True)
+    archive = tmp_path / "source.tar.gz"
+    with tarfile.open(archive, "w:gz") as packed:
+        packed.add(source, arcname=top)
+    (source / "vendor").mkdir()
+    vendor = tmp_path / "vendor.tar.gz"
+    prepare.pack_vendor(source, 123456, vendor)
+    config = yaml.safe_load(RECIPE.read_text())["build"]["cargo_config"]
+    with pytest.raises(subprocess.CalledProcessError):
+        prepare.offline_metadata(archive, vendor, top, config, tmp_path / "offline")
+
+
+def test_cargo_config_vendors_every_git_source_of_the_lock() -> None:
+    """beta.5's Cargo.lock patches jxl-oxide from git; offline cargo needs it replaced."""
+    config = tomllib.loads(yaml.safe_load(RECIPE.read_text())["build"]["cargo_config"])
+    url = "https://github.com/hanthor/jxl-oxide"
+    assert config["source"][f"git+{url}?rev=50092d2"] == {
+        "git": url, "rev": "50092d2", "replace-with": "vendored-sources",
+    }
+
+
+def test_vendor_release_workflow_publishes_only_by_dispatch_on_main() -> None:
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "tuna-desktop-vendor-release.yml").read_text())
+    # PyYAML reads the bare key `on` as the boolean True.
+    assert list(workflow[True]) == ["workflow_dispatch"]
+    assert workflow[True]["workflow_dispatch"]["inputs"]["tag"]["required"] is True
+    assert workflow["permissions"] == {"contents": "read"}
+    (job,) = workflow["jobs"].values()
+    assert job["permissions"] == {"contents": "write"}
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    (publish,) = [s for s in job["steps"] if "prepare-tuna-desktop-release.py" in s.get("run", "")]
+    assert publish["run"] == 'python3 scripts/prepare-tuna-desktop-release.py "$TAG" --publish'
+    assert publish["env"] == {"TAG": "${{ inputs.tag }}", "GH_TOKEN": "${{ github.token }}"}
