@@ -1,4 +1,4 @@
-"""Validate the Debian 13 (trixie) Niri, xwayland-satellite, and cpptrace recipes."""
+"""Validate the Debian 13 (trixie) Niri and DMS stack recipes."""
 from __future__ import annotations
 
 import json
@@ -12,6 +12,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import tideforge  # noqa: E402
 
 WAVE_ONE = ("niri", "xwayland-satellite", "cpptrace-devel")
+GO_RECIPES = ("dms-cli", "dgop", "danksearch")
+DMS_STACK = ("quickshell", "dms", "dms-greeter", *GO_RECIPES)
 
 
 def _load_recipe(name: str) -> dict:
@@ -71,31 +73,77 @@ def test_niri_trixie_queue_contains_only_supported_roots() -> None:
     queue = manifest["queues"]["trixie"]
 
     assert queue["suite"] == "trixie"
-    excluded = {"dgop", "danksearch", "dms", "dms-cli", "dms-greeter", "quickshell"}
-    assert not excluded.intersection(queue["roots"])
+    assert set(DMS_STACK) <= set(queue["roots"])
     for name in queue["roots"]:
         assert "trixie" in _load_recipe(name)["targets"], name
 
 
-def test_trixie_excludes_go_recipes_without_go_125_toolchain() -> None:
-    """dgop and danksearch (go 1.25.0) must not target trixie while go maps to Debian 13's 1.24."""
-    go_catalog = tideforge.load_dependency_catalog()["go"]
-    assert go_catalog.get("trixie") != ["golang-go"], (
-        "trixie main ships golang-go 2:1.24~2 (Go 1.24), which cannot build go >= 1.25 modules offline"
-    )
-    for name in ("dgop", "danksearch"):
+def test_dms_stack_renders_for_trixie() -> None:
+    for name in DMS_STACK:
         recipe = _load_recipe(name)
-        assert "trixie" not in recipe["targets"], (
-            f"{name} requires Go >= 1.25 and must not target trixie without a Go >= 1.25 toolchain"
-        )
-    for recipe_path in sorted((ROOT / "packages").glob("*/package.yaml")):
-        if recipe_path.parent.name.startswith("_"):
-            continue
-        recipe = tideforge.load_yaml(recipe_path)
-        if recipe.get("build_system") == "go" and "trixie" in (recipe.get("targets") or []):
-            assert tideforge.target_dependencies(recipe, "trixie") != ["golang-go"], (
-                f"{recipe['name']} targets trixie with unversioned golang-go (1.24)"
-            )
+        assert "trixie" in recipe["targets"], name
+        tideforge.validate(recipe, "trixie")
+        tideforge.render_deb(recipe, "trixie")
+
+
+def test_trixie_go_recipes_build_with_the_backports_toolchain() -> None:
+    """trixie main has Go 1.24; the DMS modules need 1.25.0 to 1.26.1."""
+    for name in GO_RECIPES:
+        recipe = _load_recipe(name)
+        assert tideforge.target_dependencies(recipe, "trixie") == ["golang-1.26-go"], name
+        rules = tideforge.render_deb(recipe, "trixie")["debian/rules"]
+        # The versioned package installs no /usr/bin/go.
+        assert "export PATH := /usr/lib/go-1.26/bin:$(PATH)\n" in rules, name
+        assert "/usr/lib/go-" not in tideforge.render_deb(recipe, "debian")["debian/rules"]
+
+
+def test_quickshell_trixie_build_and_runtime_contract() -> None:
+    recipe = _load_recipe("quickshell")
+    build_deps = set(tideforge.target_dependencies(recipe, "trixie"))
+    # Qt 6.8 ships the Wayland client private headers on their own, and
+    # ext-background-effect-v1 first appears in wayland-protocols 1.45.
+    assert {"qt6-wayland-private-dev", "wayland-protocols (>= 1.45)", "ninja-build"} <= build_deps
+    # QML modules are loaded at run time, so dh_shlibdeps cannot see them.
+    assert "qml6-module-qtquick" in tideforge.target_runtime_dependencies(recipe, "trixie")
+
+
+def test_dms_stack_cells_build_their_unpublished_siblings() -> None:
+    packages = ROOT / "packages"
+    for name, needed in {
+        "quickshell": {"cpptrace-devel"},
+        "dms": {"cpptrace-devel", "quickshell"},
+        "dms-cli": {"cpptrace-devel", "quickshell", "dms"},
+        "dms-greeter": {"cpptrace-devel", "quickshell"},
+    }.items():
+        peers = tideforge.cell_peer_recipes(packages / name / "package.yaml", "trixie")
+        assert {path.parent.name for path in peers} == needed, name
+
+
+def _enable_backports(tmp_path: Path, name: str, target: str) -> Path:
+    control = tmp_path / "control"
+    control.write_text(tideforge.render_deb(_load_recipe(name), target)["debian/control"])
+    apt = tmp_path / f"apt-{name}-{target}"
+    subprocess.run(
+        ["bash", str(ROOT / "scripts" / "enable-deb-backports.sh"), str(control), str(apt)],
+        check=True,
+    )
+    return apt
+
+
+def test_buildroot_enables_backports_only_for_what_needs_it(tmp_path: Path) -> None:
+    for name, package in (("dgop", "golang-1.26-go"), ("quickshell", "wayland-protocols")):
+        apt = _enable_backports(tmp_path, name, "trixie")
+        source = (apt / "sources.list.d" / "tunaos-backports.sources").read_text()
+        assert "Suites: trixie-backports\n" in source
+        pins = (apt / "preferences.d" / "tunaos-backports.pref").read_text()
+        assert f"Package: {package}\n" in pins and "Pin-Priority: 600" in pins
+    for name, target in (("niri", "trixie"), ("dgop", "debian"), ("quickshell", "debian")):
+        assert not _enable_backports(tmp_path, name, target).exists(), (name, target)
+
+
+def test_factory_cell_runs_and_hashes_the_backports_script() -> None:
+    for path in ("run-package-factory-cell.sh", "tideforge-action-cache.py"):
+        assert "enable-deb-backports.sh" in (ROOT / "scripts" / path).read_text(), path
 
 
 def test_deb_publish_planner_plans_trixie_wave_one_for_both_arches() -> None:

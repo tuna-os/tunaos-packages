@@ -23,4 +23,8 @@ install:
     - {source: systemd/tmpfiles-dms-greeter.conf, destination: usr/lib/tmpfiles.d/dms-greeter.conf}
 verify:
   smoke: "test -d /usr/share/dankmaterialshell"
-targets: [el10, eln, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+# The cell builds the siblings trixie does not serve yet.
+ci:
+  peers:
+    trixie: [cpptrace-devel, quickshell]

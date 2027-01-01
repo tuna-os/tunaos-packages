@@ -172,6 +172,10 @@ dependencies:
       alma10-kitten: [cmake, gcc-c++, qt6-qtbase-devel, qt6-qtbase-private-devel, qt6-qtdeclarative-devel, qt6-qtwayland-devel, qt6-qtshadertools-devel, pipewire-devel, pam-devel, polkit-devel, libdrm-devel, mesa-libgbm-devel, cli11-devel, cpptrace-devel, wayland-protocols]
       ubuntu: [cmake, g++, qt6-base-dev, qt6-declarative-dev, qt6-declarative-private-dev, qt6-wayland-dev, qt6-shadertools-dev, libpipewire-0.3-dev, libpam0g-dev, libpolkit-gobject-1-dev, libdrm-dev, libjemalloc-dev, libcli11-dev, libcpptrace-dev, wayland-protocols, libgbm-dev, libegl-dev, libpolkit-agent-1-dev]
       debian: [cmake, g++, qt6-base-dev, qt6-declarative-dev, qt6-declarative-private-dev, qt6-wayland-dev, qt6-shadertools-dev, libpipewire-0.3-dev, libpam0g-dev, libpolkit-gobject-1-dev, libdrm-dev, libjemalloc-dev, libcli11-dev, libcpptrace-dev, wayland-protocols, libgbm-dev, libegl-dev, libpolkit-agent-1-dev]
+      # Debian's own quickshell backport Build-Depends. trixie's Qt 6.8 keeps
+      # the private headers in separate packages, and wayland-protocols 1.45
+      # (backports, see enable-deb-backports.sh) adds ext-background-effect-v1.
+      trixie: [cmake, g++, pkgconf, qt6-base-dev, qt6-declarative-dev, qt6-wayland-dev, qt6-shadertools-dev, qt6-base-private-dev, qt6-declarative-private-dev, qt6-wayland-private-dev, libcli11-dev, libcpptrace-dev, libwayland-dev, 'wayland-protocols (>= 1.45)', libpipewire-0.3-dev, libpam0g-dev, libpolkit-agent-1-dev, libpolkit-gobject-1-dev, libglib2.0-dev, libdrm-dev, libgbm-dev, libjemalloc-dev, libegl-dev, libgles-dev, libvulkan-dev, libxcb1-dev, spirv-tools]
       opensuse-tumbleweed: [cmake, gcc-c++, qt6-base-private-devel, qt6-declarative-devel, qt6-declarative-private-devel, qt6-wayland-devel, qt6-shadertools-devel, pipewire-devel, pam-devel, polkit-devel, libdrm-devel, jemalloc-devel, cli11-devel, cpptrace-devel, 'pkgconfig(wayland-protocols)', 'pkgconfig(gbm)']
       arch: [cmake, gcc, qt6-base, qt6-declarative, qt6-wayland, qt6-shadertools, pipewire, pam, polkit, libdrm, jemalloc, cli11, cpptrace, wayland-protocols, vulkan-headers, libunwind]
   # Arch is the ONLY target that needs this, and the reason is mechanical
@@ -200,6 +204,7 @@ dependencies:
   runtime:
     targets:
       arch: [qt6-base, qt6-declarative, qt6-wayland, qt6-shadertools, pipewire, pam, polkit, libdrm, cpptrace, libunwind]
+      trixie: [qt6-svg-plugins, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts]
 files:
   common:
     - usr/bin/quickshell
@@ -208,4 +213,8 @@ files:
     - usr/share/icons/hicolor/scalable/apps/org.quickshell.svg
 verify:
   smoke: "quickshell --help"
-targets: [el10, eln, ubuntu, debian, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+# The cell builds the siblings trixie does not serve yet.
+ci:
+  peers:
+    trixie: [cpptrace-devel]

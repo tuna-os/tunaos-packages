@@ -368,6 +368,7 @@ PY
         # NOT AVAILABLE`, pointing at the recipe instead of at the buildroot.
         # The Ubuntu archive itself is plain HTTP, which is why everything else
         # resolved and hid this.
+        bash /scripts/enable-deb-backports.sh "$(cat /work/source-dir)/debian/control"
         apt-get update -qq
         apt-get install -y --no-install-recommends build-essential ca-certificates
         bash /scripts/add-cell-peer-repo.sh deb
