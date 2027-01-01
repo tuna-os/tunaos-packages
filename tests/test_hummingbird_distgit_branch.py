@@ -3,6 +3,8 @@
 Rawhide's ffmpeg is 9.x, a soname change. f44's has the sonames we serve, so it
 can be rebuilt against glibc 2.43 without moving its consumers. Both import
 paths of run-package-factory-cell.sh have to honour that.
+
+mozc (#1668) stays on Rawhide, and the order builds the protobuf3-c it needs.
 """
 
 from __future__ import annotations
@@ -110,12 +112,25 @@ def test_ffmpeg_is_built_with_samba_from_an_earlier_tier():
     where = {entry.get("distgit") or entry["path"].rsplit("/", 1)[-1]: (index, entry)
              for index, tier in enumerate(order["tiers"]) for entry in tier["packages"]}
     declared = yaml.safe_load(CATALOG.read_text())["build_with"]
-    assert declared == {"ffmpeg": ["samba"], "gnome-initial-setup": ["malcontent"]}
+    assert declared == {"ffmpeg": ["samba"], "gnome-initial-setup": ["malcontent"],
+                        "mozc": ["protobuf3-c"], "protobuf3-c": ["protobuf3"]}
     emitted = {name: entry["build_with"] for name, (_, entry) in where.items()
                if "build_with" in entry}
     assert emitted == declared
     for name, needs in emitted.items():
         assert all(where[need][0] < where[name][0] for need in needs)
+
+
+def test_mozc_is_built_from_rawhide_after_protobuf3_c():
+    """Rawhide's mozc BuildRequires protobuf3-c and `protobuf-devel < 4`, and
+    no repository has protobuf3-c (#1668).  It needs `protobuf < 4` itself, so
+    protobuf3 comes first.  f44's mozc is no way out: its patches predate the
+    abseil and protobuf that Hummingbird serves."""
+    where = {entry.get("distgit"): (index, entry)
+             for index, tier in enumerate(yaml.safe_load(ORDER.read_text())["tiers"])
+             for entry in tier["packages"]}
+    assert where["protobuf3"][0] < where["protobuf3-c"][0] < where["mozc"][0]
+    assert "distgit_branch" not in where["mozc"][1]
 
 
 def _setup_cell_fixture(tmp_path: Path) -> Path:

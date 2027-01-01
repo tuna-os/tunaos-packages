@@ -13,6 +13,22 @@ Two of the aarch64 `shared` failures in #1688. No spec is vendored or edited.
   and source staging left `changelog` out of `SOURCES`. It is now staged, for
   every package.
 
+## Hummingbird builds protobuf3-c for mozc (2026-12-31)
+
+No spec is vendored; this is set in `manifests/hummingbird-desktops.yaml`
+(`bootstrap`, `build_with`) and the generated build order (#1668).
+
+- `mozc` stays on Rawhide, whose spec BuildRequires `protobuf3-c` and
+  `protobuf-devel < 4`. `protobuf3-c` is added as a dist-git import in
+  `bootstrap-11`. `protobuf3` moves from `layer-00` to `bootstrap-10`, because
+  `protobuf3-c` needs `pkgconfig(protobuf) < 4` and Hummingbird serves only
+  newer protobuf.
+- The `f44` branch of `mozc` is not used. It links `-labsl_crc_cpu_detect`,
+  which Hummingbird's abseil 20260817 does not have, and it does not bound
+  protobuf below 4.
+
+No mock build was run.
+
 ## Hummingbird satyr gcore attach and aarch64 gdb backtraces (2026-12-31)
 
 `src/hummingbird/satyr/` is Fedora Rawhide dist-git packaging (`d242cc030daf`,
