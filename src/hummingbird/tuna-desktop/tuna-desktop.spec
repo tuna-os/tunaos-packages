@@ -177,7 +177,10 @@ export TUNA_VERSION=v%{upstream_version}
 export CFLAGS="${CFLAGS:-} -ffat-lto-objects"
 export CARGO_HOME="$PWD/.cargo-home"
 cargo build --release --locked --offline -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk -p tuna-x11-frames -p tuna-greeter -p tuna-extension-ports -p tuna-extensions-app -p tuna-identityd -p tuna-mcp -p tuna-dictation -p tuna-crash-agent -p tuna-portal-accounts -p tuna-clouddrive -p tuna-assisted -p tuna-assist-app -p tuna-read-aloud
-(cd runa && cargo build --release --locked --offline --ignore-rust-version --target-dir ../target/runa)
+# One program at a time: each is one fat-LTO link of about 6 GB, and both
+# at once ran hosted runners (16 GB) out of memory.
+(cd runa && cargo build --release --locked --offline --ignore-rust-version --target-dir ../target/runa --bin runa-tuna)
+(cd runa && cargo build --release --locked --offline --ignore-rust-version --target-dir ../target/runa --bin tuna-settings)
 
 %install
 for b in compositor session shell-gtk ibus-bridge wallpaper-svg x11-frames greeter; do

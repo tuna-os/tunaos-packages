@@ -173,7 +173,10 @@ build:
       sed -i -E 's|^(rune[a-z0-9-]*) = \{ workspace = true, default-features = false|\1 = { path = "../../crates/\1", default-features = false|' runa/.deps/rune/examples/*/Cargo.toml
     - >-
       sed -i 's|^libc = { workspace = true, default-features = false }|libc = { version = "0.2", default-features = false }|' runa/.deps/rune/crates/rune-rand/Cargo.toml
-    - (cd runa && cargo build --release --locked --offline --ignore-rust-version --target-dir ../target/runa)
+    # One program at a time: each is one fat-LTO link of about 6 GB, and both
+    # at once ran hosted runners (16 GB) out of memory.
+    - (cd runa && cargo build --release --locked --offline --ignore-rust-version --target-dir ../target/runa --bin runa-tuna)
+    - (cd runa && cargo build --release --locked --offline --ignore-rust-version --target-dir ../target/runa --bin tuna-settings)
 dependencies:
   build:
     capabilities: [rust, c-compiler, pkg-config]
