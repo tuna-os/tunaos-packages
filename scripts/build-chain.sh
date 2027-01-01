@@ -510,6 +510,9 @@ checks_run_for() {
 #         Rawhide's mingw bcond is on for Fedora. Fedora 44 cannot build those
 #         subpackages, and no Hummingbird desktop needs them (#1308). giflib,
 #         opus and openjph are also vendored with it off (#1510, #1530).
+#  libdeflate
+#         the same ucrt64 clash: "package libdeflate-debuginfo already exists"
+#         stops the spec parse (#1688).
 #  anaconda
 #         Fedora 44's glade-libs needs libxml2.so.2, and Hummingbird's libxml2
 #         (so.16) hides the package that has it, so glade-devel cannot resolve
@@ -522,6 +525,7 @@ declare -A PACKAGE_WITHOUT=(
     [opus]="mingw"
     [wavpack]="mingw"
     [openjph]="mingw"
+    [libdeflate]="mingw"
     [anaconda]="glade"
 )
 
