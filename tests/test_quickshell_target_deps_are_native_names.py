@@ -246,9 +246,12 @@ def test_header_only_and_disabled_libraries_are_not_runtime_deps():
 def test_only_arch_and_trixie_declare_runtime_deps():
     """The other targets derive their closure from the binary. Adding a hand
     list there would drift from what the linker actually needs. trixie lists
-    only QML modules and plugins, which load at run time and are not linked."""
+    only QML modules and Qt plugins, which load at run time and are not linked."""
     assert set(runtime_deps()) == {"arch", "trixie"}, sorted(runtime_deps())
-    assert all(name.startswith(("qml6-module-", "qt6-svg-plugins")) for name in runtime_deps()["trixie"])
+    assert all(
+        name.startswith("qml6-module-") or name in {"qt6-svg-plugins", "qt6-wayland"}
+        for name in runtime_deps()["trixie"]
+    )
 
 
 # The complete set of modules quickshell asks pkg-config for, read off the

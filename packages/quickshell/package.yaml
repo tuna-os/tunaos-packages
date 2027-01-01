@@ -204,7 +204,7 @@ dependencies:
   runtime:
     targets:
       arch: [qt6-base, qt6-declarative, qt6-wayland, qt6-shadertools, pipewire, pam, polkit, libdrm, cpptrace, libunwind]
-      trixie: [qt6-svg-plugins, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts]
+      trixie: [qt6-wayland, qt6-svg-plugins, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts]
 files:
   common:
     - usr/bin/quickshell

@@ -104,7 +104,10 @@ def test_quickshell_trixie_build_and_runtime_contract() -> None:
     # ext-background-effect-v1 first appears in wayland-protocols 1.45.
     assert {"qt6-wayland-private-dev", "wayland-protocols (>= 1.45)", "ninja-build"} <= build_deps
     # QML modules are loaded at run time, so dh_shlibdeps cannot see them.
-    assert "qml6-module-qtquick" in tideforge.target_runtime_dependencies(recipe, "trixie")
+    runtime_deps = tideforge.target_runtime_dependencies(recipe, "trixie")
+    assert "qml6-module-qtquick" in runtime_deps
+    # The Wayland platform and shell-integration plugins load at run time too.
+    assert "qt6-wayland" in runtime_deps
 
 
 def test_dms_qml_payloads_declare_their_trixie_imports() -> None:
