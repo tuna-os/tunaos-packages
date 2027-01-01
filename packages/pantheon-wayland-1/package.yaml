@@ -40,5 +40,9 @@ verify:
   install_name: libpantheon-wayland-1
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' libpantheon-wayland-1)" = 9.0.0+tuna1 && ls /usr/lib/*/libpantheon-wayland.so.9* >/dev/null
-targets: [ubuntu, ubuntu-rolling]
+targets: [ubuntu, ubuntu-rolling, debian]
 # The runtime package requires gala (>= 9.0.0), taken from the published index.
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala]

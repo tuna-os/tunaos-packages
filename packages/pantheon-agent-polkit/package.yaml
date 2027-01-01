@@ -36,4 +36,8 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' pantheon-agent-polkit)" = 8.1.0+tuna2
     && dpkg -L pantheon-agent-polkit | grep -q -F '/usr/share/doc/pantheon-agent-polkit'
-targets: [ubuntu, ubuntu-rolling]
+targets: [ubuntu, ubuntu-rolling, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala, pantheon-wayland-1]

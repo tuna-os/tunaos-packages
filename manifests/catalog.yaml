@@ -3710,6 +3710,7 @@ packages:
       source: https://github.com/elementary/gala/archive/refs/tags/9.0.0.tar.gz
       sha256: 1493dc17b066fa6978cd63019f98a6515dbda9106177ae2ca9b310eaadcb5958
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -5924,6 +5925,7 @@ packages:
       source: https://github.com/elementary/dock/archive/a035a7296f044b396c41447f843d5ac6b4da1113.tar.gz
       sha256: 5bb58896d1ab8d6c5e75b69368ab9be8477ec2ec13c4c2969b85c843c18683d6
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6017,6 +6019,7 @@ packages:
       source: https://github.com/elementary/notifications/archive/refs/tags/8.1.2.tar.gz
       sha256: 8d837736ba545e51e2bf4694020c5c7d948fead98d55835d2bfc9d82cffadd59
     targets:
+      - debian
       - ubuntu
       - ubuntu-rolling
     membership: runtime
@@ -6304,6 +6307,7 @@ packages:
       source: https://github.com/elementary/portals/archive/refs/tags/9.0.0.tar.gz
       sha256: ae7331c927044b74712a4e7b207be410329ee602c9a3bda914744980f5b06c43
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6368,6 +6372,7 @@ packages:
       source: https://github.com/elementary/session-settings/archive/refs/tags/9.1.0.tar.gz
       sha256: 7f11be6cd6e73b09863f9015a47bcdea1d182faf861551276a6c0bf3fa6eb1bc
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6398,6 +6403,7 @@ packages:
       source: https://github.com/elementary/switchboard/archive/refs/tags/8.0.3.tar.gz
       sha256: cc41024b918cfcd0bd89b3c72e079ff12804cebefbaf34d5adb84191531ee7d1
     targets:
+      - debian
       - trixie
       - ubuntu
       - ubuntu-rolling
@@ -6416,6 +6422,7 @@ packages:
       source: https://github.com/elementary/settings-daemon/archive/refs/tags/9.1.0.tar.gz
       sha256: 2287c4c22f2c4234d1cef702ed7188123bf9239572670eb3c7913d55c488ba6d
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -6672,6 +6679,7 @@ packages:
       source: https://github.com/elementary/terminal/archive/refs/tags/8.1.0.tar.gz
       sha256: 2fc908bf9c89e21443e0f343dfe8f779027a912672c75422e9128be527f34217
     targets:
+      - debian
       - ubuntu
       - ubuntu-rolling
     membership: runtime
@@ -6703,6 +6711,7 @@ packages:
       source: https://github.com/elementary/wingpanel/archive/b8c8d69fd93d5b0b07f5432e1e77f069386759d6.tar.gz
       sha256: 50b58652769c674803d3adbcf0b71695d19a6f7b0b0d04a15ca04642eaa00040
     targets:
+      - debian
       - opensuse-tumbleweed
       - ubuntu
       - ubuntu-rolling
@@ -11955,6 +11964,7 @@ packages:
       source: https://github.com/elementary/pantheon-agent-polkit/archive/refs/tags/8.1.0.tar.gz
       sha256: 367cddbdccd3ba45ee22b375c21a2f5010f25a72dfe7ec051956618ce81ea601
     targets:
+      - debian
       - ubuntu
       - ubuntu-rolling
     membership: runtime
@@ -12221,6 +12231,7 @@ packages:
       source: https://github.com/elementary/pantheon-wayland/archive/refs/tags/9.0.0.tar.gz
       sha256: 4211aac8b5366b39c3ff1dac3becfbc09cb75a9251baf9196fabb04c865be5bf
     targets:
+      - debian
       - ubuntu
       - ubuntu-rolling
     membership: runtime

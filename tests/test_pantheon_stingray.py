@@ -209,7 +209,7 @@ def test_wingpanel_packaging_builds_against_stonkings_mutter():
         for line in added
     )
     [mutter51] = [s for s in package["sources"] if s["destination"] == "patches/wingpanel-mutter51.patch"]
-    assert set(mutter51["targets"]) == {"opensuse-tumbleweed", "ubuntu", "ubuntu-rolling"}
+    assert set(mutter51["targets"]) == {"opensuse-tumbleweed", "ubuntu", "ubuntu-rolling", "debian"}
     assert package["release"] == "tuna1"
 
 

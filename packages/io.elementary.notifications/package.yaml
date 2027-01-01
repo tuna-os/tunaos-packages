@@ -36,4 +36,8 @@ verify:
   smoke: >-
     test "$(dpkg-query -W -f='${Version}' io.elementary.notifications)" = 8.1.2+tuna1
     && dpkg -L io.elementary.notifications | grep -q -F 'io.elementary.notifications'
-targets: [ubuntu, ubuntu-rolling]
+targets: [ubuntu, ubuntu-rolling, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala]

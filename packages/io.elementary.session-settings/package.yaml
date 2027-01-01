@@ -97,4 +97,8 @@ verify:
         test -f /usr/share/wayland-sessions/pantheon-wayland.desktop
         && test -f /usr/share/gnome-session/sessions/pantheon-wayland.session
         && test -f /usr/lib/systemd/user/gnome-session@pantheon-wayland.target.d/session.conf
-targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala]

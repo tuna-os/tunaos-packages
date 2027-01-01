@@ -39,7 +39,7 @@ source:
 # archlinux/packaging/packages/wingpanel commit
 # 5cb8f090c5641a851976393823769789a9f768d9. Drop it once the pin includes it.
 #
-# stonking ships mutter 51 too: the deb build applies the same patch, from
+# stonking and sid ship mutter 51 too: the deb build applies the same patch, from
 # debian/rules (patches/0002-build-against-mutter-51.patch).
 sources:
   - url: https://github.com/elementary/wingpanel/archive/b6c2c278c9fb53116e215c2ea4c6837f8e9723f8.tar.gz
@@ -52,7 +52,7 @@ sources:
     filename: wingpanel-mutter51.patch
     destination: patches/wingpanel-mutter51.patch
     extract: false
-    targets: [opensuse-tumbleweed, ubuntu, ubuntu-rolling]
+    targets: [opensuse-tumbleweed, ubuntu, ubuntu-rolling, debian]
 build_system: meson
 build:
   # RPM only: the deb output builds upstream's own debian/ tree. git apply
@@ -135,4 +135,8 @@ verify:
       install_name: io.elementary.wingpanel-devel
       smoke: >-
         test -x /usr/bin/io.elementary.wingpanel && pkg-config --modversion wingpanel-9
-targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed]
+targets: [ubuntu, ubuntu-rolling, opensuse-tumbleweed, debian]
+# sid serves none of this set yet (tunaos-packages#1645).
+ci:
+  peers:
+    debian: [gala]

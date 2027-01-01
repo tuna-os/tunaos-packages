@@ -137,7 +137,11 @@ def test_packages_that_need_gala_9_say_so():
 
 
 def test_cells_resolve_the_published_gala_9():
-    """The published index serves gala 9, so no cell builds its own."""
+    """The published indexes serve gala 9, so no cell builds its own.
+
+    sid's index serves none yet (tunaos-packages#1645), so only its cells do.
+    """
     # settings-daemon is not in the set, but its Tumbleweed RPM requires gala 9.
     for package in (*GALA_9_SET, "io.elementary.settings-daemon"):
-        assert "gala" not in str((_recipe(package).get("ci") or {}).get("peers", "")), package
+        peers = (_recipe(package).get("ci") or {}).get("peers", {})
+        assert not peers or set(peers) == {"debian"}, package
