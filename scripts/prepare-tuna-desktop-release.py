@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -172,10 +173,14 @@ def offline_metadata(archive: Path, vendor: Path, top: str, cargo_config: str, w
         tar.extractall(tree, filter="data")
     (tree / ".cargo").mkdir(exist_ok=True)
     (tree / ".cargo" / "config.toml").write_text(cargo_config)
-    subprocess.run(
-        ["cargo", "metadata", "--locked", "--offline", "--format-version", "1"],
-        cwd=tree, check=True, stdout=subprocess.DEVNULL,
-    )
+    # An empty CARGO_HOME: the caller's holds what `cargo vendor` fetched, which
+    # would satisfy a git source that cargo_config does not replace.
+    with tempfile.TemporaryDirectory(dir=workdir) as cargo_home:
+        subprocess.run(
+            ["cargo", "metadata", "--locked", "--offline", "--format-version", "1"],
+            cwd=tree, check=True, stdout=subprocess.DEVNULL,
+            env={**os.environ, "CARGO_HOME": cargo_home},
+        )
 
 
 def release_asset_sha(tag: str, workdir: Path) -> str | None:
