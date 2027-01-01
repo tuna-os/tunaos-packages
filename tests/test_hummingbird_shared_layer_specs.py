@@ -1,11 +1,11 @@
-"""Five Rawhide specs cannot build in the Hummingbird buildroot as imported (#1667)."""
+"""Rawhide specs that cannot build in Hummingbird as imported (#1667, #1668)."""
 import pathlib
 
 import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PACKAGES = ("rust-dolby_vision", "satyr", "serd", "srt", "zsh")
+PACKAGES = ("gnome-tweaks", "rust-dolby_vision", "satyr", "serd", "srt", "zsh")
 
 
 def spec(name):
@@ -86,3 +86,16 @@ def test_satyr_check_still_runs_the_suite_and_fails_the_build():
         "exit 1",
         "}",
     ]
+
+
+def test_gnome_tweaks_drops_the_empty_keyword_before_the_desktop_file_is_made():
+    """desktop-file-validate rejects the `;;` in the pt translation (#1668)."""
+    directory = ROOT / "src/hummingbird/gnome-tweaks"
+    patch = "gnome-tweaks-pt-empty-keyword.patch"
+    assert ["Patch:", patch] in [line.split() for line in spec("gnome-tweaks").splitlines()]
+    assert "%autosetup -n %{name}-%{tarball_version} -p1" in spec("gnome-tweaks")
+    lines = (directory / patch).read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if line.startswith("--- ")] == ["--- a/po/pt.po"]
+    added = [line for line in lines if line.startswith('+"')]
+    assert added and not any(";;" in line for line in added)
+    assert "desktop-file-validate" in spec("gnome-tweaks")
