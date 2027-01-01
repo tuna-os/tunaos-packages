@@ -1,0 +1,40 @@
+schema: 1
+name: io.elementary.tasks-trixie
+version: "6.3.3"
+release: tuna1
+summary: Pantheon tasks
+description: >-
+  Tasks, a default dock launcher.
+  Built for flounder (Debian trixie, tunaos-packages#1645). Its binary packages keep upstream's names.
+license: GPL-3.0-or-later
+# A second recipe beside packages/io.elementary.tasks: 8.0.0 needs granite 7.7
+# and trixie has 7.6.0. trixie still ships the libchamplain-0.12 that 6.3.3 needs.
+source:
+  url: https://github.com/elementary/tasks/archive/refs/tags/6.3.3.tar.gz
+  sha256: c84d9264387fd4cec02d85baeb83b77265f0007d8689cdc81fe5045c8f7fecfe
+  filename: io.elementary.tasks-6.3.3.tar.gz
+  directory: tasks-6.3.3
+# Upstream's packaging for the 6.3.3 release.
+sources:
+  - url: https://github.com/elementary/tasks/archive/05936aa1df5e1e514ad3eda48e8bcf3ebf9233ec.tar.gz
+    sha256: edc9e9a243f8cea4a51bc11a06fc498c8ad60f3606be2c176f3e6474db76a781
+    filename: io.elementary.tasks-deb-packaging-05936aa1df5e.tar.gz
+    destination: .
+    strip_components: 1
+build_system: meson
+outputs:
+  deb:
+    upstream_packaging:
+      source: io.elementary.tasks
+      suite: trixie
+      format: "3.0 (native)"
+      debian_tree: io.elementary.tasks-deb-packaging-05936aa1df5e.tar.gz
+files:
+  common:
+    - usr/bin/io.elementary.tasks
+verify:
+  install_name: io.elementary.tasks
+  smoke: >-
+    test "$(dpkg-query -W -f='${Version}' io.elementary.tasks)" = 6.3.3+tuna1
+    && dpkg -L io.elementary.tasks | grep -q -F '/usr/bin/io.elementary.tasks'
+targets: [trixie]

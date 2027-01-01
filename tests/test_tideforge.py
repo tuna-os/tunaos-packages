@@ -1854,6 +1854,67 @@ def test_trixie_terminal_build_depends_on_xauth_for_its_xvfb_tests():
     assert "\n+               xauth,\n" in text
 
 
+@pytest.mark.parametrize("name, version, binary, source, packaging", [
+    # 8.1.2 is the last GTK 3 greeter; it builds against mutter 48.
+    ("io.elementary.greeter-trixie", "8.1.2", "io.elementary.greeter",
+     "io.elementary.greeter", "a888f7d643e3"),
+    # 8.0.0 needs granite 7.7; trixie still has libchamplain-0.12 for 6.3.3.
+    ("io.elementary.tasks-trixie", "6.3.3", "io.elementary.tasks",
+     "io.elementary.tasks", "05936aa1df5e"),
+    # 9.0.0 needs granite 7.7 and GTK 4.20; trixie still has libchamplain-0.12.
+    ("maya-calendar-trixie", "8.0.2", "maya-calendar", "maya-calendar", "fbafda0db8a8"),
+])
+def test_pantheon_greeter_tasks_and_calendar_build_for_trixie(
+    name, version, binary, source, packaging,
+):
+    """The rest of grouper's apt list that trixie lacks (#1645)."""
+    recipe = _gala(name)
+    assert (recipe["name"], recipe["version"]) == (name, version)
+    assert recipe["targets"] == ["trixie"]
+    assert recipe["source"]["url"].endswith(f"/archive/refs/tags/{version}.tar.gz")
+    upstream = recipe["outputs"]["deb"]["upstream_packaging"]
+    assert upstream["suite"] == "trixie"
+    assert f"-deb-packaging-{packaging}.tar.gz" in upstream["debian_tree"]
+    tideforge.validate(recipe, "trixie")
+    changelog = tideforge.render(recipe, "trixie")["native-changelog"]
+    assert changelog.startswith(f"{source} ({version}+{recipe['release']}) trixie; ")
+    assert tideforge.verify_metadata(recipe, "trixie")["install_name"] == binary
+
+
+def test_trixie_greeter_depends_on_what_8_1_2_opens_and_spawns():
+    """The compositor opens gala's io.elementary.desktop.background schema, and
+    the session manager spawns gsd-* helpers. Upstream's Depends names neither,
+    and settings-daemon pulls neither in.
+    """
+    control = _trixie_packaging_patch(_gala("io.elementary.greeter-trixie"), "debian/control")
+    assert "\n+         gala,\n" in control
+    assert "\n+         gnome-settings-daemon,\n" in control
+    assert "\n+               patch,\n" in control
+
+
+def test_trixie_greeter_builds_its_settings_daemon_as_a_peer():
+    path = ROOT / "packages/io.elementary.greeter-trixie/package.yaml"
+    assert tideforge.cell_peer_recipes(path, "trixie") == [
+        ROOT / "packages/io.elementary.settings-daemon-trixie/package.yaml"]
+
+
+def test_trixie_greeter_adds_one_card_per_user(tmp_path):
+    """8.1.2 reloads every user on each user_added signal (#1598).
+
+    The packaging carries the guard into the tree and debian/rules applies it,
+    once, however often the same tree is built.
+    """
+    recipe = _gala("io.elementary.greeter-trixie")
+    carrier = _trixie_packaging_patch(recipe, "debian/rules")
+    name = "0001-skip-users-that-already-have-a-card.patch"
+    guard = (ROOT / "packages/io.elementary.greeter-trixie/patches" / name).read_text()
+    added = carrier.split(f"+++ b/debian/tuna-patches/{name}\n", 1)[1]
+    assert "".join(line[1:] for line in added.splitlines(True)[1:]) == guard
+    assert "if (has_card (lightdm_user)) {" in guard
+    rules = [line for line in carrier.splitlines() if name in line and line.startswith("+\t")]
+    assert len(rules) == 2
+
+
 def _trixie_packaging_patch(recipe, target):
     """The checksummed packaging patch of the recipe that changes `target`."""
     found = []
