@@ -124,7 +124,7 @@ CI run
 https://github.com/tuna-os/tuna-desktop/actions/runs/53145796725 built
 libgtk-4-1 4.22.4+ds-0ubuntu0.2+tuna1 from tunaos-packages commit 84a03bcc and
 passed G-ORCA-SPEECH-MOUSE-REVIEW, as recorded in tuna-os/tuna-desktop#4104
-(`docs/parity/P-A11Y-06.md`). The RPM builds carry the same patch but were not
+(https://github.com/tuna-os/tuna-desktop/blob/main/docs/parity/P-A11Y-06.md). The RPM builds carry the same patch but were not
 tested with Orca themselves. The patch is not yet reported upstream.
 
 `packages/gtk4` rebuilds Ubuntu Resolute's `gtk4` 4.22.4+ds-0ubuntu0.2 with the
