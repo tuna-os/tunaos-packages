@@ -387,7 +387,6 @@
           "libxmlb",
           "llvm",
           "ocean-sound-theme",
-          "oo7",
           "openexr",
           "openrgb",
           "pandoc-cli",
@@ -1888,7 +1887,6 @@
         "nautilus-python",
         "noopenh264",
         "ntfs-3g",
-        "oo7",
         "openapv",
         "opencore-amr",
         "openjph",
@@ -2217,7 +2215,6 @@
             "libvorbis",
             "libxmlb",
             "llvm",
-            "oo7",
             "openrgb",
             "pyparted",
             "python-argcomplete",
@@ -3279,7 +3276,6 @@
       "source_packages_to_build": [
         "gnome-shell-extensions",
         "llvm",
-        "oo7",
         "python3.15"
       ],
       "tiers": [
@@ -3288,7 +3284,6 @@
           "sources": [
             "gnome-shell-extensions",
             "llvm",
-            "oo7",
             "python3.15"
           ]
         }
@@ -5373,7 +5368,6 @@
         "nautilus",
         "niri",
         "noopenh264",
-        "oo7",
         "open-sans-fonts",
         "openapv",
         "opencore-amr",
@@ -5647,7 +5641,6 @@
             "libtevent",
             "libthai",
             "libvorbis",
-            "oo7",
             "openexr",
             "playerctl",
             "python-aiosignal",
@@ -6476,7 +6469,6 @@
         "mutter",
         "nautilus",
         "noopenh264",
-        "oo7",
         "opencore-amr",
         "openjph",
         "opus",
@@ -6622,7 +6614,6 @@
             "mozjs140",
             "mtdev",
             "noopenh264",
-            "oo7",
             "opencore-amr",
             "openjph",
             "opus",
@@ -7460,7 +7451,6 @@
         "mtdev",
         "mutter",
         "noopenh264",
-        "oo7",
         "opencore-amr",
         "openjph",
         "opus",
@@ -7599,7 +7589,6 @@
             "mozjs140",
             "mtdev",
             "noopenh264",
-            "oo7",
             "opencore-amr",
             "openjph",
             "opus",

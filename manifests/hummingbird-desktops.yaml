@@ -52,7 +52,9 @@ prefer_distgit: [libnotify, libcanberra, libfprint, gnome-user-share, wayland, a
 # links against GLIBC_2.44 or newer, which the target does not provide (#1252).
 # openssl is the same case: Rawhide's 4 provides libcrypto.so.4 and libssl.so.4,
 # and Hummingbird's ABI is OpenSSL 3.5 (.so.3).
-never_build: [glibc, openssl]
+# oo7 needs the formatx and gettext-rs crates, which Fedora 44 lacks, so it
+# fails to build; GNOME no longer lists it as missing (#1688).
+never_build: [glibc, openssl, oo7]
 # Source packages imported from another dist-git branch than Rawhide. ffmpeg:
 # Rawhide's 9.x changes the soname. f44's 8.1 has the sonames served here, so it
 # can be rebuilt against glibc 2.43 without moving its consumers (#1252).

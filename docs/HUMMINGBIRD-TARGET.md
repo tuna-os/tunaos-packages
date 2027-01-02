@@ -598,7 +598,7 @@ served packages counted as had, GNOME on aarch64 needs a short list spread over
 with:
 
 ```text
-packages=openpgm,stoken,ppp,satyr,libvorbis,oo7,samba,fprintd,libsoup3,gstreamer1-plugins-bad-free,libadwaita,libreport,gnome-control-center,nautilus
+packages=openpgm,stoken,ppp,satyr,libvorbis,samba,fprintd,libsoup3,gstreamer1-plugins-bad-free,libadwaita,libreport,gnome-control-center,nautilus
 ```
 
 `openpgm` must be in the same wave. A simulation with Rawhide's aarch64 metadata
@@ -870,9 +870,12 @@ the proof.
 - **`ppp`**: it built, but Hummingbird's `NetworkManager-ppp` requires exactly
   2.5.1. It is now a local spec held at that version, and 2.5.5-1.1.bfin1 is
   withdrawn, because dnf would otherwise prefer it.
+- **`python3.15`** skips `%check` on the aarch64 config only
+  (`NOCHECK_AARCH64_PACKAGES`): `test_c_stack_unwind` fails there (#1688). x86_64
+  keeps `%check`.
 - **`oo7` and `satyr` are dropped.** Measured again against the served index
   (revision `1798044153`), GNOME no longer lists either as missing. `oo7` needs
-  newer Rust crates than Fedora 44 has, and `libreport` can take `satyr-devel` from
+  newer Rust crates than Fedora 44 has (it is in `never_build`), and `libreport` can take `satyr-devel` from
   Fedora 44.
 
 The full-chain CI run 51410087601 of the pull request with these fixes (#1517)

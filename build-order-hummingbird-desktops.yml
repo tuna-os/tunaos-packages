@@ -731,8 +731,6 @@ tiers:
         distgit: llvm
       - path: src/hummingbird/ocean-sound-theme
         distgit: ocean-sound-theme
-      - path: src/hummingbird/oo7
-        distgit: oo7
       - path: src/hummingbird/openexr
         distgit: openexr
       - path: src/hummingbird/openrgb
