@@ -100,7 +100,7 @@ x86_64 and aarch64 carry the same versions). It is not the recipe's own
 | `noble` | not built | `rustc-1.97` 1.97.1 (its `rustc` is 1.75) |
 | `trixie` | not built | `rustc-web` 1.96.0; 1.99.1 is only in `trixie-backports`, which the builder does not enable |
 | `gentoo` | not built | stable amd64 `rust-bin` 1.99.1 exists, but the ebuild's `RUST_MIN_VER` is `build.rust_version`, one value for the whole recipe |
-| wolfi (`wolfi/recipes/tuna-desktop.yaml`) | not built | its own recipe pins `rust-1.96`; the Wolfi index has `rust-1.99` to `rust-1.101` |
+| wolfi (`wolfi/recipes/tuna-desktop.yaml`) | built (`rust-1.99`) | the Wolfi index has `rust-1.99` to `rust-1.101`; it has no `v4l-utils`, so that runtime dependency is left out |
 
 A target that is not built keeps the GTK shell only, and the compositor falls
 back to `tuna-shell-gtk`. A target moves to the built rows by adding
@@ -110,8 +110,7 @@ drivers (the software one is lavapipe) and `v4l-utils`, as upstream's PKGBUILD
 does; on `el10` and `eln`, `v4l-utils` is in CRB.
 
 The other beta.5 programs and data files of the PKGBUILD ship with Runa on the
-same targets, the Hummingbird spec and the Wolfi recipe (Wolfi without Runa and
-Settings' files): the Extensions window and its ports (with their manifests,
+same targets, the Hummingbird spec and the Wolfi recipe: the Extensions window and its ports (with their manifests,
 schemas, icons and screenshots), `tuna-identityd`, `tuna-mcp` with the agent
 skill, dictation (`tuna-dictation-engine`, its IBus component and schema and the
 two pinned tinyasr model files in `sources`), `tuna-crash-agent`,
@@ -121,8 +120,7 @@ entries and Nautilus extensions, and Settings' desktop file, polkit policy and
 camera autostart. They need Rust 1.96 (the locked `matrix-sdk-crypto`,
 `p2panda-core` and `vodozemac`) and GStreamer's development files, so the
 targets whose toolchain is below the Runa floor (`ubuntu`, `ubuntu-rolling`,
-`noble`, `trixie`, `gentoo`) do not ship them yet. Still to do: Runa on Wolfi and
-Gentoo (#1699).
+`noble`, `trixie`, `gentoo`) do not ship them yet. Still to do: Runa on Gentoo (#1699).
 
 Use `--keep DIR` to keep the downloads and the vendor tar for inspection. Run
 the script again with the same tag to check an existing release: it rebuilds

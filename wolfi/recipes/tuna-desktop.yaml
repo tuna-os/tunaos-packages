@@ -7,7 +7,7 @@
 package:
   name: tuna-desktop
   version: "1.0.0_beta5"
-  epoch: 1
+  epoch: 2
   description: "Tuna Desktop: GNOME-style Wayland desktop session in Rust"
   copyright:
     - license: GPL-3.0-or-later
@@ -40,9 +40,12 @@ package:
       - mesa
       - mesa-egl
       - mesa-gbm
+      - mesa-vulkan-swrast
       - pipewire
       - python3
       - sound-theme-freedesktop
+      # No v4l-utils (v4l2-ctl) in Wolfi or this repo.
+      - vulkan-loader
       # Extensions' dbus-talk filter.
       - xdg-dbus-proxy
 
@@ -76,7 +79,7 @@ environment:
       - mesa-gbm
       - pango-dev
       - pipewire-dev
-      - rust-1.96
+      - rust-1.99
       - systemd-dev
       - wayland-dev
 
@@ -112,6 +115,14 @@ pipeline:
     with:
       patches: tuna-desktop/geoclue-agent-policy-apk.patch
 
+  # Runa's offline sources: the patched Rune and rune-adwaita checkouts runa/setup would fetch,
+  # and Runa's vendored crates. Unpacked in the build; runa/setup is never run.
+  - uses: fetch
+    with:
+      uri: https://github.com/tuna-os/tunaos-packages/releases/download/tuna-desktop-runa-vendor-${{vars.tag}}/tuna-desktop-runa-vendor.tar.gz
+      expected-sha256: 35684babfb9ca95200db54924edb72811045dce34c110ec923fcc9b5b749ea1c
+      extract: false
+
   - name: build
     runs: |
       # Every binary's --version reports the tag, as the release's packages do.
@@ -119,12 +130,26 @@ pipeline:
       cargo build --locked --release \
         -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk \
         -p tuna-x11-frames -p tuna-greeter
-      # The other beta.5 programs of the release's PKGBUILD. Runa is not built here: it needs
-      # Rust 1.99, and this recipe's rust-1.96 meets only the floor of these.
+      # The other beta.5 programs of the release's PKGBUILD.
       cargo build --locked --release \
         -p tuna-extension-ports -p tuna-extensions-app -p tuna-identityd -p tuna-mcp \
         -p tuna-dictation -p tuna-crash-agent -p tuna-portal-accounts -p tuna-clouddrive \
         -p tuna-assisted -p tuna-assist-app -p tuna-read-aloud
+      # Runa (Rust 1.99) is a workspace of its own, built offline in its own target directory.
+      # Fat LTO in one codegen unit got the linker SIGKILLed, so the profile is overridden.
+      tar xzf tuna-desktop-runa-vendor.tar.gz
+      mkdir -p runa/.cargo
+      printf %s '[source.crates-io]
+      replace-with = "vendored-sources"
+
+      [source.vendored-sources]
+      directory = "vendor"
+
+      [net]
+      offline = true
+      ' > runa/.cargo/config.toml
+      export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_BUILD_JOBS=2
+      (cd runa && cargo build --release --locked --offline --target-dir ../target/runa)
 
   - name: install
     runs: |
@@ -132,6 +157,13 @@ pipeline:
       for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
         install -Dm0755 target/release/$bin "$d/usr/bin/$bin"
       done
+      for bin in runa-tuna tuna-settings; do
+        install -Dm0755 target/runa/release/$bin "$d/usr/bin/$bin"
+      done
+      s=runa/.deps/rune-adwaita/apps/tuna-settings/data
+      install -Dm0644 $s/org.tunaos.Settings.desktop "$d/usr/share/applications/org.tunaos.Settings.desktop"
+      install -Dm0644 $s/org.tunaos.settings.disk.policy "$d/usr/share/polkit-1/actions/org.tunaos.settings.disk.policy"
+      install -Dm0644 $s/org.tunaos.Settings.Camera.desktop "$d/etc/xdg/autostart/org.tunaos.Settings.Camera.desktop"
       install -Dm0644 share/wayland-sessions/tuna.desktop "$d/usr/share/wayland-sessions/tuna.desktop"
       install -Dm0644 share/compat/wayland-sessions/roost.desktop "$d/usr/share/wayland-sessions/roost.desktop"
       install -Dm0644 share/systemd/user/tuna-session.target "$d/usr/lib/systemd/user/tuna-session.target"
@@ -209,11 +241,14 @@ test:
   pipeline:
     - name: every program runs and reports the release
       runs: |
-        for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter tuna-identityd tuna-mcp tuna-crash-agent tuna-portal-accounts tuna-clouddrive tuna-assisted tuna-assist-app tuna-read-aloud; do
+        for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter tuna-identityd tuna-mcp tuna-crash-agent tuna-portal-accounts tuna-clouddrive tuna-assisted tuna-assist-app tuna-read-aloud runa-tuna tuna-settings; do
           ! ldd /usr/bin/$bin | grep 'not found'
           $bin --version | grep -F 1.0.0-beta.5
         done
         /usr/libexec/tuna-dictation-engine --version | grep -F 1.0.0-beta.5
+        test -f /usr/share/applications/org.tunaos.Settings.desktop
+        test -f /usr/share/polkit-1/actions/org.tunaos.settings.disk.policy
+        test -f /etc/xdg/autostart/org.tunaos.Settings.Camera.desktop
         test -x /usr/bin/tuna-extensions
         test -x /usr/libexec/tuna-extensions/tuna-ext-tailscale
         test -f /usr/lib/systemd/user/tuna-identityd.service

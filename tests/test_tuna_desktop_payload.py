@@ -209,9 +209,22 @@ def test_wolfi_build_environment_has_what_the_dictation_model_script_runs_on():
     assert {"bash", "coreutils"} <= set(packages)
 
 
-def test_wolfi_does_not_build_runa_or_settings_files():
-    assert "runa-tuna" not in WOLFI and "org.tunaos.Settings" not in WOLFI
-    assert "rust-1.96" in WOLFI
+def test_wolfi_builds_runa_offline_with_rust_1_99():
+    recipe = yaml.safe_load(WOLFI)
+    packages = recipe["environment"]["contents"]["packages"]
+    assert "rust-1.99" in packages and "rust-1.96" not in packages
+    runtime = recipe["package"]["dependencies"]["runtime"]
+    assert {"vulkan-loader", "mesa-vulkan-swrast"} <= set(runtime)
+    assert "v4l-utils" not in runtime  # neither the Wolfi index nor wolfi/recipes has it
+    assert not re.search(r"^\s*(\./)?(cd runa && )?\.?/?runa/setup\b", WOLFI, re.M)
+    assert "CARGO_PROFILE_RELEASE_LTO=off" in WOLFI
+    assert "(cd runa && cargo build --release --locked --offline --target-dir ../target/runa)" in WOLFI
+    assert "expected-sha256: 35684babfb9ca95200db54924edb72811045dce34c110ec923fcc9b5b749ea1c" in WOLFI
+    assert "target/runa/release/$bin" in WOLFI
+    assert "runa-tuna tuna-settings" in WOLFI
+    assert "runa/.deps/rune-adwaita/apps/tuna-settings/data" in WOLFI
+    for data in SETTINGS_DATA:
+        assert f"/{data}" in WOLFI and f"test -f /{data}" in WOLFI
 
 
 def test_hummingbird_ships_settings_files_from_the_runa_checkout():
