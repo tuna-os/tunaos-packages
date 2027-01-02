@@ -11,13 +11,18 @@ Two more of the aarch64 `shared` failures in #1688. No spec is vendored or edite
   It is now in `never_build` in `manifests/hummingbird-desktops.yaml`, so a
   regeneration keeps it out. Its entries are removed from
   `build-order-hummingbird-desktops.yml`, `manifests/catalog.yaml`,
-  `docs/hummingbird-desktop-gap.json` and the documented first GNOME slice
-  `packages=` list. The `docs/hummingbird-desktop-gap.json` edit was made by hand,
-  without re-measuring against the live indexes.
-- `python3.15`: added to `NOCHECK_PACKAGES` in `scripts/build-chain.sh`. Its
-  `test_c_stack_unwind` fails on aarch64 in the build environment. It is a
-  stack-unwind test failure of the build, not a defect at run time. Hummingbird
-  mock configs only; other targets keep `%check`.
+  `docs/hummingbird-desktop-gap.json` (the `oo7` source name only, from the
+  `source_packages_to_build` and tier `sources` lists; the binary package lists
+  are untouched) and the documented first GNOME slice `packages=` list. The
+  gap-report edit was made by hand, without re-measuring against the live
+  indexes, because select-desktop-tiers.py and two tests fail on a source that
+  is in the report but in no tier; the next measurement regenerates the file.
+  `oo7-daemon` stays in `manifests/desktop-parity.yaml`: a keyring slot passes
+  when any listed package is installed, and `gnome-keyring` is listed too.
+- `python3.15`: added to `NOCHECK_AARCH64_PACKAGES` in `scripts/build-chain.sh`,
+  so only the aarch64 Hummingbird mock config skips `%check`. Its
+  `test_c_stack_unwind` fails in the aarch64 `shared` job; no x86_64 failure is
+  reported, so x86_64 keeps `%check`. The cause is not analysed.
 - `libdeflate` and `llvm` were already fixed by #1689 (above). `kf6-karchive`,
   `kf6-breeze-icons` and `kf6-kguiaddons` (Qt 6 conflict, see #1600) remain.
 

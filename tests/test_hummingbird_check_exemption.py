@@ -1,12 +1,12 @@
-"""fwupd, libsoup3 and python3.15 skip %check on Hummingbird, and nothing else does (#1308, #1252, #1688).
+"""fwupd and libsoup3 skip %check on Hummingbird, python3.15 only on its aarch64 config, and nothing else does (#1308, #1252, #1688).
 
 Factory cells pass --with-checks. fwupd's fu-engine-gtypes-test aborts there on
 "g_hmac_new: GLib HMAC is disabled for FIPS compliance", which is the target's
 GLib and not fwupd, and its spec hardcodes enable_tests so no bcond reaches it.
 libsoup3's ntlm-test aborts for the same reason: its probe calls g_hmac_new(),
 which logs a warning there, and warnings are fatal under g_test.
-python3.15's test_c_stack_unwind fails on aarch64 in the build environment; it
-is not a run-time defect (#1688).
+python3.15's test_c_stack_unwind fails in the aarch64 `shared` job (#1688). No
+x86_64 failure is reported, so that config keeps %check.
 cockpit hits the same disabled HMAC and must NOT be exempted (#1668):
 cockpit_auth_nonce() in src/ws/cockpitauth.c builds the session cookie and CSRF
 token with g_compute_hmac_for_data(), which returns NULL there. Every login
@@ -86,7 +86,7 @@ build_package_{backend} src/hummingbird/{package} ""
     ("fwupd", "hummingbird-ci-aarch64", True),
     ("libsoup3", "hummingbird-ci", True),
     ("libsoup3", "hummingbird-ci-aarch64", True),
-    ("python3.15", "hummingbird-ci", True),
+    ("python3.15", "hummingbird-ci", False),
     ("python3.15", "hummingbird-ci-aarch64", True),
     ("python3.15", "fedora-44-ci", False),
     ("python3.150", "hummingbird-ci-aarch64", False),
@@ -106,10 +106,14 @@ def test_without_with_checks_every_package_still_skips_check(tmp_path, backend):
     assert skips_check(tmp_path, backend, "samba", "fedora-44-ci", with_checks=False)
 
 
-def test_the_list_holds_only_fwupd_libsoup3_and_python3_15():
+@pytest.mark.parametrize(("array", "expected"), [
+    ("NOCHECK_PACKAGES", ["fwupd", "libsoup3"]),
+    ("NOCHECK_AARCH64_PACKAGES", ["python3.15"]),
+])
+def test_the_lists_hold_only_the_known_exemptions(array, expected):
     """Each entry hides a test suite, so adding one has to be deliberate."""
-    listed = re.search(r"^NOCHECK_PACKAGES=\((.*?)\)", exemption_block(), re.S)[1].split()
-    assert listed == ["fwupd", "libsoup3", "python3.15"]
+    listed = re.search(rf"^{array}=\((.*?)\)", exemption_block(), re.S | re.M)[1].split()
+    assert listed == expected
 
 
 SPEC = """%install

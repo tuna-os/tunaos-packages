@@ -477,14 +477,18 @@ fi
 #          under g_test. At run time libsoup handles the NULL and does not
 #          offer NTLM (#1252).
 #
-#   python3.15  test_c_stack_unwind fails on aarch64. It is a stack-unwind
-#          test failure in the build environment, not a defect at run time
-#          (#1688).
-#
 # Do not add cockpit: its test hits the same HMAC, but so does cockpit-ws at
 # run time, which would hand every login the same session cookie and a NULL
 # CSRF token. Its build has to keep failing until the code is fixed (#1668).
-NOCHECK_PACKAGES=(fwupd libsoup3 python3.15)
+NOCHECK_PACKAGES=(fwupd libsoup3)
+
+# Exempt on the aarch64 Hummingbird mock config only; x86_64 keeps %check.
+#
+#   python3.15  test_c_stack_unwind fails in the aarch64 `shared` job (#1688).
+#          The failure is in the build environment's stack unwinding; we have
+#          not analysed it further, so the exemption stays off x86_64, where
+#          no failure is reported.
+NOCHECK_AARCH64_PACKAGES=(python3.15)
 
 # Whether %check runs for the package named $1.
 checks_run_for() {
@@ -494,6 +498,11 @@ checks_run_for() {
     for exempt in "${NOCHECK_PACKAGES[@]}"; do
         [[ "$1" == "$exempt" ]] && return 1
     done
+    if [[ "$MOCK_CONFIG" == hummingbird-*aarch64 ]]; then
+        for exempt in "${NOCHECK_AARCH64_PACKAGES[@]}"; do
+            [[ "$1" == "$exempt" ]] && return 1
+        done
+    fi
     return 0
 }
 

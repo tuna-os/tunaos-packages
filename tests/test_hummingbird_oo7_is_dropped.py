@@ -31,3 +31,18 @@ def test_the_documented_gnome_slice_does_not_name_oo7():
     assert lines, "no documented packages= dispatch line"
     for line in lines:
         assert "oo7" not in line.removeprefix("packages=").split(",")
+
+
+def test_oo7_is_in_never_build_so_a_regeneration_does_not_add_it_back():
+    manifest = yaml.safe_load((ROOT / "manifests" / "hummingbird-desktops.yaml").read_text())
+    assert "oo7" in manifest["never_build"]
+
+
+def test_parity_keyring_needs_only_gnome_keyring():
+    """A slot passes when any listed package is installed, so the oo7-daemon
+    alternative stays optional while oo7 is not built."""
+    parity = yaml.safe_load((ROOT / "manifests" / "desktop-parity.yaml").read_text())
+    for name, desktop in parity["desktops"].items():
+        keyring = desktop["core_components"].get("keyring")
+        if keyring:
+            assert "gnome-keyring" in keyring["default"], name
