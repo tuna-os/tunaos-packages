@@ -748,7 +748,6 @@ tiers:
       - path: src/hummingbird/python-icalendar
         distgit: python-icalendar
       - path: src/hummingbird/python-pydantic
-        distgit: python-pydantic
         build_with: [rust-jiter0.19, rust-speedate]
       - path: src/hummingbird/python-urwid
         distgit: python-urwid

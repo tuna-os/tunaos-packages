@@ -13612,9 +13612,11 @@ packages:
     family: hummingbird-desktops
     packaging:
       rpm:
-        distgit: python-pydantic
+        native: src/hummingbird/python-pydantic
     upstream:
-      distgit: python-pydantic
+      version: '%{pydantic_version}'
+      source: '%{url}/archive/v%{pydantic_version}/pydantic-%{pydantic_version}.tar.gz'
+      spec: src/hummingbird/python-pydantic/python-pydantic.spec
     targets:
       - hummingbird
     membership: runtime
