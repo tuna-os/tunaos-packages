@@ -44,7 +44,7 @@ package:
       - pipewire
       - python3
       - sound-theme-freedesktop
-      - v4l-utils
+      # No v4l-utils (v4l2-ctl) in Wolfi or this repo.
       - vulkan-loader
       # Extensions' dbus-talk filter.
       - xdg-dbus-proxy

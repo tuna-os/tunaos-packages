@@ -100,7 +100,7 @@ x86_64 and aarch64 carry the same versions). It is not the recipe's own
 | `noble` | not built | `rustc-1.97` 1.97.1 (its `rustc` is 1.75) |
 | `trixie` | not built | `rustc-web` 1.96.0; 1.99.1 is only in `trixie-backports`, which the builder does not enable |
 | `gentoo` | not built | stable amd64 `rust-bin` 1.99.1 exists, but the ebuild's `RUST_MIN_VER` is `build.rust_version`, one value for the whole recipe |
-| wolfi (`wolfi/recipes/tuna-desktop.yaml`) | built (`rust-1.99`) | the Wolfi index has `rust-1.99` to `rust-1.101` |
+| wolfi (`wolfi/recipes/tuna-desktop.yaml`) | built (`rust-1.99`) | the Wolfi index has `rust-1.99` to `rust-1.101`; it has no `v4l-utils`, so that runtime dependency is left out |
 
 A target that is not built keeps the GTK shell only, and the compositor falls
 back to `tuna-shell-gtk`. A target moves to the built rows by adding

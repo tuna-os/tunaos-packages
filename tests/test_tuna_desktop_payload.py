@@ -214,7 +214,8 @@ def test_wolfi_builds_runa_offline_with_rust_1_99():
     packages = recipe["environment"]["contents"]["packages"]
     assert "rust-1.99" in packages and "rust-1.96" not in packages
     runtime = recipe["package"]["dependencies"]["runtime"]
-    assert {"vulkan-loader", "mesa-vulkan-swrast", "v4l-utils"} <= set(runtime)
+    assert {"vulkan-loader", "mesa-vulkan-swrast"} <= set(runtime)
+    assert "v4l-utils" not in runtime  # neither the Wolfi index nor wolfi/recipes has it
     assert not re.search(r"^\s*(\./)?(cd runa && )?\.?/?runa/setup\b", WOLFI, re.M)
     assert "CARGO_PROFILE_RELEASE_LTO=off" in WOLFI
     assert "(cd runa && cargo build --release --locked --offline --target-dir ../target/runa)" in WOLFI
