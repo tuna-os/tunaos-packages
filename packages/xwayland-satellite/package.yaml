@@ -22,6 +22,13 @@ source:
   url: https://github.com/Supreeeme/xwayland-satellite/archive/refs/tags/v0.8.3.tar.gz
   sha256: 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478
   directory: xwayland-satellite-0.8.3
+sources:
+  # Gentoo only: what the GURU ebuild in gentoo/ fetches besides the release
+  # tarball. The filename is the one its DEPS_URI uses.
+  - url: https://github.com/gentoo-crate-dist/xwayland-satellite/releases/download/v0.8.3/xwayland-satellite-0.8.3-crates.tar.xz
+    sha256: a696ef76e8ca40efcc9d86f998aa0bc2d931e445a664b36e9f5fd11087ac1fc9
+    destination: vendor
+    targets: [gentoo]
 build_system: cargo
 build:
   # Enable sd_notify readiness support as in wolfi/recipes/xwayland-satellite.yaml.
@@ -47,4 +54,11 @@ verify:
   # Upstream uses single-dash -version and --test-listenfd-support (unknown
   # flags like --help panic in src/main.rs).
   smoke: "xwayland-satellite -version && xwayland-satellite --test-listenfd-support"
-targets: [debian, trixie]
+targets: [debian, trixie, gentoo]
+outputs:
+  gpkg:
+    category: gui-apps
+    # The GURU ebuild (gentoo/README.md), vendored because ::gentoo lacks the
+    # package and GURU is admitted only for gui-wm/niri. Its dependencies live
+    # in the ebuild, not in this recipe.
+    ebuild: gentoo/xwayland-satellite.ebuild
