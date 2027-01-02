@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -28,6 +29,7 @@ SPEC.loader.exec_module(prepare)
 RECIPE = ROOT / "packages" / "tuna-desktop" / "package.yaml"
 SOURCE_SHA = "1" * 64
 VENDOR_SHA = "2" * 64
+RUNA_SHA = "5" * 64
 
 
 @pytest.mark.parametrize(
@@ -50,7 +52,7 @@ def test_checked_in_recipe_agrees_on_one_tag() -> None:
 
 
 def test_rewrite_fills_placeholders_for_the_tag() -> None:
-    text = prepare.rewrite_recipe(RECIPE.read_text(), "v1.0.0-beta.1", SOURCE_SHA, VENDOR_SHA)
+    text = prepare.rewrite_recipe(RECIPE.read_text(), "v1.0.0-beta.1", SOURCE_SHA, VENDOR_SHA, RUNA_SHA)
     recipe = yaml.safe_load(text)
     prepare.check_recipe(recipe)
     assert "PLACEHOLDER" not in text and "0" * 64 not in text
@@ -63,12 +65,20 @@ def test_rewrite_fills_placeholders_for_the_tag() -> None:
     assert recipe["sources"][0]["url"].endswith("/tuna-desktop-vendor-v1.0.0-beta.1/tuna-desktop-vendor.tar.gz")
     assert recipe["sources"][0]["sha256"] == VENDOR_SHA
     assert recipe["build"]["environment"]["TUNA_VERSION"] == "v1.0.0-beta.1"
+    runa = next(item for item in recipe["sources"] if item["filename"] == "tuna-desktop-runa-vendor.tar.gz")
+    assert runa["url"].endswith("/tuna-desktop-runa-vendor-v1.0.0-beta.1/tuna-desktop-runa-vendor.tar.gz")
+    assert runa["sha256"] == RUNA_SHA
+
+
+def test_rewrite_needs_the_runa_asset_when_the_recipe_builds_runa() -> None:
+    with pytest.raises(SystemExit, match="runa"):
+        prepare.rewrite_recipe(RECIPE.read_text(), "v1.0.0-beta.1", SOURCE_SHA, VENDOR_SHA)
 
 
 def test_rewrite_moves_to_a_later_tag_and_resets_release() -> None:
-    beta = prepare.rewrite_recipe(RECIPE.read_text(), "v1.0.0-beta.1", SOURCE_SHA, VENDOR_SHA)
+    beta = prepare.rewrite_recipe(RECIPE.read_text(), "v1.0.0-beta.1", SOURCE_SHA, VENDOR_SHA, RUNA_SHA)
     beta = beta.replace("\nrelease: 1\n", "\nrelease: 3\n")
-    final = prepare.rewrite_recipe(beta, "v1.0.0", "3" * 64, "4" * 64)
+    final = prepare.rewrite_recipe(beta, "v1.0.0", "3" * 64, "4" * 64, "6" * 64)
     recipe = yaml.safe_load(final)
     prepare.check_recipe(recipe)
     assert recipe["version"] == "1.0.0"
@@ -95,7 +105,10 @@ def test_check_recipe_rejects_a_smoke_that_expects_another_version() -> None:
 def release_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Control subprocesses and public HTTP responses; never contact GitHub."""
     recipe = tmp_path / "package.yaml"
-    original = RECIPE.read_text()
+    # The fixture's tag has no runa/ workspace, so its recipe names no Runa asset.
+    original = re.sub(r"  # Runa's offline sources.*?targets: \[[^\]]*\]\n(?=# custom,)",
+                      "", RECIPE.read_text(), flags=re.S)
+    assert "runa-vendor" not in original
     recipe.write_text(original)
     asset = gzip.compress(b"fixed vendor fixture", mtime=0)
     state = SimpleNamespace(

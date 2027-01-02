@@ -8,6 +8,11 @@
 # dependency floors, build commands and installed files follow it, and
 # tests/test_hummingbird_recipe_sync.py fails when the two disagree on the
 # release. Bump both together (docs/packaging/tuna-desktop-release.md).
+# Runa, upstream's default shell from beta.5 (runa-tuna, with tuna-settings),
+# is built here too: it needs Rust 1.99, and this root's toolchain meets it
+# (public-hummingbird serves rust and cargo 1.100.1 and 1.101.0, Fedora 44
+# updates 1.100.1; measured 2027-01-01). Source2 is its offline vendor asset.
+# Never run upstream's runa/setup (#1699).
 %bcond check 1
 
 # The release binaries are what upstream ships and what every other target
@@ -19,7 +24,7 @@
 
 Name:           tuna-desktop
 Version:        1.0.0~beta.5
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Tuna Desktop: GNOME-style Wayland desktop session in Rust (v1 beta)
 License:        GPL-3.0-or-later
 URL:            https://github.com/tuna-os/tuna-desktop
@@ -28,13 +33,17 @@ Source0:        %{url}/archive/refs/tags/v%{upstream_version}.tar.gz#/tuna-deskt
 # --versioned-dirs), published by scripts/prepare-tuna-desktop-release.py so
 # the offline buildroot never fetches crates.
 Source1:        https://github.com/tuna-os/tunaos-packages/releases/download/tuna-desktop-vendor-v%{upstream_version}/tuna-desktop-vendor.tar.gz
+# Runa's offline sources: the patched Rune and rune-adwaita checkouts
+# (runa/.deps) that runa/setup would fetch, and runa's own vendored crates
+# (runa/vendor). Unpacked over the tag's tree.
+Source2:        https://github.com/tuna-os/tunaos-packages/releases/download/tuna-desktop-runa-vendor-v%{upstream_version}/tuna-desktop-runa-vendor.tar.gz
 
 # The recipe's fedora BuildRequires. The floors: GTK 4.14 (shell-gtk's
-# v4_14), gtk4-layer-shell 1.2 (gtk4-session-lock-sys v1_2) and Rust 1.93,
-# the highest rust-version among the locked crates built here. clang-devel is bindgen's
-# libclang (pipewire/libspa).
-BuildRequires:  cargo >= 1.93
-BuildRequires:  rust >= 1.93
+# v4_14), gtk4-layer-shell 1.2 (gtk4-session-lock-sys v1_2) and Rust 1.99,
+# Runa's rust-version (the locked crates of the GTK shell need 1.93).
+# clang-devel is bindgen's libclang (pipewire/libspa).
+BuildRequires:  cargo >= 1.99
+BuildRequires:  rust >= 1.99
 BuildRequires:  gcc
 BuildRequires:  clang-devel
 BuildRequires:  pkgconf-pkg-config
@@ -95,6 +104,12 @@ Requires:       libwayland-server
 Requires:       pam
 # Interpreter of the shipped tuna-geoclue-agent-policy (upstream PKGBUILD).
 Requires:       python3
+# Runa draws with Vulkan: the loader, and Mesa's drivers (lavapipe is the
+# software one, for a computer whose graphics card has none). v4l-utils
+# (v4l2-ctl) is for Settings' Webcam panel.
+Requires:       vulkan-loader
+Requires:       mesa-vulkan-drivers
+Requires:       v4l-utils
 # Extensions' dbus-talk filter, and the screen recorder's gst-launch-1.0
 # pipeline (PipeWire source, VP8).
 Requires:       xdg-dbus-proxy
@@ -120,6 +135,7 @@ the retained session and PAM bridge for the former `roost` name.
 %prep
 %autosetup -n tuna-desktop-%{upstream_version}
 tar --extract --file %{SOURCE1}
+tar --extract --file %{SOURCE2}
 mkdir -p .cargo
 cat > .cargo/config.toml <<'EOF'
 [source.crates-io]
@@ -136,6 +152,19 @@ replace-with = "vendored-sources"
 [net]
 offline = true
 EOF
+# Runa's workspace reads this instead of the root's (the script's
+# RUNA_CARGO_CONFIG): it points at the unpacked runa/vendor.
+mkdir -p runa/.cargo
+cat > runa/.cargo/config.toml <<'EOF'
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+
+[net]
+offline = true
+EOF
 
 %build
 # Every binary reports this from --version; read at compile time.
@@ -145,11 +174,19 @@ export TUNA_VERSION=v%{upstream_version}
 export CFLAGS="${CFLAGS:-} -ffat-lto-objects"
 export CARGO_HOME="$PWD/.cargo-home"
 cargo build --release --locked --offline -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk -p tuna-x11-frames -p tuna-greeter
+# Runa, a workspace of its own, into a target directory of its own. Cargo reads
+# .cargo/config.toml from the current directory, not the manifest's. Runa's
+# fat-LTO release profile made rustc die with `signal: 9, SIGKILL` here (run
+# 53210553278), so build it with no LTO, 16 codegen units and two jobs.
+export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_BUILD_JOBS=2
+(cd runa && cargo build --release --locked --offline --target-dir ../target/runa)
 
 %install
 for b in compositor session shell-gtk ibus-bridge wallpaper-svg x11-frames greeter; do
     install -Dm0755 target/release/tuna-$b %{buildroot}%{_bindir}/tuna-$b
 done
+install -Dm0755 target/runa/release/runa-tuna %{buildroot}%{_bindir}/runa-tuna
+install -Dm0755 target/runa/release/tuna-settings %{buildroot}%{_bindir}/tuna-settings
 # Private GNOME 51 scalable cursor fallback.
 install -d %{buildroot}%{_datadir}/tuna-desktop/icons
 cp -a share/tuna-desktop/icons/. %{buildroot}%{_datadir}/tuna-desktop/icons/
@@ -197,6 +234,11 @@ for b in compositor session shell-gtk ibus-bridge wallpaper-svg x11-frames greet
     v="$(%{buildroot}%{_bindir}/tuna-$b --version)"
     test "${v##* }" = "%{upstream_version}" || { echo "tuna-$b --version reports '$v'" >&2; exit 1; }
 done
+for b in runa-tuna tuna-settings; do
+    test -x %{buildroot}%{_bindir}/$b
+    v="$(%{buildroot}%{_bindir}/$b --version)"
+    test "${v##* }" = "%{upstream_version}" || { echo "$b --version reports '$v'" >&2; exit 1; }
+done
 grep -qx 'Exec=tuna-session' %{buildroot}%{_datadir}/wayland-sessions/tuna.desktop
 grep -qx 'DesktopNames=Tuna;GNOME;' %{buildroot}%{_datadir}/wayland-sessions/tuna.desktop
 grep -qx 'Exec=tuna-session' %{buildroot}%{_datadir}/wayland-sessions/roost.desktop
@@ -213,6 +255,8 @@ grep -qx 'NoDisplay=true' %{buildroot}%{_datadir}/wayland-sessions/roost.desktop
 %{_bindir}/tuna-wallpaper-svg
 %{_bindir}/tuna-x11-frames
 %{_bindir}/tuna-greeter
+%{_bindir}/runa-tuna
+%{_bindir}/tuna-settings
 %{_datadir}/tuna-desktop/icons
 %{_datadir}/tuna-desktop/greeter/gnome-login.session.conf
 %{_datadir}/tuna-desktop/initial-setup/gnome-initial-setup.conf
@@ -234,6 +278,13 @@ grep -qx 'NoDisplay=true' %{buildroot}%{_datadir}/wayland-sessions/roost.desktop
 %config(noreplace) %{_sysconfdir}/pam.d/roost-lock
 
 %changelog
+* Fri Jan 01 2027 TunaOS Package Factory <packages@tunaos.org> - 1.0.0~beta.5-2
+- Build and ship Runa (runa-tuna, tuna-settings) offline from the
+  tuna-desktop-runa-vendor asset; this root's Rust (1.100.1 and up) meets its
+  1.99 floor. Requires vulkan-loader, mesa-vulkan-drivers and v4l-utils
+  (tuna-os/tunaos-packages#1699)
+- Build Runa without LTO, with 16 codegen units and two jobs: its fat-LTO
+  profile got rustc SIGKILLed (out of memory) in the canary
 * Fri Jan 01 2027 TunaOS Package Factory <packages@tunaos.org> - 1.0.0~beta.5-1
 - Tuna Desktop v1.0.0-beta.5 for Hummingbird, with the GTK shell (Runa is not
   packaged yet); drops the tuna-shell-host binary upstream removed and adds

@@ -1,7 +1,8 @@
 """The three tuna-desktop recipes ship the same payload for the packaged tag.
 
 Follows upstream's packaging/arch/PKGBUILD at that tag, for the GTK shell
-binaries (Runa and the other beta.5 services are not packaged yet).
+binaries and Runa (runa-tuna, tuna-settings) on the targets whose Rust meets
+Runa's 1.99 floor; the other beta.5 services are not packaged yet.
 """
 from __future__ import annotations
 
@@ -84,3 +85,58 @@ def test_the_release_doc_states_the_current_floors():
     doc = (ROOT / "docs/packaging/tuna-desktop-release.md").read_text()
     assert f"`rustc` of at least {RECIPE['build']['rust_version']}" in " ".join(doc.split())
     assert f"below the {LAYER_SHELL_FLOOR} floor" in " ".join(doc.split())
+
+
+# Runa needs Rust 1.99. The targets whose builder image installs that toolchain
+# (measured, see docs/packaging/tuna-desktop-release.md) build it; the rest keep the GTK shell.
+RUNA_TARGETS = ["arch", "fedora", "rawhide", "eln", "el10", "debian", "opensuse-tumbleweed"]
+RUNA_RPM_DEB_TARGETS = [t for t in RUNA_TARGETS if t != "arch"]
+
+
+def test_runa_is_a_scoped_offline_source_in_the_recipe_and_the_hummingbird_spec():
+    runa = [s for s in RECIPE["sources"] if s.get("filename") == "tuna-desktop-runa-vendor.tar.gz"]
+    assert len(runa) == 1 and runa[0]["targets"] == RUNA_TARGETS
+    assert "tuna-desktop-runa-vendor-v1.0.0-beta.5" in runa[0]["url"]
+    spec = SPEC.split("%changelog")[0]
+    assert f"Source2:        {runa[0]['url'].replace('v1.0.0-beta.5', 'v%{upstream_version}')}" in spec
+    assert "tar --extract --file %{SOURCE2}" in spec
+    assert "(cd runa && cargo build --release --locked --offline --target-dir ../target/runa)" in spec
+    # The offline build never runs upstream's fetching script (comments may name it).
+    assert "runa/setup" not in "\n".join(line for line in spec.splitlines() if not line.startswith("#"))
+    for binary in ("runa-tuna", "tuna-settings"):
+        assert f"install -Dm0755 target/runa/release/{binary} %{{buildroot}}%{{_bindir}}/{binary}" in spec
+        assert f"%{{_bindir}}/{binary}\n" in spec
+    for need in ("vulkan-loader", "mesa-vulkan-drivers", "v4l-utils"):
+        assert f"Requires:       {need}\n" in spec
+    for tool in ("cargo", "rust"):
+        assert f"BuildRequires:  {tool} >= 1.99\n" in spec
+    sources = (ROOT / "src/hummingbird/tuna-desktop/sources").read_text()
+    assert re.search(r"^SHA512 \(tuna-desktop-runa-vendor\.tar\.gz\) = [0-9a-f]{128}$", sources, re.M)
+
+
+def test_runa_targets_raise_the_rust_floor_to_its_own_and_no_other_does():
+    build = RECIPE["dependencies"]["build"]["targets"]
+    for target, deps in build.items():
+        names = " ".join(str(d) for d in deps)
+        assert ("1.99" in names) == (target in RUNA_TARGETS), target
+
+
+def test_runa_targets_check_runa_tuna_and_declare_it_in_the_artifact():
+    assert set(RECIPE["files"]["targets"]) == set(RECIPE["verify"]["targets"]) == set(RUNA_TARGETS)
+    for smoke in (t["smoke_append"] for t in RECIPE["verify"]["targets"].values()):
+        assert 'test -x "/usr/bin/$b"' in smoke and "--version" in smoke
+    artifact = {i["path"]: i for i in RECIPE["verify"]["artifact"]["files"]}
+    for binary in ("runa-tuna", "tuna-settings"):
+        assert artifact[f"/usr/bin/{binary}"]["mode"] == "0755"
+        # The contract reader parses RPM and DEB only, so arch is not listed.
+        assert artifact[f"/usr/bin/{binary}"]["targets"] == RUNA_RPM_DEB_TARGETS
+
+
+@pytest.mark.parametrize("target", RECIPE["targets"])
+def test_the_release_doc_records_whether_each_target_builds_runa(target):
+    table = [line for line in (ROOT / "docs/packaging/tuna-desktop-release.md").read_text().splitlines()
+             if line.startswith(f"| `{target}`")]
+    assert len(table) == 1, target
+    assert ("| built" in table[0]) == (target in RUNA_TARGETS), table[0]
+    # The measured compiler is in the row, not the recipe's 1.93 floor.
+    assert re.search(r"\d\.\d{2,3}\.\d", table[0]), table[0]

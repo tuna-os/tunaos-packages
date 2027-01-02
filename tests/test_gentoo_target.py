@@ -24,7 +24,8 @@ SPEC = importlib.util.spec_from_file_location("tideforge", ROOT / "scripts" / "t
 tideforge = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(tideforge)
 
-TUNA = yaml.safe_load((ROOT / "packages" / "tuna-desktop" / "package.yaml").read_text(encoding="utf-8"))
+# Pinned to release 1 so the expected ebuild names do not move with every recipe release bump.
+TUNA = {**yaml.safe_load((ROOT / "packages" / "tuna-desktop" / "package.yaml").read_text(encoding="utf-8")), "release": 1}
 EBUILD_PATH = "gui-wm/tuna-desktop/tuna-desktop-1.0.0_beta5.ebuild"
 
 

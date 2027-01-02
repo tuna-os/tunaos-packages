@@ -75,7 +75,7 @@ def test_noble_uses_the_versioned_toolchain_and_the_factory_layer_shell():
     # No private copy: noble has no system gtk4-layer-shell to shadow.
     for rendered in (build, noble["debian/tideforge-install.sh"]):
         assert "gtk4-layer-shell-build" not in rendered and "patchelf" not in rendered
-    assert noble["debian/changelog"].startswith("tuna-desktop (1.0.0~beta.5-1) noble;")
+    assert noble["debian/changelog"].startswith("tuna-desktop (1.0.0~beta.5-2) noble;")
 
 
 def test_ubuntu_noble_publishes_and_verifies_tuna_desktop():
@@ -135,3 +135,61 @@ def test_debian_trixie_publishes_and_verifies_its_install_name():
         capture_output=True, text=True, cwd=ROOT, check=True,
     ).stdout)
     assert {row["install"] for row in ubuntu["verify_matrix"]["include"]} == {"libcpptrace-dev"}
+
+
+# Runa needs Rust 1.99 (runa/Cargo.toml rust-version); only these targets meet it (#1699).
+RUNA_TARGETS = {"arch", "fedora", "rawhide", "eln", "el10", "debian", "opensuse-tumbleweed"}
+
+
+@pytest.mark.parametrize("target", TUNA["targets"])
+def test_runa_is_built_and_shipped_only_where_rust_meets_its_floor(target):
+    rendered = "\n".join(tideforge.render_for_target(TUNA, target).values())
+    smoke = tideforge.verify_metadata(TUNA, target)["smoke"]
+    build_depends = " ".join(TUNA["dependencies"]["build"]["targets"][target])
+    if target in RUNA_TARGETS:
+        assert "(cd runa && cargo build --release --locked --offline" in rendered
+        assert "runa/.cargo/config.toml" in rendered
+        # Fat LTO got rustc SIGKILLed (out of memory) on the canary builders.
+        assert rendered.index("CARGO_PROFILE_RELEASE_LTO=off") < rendered.index("(cd runa && cargo build")
+        assert any(i.get("filename") == "tuna-desktop-runa-vendor.tar.gz"
+                   for i in tideforge.source_entries(TUNA, target))
+        for binary in ("runa-tuna", "tuna-settings"):
+            assert f"/usr/bin/{binary}" in rendered
+            assert "/usr/bin/$b" in smoke or binary in smoke
+        assert "for b in runa-tuna tuna-settings" in smoke
+        assert "1.99" in build_depends
+        # The offline build never runs upstream's fetching script.
+        assert "runa/setup" not in rendered
+    else:
+        for text in (rendered, smoke):
+            assert "runa" not in text
+        assert "1.99" not in build_depends
+        assert all(i.get("filename") != "tuna-desktop-runa-vendor.tar.gz"
+                   for i in tideforge.source_entries(TUNA, target))
+    # The GTK shell is built the same way everywhere.
+    assert "-p tuna-shell-gtk" in rendered
+
+
+@pytest.mark.parametrize("target", sorted(RUNA_TARGETS))
+def test_the_runa_smoke_is_valid_shell_and_needs_v4l_utils(target):
+    smoke = tideforge.verify_metadata(TUNA, target)["smoke"]
+    subprocess.run(["bash", "-n"], input=smoke, text=True, check=True)
+    runtime = " ".join(TUNA["dependencies"]["runtime"]["targets"][target])
+    assert "v4l-utils" in runtime and "vulkan" in runtime
+
+
+def test_files_targets_cannot_name_a_target_the_recipe_does_not_enable():
+    recipe = copy.deepcopy(TUNA)
+    recipe["files"]["targets"]["alma10"] = ["usr/bin/runa-tuna"]
+    with pytest.raises(SystemExit):
+        tideforge.validate(recipe)
+
+
+def test_smoke_append_extends_the_common_smoke_and_cannot_replace_it():
+    recipe = copy.deepcopy(TUNA)
+    recipe["verify"]["targets"]["rawhide"]["smoke"] = "true"
+    with pytest.raises(SystemExit):
+        tideforge.validate_verify(recipe)
+    common = TUNA["verify"]["smoke"]
+    assert tideforge.verify_metadata(TUNA, "rawhide")["smoke"].startswith(common)
+    assert tideforge.verify_metadata(TUNA, "ubuntu")["smoke"] == common

@@ -232,7 +232,7 @@ then
       ;;
   esac
   if [ "${#contract_archives[@]}" -gt 0 ]; then
-    python3 scripts/artifact_contract.py "$recipe" "${contract_archives[@]}"
+    python3 scripts/artifact_contract.py --target "${TARGET:?}" "$recipe" "${contract_archives[@]}"
   fi
 fi
 

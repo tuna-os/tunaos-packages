@@ -106,8 +106,12 @@ def _sub_once(text: str, pattern: str, replacement: str, what: str) -> str:
     return updated
 
 
-def rewrite_recipe(text: str, tag: str, source_sha256: str, vendor_sha256: str) -> str:
-    """The recipe text pointed at `tag`, with the given archive hashes."""
+def rewrite_recipe(text: str, tag: str, source_sha256: str, vendor_sha256: str,
+                   runa_sha256: str | None = None) -> str:
+    """The recipe text pointed at `tag`, with the given archive hashes.
+
+    A recipe that builds Runa names its asset too; `runa_sha256` is then required.
+    """
     semver, version = parse_tag(tag)
     for name, value in (("source", source_sha256), ("vendor", vendor_sha256)):
         if not re.fullmatch(r"[0-9a-f]{64}", value) or value == "0" * 64:
@@ -129,6 +133,15 @@ def rewrite_recipe(text: str, tag: str, source_sha256: str, vendor_sha256: str) 
         f'  - url: {vendor_url(tag)}\n    sha256: "{vendor_sha256}"',
         "vendor asset source",
     )
+    runa_pattern = (rf"^  - url: https://github\.com/{re.escape(PACKAGES)}/releases/download/[^/\s]+/"
+                    rf"{re.escape(vendor_filename('runa-vendor'))}\n    sha256: .*$")
+    if re.search(runa_pattern, text, flags=re.M):
+        if runa_sha256 is None or not re.fullmatch(r"[0-9a-f]{64}", runa_sha256) or runa_sha256 == "0" * 64:
+            fail(f"runa sha256 must be a real lowercase SHA-256, got {runa_sha256!r}; "
+                 f"{tag} needs a runa/ workspace for the recipe's Runa source")
+        text = _sub_once(text, runa_pattern,
+                         f'  - url: {vendor_url(tag, "runa-vendor")}\n    sha256: "{runa_sha256}"',
+                         "Runa vendor asset source")
     text = _sub_once(text, r"^    TUNA_VERSION: .*$", f"    TUNA_VERSION: {tag}", "TUNA_VERSION")
     text = _sub_once(text, r"^    want=[^;\s]*;$", f"    want={semver};", "verify smoke want=")
     if "PLACEHOLDER" in text:
@@ -149,6 +162,9 @@ def check_recipe(recipe: dict) -> None:
     vendor = [item for item in recipe["sources"] if item.get("filename") == VENDOR_FILENAME]
     if len(vendor) != 1 or vendor[0]["url"] != vendor_url(tag):
         fail(f"vendor asset is not {vendor_release(tag)}")
+    runa = [item for item in recipe["sources"] if item.get("filename") == vendor_filename("runa-vendor")]
+    if len(runa) > 1 or runa and runa[0]["url"] != vendor_url(tag, "runa-vendor"):
+        fail(f"Runa vendor asset is not {vendor_release(tag, 'runa-vendor')}")
     for target in recipe["targets"]:
         tideforge.validate(recipe, target)
 
@@ -338,7 +354,8 @@ def main() -> int:
     finally:
         if not args.keep:
             shutil.rmtree(workdir, ignore_errors=True)
-    updated = rewrite_recipe(original, args.tag, source_sha, vendor_sha)
+    runa_sha = next((digest for kind, _, digest in assets if kind == "runa-vendor"), None)
+    updated = rewrite_recipe(original, args.tag, source_sha, vendor_sha, runa_sha)
     check_recipe(yaml.safe_load(updated))
     args.recipe.write_text(updated)
     # manifests/catalog.yaml records each recipe's version and source hash;

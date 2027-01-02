@@ -63,7 +63,53 @@ runs it here, without the release token. The asset holds the patched
 `runa/.deps/` checkouts and `runa/vendor/`, without Git data. Unpack it in the
 tag's tree and put the script's `RUNA_CARGO_CONFIG` in
 `runa/.cargo/config.toml` to build offline; do not run `runa/setup` again.
-Runa needs Rust 1.99. The recipe does not build it yet (#1699).
+
+Runa needs Rust 1.99 (`runa/Cargo.toml` `rust-version`), so the recipe builds
+it only on the targets whose builder image installs a toolchain that meets that
+floor. The asset is a `sources:` entry and the `runa/` build, install,
+`files.targets`, `verify.targets` and `verify.artifact` entries are scoped to
+those targets (`build.targets`, `install.targets`; see #1699). The build runs
+`cargo build --release --locked --offline --target-dir ../target/runa` inside
+`runa/` (cargo reads `.cargo/config.toml` from the current directory, not the
+manifest's) and installs `runa-tuna` and `tuna-settings` in
+`/usr/bin`. The build sets `CARGO_PROFILE_RELEASE_LTO=off`,
+`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16` and `CARGO_BUILD_JOBS=2`: Runa's
+fat-LTO release profile got rustc SIGKILLed (`signal: 9, SIGKILL`, run
+53210553278) on the arch, fedora, rawhide and Hummingbird builders. The script keeps the asset's URL and hash in step with the tag.
+The Hummingbird spec (`src/hummingbird/tuna-desktop`) takes the same asset as
+`Source2`; bump its URL tag and its `sources` SHA512 with the recipe.
+
+The Toolchain column is the newest `rust` (or `rustc`) that the target's
+builder image resolves, read on 2027-01-01 from the package index of the
+repositories that image enables (`probe_image` in `manifests/package-factory.yaml`;
+x86_64 and aarch64 carry the same versions). It is not the recipe's own
+`rust >= 1.93` floor, which is what the GTK shell needs.
+
+| Target | Runa | Toolchain |
+| --- | --- | --- |
+| `arch` | built (`rust>=1.99`) | 1.101.0 |
+| `rawhide` | built (`rust >= 1.99`) | 1.100.1 |
+| `fedora` (45) | built (`rust >= 1.99`) | 1.100.1 from `updates` (the release repository alone has 1.98.1) |
+| `eln` | built (`rust >= 1.99`) | 1.100.1 |
+| `el10` | built (`rust >= 1.99`) | 1.100.0 (CentOS Stream 10 AppStream) |
+| `debian` (sid) | built (`rustc (>= 1.99)`) | 1.99.1 |
+| `opensuse-tumbleweed` | built (`rust >= 1.99`) | 1.100.1 |
+| Hummingbird spec | built (`rust >= 1.99`) | 1.101.0 and 1.100.1 in public-hummingbird, 1.100.1 in Fedora 44 updates |
+| `ubuntu` (resolute) | not built | `rustc` 1.93.1; `rustc-1.97` 1.97.1 in `-updates` |
+| `ubuntu-rolling` (stonking) | not built | 1.97.1 |
+| `noble` | not built | `rustc-1.97` 1.97.1 (its `rustc` is 1.75) |
+| `trixie` | not built | `rustc-web` 1.96.0; 1.99.1 is only in `trixie-backports`, which the builder does not enable |
+| `gentoo` | not built | stable amd64 `rust-bin` 1.99.1 exists, but the ebuild's `RUST_MIN_VER` is `build.rust_version`, one value for the whole recipe |
+| wolfi (`wolfi/recipes/tuna-desktop.yaml`) | not built | its own recipe pins `rust-1.96`; the Wolfi index has `rust-1.99` to `rust-1.101` |
+
+A target that is not built keeps the GTK shell only, and the compositor falls
+back to `tuna-shell-gtk`. A target moves to the built rows by adding
+`rust >= 1.99` to its build list and to each of the Runa entries above.
+The runtime lists of the Runa targets add the Vulkan loader, Mesa's Vulkan
+drivers (the software one is lavapipe) and `v4l-utils`, as upstream's PKGBUILD
+does; on `el10` and `eln`, `v4l-utils` is in CRB. The other beta.5 binaries and
+data files of the PKGBUILD (including Settings' desktop file, polkit policy and
+camera autostart) are not packaged yet.
 
 Use `--keep DIR` to keep the downloads and the vendor tar for inspection. Run
 the script again with the same tag to check an existing release: it rebuilds
