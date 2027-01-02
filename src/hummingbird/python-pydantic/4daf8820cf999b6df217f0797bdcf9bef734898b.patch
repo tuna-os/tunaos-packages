@@ -1,0 +1,43 @@
+From 4daf8820cf999b6df217f0797bdcf9bef734898b Mon Sep 17 00:00:00 2001
+From: Victorien <65306057+Viicos@users.noreply.github.com>
+Date: Mon, 23 Nov 2026 11:12:41 +0100
+Subject: [PATCH] Fix flaky
+ `test_exceptions_and_markers_report_python_references()` test (#14383)
+
+---
+ pydantic-core/tests/test_garbage_collection.py | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/pydantic-core/tests/test_garbage_collection.py b/pydantic-core/tests/test_garbage_collection.py
+index 2e8b490ef34..a69cc17e3de 100644
+--- a/pydantic-core/tests/test_garbage_collection.py
++++ b/pydantic-core/tests/test_garbage_collection.py
+@@ -315,10 +315,7 @@ def _gc_reaches(obj: Any, target: Any, depth: int = 3) -> bool:
+     return any(r is target for r in referents) or any(_gc_reaches(r, target, depth - 1) for r in referents)
+ 
+ 
+-@pytest.mark.xfail(
+-    reason="'ArgsKwargs' uses a freelist, and GC is broken on reused objects from the freelist (https://github.com/PyO3/pyo3/pull/6442)"
+-)
+-def test_exceptions_and_markers_report_python_references() -> None:
++def test_exceptions_report_python_references() -> None:
+     """https://github.com/pydantic/pydantic/issues/14237"""
+     marker = object()
+ 
+@@ -330,6 +327,16 @@ def test_exceptions_and_markers_report_python_references() -> None:
+     assert gc.is_tracked(known_error)
+     assert _gc_reaches(known_error, marker)
+ 
++
++@pytest.mark.xfail(
++    reason="'ArgsKwargs' uses a freelist, and GC is broken on reused objects from the freelist (https://github.com/PyO3/pyo3/pull/6442)"
++)
++def test_args_kwargs_reports_python_references():
++    marker = object()
++
++    # Create an initial instance so that next ones will be taken from the freelist:
++    ArgsKwargs(())
++
+     args_kwargs = ArgsKwargs((marker,), {'kw': marker})
+     assert gc.is_tracked(args_kwargs)
+     assert _gc_reaches(args_kwargs, marker)

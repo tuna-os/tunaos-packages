@@ -2,6 +2,22 @@
 
 This document tracks all manual modifications made to SRPM specifications and sources to enable GNOME 50 and GNOME 51 on CentOS Stream 10.
 
+## Hummingbird builds spirv-headers, vulkan-headers and nuspell (2027-01-01)
+
+Three more of the aarch64 `shared` failures in #1688. No spec is vendored; all
+three are Rawhide dist-git imports in the new `bootstrap-12`, declared in
+`manifests/hummingbird-desktops.yaml` (`bootstrap`, `build_with`).
+
+- `spirv-tools`: compile errors on missing `spv::Op` members. Its spec does not
+  version `spirv-headers-devel`, so Fedora 44's older headers satisfied it.
+- `vulkan-loader`: BuildRequires `vulkan-headers = 1.4.370.0`.
+- `enchant2`: Fedora 44's `nuspell` needs `libicuuc.so.77`; ours links the
+  target's ICU.
+- Both mock configs exclude `pandoc* ghc-pandoc*` from `[tunaos-hummingbird]`:
+  the served fc43 `pandoc-cli` needs GLIBC_2.44 and blocked `nuspell` (#557).
+
+No mock build was run.
+
 ## Hummingbird gnome-tweaks empty Portuguese keyword (2027-01-01)
 
 `src/hummingbird/gnome-tweaks/` is Fedora Rawhide dist-git packaging
@@ -51,7 +67,9 @@ Fan-out run 53214603881 (PR #1693) on both arches:
   44 has no earlier build: `No match for argument: python3dist(pydantic-core) = 2.50.5`.
   `src/hummingbird/python-pydantic/` is now Rawhide's spec (2.14.4) with an
   explicit Release and `%changelog`, plus `%pyproject_patch_dependency
-  pydantic-core:ignore`. `python3-pydantic` still `Requires` its exact core, and
+  pydantic-core:ignore`. The spec's fetched flaky-test patch
+  (`4daf8820cf999b6df217f0797bdcf9bef734898b.patch`) is committed beside it so
+  the staged-sources check passes. `python3-pydantic` still `Requires` its exact core, and
   `%check` is unchanged.
 - The other shared/overlay failures (`cockpit`, `firefox`, `mozc`, `oo7`, ...) are
   unrelated, pre-existing packages.

@@ -156,9 +156,14 @@ def test_bootstrap_07_to_09_are_declared_and_mirrored_after_bootstrap_06():
         at = [t["name"] for t in tiers].index("bootstrap-07")
         assert tiers[at - 1]["name"] == "bootstrap-06"
         assert tiers[at:at + 3] == expected
-    # protobuf3 and protobuf3-c follow, for mozc, then pydantic's crates (#1668).
+    # protobuf3 and protobuf3-c follow, for mozc (#1668), then what pydantic's
+    # crates (#1668) and spirv-tools, vulkan-loader and enchant2 BuildRequire (#1688).
     assert [t["name"] for t in order[at + 3:at + 7]] == [
         "bootstrap-10", "bootstrap-11", "bootstrap-12", "layer-00"]
+    assert order[at + 5]["packages"] == [
+        {"path": f"src/hummingbird/{n}", "distgit": n}
+        for n in ("rust-jiter0.19", "rust-speedate", "spirv-headers",
+                  "vulkan-headers", "nuspell")]
 
 
 # --- the cell script ---------------------------------------------------------

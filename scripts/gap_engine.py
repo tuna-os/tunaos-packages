@@ -1321,7 +1321,7 @@ def emit_build_order(path, catalog, global_tiers, global_cycles, report, root,
             lines.append(f"      - path: {location}")
             if imported:
                 lines.append(f"        distgit: {name}")
-                lines.extend(declared(name))
+            lines.extend(declared(name))
             if name in cycles:
                 lines.append("        bootstrap: true")
         lines.append("")

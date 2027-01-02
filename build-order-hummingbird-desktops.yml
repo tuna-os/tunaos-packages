@@ -124,6 +124,12 @@ tiers:
         distgit: rust-jiter0.19
       - path: src/hummingbird/rust-speedate
         distgit: rust-speedate
+      - path: src/hummingbird/spirv-headers
+        distgit: spirv-headers
+      - path: src/hummingbird/vulkan-headers
+        distgit: vulkan-headers
+      - path: src/hummingbird/nuspell
+        distgit: nuspell
 
   - name: layer-00
     packages:
@@ -539,6 +545,7 @@ tiers:
         distgit: soxr
       - path: src/hummingbird/spirv-tools
         distgit: spirv-tools
+        build_with: [spirv-headers]
       - path: src/hummingbird/squashfs-tools
         distgit: squashfs-tools
       - path: src/hummingbird/srt
@@ -623,6 +630,7 @@ tiers:
         distgit: cxx-rust-cssparser
       - path: src/hummingbird/enchant2
         distgit: enchant2
+        build_with: [nuspell]
       - path: src/hummingbird/f45-backgrounds
         distgit: f45-backgrounds
       - path: src/hummingbird/fcft
@@ -874,6 +882,7 @@ tiers:
         distgit: switcheroo-control
       - path: src/hummingbird/vulkan-loader
         distgit: vulkan-loader
+        build_with: [vulkan-headers]
       - path: src/hummingbird/wl-clipboard
         distgit: wl-clipboard
       - path: src/hummingbird/xcb-util-cursor
