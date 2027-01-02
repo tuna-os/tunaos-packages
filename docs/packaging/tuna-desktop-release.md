@@ -107,9 +107,22 @@ back to `tuna-shell-gtk`. A target moves to the built rows by adding
 `rust >= 1.99` to its build list and to each of the Runa entries above.
 The runtime lists of the Runa targets add the Vulkan loader, Mesa's Vulkan
 drivers (the software one is lavapipe) and `v4l-utils`, as upstream's PKGBUILD
-does; on `el10` and `eln`, `v4l-utils` is in CRB. The other beta.5 binaries and
-data files of the PKGBUILD (including Settings' desktop file, polkit policy and
-camera autostart) are not packaged yet.
+does; on `el10` and `eln`, `v4l-utils` is in CRB.
+
+The other beta.5 programs and data files of the PKGBUILD ship with Runa on the
+same targets, the Hummingbird spec and the Wolfi recipe (Wolfi without Runa and
+Settings' files): the Extensions window and its ports (with their manifests,
+schemas, icons and screenshots), `tuna-identityd`, `tuna-mcp` with the agent
+skill, dictation (`tuna-dictation-engine`, its IBus component and schema and the
+two pinned tinyasr model files in `sources`), `tuna-crash-agent`,
+`tuna-portal-accounts`, `tuna-clouddrive`, `tuna-assisted`, `tuna-assist-app` and
+`tuna-read-aloud`, with their user units, D-Bus activation files, desktop
+entries and Nautilus extensions, and Settings' desktop file, polkit policy and
+camera autostart. They need Rust 1.96 (the locked `matrix-sdk-crypto`,
+`p2panda-core` and `vodozemac`) and GStreamer's development files, so the
+targets whose toolchain is below the Runa floor (`ubuntu`, `ubuntu-rolling`,
+`noble`, `trixie`, `gentoo`) do not ship them yet. Still to do: Runa on Wolfi and
+Gentoo (#1699).
 
 Use `--keep DIR` to keep the downloads and the vendor tar for inspection. Run
 the script again with the same tag to check an existing release: it rebuilds
