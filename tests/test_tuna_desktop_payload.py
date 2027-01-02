@@ -200,6 +200,15 @@ def test_hummingbird_and_wolfi_build_every_beta5_program(name):
     assert "glib-compile-schemas --strict" in text
 
 
+def test_wolfi_build_environment_has_what_the_dictation_model_script_runs_on():
+    # scripts/tuna-dictation-model is `#!/usr/bin/env bash` and calls `sha256sum --check --quiet`
+    # and `mktemp`: BusyBox has no long options for the sum tools, and nothing else in the
+    # environment is certain to bring bash.
+    assert "scripts/tuna-dictation-model" in WOLFI
+    packages = yaml.safe_load(WOLFI)["environment"]["contents"]["packages"]
+    assert {"bash", "coreutils"} <= set(packages)
+
+
 def test_wolfi_does_not_build_runa_or_settings_files():
     assert "runa-tuna" not in WOLFI and "org.tunaos.Settings" not in WOLFI
     assert "rust-1.96" in WOLFI

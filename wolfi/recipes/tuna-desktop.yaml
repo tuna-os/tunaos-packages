@@ -49,10 +49,14 @@ package:
 environment:
   contents:
     packages:
+      # bash and coreutils: scripts/tuna-dictation-model is a bash script that runs GNU
+      # sha256sum --check --quiet, which BusyBox's sum tools do not take.
+      - bash
       - build-base
       - busybox
       - ca-certificates-bundle
       - clang
+      - coreutils
       - dbus-dev
       - gdk-pixbuf-dev
       - glib-dev
