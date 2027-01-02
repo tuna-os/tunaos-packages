@@ -76,13 +76,51 @@ def test_every_overlay_declares_the_categories_gentoo_does_not_have():
 
 def test_the_ebuild_uses_cargo_eclass_at_the_recipe_floor():
     ebuild = tideforge.render(TUNA, "gentoo")[EBUILD_PATH]
-    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    # Runa's rust-version; stable amd64 has rust-bin 1.99.1.
+    assert ebuild.index('RUST_MIN_VER="1.99"') < ebuild.index("inherit cargo")
     assert "${RUST_DEPEND}" in ebuild.split('BDEPEND="', 1)[1]
     assert 'LICENSE="GPL-3+"' in ebuild
     assert 'KEYWORDS="amd64"' in ebuild
     assert "cargo_gen_config" in ebuild
     assert "cargo_env bash -euo pipefail <<'TIDEFORGE_EOF'" in ebuild
     assert ">=gui-libs/gtk4-layer-shell-1.2" in ebuild
+
+
+def test_the_gentoo_ebuild_builds_installs_and_smoke_checks_runa_offline():
+    ebuild = tideforge.render(TUNA, "gentoo")[EBUILD_PATH]
+    compile_phase = ebuild.split("src_compile() {", 1)[1].split("\n}\n", 1)[0]
+    install_phase = ebuild.split("src_install() {", 1)[1].split("\n}\n", 1)[0]
+    # The Runa vendor tree and the dictation models are unpacked; runa/setup never runs.
+    assert "tuna-desktop-runa-vendor.tar.gz" in ebuild
+    assert "dictation-models/en-es-it-pt.tzf.gz" in ebuild and "dictation-models/silero_vad.onnx.gz" in ebuild
+    assert "runa/setup" not in ebuild
+    assert "(cd runa && cargo build --release --locked --offline --target-dir ../target/runa)" in compile_phase
+    assert "-p tuna-read-aloud" in compile_phase
+    for binary in ("runa-tuna", "tuna-settings"):
+        assert f"install -Dm0755 target/runa/release/{binary} ${{D}}/usr/bin/{binary}" in install_phase
+    assert "scripts/tuna-dictation-model" in install_phase
+    # gstreamer-rs builds against GStreamer; Runa draws with Vulkan; Settings' Webcam panel runs v4l2-ctl.
+    bdepend = ebuild.split('BDEPEND="', 1)[1].split('"\n', 1)[0]
+    rdepend = ebuild.split('RDEPEND="', 1)[1].split('"\n', 1)[0]
+    for atom in ("media-libs/gstreamer", "media-libs/gst-plugins-base"):
+        assert atom in bdepend.split()
+    # tuna-assisted and tuna-assist-app link GStreamer at run time, and the clean-install smoke
+    # runs them with only RDEPEND installed; attended help's pipeline needs gst-plugins-good.
+    for atom in ("media-libs/gstreamer", "media-libs/gst-plugins-base", "media-libs/gst-plugins-good"):
+        assert atom in rdepend.split()
+    assert 'DEPEND="${RDEPEND}"' in ebuild
+    for atom in ("media-libs/vulkan-loader", "media-libs/libv4l"):
+        assert atom in rdepend.split()
+    assert "media-tv/v4l-utils" not in ebuild
+    # A USE-conditional atom makes emerge stop on the builder's profile, which has no vulkan flag.
+    assert "media-libs/mesa[vulkan]" not in ebuild
+    files = TUNA["files"]["targets"]["gentoo"]
+    assert "usr/bin/runa-tuna" in files and "usr/bin/tuna-settings" in files
+    smoke = tideforge.verify_metadata(TUNA, "gentoo")["smoke"]
+    assert "for b in runa-tuna tuna-settings " in smoke
+    assert 'test -x "/usr/bin/$b"' in smoke and '$b --version' in smoke
+    # Every other target's smoke is unchanged: it does not check Runa without building it.
+    assert "runa-tuna" not in tideforge.verify_metadata(TUNA, "noble")["smoke"]
 
 
 def test_sources_are_the_pinned_archives_under_versioned_distfile_names():
@@ -766,6 +804,53 @@ def test_fail_step_uses_captured_output_file(tmp_path):
     )
     assert result.returncode == 1
     assert "KeyError: 'x'" in (tmp_path / "failure.log").read_text()
+
+
+def _run_onlydeps_block(tmp_path, with_build_log):
+    script = (ROOT / "scripts/gentoo-build-cell.sh").read_text()
+    start = script.index("fail_step() {")
+    fail_step = script[start:script.index("\n}\n", start) + 3]
+    block_start = script.index("onlydeps_out=$(mktemp)")
+    block = script[block_start:script.index("# The package itself", block_start)]
+    portage = tmp_path / "portage"
+    portage.mkdir()
+    if with_build_log:
+        (portage / "cat" / "pkg").mkdir(parents=True)
+        (portage / "cat" / "pkg" / "build.log").write_text("build.log says: cargo failed\n")
+    failure = tmp_path / "failure.log"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "emerge").write_text(
+        "#!/bin/sh\necho '!!! All ebuilds that could satisfy \"dev-lang/rust-bin-1.99\" have been masked.'\n"
+        "echo 'stderr: (dependency required by \"tuna-desktop\")' >&2\nexit 1\n"
+    )
+    (bin_dir / "emerge").chmod(0o755)
+    text = (fail_step + block).replace("/var/tmp/portage", str(portage)).replace("/work/failure.log", str(failure))
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail; atoms=(a/b); targets=(a/b::tunaos); jobs=1; {text}\necho unreachable'],
+        capture_output=True, text=True,
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "TMPDIR": str(tmp_path)},
+    )
+    return result, failure
+
+
+def test_onlydeps_failure_without_build_log_reports_emerge_output(tmp_path):
+    result, failure = _run_onlydeps_block(tmp_path, with_build_log=False)
+    assert result.returncode == 1
+    assert "unreachable" not in result.stdout
+    text = failure.read_text()
+    assert "have been masked" in text
+    assert "dependency required by" in text
+    assert "(no build.log)" not in text
+
+
+def test_onlydeps_failure_with_build_log_reports_build_log(tmp_path):
+    result, failure = _run_onlydeps_block(tmp_path, with_build_log=True)
+    assert result.returncode == 1
+    text = failure.read_text()
+    assert "build.log says: cargo failed" in text
+    assert "have been masked" not in text
+    assert list(tmp_path.glob("tmp.*")) == []
 
 
 def test_category_registration_writes_sorted_unique_categories(tmp_path):

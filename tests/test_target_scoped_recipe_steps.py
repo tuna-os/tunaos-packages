@@ -138,7 +138,7 @@ def test_debian_trixie_publishes_and_verifies_its_install_name():
 
 
 # Runa needs Rust 1.99 (runa/Cargo.toml rust-version); only these targets meet it (#1699).
-RUNA_TARGETS = {"arch", "fedora", "rawhide", "eln", "el10", "debian", "opensuse-tumbleweed"}
+RUNA_TARGETS = {"arch", "fedora", "rawhide", "eln", "el10", "debian", "opensuse-tumbleweed", "gentoo"}
 
 
 @pytest.mark.parametrize("target", TUNA["targets"])
@@ -157,7 +157,11 @@ def test_runa_is_built_and_shipped_only_where_rust_meets_its_floor(target):
             assert f"/usr/bin/{binary}" in rendered
             assert "/usr/bin/$b" in smoke or binary in smoke
         assert "for b in runa-tuna tuna-settings" in smoke
-        assert "1.99" in build_depends
+        if target == "gentoo":
+            # The ebuild states the floor once, as RUST_MIN_VER (build.rust_version), not in an atom.
+            assert 'RUST_MIN_VER="1.99"' in rendered
+        else:
+            assert "1.99" in build_depends
         # The offline build never runs upstream's fetching script.
         assert "runa/setup" not in rendered
     else:
@@ -175,7 +179,8 @@ def test_the_runa_smoke_is_valid_shell_and_needs_v4l_utils(target):
     smoke = tideforge.verify_metadata(TUNA, target)["smoke"]
     subprocess.run(["bash", "-n"], input=smoke, text=True, check=True)
     runtime = " ".join(TUNA["dependencies"]["runtime"]["targets"][target])
-    assert "v4l-utils" in runtime and "vulkan" in runtime
+    v4l = "libv4l" if target == "gentoo" else "v4l-utils"
+    assert v4l in runtime and "vulkan" in runtime
 
 
 def test_files_targets_cannot_name_a_target_the_recipe_does_not_enable():

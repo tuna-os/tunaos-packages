@@ -88,10 +88,18 @@ targets=("${atoms[@]/%/::tunaos}")
 # one). Keep respect-use enabled, like guppy's desktop stage (its base
 # bootstrap alone disables it): otherwise this stage3 takes abi_x86_32 and
 # elogind builds that cannot resolve against the installed systemd world.
+# Portage's own error (a masked atom, a USE conflict) goes to stdout/stderr, and
+# a failed resolution writes no build.log, so keep the output for fail_step.
+onlydeps_out=$(mktemp)
 if ! emerge --quiet-build --getbinpkg --jobs="$jobs" \
-  --load-average="$jobs" --onlydeps --with-bdeps=y "${targets[@]}"; then
-  fail_step onlydeps
+  --load-average="$jobs" --onlydeps --with-bdeps=y "${targets[@]}" 2>&1 | tee "$onlydeps_out"; then
+  if [[ -n $(find /var/tmp/portage -name build.log -print -quit 2>/dev/null) ]]; then
+    rm -f "$onlydeps_out"
+    fail_step onlydeps
+  fi
+  fail_step onlydeps "$onlydeps_out"
 fi
+rm -f "$onlydeps_out"
 
 # The package itself, from source and only into /work/binpkgs: --getbinpkg=n
 # and --usepkg=n keep a binary of the same name from substituting for the

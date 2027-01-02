@@ -67,7 +67,7 @@ sources:
     filename: tuna-desktop-runa-vendor.tar.gz
     destination: .
     strip_components: 0
-    targets: [arch, fedora, rawhide, eln, el10, debian, opensuse-tumbleweed]
+    targets: [arch, fedora, rawhide, eln, el10, debian, opensuse-tumbleweed, gentoo]
   # Dictation's speech model and voice detector, pinned to the tinyasr commit
   # scripts/tuna-dictation-model and upstream's PKGBUILD name, left compressed
   # for that script (TUNA_DICTATION_MODEL_SRC). The same targets as Runa: the
@@ -77,13 +77,13 @@ sources:
     filename: en-es-it-pt.tzf.gz
     destination: dictation-models/en-es-it-pt.tzf.gz
     extract: false
-    targets: [arch, fedora, rawhide, eln, el10, debian, opensuse-tumbleweed]
+    targets: [arch, fedora, rawhide, eln, el10, debian, opensuse-tumbleweed, gentoo]
   - url: https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/silero_vad.onnx.gz
     sha256: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
     filename: silero_vad.onnx.gz
     destination: dictation-models/silero_vad.onnx.gz
     extract: false
-    targets: [arch, fedora, rawhide, eln, el10, debian, opensuse-tumbleweed]
+    targets: [arch, fedora, rawhide, eln, el10, debian, opensuse-tumbleweed, gentoo]
 # custom, not cargo: the cargo renderer builds and installs one binary, and
 # the session is seven binaries from six workspace crates (tuna-session ships
 # in tuna-compositor, tuna-ibus-bridge in tuna-shell-host, which has no binary
@@ -98,24 +98,23 @@ sources:
 #   builds Runa: arch 1.101.0, rawhide 1.100.1, fedora (45, updates repo;
 #   the release repo alone has 1.98.1) 1.100.1, eln 1.100.1, el10 (CentOS
 #   Stream 10 AppStream) 1.100.0, debian (sid) 1.99.1, opensuse-tumbleweed
-#   1.100.1.
+#   1.100.1, gentoo (stable amd64 dev-lang/rust-bin) 1.99.1. Gentoo takes the
+#   floor as the ebuild's RUST_MIN_VER (`build.rust_version`), which is
+#   Runa's 1.99 for the whole recipe: gentoo is its only ebuild target.
 #   keeps the GTK shell only: ubuntu (resolute) rustc 1.93.1, or 1.97.1 as
 #   rustc-1.97 from -updates; ubuntu-rolling (stonking) 1.97.1; noble
 #   rustc-1.97 1.97.1 (its rustc is 1.75); trixie rustc-web 1.96.0 (1.99.1 is
-#   only in trixie-backports, which the builder does not enable); gentoo,
-#   whose tree has a stable amd64 rust-bin 1.99.1 but whose ebuild takes one
-#   RUST_MIN_VER (`build.rust_version`) for the whole recipe. Raising it
-#   would need a per-target floor in the ebuild renderer.
+#   only in trixie-backports, which the builder does not enable).
 # Every other target's compositor falls back to tuna-shell-gtk. Hummingbird's
-# spec (src/hummingbird/tuna-desktop) builds Runa too; wolfi's own recipe
-# (wolfi/recipes/tuna-desktop.yaml, rust-1.96) does not yet.
+# spec (src/hummingbird/tuna-desktop) and wolfi's own recipe
+# (wolfi/recipes/tuna-desktop.yaml, rust-1.99) build Runa too.
 # The other beta.5 programs of upstream's PKGBUILD (the extensions window and
 # its ports, identityd, the MCP server, dictation, the crash agent, the
 # Accounts portal, the cloud drive, attended help and read-aloud) need Rust
 # 1.96 (the locked matrix-sdk-crypto, p2panda-core and vodozemac crates) and
 # GStreamer's development files. They ship with Runa on its targets, which
-# meet that floor; ubuntu, ubuntu-rolling, noble, trixie and gentoo keep the
-# GTK shell only until their toolchain allows them.
+# meet that floor; ubuntu, ubuntu-rolling, noble and trixie keep the GTK
+# shell only until their toolchain allows them.
 build_system: custom
 build:
   environment:
@@ -124,9 +123,11 @@ build:
     # `version` above with `~` written as the tag's `-`.
     # Read at compile time; the old ROOST_VERSION is no longer consulted.
     TUNA_VERSION: v1.0.0-beta.5
-  # The toolchain floor (see dependencies.build). The rpm/deb lists spell it
-  # in their own relations; the gentoo ebuild takes it as RUST_MIN_VER.
-  rust_version: "1.93"
+  # The toolchain floor (see dependencies.build): Runa's 1.99. Only the gentoo
+  # ebuild reads it (as RUST_MIN_VER, cargo.eclass's RUST_DEPEND), and gentoo
+  # is this recipe's only ebuild target; the rpm/deb lists spell their floors
+  # in their own relations.
+  rust_version: "1.99"
   cargo_config: |
     [source.crates-io]
     replace-with = "vendored-sources"
@@ -197,6 +198,7 @@ build:
     el10: *runa_build
     debian: *runa_build
     opensuse-tumbleweed: *runa_build
+    gentoo: *runa_build
     # Noble's rustc/cargo are 1.75. Its rustc-1.97/cargo-1.97 (the rust
     # capability) install only versioned names in /usr/bin and keep rustc,
     # rustdoc and cargo in /usr/lib/rust-1.97/bin, so that directory goes
@@ -282,10 +284,12 @@ dependencies:
       # (packages/gtk4-layer-shell, 1.3.0).
       noble: [clang, libclang-dev, libdbus-1-dev, libglib2.0-dev, libgdk-pixbuf-2.0-dev, "libgtk-4-dev (>= 4.14)", "libgtk4-layer-shell-dev (>= 1.2)", libadwaita-1-dev, libgweather-4-dev, libdrm-dev, libinput-dev, libsecret-1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libgbm-dev, libegl-dev, libpipewire-0.3-dev, libseat-dev, libsystemd-dev, libudev-dev, libwayland-dev]
       # Gentoo atoms for the same list. The rust capability is cargo.eclass's
-      # RUST_DEPEND at build.rust_version; clang is bindgen's libclang. gtk
-      # needs its wayland backend (gtk4-layer-shell does too), and
-      # xkbcommon-x11 is libxkbcommon[X]. libudev comes from systemd here.
-      gentoo: [llvm-core/clang, sys-apps/dbus, "dev-libs/glib:2", "x11-libs/gdk-pixbuf:2", ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-video/pipewire, sys-auth/seatd, virtual/libudev, dev-libs/wayland]
+      # RUST_DEPEND at build.rust_version (Runa's 1.99); clang is bindgen's
+      # libclang; gstreamer and gst-plugins-base are gstreamer-rs's
+      # development files. gtk needs its wayland backend (gtk4-layer-shell
+      # does too), and xkbcommon-x11 is libxkbcommon[X]. libudev comes from
+      # systemd here.
+      gentoo: [llvm-core/clang, sys-apps/dbus, "dev-libs/glib:2", "x11-libs/gdk-pixbuf:2", ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-video/pipewire, sys-auth/seatd, virtual/libudev, dev-libs/wayland, media-libs/gstreamer, media-libs/gst-plugins-base]
   runtime:
     targets:
       # xdg-dbus-proxy filters extensions' dbus-talk; the screen recorder runs
@@ -350,8 +354,14 @@ dependencies:
       # come through ${shlibs:Depends}.
       trixie: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire]
       # The Fedora list in Gentoo atoms, with the same floors and the
-      # dlopen()ed pam.
-      gentoo: [x11-misc/colord, gnome-extra/gnome-color-manager, sys-apps/dbus, "dev-libs/glib:2", gnome-base/gnome-settings-daemon, gnome-base/gnome-session, "x11-libs/gdk-pixbuf:2", "gnome-base/librsvg:2", media-libs/fontconfig, ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", media-libs/libcanberra, media-libs/libcanberra-gtk3, x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, x11-libs/libX11, x11-libs/libXfixes, x11-libs/libXi, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-video/pipewire, dev-lang/python, sys-auth/seatd, x11-themes/sound-theme-freedesktop, virtual/libudev, dev-libs/wayland, sys-libs/pam, sys-apps/xdg-dbus-proxy]
+      # dlopen()ed pam. Runa's vulkan-loader is the Arch list's, and so are gstreamer,
+      # gst-plugins-base and gst-plugins-good: tuna-assisted and
+      # tuna-assist-app link GStreamer and their smoke runs them. No
+      # mesa[vulkan]: the flag is off in the builder's profile, so that atom
+      # needs a USE change and emerge stops; Mesa's Vulkan drivers follow
+      # the user's USE and VIDEO_CARDS. v4l2-ctl comes from media-libs/libv4l's
+      # default-on utils flag; Gentoo has no media-tv/v4l-utils.
+      gentoo: [x11-misc/colord, gnome-extra/gnome-color-manager, sys-apps/dbus, "dev-libs/glib:2", gnome-base/gnome-settings-daemon, gnome-base/gnome-session, "x11-libs/gdk-pixbuf:2", "gnome-base/librsvg:2", media-libs/fontconfig, ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", media-libs/libcanberra, media-libs/libcanberra-gtk3, x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, x11-libs/libX11, x11-libs/libXfixes, x11-libs/libXi, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-libs/vulkan-loader, media-video/pipewire, media-libs/libv4l, dev-lang/python, sys-auth/seatd, x11-themes/sound-theme-freedesktop, virtual/libudev, dev-libs/wayland, sys-libs/pam, sys-apps/xdg-dbus-proxy, media-libs/gstreamer, media-libs/gst-plugins-base, media-libs/gst-plugins-good]
 install:
   commands:
     - install -Dm0755 target/release/tuna-compositor {destdir}/usr/bin/tuna-compositor
@@ -419,6 +429,7 @@ install:
     el10: *runa_install
     debian: *runa_install
     opensuse-tumbleweed: *runa_install
+    gentoo: *runa_install
     trixie:
       commands:
         - private="/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/tuna-desktop"
@@ -557,6 +568,7 @@ files:
     el10: *runa_files
     debian: *runa_files
     opensuse-tumbleweed: *runa_files
+    gentoo: *runa_files
 verify:
   # The real session contract, not just "a binary exists": every one of the
   # seven binaries runs and reports the upstream tag minus its v (want=, kept
@@ -628,6 +640,7 @@ verify:
     el10: *runa_smoke
     debian: *runa_smoke
     opensuse-tumbleweed: *runa_smoke
+    gentoo: *runa_smoke
   # Opt-in contract over the BUILT RPM/DEB (scripts/artifact_contract.py,
   # docs/packaging/artifact-contracts.md): what a consumer finds in the
   # archive, checked before publication. The smoke above stays the runtime
