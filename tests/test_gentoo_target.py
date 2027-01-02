@@ -109,8 +109,10 @@ def test_the_gentoo_ebuild_builds_installs_and_smoke_checks_runa_offline():
     for atom in ("media-libs/gstreamer", "media-libs/gst-plugins-base", "media-libs/gst-plugins-good"):
         assert atom in rdepend.split()
     assert 'DEPEND="${RDEPEND}"' in ebuild
-    for atom in ("media-libs/vulkan-loader", "media-libs/mesa[vulkan]", "media-tv/v4l-utils"):
+    for atom in ("media-libs/vulkan-loader", "media-tv/v4l-utils"):
         assert atom in rdepend.split()
+    # A USE-conditional atom makes emerge stop on the builder's profile, which has no vulkan flag.
+    assert "media-libs/mesa[vulkan]" not in ebuild
     files = TUNA["files"]["targets"]["gentoo"]
     assert "usr/bin/runa-tuna" in files and "usr/bin/tuna-settings" in files
     smoke = tideforge.verify_metadata(TUNA, "gentoo")["smoke"]

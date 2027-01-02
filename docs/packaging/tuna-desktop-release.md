@@ -107,7 +107,9 @@ back to `tuna-shell-gtk`. A target moves to the built rows by adding
 `rust >= 1.99` to its build list and to each of the Runa entries above.
 The runtime lists of the Runa targets add the Vulkan loader, Mesa's Vulkan
 drivers (the software one is lavapipe) and `v4l-utils`, as upstream's PKGBUILD
-does; on `el10` and `eln`, `v4l-utils` is in CRB.
+does; on `el10` and `eln`, `v4l-utils` is in CRB. Gentoo lists the loader and
+`v4l-utils` only: `media-libs/mesa[vulkan]` needs a USE change the builder's
+profile does not make, so Mesa's Vulkan drivers follow the user's USE flags.
 
 The other beta.5 programs and data files of the PKGBUILD ship with Runa on the
 same targets, the Hummingbird spec and the Wolfi recipe: the Extensions window and its ports (with their manifests,
