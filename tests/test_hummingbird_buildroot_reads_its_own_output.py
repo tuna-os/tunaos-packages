@@ -127,3 +127,20 @@ def test_glibc_never_comes_from_our_own_prefix(config):
     assert not re.search(r"(exclude|excludepkgs)=.*glibc", text.replace(ours, "")), (
         f"{config.name}: glibc is also excluded outside [{REPO_ID}]"
     )
+
+
+@pytest.mark.parametrize("config", CONFIGS, ids=lambda p: p.name)
+def test_the_stale_served_pandoc_never_masks_fedoras(config):
+    """nuspell BuildRequires pandoc-cli.
+
+    We still serve an fc43 pandoc-cli that requires GLIBC_2.44, and at our
+    priority it masks Fedora 44's (#557, #1688). Temporary, until a publish
+    replaces it.
+    """
+    block = repo_block(config.read_text(encoding="utf-8"), REPO_ID)
+    excluded = (setting(block, "exclude") or "").split()
+
+    for pattern in ("pandoc*", "ghc-pandoc*"):
+        assert pattern in excluded, (
+            f"{config.name}: [{REPO_ID}] does not exclude {pattern}"
+        )
