@@ -104,6 +104,11 @@ def test_the_gentoo_ebuild_builds_installs_and_smoke_checks_runa_offline():
     rdepend = ebuild.split('RDEPEND="', 1)[1].split('"\n', 1)[0]
     for atom in ("media-libs/gstreamer", "media-libs/gst-plugins-base"):
         assert atom in bdepend.split()
+    # tuna-assisted and tuna-assist-app link GStreamer at run time, and the clean-install smoke
+    # runs them with only RDEPEND installed; attended help's pipeline needs gst-plugins-good.
+    for atom in ("media-libs/gstreamer", "media-libs/gst-plugins-base", "media-libs/gst-plugins-good"):
+        assert atom in rdepend.split()
+    assert 'DEPEND="${RDEPEND}"' in ebuild
     for atom in ("media-libs/vulkan-loader", "media-libs/mesa[vulkan]", "media-tv/v4l-utils"):
         assert atom in rdepend.split()
     files = TUNA["files"]["targets"]["gentoo"]

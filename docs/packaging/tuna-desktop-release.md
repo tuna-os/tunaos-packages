@@ -119,7 +119,9 @@ two pinned tinyasr model files in `sources`), `tuna-crash-agent`,
 entries and Nautilus extensions, and Settings' desktop file, polkit policy and
 camera autostart. They need Rust 1.96 (the locked `matrix-sdk-crypto`,
 `p2panda-core` and `vodozemac`) and GStreamer's development files (on Gentoo,
-`media-libs/gstreamer` and `media-libs/gst-plugins-base`), so the
+`media-libs/gstreamer` and `media-libs/gst-plugins-base` at build time, and
+those two plus `media-libs/gst-plugins-good` at run time, since
+`tuna-assisted` and `tuna-assist-app` link GStreamer), so the
 targets whose toolchain is below the Runa floor (`ubuntu`, `ubuntu-rolling`,
 `noble`, `trixie`) do not ship them yet.
 
