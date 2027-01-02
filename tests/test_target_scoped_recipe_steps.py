@@ -179,7 +179,8 @@ def test_the_runa_smoke_is_valid_shell_and_needs_v4l_utils(target):
     smoke = tideforge.verify_metadata(TUNA, target)["smoke"]
     subprocess.run(["bash", "-n"], input=smoke, text=True, check=True)
     runtime = " ".join(TUNA["dependencies"]["runtime"]["targets"][target])
-    assert "v4l-utils" in runtime and "vulkan" in runtime
+    v4l = "libv4l" if target == "gentoo" else "v4l-utils"
+    assert v4l in runtime and "vulkan" in runtime
 
 
 def test_files_targets_cannot_name_a_target_the_recipe_does_not_enable():

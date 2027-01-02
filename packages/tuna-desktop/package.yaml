@@ -354,13 +354,14 @@ dependencies:
       # come through ${shlibs:Depends}.
       trixie: [colord, gnome-color-manager, gnome-session-canberra, libcanberra-pulse, libcanberra-gtk3-module, sound-theme-freedesktop, librsvg2-common, "libgtk-4-1 (>= 4.14)", "libadwaita-1-0 (>= 1.4)", libpam0g, gsettings-desktop-schemas, gnome-settings-daemon-common, libsecret-tools, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxi6, libxfixes3, libegl1, libgl1, libgbm1, libseat1, libinput10, libudev1, libdrm2, libpipewire-0.3-0t64, libglib2.0-0t64, python3, xdg-dbus-proxy, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire]
       # The Fedora list in Gentoo atoms, with the same floors and the
-      # dlopen()ed pam. Runa's vulkan-loader and v4l-utils are the Arch list's, and so are gstreamer,
+      # dlopen()ed pam. Runa's vulkan-loader is the Arch list's, and so are gstreamer,
       # gst-plugins-base and gst-plugins-good: tuna-assisted and
       # tuna-assist-app link GStreamer and their smoke runs them. No
       # mesa[vulkan]: the flag is off in the builder's profile, so that atom
       # needs a USE change and emerge stops; Mesa's Vulkan drivers follow
-      # the user's USE and VIDEO_CARDS.
-      gentoo: [x11-misc/colord, gnome-extra/gnome-color-manager, sys-apps/dbus, "dev-libs/glib:2", gnome-base/gnome-settings-daemon, gnome-base/gnome-session, "x11-libs/gdk-pixbuf:2", "gnome-base/librsvg:2", media-libs/fontconfig, ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", media-libs/libcanberra, media-libs/libcanberra-gtk3, x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, x11-libs/libX11, x11-libs/libXfixes, x11-libs/libXi, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-libs/vulkan-loader, media-video/pipewire, media-tv/v4l-utils, dev-lang/python, sys-auth/seatd, x11-themes/sound-theme-freedesktop, virtual/libudev, dev-libs/wayland, sys-libs/pam, sys-apps/xdg-dbus-proxy, media-libs/gstreamer, media-libs/gst-plugins-base, media-libs/gst-plugins-good]
+      # the user's USE and VIDEO_CARDS. v4l2-ctl comes from media-libs/libv4l's
+      # default-on utils flag; Gentoo has no media-tv/v4l-utils.
+      gentoo: [x11-misc/colord, gnome-extra/gnome-color-manager, sys-apps/dbus, "dev-libs/glib:2", gnome-base/gnome-settings-daemon, gnome-base/gnome-session, "x11-libs/gdk-pixbuf:2", "gnome-base/librsvg:2", media-libs/fontconfig, ">=gui-libs/gtk-4.14:4[wayland,X]", ">=gui-libs/gtk4-layer-shell-1.2", "gui-libs/libadwaita:1", "dev-libs/libgweather:4", media-libs/libcanberra, media-libs/libcanberra-gtk3, x11-libs/libdrm, dev-libs/libinput, app-crypt/libsecret, x11-libs/libX11, x11-libs/libXfixes, x11-libs/libXi, "x11-libs/libxkbcommon[X]", media-libs/mesa, media-libs/vulkan-loader, media-video/pipewire, media-libs/libv4l, dev-lang/python, sys-auth/seatd, x11-themes/sound-theme-freedesktop, virtual/libudev, dev-libs/wayland, sys-libs/pam, sys-apps/xdg-dbus-proxy, media-libs/gstreamer, media-libs/gst-plugins-base, media-libs/gst-plugins-good]
 install:
   commands:
     - install -Dm0755 target/release/tuna-compositor {destdir}/usr/bin/tuna-compositor

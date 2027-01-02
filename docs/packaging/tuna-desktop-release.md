@@ -108,7 +108,7 @@ back to `tuna-shell-gtk`. A target moves to the built rows by adding
 The runtime lists of the Runa targets add the Vulkan loader, Mesa's Vulkan
 drivers (the software one is lavapipe) and `v4l-utils`, as upstream's PKGBUILD
 does; on `el10` and `eln`, `v4l-utils` is in CRB. Gentoo lists the loader and
-`v4l-utils` only: `media-libs/mesa[vulkan]` needs a USE change the builder's
+`media-libs/libv4l` only (`v4l2-ctl` comes from `media-libs/libv4l`, USE `utils`, on by default; Gentoo has no `media-tv/v4l-utils`): `media-libs/mesa[vulkan]` needs a USE change the builder's
 profile does not make, so Mesa's Vulkan drivers follow the user's USE flags.
 
 The other beta.5 programs and data files of the PKGBUILD ship with Runa on the
