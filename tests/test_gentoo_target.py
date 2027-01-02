@@ -805,6 +805,53 @@ def test_fail_step_uses_captured_output_file(tmp_path):
     assert "KeyError: 'x'" in (tmp_path / "failure.log").read_text()
 
 
+def _run_onlydeps_block(tmp_path, with_build_log):
+    script = (ROOT / "scripts/gentoo-build-cell.sh").read_text()
+    start = script.index("fail_step() {")
+    fail_step = script[start:script.index("\n}\n", start) + 3]
+    block_start = script.index("onlydeps_out=$(mktemp)")
+    block = script[block_start:script.index("# The package itself", block_start)]
+    portage = tmp_path / "portage"
+    portage.mkdir()
+    if with_build_log:
+        (portage / "cat" / "pkg").mkdir(parents=True)
+        (portage / "cat" / "pkg" / "build.log").write_text("build.log says: cargo failed\n")
+    failure = tmp_path / "failure.log"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "emerge").write_text(
+        "#!/bin/sh\necho '!!! All ebuilds that could satisfy \"dev-lang/rust-bin-1.99\" have been masked.'\n"
+        "echo 'stderr: (dependency required by \"tuna-desktop\")' >&2\nexit 1\n"
+    )
+    (bin_dir / "emerge").chmod(0o755)
+    text = (fail_step + block).replace("/var/tmp/portage", str(portage)).replace("/work/failure.log", str(failure))
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail; atoms=(a/b); targets=(a/b::tunaos); jobs=1; {text}\necho unreachable'],
+        capture_output=True, text=True,
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "TMPDIR": str(tmp_path)},
+    )
+    return result, failure
+
+
+def test_onlydeps_failure_without_build_log_reports_emerge_output(tmp_path):
+    result, failure = _run_onlydeps_block(tmp_path, with_build_log=False)
+    assert result.returncode == 1
+    assert "unreachable" not in result.stdout
+    text = failure.read_text()
+    assert "have been masked" in text
+    assert "dependency required by" in text
+    assert "(no build.log)" not in text
+
+
+def test_onlydeps_failure_with_build_log_reports_build_log(tmp_path):
+    result, failure = _run_onlydeps_block(tmp_path, with_build_log=True)
+    assert result.returncode == 1
+    text = failure.read_text()
+    assert "build.log says: cargo failed" in text
+    assert "have been masked" not in text
+    assert list(tmp_path.glob("tmp.*")) == []
+
+
 def test_category_registration_writes_sorted_unique_categories(tmp_path):
     for script in ("scripts/gentoo-build-cell.sh", "scripts/gentoo-clean-install.sh"):
         text = (ROOT / script).read_text()
