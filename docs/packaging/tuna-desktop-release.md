@@ -94,12 +94,12 @@ x86_64 and aarch64 carry the same versions). It is not the recipe's own
 | `el10` | built (`rust >= 1.99`) | 1.100.0 (CentOS Stream 10 AppStream) |
 | `debian` (sid) | built (`rustc (>= 1.99)`) | 1.99.1 |
 | `opensuse-tumbleweed` | built (`rust >= 1.99`) | 1.100.1 |
+| `gentoo` | built (`RUST_MIN_VER="1.99"`) | 1.99.1 (stable amd64 `dev-lang/rust-bin`); the ebuild states one floor, `build.rust_version`, which is Runa's |
 | Hummingbird spec | built (`rust >= 1.99`) | 1.101.0 and 1.100.1 in public-hummingbird, 1.100.1 in Fedora 44 updates |
 | `ubuntu` (resolute) | not built | `rustc` 1.93.1; `rustc-1.97` 1.97.1 in `-updates` |
 | `ubuntu-rolling` (stonking) | not built | 1.97.1 |
 | `noble` | not built | `rustc-1.97` 1.97.1 (its `rustc` is 1.75) |
 | `trixie` | not built | `rustc-web` 1.96.0; 1.99.1 is only in `trixie-backports`, which the builder does not enable |
-| `gentoo` | not built | stable amd64 `rust-bin` 1.99.1 exists, but the ebuild's `RUST_MIN_VER` is `build.rust_version`, one value for the whole recipe |
 | wolfi (`wolfi/recipes/tuna-desktop.yaml`) | built (`rust-1.99`) | the Wolfi index has `rust-1.99` to `rust-1.101`; it has no `v4l-utils`, so that runtime dependency is left out |
 
 A target that is not built keeps the GTK shell only, and the compositor falls
@@ -118,9 +118,10 @@ two pinned tinyasr model files in `sources`), `tuna-crash-agent`,
 `tuna-read-aloud`, with their user units, D-Bus activation files, desktop
 entries and Nautilus extensions, and Settings' desktop file, polkit policy and
 camera autostart. They need Rust 1.96 (the locked `matrix-sdk-crypto`,
-`p2panda-core` and `vodozemac`) and GStreamer's development files, so the
+`p2panda-core` and `vodozemac`) and GStreamer's development files (on Gentoo,
+`media-libs/gstreamer` and `media-libs/gst-plugins-base`), so the
 targets whose toolchain is below the Runa floor (`ubuntu`, `ubuntu-rolling`,
-`noble`, `trixie`, `gentoo`) do not ship them yet. Still to do: Runa on Gentoo (#1699).
+`noble`, `trixie`) do not ship them yet.
 
 Use `--keep DIR` to keep the downloads and the vendor tar for inspection. Run
 the script again with the same tag to check an existing release: it rebuilds
@@ -250,7 +251,8 @@ library. The `rustc` of noble is 1.75. The build uses the versioned
 `gentoo` renders the recipe into `gui-wm/tuna-desktop/tuna-desktop-<PV>.ebuild`
 in the `tunaos` overlay (`1.0.0~beta.1` becomes PV `1.0.0_beta1`; see ADR
 0002). The ebuild inherits `cargo.eclass` with `RUST_MIN_VER` from
-`build.rust_version`, fetches the same tag archive and vendor asset, and runs
+`build.rust_version` (1.99, Runa's floor), fetches the same tag archive and
+vendor asset plus the Runa vendor asset and the dictation models, and runs
 the recipe's build and install commands. Every dependency is stable on amd64
 in `::gentoo`; the build takes them from Gentoo's binhost, and builds only
 gtk4-layer-shell from source. A version bump needs no Gentoo-specific edit

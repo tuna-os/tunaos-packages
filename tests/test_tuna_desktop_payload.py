@@ -84,14 +84,18 @@ def test_every_layer_shell_floor_matches_the_locked_crates(path):
 
 def test_the_release_doc_states_the_current_floors():
     doc = (ROOT / "docs/packaging/tuna-desktop-release.md").read_text()
-    assert f"`rustc` of at least {RECIPE['build']['rust_version']}" in " ".join(doc.split())
+    # The deb lists keep the GTK shell's 1.93 for ubuntu; `build.rust_version` is Runa's floor now.
+    ubuntu_floor = re.search(r"rustc \(>= ([\d.]+)\)", " ".join(RECIPE["dependencies"]["build"]["targets"]["ubuntu"]))
+    assert ubuntu_floor
+    assert f"`rustc` of at least {ubuntu_floor.group(1)}" in " ".join(doc.split())
     assert f"below the {LAYER_SHELL_FLOOR} floor" in " ".join(doc.split())
 
 
 # Runa needs Rust 1.99. The targets whose builder image installs that toolchain
 # (measured, see docs/packaging/tuna-desktop-release.md) build it; the rest keep the GTK shell.
-RUNA_TARGETS = ["arch", "fedora", "rawhide", "eln", "el10", "debian", "opensuse-tumbleweed"]
-RUNA_RPM_DEB_TARGETS = [t for t in RUNA_TARGETS if t != "arch"]
+RUNA_TARGETS = ["arch", "fedora", "rawhide", "eln", "el10", "debian", "opensuse-tumbleweed", "gentoo"]
+# The artifact contract reads RPM and DEB only, so the pacman and gpkg targets are not listed.
+RUNA_RPM_DEB_TARGETS = [t for t in RUNA_TARGETS if t not in ("arch", "gentoo")]
 
 
 def test_runa_is_a_scoped_offline_source_in_the_recipe_and_the_hummingbird_spec():
@@ -119,7 +123,9 @@ def test_runa_targets_raise_the_rust_floor_to_its_own_and_no_other_does():
     build = RECIPE["dependencies"]["build"]["targets"]
     for target, deps in build.items():
         names = " ".join(str(d) for d in deps)
-        assert ("1.99" in names) == (target in RUNA_TARGETS), target
+        # Gentoo's floor is the ebuild's RUST_MIN_VER (build.rust_version), not an atom.
+        assert ("1.99" in names) == (target in RUNA_TARGETS and target != "gentoo"), target
+    assert RECIPE["build"]["rust_version"] == "1.99"
 
 
 def test_runa_targets_check_runa_tuna_and_declare_it_in_the_artifact():
@@ -129,7 +135,6 @@ def test_runa_targets_check_runa_tuna_and_declare_it_in_the_artifact():
     artifact = {i["path"]: i for i in RECIPE["verify"]["artifact"]["files"]}
     for binary in ("runa-tuna", "tuna-settings"):
         assert artifact[f"/usr/bin/{binary}"]["mode"] == "0755"
-        # The contract reader parses RPM and DEB only, so arch is not listed.
         assert artifact[f"/usr/bin/{binary}"]["targets"] == RUNA_RPM_DEB_TARGETS
 
 

@@ -76,13 +76,43 @@ def test_every_overlay_declares_the_categories_gentoo_does_not_have():
 
 def test_the_ebuild_uses_cargo_eclass_at_the_recipe_floor():
     ebuild = tideforge.render(TUNA, "gentoo")[EBUILD_PATH]
-    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
+    # Runa's rust-version; stable amd64 has rust-bin 1.99.1.
+    assert ebuild.index('RUST_MIN_VER="1.99"') < ebuild.index("inherit cargo")
     assert "${RUST_DEPEND}" in ebuild.split('BDEPEND="', 1)[1]
     assert 'LICENSE="GPL-3+"' in ebuild
     assert 'KEYWORDS="amd64"' in ebuild
     assert "cargo_gen_config" in ebuild
     assert "cargo_env bash -euo pipefail <<'TIDEFORGE_EOF'" in ebuild
     assert ">=gui-libs/gtk4-layer-shell-1.2" in ebuild
+
+
+def test_the_gentoo_ebuild_builds_installs_and_smoke_checks_runa_offline():
+    ebuild = tideforge.render(TUNA, "gentoo")[EBUILD_PATH]
+    compile_phase = ebuild.split("src_compile() {", 1)[1].split("\n}\n", 1)[0]
+    install_phase = ebuild.split("src_install() {", 1)[1].split("\n}\n", 1)[0]
+    # The Runa vendor tree and the dictation models are unpacked; runa/setup never runs.
+    assert "tuna-desktop-runa-vendor.tar.gz" in ebuild
+    assert "dictation-models/en-es-it-pt.tzf.gz" in ebuild and "dictation-models/silero_vad.onnx.gz" in ebuild
+    assert "runa/setup" not in ebuild
+    assert "(cd runa && cargo build --release --locked --offline --target-dir ../target/runa)" in compile_phase
+    assert "-p tuna-read-aloud" in compile_phase
+    for binary in ("runa-tuna", "tuna-settings"):
+        assert f"install -Dm0755 target/runa/release/{binary} ${{D}}/usr/bin/{binary}" in install_phase
+    assert "scripts/tuna-dictation-model" in install_phase
+    # gstreamer-rs builds against GStreamer; Runa draws with Vulkan; Settings' Webcam panel runs v4l2-ctl.
+    bdepend = ebuild.split('BDEPEND="', 1)[1].split('"\n', 1)[0]
+    rdepend = ebuild.split('RDEPEND="', 1)[1].split('"\n', 1)[0]
+    for atom in ("media-libs/gstreamer", "media-libs/gst-plugins-base"):
+        assert atom in bdepend.split()
+    for atom in ("media-libs/vulkan-loader", "media-libs/mesa[vulkan]", "media-tv/v4l-utils"):
+        assert atom in rdepend.split()
+    files = TUNA["files"]["targets"]["gentoo"]
+    assert "usr/bin/runa-tuna" in files and "usr/bin/tuna-settings" in files
+    smoke = tideforge.verify_metadata(TUNA, "gentoo")["smoke"]
+    assert "for b in runa-tuna tuna-settings " in smoke
+    assert 'test -x "/usr/bin/$b"' in smoke and '$b --version' in smoke
+    # Every other target's smoke is unchanged: it does not check Runa without building it.
+    assert "runa-tuna" not in tideforge.verify_metadata(TUNA, "noble")["smoke"]
 
 
 def test_sources_are_the_pinned_archives_under_versioned_distfile_names():
