@@ -37,8 +37,9 @@ queues:
     format: deb
     implementation: tideforge-debian
     suite: trixie
-    # The DMS stack is deferred until a Go >= 1.25 toolchain exists for trixie.
-    roots: [niri, xwayland-satellite, cpptrace-devel]
+    # Go >= 1.25 and wayland-protocols >= 1.45 come from trixie-backports at
+    # build time only. greetd is left out: trixie's archive has 0.10.3.
+    roots: [niri, xwayland-satellite, cpptrace-devel, quickshell, dms, dms-cli, dms-greeter, dgop, danksearch]
     gates: [container-build, apt-stage-install, niri-session-smoke]
   opensuse-tumbleweed:
     format: rpm

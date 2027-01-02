@@ -2,7 +2,7 @@
 
 The ebuild is generated from the recipe, so these pin the parts a Gentoo
 consumer depends on: the PMS version and path guppy installs
-(gui-wm/tuna-desktop-1.0.0_beta4), the pinned sources under collision-free
+(gui-wm/tuna-desktop-1.0.0_beta5), the pinned sources under collision-free
 DISTDIR names, cargo.eclass with the recipe's Rust floor, the recipe's own
 commands, and the gpkg wiring through the cell, cache and publisher.
 """
@@ -24,8 +24,9 @@ SPEC = importlib.util.spec_from_file_location("tideforge", ROOT / "scripts" / "t
 tideforge = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(tideforge)
 
-TUNA = yaml.safe_load((ROOT / "packages" / "tuna-desktop" / "package.yaml").read_text(encoding="utf-8"))
-EBUILD_PATH = "gui-wm/tuna-desktop/tuna-desktop-1.0.0_beta4.ebuild"
+# Pinned to release 1 so the expected ebuild names do not move with every recipe release bump.
+TUNA = {**yaml.safe_load((ROOT / "packages" / "tuna-desktop" / "package.yaml").read_text(encoding="utf-8")), "release": 1}
+EBUILD_PATH = "gui-wm/tuna-desktop/tuna-desktop-1.0.0_beta5.ebuild"
 
 
 @pytest.mark.parametrize(
@@ -44,7 +45,7 @@ def test_versions_without_a_pms_spelling_fail(version):
 
 def test_release_above_one_is_a_gentoo_revision():
     recipe = dict(TUNA, release=3)
-    assert tideforge.gentoo_pf(recipe) == "tuna-desktop-1.0.0_beta4-r2"
+    assert tideforge.gentoo_pf(recipe) == "tuna-desktop-1.0.0_beta5-r2"
 
 
 def test_tuna_desktop_renders_a_one_package_overlay():
@@ -75,31 +76,31 @@ def test_every_overlay_declares_the_categories_gentoo_does_not_have():
 
 def test_the_ebuild_uses_cargo_eclass_at_the_recipe_floor():
     ebuild = tideforge.render(TUNA, "gentoo")[EBUILD_PATH]
-    assert ebuild.index('RUST_MIN_VER="1.92"') < ebuild.index("inherit cargo")
+    assert ebuild.index('RUST_MIN_VER="1.93"') < ebuild.index("inherit cargo")
     assert "${RUST_DEPEND}" in ebuild.split('BDEPEND="', 1)[1]
     assert 'LICENSE="GPL-3+"' in ebuild
     assert 'KEYWORDS="amd64"' in ebuild
     assert "cargo_gen_config" in ebuild
     assert "cargo_env bash -euo pipefail <<'TIDEFORGE_EOF'" in ebuild
-    assert ">=gui-libs/gtk4-layer-shell-1.1" in ebuild
+    assert ">=gui-libs/gtk4-layer-shell-1.2" in ebuild
 
 
 def test_sources_are_the_pinned_archives_under_versioned_distfile_names():
     ebuild = tideforge.render(TUNA, "gentoo")[EBUILD_PATH]
     assert (
-        "tuna-desktop-vendor.tar.gz -> tuna-desktop-1.0.0_beta4-tuna-desktop-vendor.tar.gz" in ebuild
+        "tuna-desktop-vendor.tar.gz -> tuna-desktop-1.0.0_beta5-tuna-desktop-vendor.tar.gz" in ebuild
     )
-    assert "v1.0.0-beta.4.tar.gz -> tuna-desktop-1.0.0_beta4-v1.0.0-beta.4.tar.gz" in ebuild
+    assert "v1.0.0-beta.5.tar.gz -> tuna-desktop-1.0.0_beta5-v1.0.0-beta.5.tar.gz" in ebuild
     # trixie's private gtk4-layer-shell never reaches Gentoo, which has 1.3.0.
     assert "gtk4-layer-shell-1.3.0.tar.gz" not in ebuild
-    assert 'S="${WORKDIR}/tuna-desktop-1.0.0-beta.4"' in ebuild
+    assert 'S="${WORKDIR}/tuna-desktop-1.0.0-beta.5"' in ebuild
 
 
 def test_the_recipe_commands_run_unchanged_with_destdir_as_D():
     ebuild = tideforge.render(TUNA, "gentoo")[EBUILD_PATH]
     compile_phase = ebuild.split("src_compile() {", 1)[1].split("\n}\n", 1)[0]
     install_phase = ebuild.split("src_install() {", 1)[1].split("\n}\n", 1)[0]
-    assert "export TUNA_VERSION=v1.0.0-beta.4" in compile_phase
+    assert "export TUNA_VERSION=v1.0.0-beta.5" in compile_phase
     assert "cargo build --release --locked --offline" in compile_phase
     assert "cp -a share/tuna-desktop/icons/. ${D}/usr/share/tuna-desktop/icons/" in install_phase
     assert "{destdir}" not in install_phase
@@ -184,8 +185,8 @@ PACKAGES: 2
 VERSION: 0
 
 BUILD_ID: 1
-CPV: gui-wm/tuna-desktop-1.0.0_beta4
-PATH: gui-wm/tuna-desktop/tuna-desktop-1.0.0_beta4-1.gpkg.tar
+CPV: gui-wm/tuna-desktop-1.0.0_beta5
+PATH: gui-wm/tuna-desktop/tuna-desktop-1.0.0_beta5-1.gpkg.tar
 RDEPEND: sys-apps/dbus dev-libs/glib:2 >=gui-libs/gtk-4.12:4[wayland] >=gui-libs/gtk4-layer-shell-1.1 || ( a/b c/d ) !x/blocked
 
 BUILD_ID: 1
@@ -213,15 +214,15 @@ def test_pms_version_ordering(left, right, expected):
 def test_a_binhost_index_reads_into_the_standard_shape():
     index = binhost.parse_packages(PACKAGES)
     package = index["packages"]["gui-wm/tuna-desktop"]
-    assert package["evr"] == "1.0.0_beta4"
+    assert package["evr"] == "1.0.0_beta5"
     assert package["arch"] == "amd64"
     assert "gui-libs/gtk" in package["requires"]
     assert ("gui-libs/gtk4-layer-shell", ">=", "1.1") in package["requires_versioned"]
     # Alternatives and blockers are never hard requirements.
     assert not {"a/b", "c/d", "x/blocked"} & set(package["requires"])
     rows = list(binhost.iter_rows(PACKAGES))
-    assert [row["evr"] for row in rows] == ["1.0.0_beta4", "0.9.0"]
-    assert rows[0]["location"] == "gui-wm/tuna-desktop/tuna-desktop-1.0.0_beta4-1.gpkg.tar"
+    assert [row["evr"] for row in rows] == ["1.0.0_beta5", "0.9.0"]
+    assert rows[0]["location"] == "gui-wm/tuna-desktop/tuna-desktop-1.0.0_beta5-1.gpkg.tar"
 
 
 def test_satisfies_speaks_pms_operators():
@@ -250,10 +251,10 @@ def test_spdx_expressions_map_to_gentoo_licenses(spdx, expected):
 def test_gpkg_name_overrides_the_ebuild_atom():
     recipe = dict(TUNA, outputs={"gpkg": {"category": "cosmic-base", "name": "cosmic-icons"}})
     assert tideforge.gentoo_atom(recipe) == "cosmic-base/cosmic-icons"
-    assert tideforge.gentoo_pf(recipe) == "cosmic-icons-1.0.0_beta4"
+    assert tideforge.gentoo_pf(recipe) == "cosmic-icons-1.0.0_beta5"
     assert tideforge.gentoo_atom(TUNA) == "gui-wm/tuna-desktop"
     files = tideforge.render_ebuild(recipe, "gentoo")
-    assert "cosmic-base/cosmic-icons/cosmic-icons-1.0.0_beta4.ebuild" in files
+    assert "cosmic-base/cosmic-icons/cosmic-icons-1.0.0_beta5.ebuild" in files
 
 
 def test_a_meson_recipe_renders_an_eclass_ebuild():

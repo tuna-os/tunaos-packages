@@ -6,8 +6,8 @@
 # (logind behind it, so no seatd daemon runs).
 package:
   name: tuna-desktop
-  version: "1.0.0_beta4"
-  epoch: 0
+  version: "1.0.0_beta5"
+  epoch: 2
   description: "Tuna Desktop: GNOME-style Wayland desktop session in Rust"
   copyright:
     - license: GPL-3.0-or-later
@@ -21,6 +21,11 @@ package:
       - glycin-2
       - gnome-session
       - gnome-settings-daemon
+      # The screen recorder's gst-launch-1.0 pipeline; pipewire carries pipewiresrc.
+      - gst-plugins-good
+      # attended help's decoder and encoder: videoconvert (base), vp8enc and vp8dec (good).
+      - gst-plugins-base
+      - gstreamer
       - gtk-4
       - gtk4-layer-shell
       - libadwaita
@@ -35,20 +40,31 @@ package:
       - mesa
       - mesa-egl
       - mesa-gbm
+      - mesa-vulkan-swrast
       - pipewire
       - python3
       - sound-theme-freedesktop
+      # No v4l-utils (v4l2-ctl) in Wolfi or this repo.
+      - vulkan-loader
+      # Extensions' dbus-talk filter.
+      - xdg-dbus-proxy
 
 environment:
   contents:
     packages:
+      # bash and coreutils: scripts/tuna-dictation-model is a bash script that runs GNU
+      # sha256sum --check --quiet, which BusyBox's sum tools do not take.
+      - bash
       - build-base
       - busybox
       - ca-certificates-bundle
       - clang
+      - coreutils
       - dbus-dev
       - gdk-pixbuf-dev
       - glib-dev
+      - gst-plugins-base-dev
+      - gstreamer-dev
       - graphene-dev
       - gtk-4-dev
       - gtk4-layer-shell-dev
@@ -63,20 +79,33 @@ environment:
       - mesa-gbm
       - pango-dev
       - pipewire-dev
-      - rust-1.96
+      - rust-1.99
       - systemd-dev
       - wayland-dev
 
 vars:
   # The release tag; package.version is apk's spelling of it.
-  tag: v1.0.0-beta.4
+  tag: v1.0.0-beta.5
 
 pipeline:
   - uses: git-checkout
     with:
       repository: https://github.com/tuna-os/tuna-desktop.git
       tag: ${{vars.tag}}
-      expected-commit: 30197b98dbfe49c2f6b776fe0bd860ae1c173304
+      expected-commit: e5cbf9c75ad4cdc059a164b267ff8cd55daf21ec
+
+  # Dictation's speech model and voice detector, pinned to the tinyasr commit of
+  # scripts/tuna-dictation-model; the script checks them again and unpacks them.
+  - uses: fetch
+    with:
+      uri: https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/en-es-it-pt.tzf.gz
+      expected-sha256: 7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20
+      extract: false
+  - uses: fetch
+    with:
+      uri: https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/silero_vad.onnx.gz
+      expected-sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+      extract: false
 
   # tuna-geoclue-agent-policy reads GeoClue's packaged config digest from the native package
   # database, and knows pacman, dpkg, rpm and Portage only. On Wolfi the tuna image build stopped
@@ -86,6 +115,14 @@ pipeline:
     with:
       patches: tuna-desktop/geoclue-agent-policy-apk.patch
 
+  # Runa's offline sources: the patched Rune and rune-adwaita checkouts runa/setup would fetch,
+  # and Runa's vendored crates. Unpacked in the build; runa/setup is never run.
+  - uses: fetch
+    with:
+      uri: https://github.com/tuna-os/tunaos-packages/releases/download/tuna-desktop-runa-vendor-${{vars.tag}}/tuna-desktop-runa-vendor.tar.gz
+      expected-sha256: 35684babfb9ca95200db54924edb72811045dce34c110ec923fcc9b5b749ea1c
+      extract: false
+
   - name: build
     runs: |
       # Every binary's --version reports the tag, as the release's packages do.
@@ -93,13 +130,40 @@ pipeline:
       cargo build --locked --release \
         -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk \
         -p tuna-x11-frames -p tuna-greeter
+      # The other beta.5 programs of the release's PKGBUILD.
+      cargo build --locked --release \
+        -p tuna-extension-ports -p tuna-extensions-app -p tuna-identityd -p tuna-mcp \
+        -p tuna-dictation -p tuna-crash-agent -p tuna-portal-accounts -p tuna-clouddrive \
+        -p tuna-assisted -p tuna-assist-app -p tuna-read-aloud
+      # Runa (Rust 1.99) is a workspace of its own, built offline in its own target directory.
+      # Fat LTO in one codegen unit got the linker SIGKILLed, so the profile is overridden.
+      tar xzf tuna-desktop-runa-vendor.tar.gz
+      mkdir -p runa/.cargo
+      printf %s '[source.crates-io]
+      replace-with = "vendored-sources"
+
+      [source.vendored-sources]
+      directory = "vendor"
+
+      [net]
+      offline = true
+      ' > runa/.cargo/config.toml
+      export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_BUILD_JOBS=2
+      (cd runa && cargo build --release --locked --offline --target-dir ../target/runa)
 
   - name: install
     runs: |
       d=${{targets.destdir}}
-      for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
+      for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
         install -Dm0755 target/release/$bin "$d/usr/bin/$bin"
       done
+      for bin in runa-tuna tuna-settings; do
+        install -Dm0755 target/runa/release/$bin "$d/usr/bin/$bin"
+      done
+      s=runa/.deps/rune-adwaita/apps/tuna-settings/data
+      install -Dm0644 $s/org.tunaos.Settings.desktop "$d/usr/share/applications/org.tunaos.Settings.desktop"
+      install -Dm0644 $s/org.tunaos.settings.disk.policy "$d/usr/share/polkit-1/actions/org.tunaos.settings.disk.policy"
+      install -Dm0644 $s/org.tunaos.Settings.Camera.desktop "$d/etc/xdg/autostart/org.tunaos.Settings.Camera.desktop"
       install -Dm0644 share/wayland-sessions/tuna.desktop "$d/usr/share/wayland-sessions/tuna.desktop"
       install -Dm0644 share/compat/wayland-sessions/roost.desktop "$d/usr/share/wayland-sessions/roost.desktop"
       install -Dm0644 share/systemd/user/tuna-session.target "$d/usr/lib/systemd/user/tuna-session.target"
@@ -116,7 +180,54 @@ pipeline:
       cp -a share/tuna-desktop/icons/. "$d/usr/share/tuna-desktop/icons/"
       install -Dm0644 share/pam.d/tuna-lock "$d/etc/pam.d/tuna-lock"
       install -Dm0644 share/pam.d/tuna-lock-fingerprint "$d/etc/pam.d/tuna-lock-fingerprint"
+      install -Dm0644 share/pam.d/tuna-lock-smartcard "$d/etc/pam.d/tuna-lock-smartcard"
       install -Dm0644 share/compat/pam.d/roost-lock "$d/etc/pam.d/roost-lock"
+      install -Dm0644 share/dbus-1/services/org.kde.StatusNotifierWatcher.service "$d/usr/share/dbus-1/services/org.kde.StatusNotifierWatcher.service"
+      install -Dm0644 share/xdg-desktop-portal/portals/tuna-session.portal "$d/usr/share/xdg-desktop-portal/portals/tuna-session.portal"
+      install -Dm0644 share/gnome-control-center/keybindings/50-tuna-shell.xml "$d/usr/share/gnome-control-center/keybindings/50-tuna-shell.xml"
+      for bin in tuna-extensions tuna-identityd tuna-assisted tuna-assist-app tuna-clouddrive tuna-portal-accounts tuna-mcp tuna-crash-agent tuna-read-aloud; do
+        install -Dm0755 target/release/$bin "$d/usr/bin/$bin"
+      done
+      install -Dm0755 target/release/tuna-dictation-engine "$d/usr/libexec/tuna-dictation-engine"
+      for u in tuna-identityd tuna-assisted tuna-clouddrive tuna-portal-accounts tuna-crash-agent tuna-read-aloud; do
+        install -Dm0644 share/systemd/user/$u.service "$d/usr/lib/systemd/user/$u.service"
+      done
+      for u in org.tunaos.Identity1 org.tunaos.Assist1 org.tunaos.portal.Accounts org.tuna.ReadAloud org.tuna.Extensions; do
+        install -Dm0644 share/dbus-1/services/$u.service "$d/usr/share/dbus-1/services/$u.service"
+      done
+      for a in org.tunaos.AssistApp org.tuna.Extensions org.tuna.CloudDrive org.tuna.CloudDrive.Open; do
+        install -Dm0644 share/applications/$a.desktop "$d/usr/share/applications/$a.desktop"
+      done
+      install -Dm0644 share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg "$d/usr/share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg"
+      for p in org.tuna.Extensions org.tuna.CloudDrive; do
+        install -Dm0644 share/gnome-shell/search-providers/$p.search-provider.ini "$d/usr/share/gnome-shell/search-providers/$p.search-provider.ini"
+      done
+      install -Dm0644 share/mime/packages/org.tuna.CloudDrive.xml "$d/usr/share/mime/packages/org.tuna.CloudDrive.xml"
+      for g in org.tuna.speech org.tuna.dictation; do
+        install -Dm0644 share/glib-2.0/schemas/$g.gschema.xml "$d/usr/share/glib-2.0/schemas/$g.gschema.xml"
+      done
+      install -Dm0644 share/ibus/component/tuna-dictation.xml "$d/usr/share/ibus/component/tuna-dictation.xml"
+      install -Dm0644 share/nautilus-python/extensions/tuna-tailscale.py "$d/usr/share/nautilus-python/extensions/tuna-tailscale.py"
+      install -Dm0644 share/nautilus-python/extensions/tuna-clouddrive.py "$d/usr/share/nautilus-python/extensions/tuna-clouddrive.py"
+      install -Dm0644 share/tuna-desktop/agent-skill/tuna-desktop/SKILL.md "$d/usr/share/tuna-desktop/agent-skill/tuna-desktop/SKILL.md"
+      install -Dm0755 share/tuna-desktop/agent-skill/tuna-desktop/scripts/portal-screenshot.py "$d/usr/share/tuna-desktop/agent-skill/tuna-desktop/scripts/portal-screenshot.py"
+      install -Dm0644 share/systemd/user/tuna-clouddrive.service.d-example/placeholders.conf "$d/usr/share/tuna-desktop/examples/tuna-clouddrive/placeholders.conf"
+      # Extension ports: a binary and a manifest each, the schemas they read compiled into
+      # their own directory, the icons and the listing screenshots.
+      for x in valent budslink syncthing command-menu power-status tailscale agent-quota; do
+        install -Dm0755 target/release/tuna-ext-$x "$d/usr/libexec/tuna-extensions/tuna-ext-$x"
+      done
+      for m in share/tuna/extensions/*.toml; do
+        install -Dm0644 "$m" "$d/usr/share/tuna/extensions/${m##*/}"
+      done
+      install -d "$d/usr/share/tuna/extensions/schemas" "$d/usr/share/tuna/extensions/icons" "$d/usr/share/tuna/extensions/screenshots"
+      install -m0644 share/tuna/extensions/schemas/*.gschema.xml "$d/usr/share/tuna/extensions/schemas/"
+      glib-compile-schemas --strict "$d/usr/share/tuna/extensions/schemas"
+      cp -a share/tuna/extensions/icons/. "$d/usr/share/tuna/extensions/icons/"
+      cp -a share/tuna/extensions/screenshots/. "$d/usr/share/tuna/extensions/screenshots/"
+      mkdir dictation-models
+      mv en-es-it-pt.tzf.gz silero_vad.onnx.gz dictation-models/
+      TUNA_DICTATION_MODEL_SRC="$PWD/dictation-models" scripts/tuna-dictation-model "$d/usr/share/tuna-dictation/models"
       install -Dm0644 LICENSE "$d/usr/share/licenses/tuna-desktop/LICENSE"
 
   - uses: strip
@@ -130,11 +241,20 @@ test:
   pipeline:
     - name: every program runs and reports the release
       runs: |
-        for bin in tuna-compositor tuna-session tuna-shell-host tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter; do
+        for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-ibus-bridge tuna-wallpaper-svg tuna-x11-frames tuna-greeter tuna-identityd tuna-mcp tuna-crash-agent tuna-portal-accounts tuna-clouddrive tuna-assisted tuna-assist-app tuna-read-aloud runa-tuna tuna-settings; do
           ! ldd /usr/bin/$bin | grep 'not found'
-          $bin --version | grep -F 1.0.0-beta.4
+          $bin --version | grep -F 1.0.0-beta.5
         done
+        /usr/libexec/tuna-dictation-engine --version | grep -F 1.0.0-beta.5
+        test -f /usr/share/applications/org.tunaos.Settings.desktop
+        test -f /usr/share/polkit-1/actions/org.tunaos.settings.disk.policy
+        test -f /etc/xdg/autostart/org.tunaos.Settings.Camera.desktop
+        test -x /usr/bin/tuna-extensions
+        test -x /usr/libexec/tuna-extensions/tuna-ext-tailscale
+        test -f /usr/lib/systemd/user/tuna-identityd.service
+        test -f /usr/share/tuna/extensions/schemas/gschemas.compiled
+        test -f /usr/share/tuna-dictation/models/silero_vad.onnx
         test -f /usr/share/wayland-sessions/tuna.desktop
         test -f /usr/lib/systemd/user/tuna-greeter.service
         test -f /usr/share/tuna-desktop/greeter/gnome-login.session.conf
-        grep -q "backend = 'apk'" /usr/libexec/tuna-geoclue-agent-policy
+        grep -q "backend == 'apk'" /usr/libexec/tuna-geoclue-agent-policy

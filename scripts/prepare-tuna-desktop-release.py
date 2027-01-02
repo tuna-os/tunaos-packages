@@ -16,6 +16,11 @@ Given a tuna-desktop tag (v1.0.0 or a prerelease such as v1.0.0-beta.1):
 5. rewrites the recipe in place: version, release, source, vendor asset,
    TUNA_VERSION and the verify smoke's want=, dropping PLACEHOLDER comments.
 
+A tag with a runa/ workspace (beta.5 on) gets a second asset, in release
+`tuna-desktop-runa-vendor-<tag>`: the patched Rune and rune-adwaita checkouts
+that runa/setup fetches, and runa's own vendored crates. It goes through the
+same packing, offline proof and release check. The recipe does not use it yet.
+
 Edits are surgical line replacements, like bump-github-release-recipe.py;
 every one must match exactly once or the script stops without writing.
 """
@@ -24,6 +29,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -45,6 +51,19 @@ PACKAGES = "tuna-os/tunaos-packages"
 GITHUB_HOST = "github.com"
 RECIPE = ROOT / "packages" / "tuna-desktop" / "package.yaml"
 VENDOR_FILENAME = "tuna-desktop-vendor.tar.gz"
+# What the Runa asset adds to the tag's tree.
+RUNA_PATHS = ("runa/.deps/rune", "runa/.deps/rune-adwaita", "runa/vendor")
+# Goes in runa/.cargo/config.toml, where it wins over the root workspace's.
+RUNA_CARGO_CONFIG = """\
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+
+[net]
+offline = true
+"""
 TAG = re.compile(r"v([0-9]+\.[0-9]+\.[0-9]+)(?:-([A-Za-z][0-9A-Za-z.]*))?")
 
 
@@ -66,12 +85,18 @@ def source_url(tag: str) -> str:
     return f"https://github.com/{UPSTREAM}/archive/refs/tags/{tag}.tar.gz"
 
 
-def vendor_release(tag: str) -> str:
-    return f"tuna-desktop-vendor-{tag}"
+def vendor_release(tag: str, kind: str = "vendor") -> str:
+    """`kind` is `vendor` (the root workspace) or `runa-vendor`."""
+    return f"tuna-desktop-{kind}-{tag}"
 
 
-def vendor_url(tag: str) -> str:
-    return f"https://github.com/{PACKAGES}/releases/download/{vendor_release(tag)}/{VENDOR_FILENAME}"
+def vendor_filename(kind: str = "vendor") -> str:
+    return f"tuna-desktop-{kind}.tar.gz"
+
+
+def vendor_url(tag: str, kind: str = "vendor") -> str:
+    return (f"https://github.com/{PACKAGES}/releases/download/"
+            f"{vendor_release(tag, kind)}/{vendor_filename(kind)}")
 
 
 def _sub_once(text: str, pattern: str, replacement: str, what: str) -> str:
@@ -81,8 +106,12 @@ def _sub_once(text: str, pattern: str, replacement: str, what: str) -> str:
     return updated
 
 
-def rewrite_recipe(text: str, tag: str, source_sha256: str, vendor_sha256: str) -> str:
-    """The recipe text pointed at `tag`, with the given archive hashes."""
+def rewrite_recipe(text: str, tag: str, source_sha256: str, vendor_sha256: str,
+                   runa_sha256: str | None = None) -> str:
+    """The recipe text pointed at `tag`, with the given archive hashes.
+
+    A recipe that builds Runa names its asset too; `runa_sha256` is then required.
+    """
     semver, version = parse_tag(tag)
     for name, value in (("source", source_sha256), ("vendor", vendor_sha256)):
         if not re.fullmatch(r"[0-9a-f]{64}", value) or value == "0" * 64:
@@ -104,6 +133,15 @@ def rewrite_recipe(text: str, tag: str, source_sha256: str, vendor_sha256: str) 
         f'  - url: {vendor_url(tag)}\n    sha256: "{vendor_sha256}"',
         "vendor asset source",
     )
+    runa_pattern = (rf"^  - url: https://github\.com/{re.escape(PACKAGES)}/releases/download/[^/\s]+/"
+                    rf"{re.escape(vendor_filename('runa-vendor'))}\n    sha256: .*$")
+    if re.search(runa_pattern, text, flags=re.M):
+        if runa_sha256 is None or not re.fullmatch(r"[0-9a-f]{64}", runa_sha256) or runa_sha256 == "0" * 64:
+            fail(f"runa sha256 must be a real lowercase SHA-256, got {runa_sha256!r}; "
+                 f"{tag} needs a runa/ workspace for the recipe's Runa source")
+        text = _sub_once(text, runa_pattern,
+                         f'  - url: {vendor_url(tag, "runa-vendor")}\n    sha256: "{runa_sha256}"',
+                         "Runa vendor asset source")
     text = _sub_once(text, r"^    TUNA_VERSION: .*$", f"    TUNA_VERSION: {tag}", "TUNA_VERSION")
     text = _sub_once(text, r"^    want=[^;\s]*;$", f"    want={semver};", "verify smoke want=")
     if "PLACEHOLDER" in text:
@@ -124,6 +162,9 @@ def check_recipe(recipe: dict) -> None:
     vendor = [item for item in recipe["sources"] if item.get("filename") == VENDOR_FILENAME]
     if len(vendor) != 1 or vendor[0]["url"] != vendor_url(tag):
         fail(f"vendor asset is not {vendor_release(tag)}")
+    runa = [item for item in recipe["sources"] if item.get("filename") == vendor_filename("runa-vendor")]
+    if len(runa) > 1 or runa and runa[0]["url"] != vendor_url(tag, "runa-vendor"):
+        fail(f"Runa vendor asset is not {vendor_release(tag, 'runa-vendor')}")
     for target in recipe["targets"]:
         tideforge.validate(recipe, target)
 
@@ -158,30 +199,50 @@ def extract(archive: Path, destination: Path, top: str) -> tuple[Path, int]:
     return destination / top, int(root.mtime)
 
 
-def pack_vendor(source: Path, epoch: int, output: Path) -> None:
+def pack_vendor(source: Path, epoch: int, output: Path,
+                paths: tuple[str, ...] = ("vendor",)) -> None:
     subprocess.run(
         f"set -o pipefail; tar --sort=name --format=gnu --owner=0 --group=0 --numeric-owner --mtime=@{epoch}"
-        " --mode=u+rwX,go+rX,go-w -C . -cf - vendor | gzip -n -9 > " + str(output),
+        " --mode=u+rwX,go+rX,go-w --exclude=.git -C . -cf - " + " ".join(paths)
+        + " | gzip -n -9 > " + str(output),
         shell=True, check=True, cwd=source, executable="/bin/bash",
     )
 
 
-def offline_metadata(archive: Path, vendor: Path, top: str, cargo_config: str, workdir: Path) -> None:
-    tree, _ = extract(archive, workdir, top)
-    with tarfile.open(vendor) as tar:
-        tar.extractall(tree, filter="data")
-    (tree / ".cargo").mkdir(exist_ok=True)
-    (tree / ".cargo" / "config.toml").write_text(cargo_config)
+def vendor_runa(tree: Path) -> None:
+    """Run upstream's setup (it fetches and patches Rune), then vendor runa's crates."""
+    # Upstream's script: it gets no token of the job that can write releases.
+    env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+    subprocess.run([str(tree / "runa" / "setup")], cwd=tree, check=True, env=env)
     subprocess.run(
-        ["cargo", "metadata", "--locked", "--offline", "--format-version", "1"],
-        cwd=tree, check=True, stdout=subprocess.DEVNULL,
+        ["cargo", "vendor", "--locked", "--versioned-dirs",
+         "--manifest-path", "runa/Cargo.toml", "runa/vendor"],
+        cwd=tree, check=True, stdout=subprocess.DEVNULL, env=env,
     )
 
 
-def release_asset_sha(tag: str, workdir: Path) -> str | None:
+def offline_metadata(archive: Path, vendor: Path, top: str, cargo_config: str, workdir: Path,
+                     workspace: str = ".") -> None:
+    tree, _ = extract(archive, workdir, top)
+    with tarfile.open(vendor) as tar:
+        tar.extractall(tree, filter="data")
+    tree = tree / workspace
+    (tree / ".cargo").mkdir(exist_ok=True)
+    (tree / ".cargo" / "config.toml").write_text(cargo_config)
+    # An empty CARGO_HOME: the caller's holds what `cargo vendor` fetched, which
+    # would satisfy a git source that cargo_config does not replace.
+    with tempfile.TemporaryDirectory(dir=workdir) as cargo_home:
+        subprocess.run(
+            ["cargo", "metadata", "--locked", "--offline", "--format-version", "1"],
+            cwd=tree, check=True, stdout=subprocess.DEVNULL,
+            env={**os.environ, "CARGO_HOME": cargo_home},
+        )
+
+
+def release_asset_sha(tag: str, workdir: Path, kind: str = "vendor") -> str | None:
     result = subprocess.run(
         ["gh", "api", "--hostname", GITHUB_HOST, "--method", "GET",
-         f"repos/{PACKAGES}/releases/tags/{quote(vendor_release(tag), safe='')}",
+         f"repos/{PACKAGES}/releases/tags/{quote(vendor_release(tag, kind), safe='')}",
          "--include", "--silent"],
         stdout=subprocess.PIPE, text=True,
     )
@@ -191,13 +252,19 @@ def release_asset_sha(tag: str, workdir: Path) -> str | None:
         return None
     if result.returncode != 0 or status != 200:
         fail(f"vendor release lookup failed (HTTP {status or 'unknown'}, gh exit {result.returncode})")
-    return download(vendor_url(tag), workdir / "published-vendor.tar.gz")
+    return download(vendor_url(tag, kind), workdir / f"published-{kind}.tar.gz")
 
 
-def publish(tag: str, vendor: Path, digest: str) -> None:
+def publish(tag: str, vendor: Path, digest: str, kind: str = "vendor") -> None:
+    subject = "Immutable offline Cargo dependencies"
+    generated = "Generated with"
+    if kind == "runa-vendor":
+        subject = "Immutable offline sources of the Runa workspace (runa/)"
+        generated = ("The Rune and rune-adwaita checkouts of `runa/setup`, patched, and "
+                     "runa's crates from")
     notes = (
-        f"Immutable offline Cargo dependencies for Tuna Desktop tag {tag} ({UPSTREAM}). "
-        "Generated with `cargo vendor --locked --versioned-dirs`, packed as a deterministic tar "
+        f"{subject} for Tuna Desktop tag {tag} ({UPSTREAM}). "
+        f"{generated} `cargo vendor --locked --versioned-dirs`, packed as a deterministic tar "
         "(sorted names, uid/gid 0, normalized modes, the tag commit's time as mtime, `gzip -n -9`) "
         "by scripts/prepare-tuna-desktop-release.py. Offline locked metadata resolution "
         "(`cargo metadata --locked --offline`) passed against the vendor directory. This asset "
@@ -208,8 +275,8 @@ def publish(tag: str, vendor: Path, digest: str) -> None:
         ["gh", "api", "--hostname", GITHUB_HOST, "--method", "POST",
          f"repos/{PACKAGES}/releases", "--input", "-"],
         input=json.dumps({
-            "tag_name": vendor_release(tag),
-            "name": f"tuna-desktop vendor {tag}",
+            "tag_name": vendor_release(tag, kind),
+            "name": f"tuna-desktop {kind.replace('-', ' ')} {tag}",
             "body": notes,
             "draft": False,
             "prerelease": False,
@@ -223,7 +290,7 @@ def publish(tag: str, vendor: Path, digest: str) -> None:
         fail("created release returned an unexpected upload URL")
     subprocess.run(
         ["gh", "api", "--hostname", GITHUB_HOST, "--method", "POST",
-         f"{upload_url}?name={quote(VENDOR_FILENAME, safe='')}",
+         f"{upload_url}?name={quote(vendor_filename(kind), safe='')}",
          "--header", "Content-Type: application/gzip", "--input", str(vendor)],
         check=True, stdout=subprocess.DEVNULL,
     )
@@ -258,20 +325,37 @@ def main() -> int:
             fail("vendor tar is not reproducible: two packs of the same tree differ")
         offline_metadata(archive, vendor, top, cargo_config, workdir / "offline-check")
         print(f"vendor {VENDOR_FILENAME}\n  sha256 {vendor_sha} (reproducible, offline metadata OK)")
-        published = release_asset_sha(args.tag, workdir)
-        if published is None:
-            if not args.publish:
-                fail(f"release {vendor_release(args.tag)} does not exist; rerun with --publish "
-                     f"to upload {vendor} (kept with --keep)")
-            publish(args.tag, vendor, vendor_sha)
-            published = release_asset_sha(args.tag, workdir)
-        if published != vendor_sha:
-            fail(f"published {vendor_release(args.tag)} asset has sha256 {published}, built {vendor_sha}")
-        print(f"published {vendor_url(args.tag)} matches")
+        assets = [("vendor", vendor, vendor_sha)]
+        if (tree / "runa" / "setup").is_file():
+            vendor_runa(tree)
+            runa = workdir / vendor_filename("runa-vendor")
+            pack_vendor(tree, epoch, runa, paths=RUNA_PATHS)
+            runa_sha = sha256(runa)
+            pack_vendor(tree, epoch, workdir / "repack.tar.gz", paths=RUNA_PATHS)
+            if sha256(workdir / "repack.tar.gz") != runa_sha:
+                fail("runa vendor tar is not reproducible: two packs of the same tree differ")
+            offline_metadata(archive, runa, top, RUNA_CARGO_CONFIG, workdir / "offline-check",
+                             workspace="runa")
+            print(f"vendor {runa.name}\n  sha256 {runa_sha} (reproducible, offline metadata OK)")
+            assets.append(("runa-vendor", runa, runa_sha))
+        # Everything is built and proven before the first release is touched.
+        for kind, path, digest in assets:
+            published = release_asset_sha(args.tag, workdir, kind)
+            if published is None:
+                if not args.publish:
+                    fail(f"release {vendor_release(args.tag, kind)} does not exist; rerun with "
+                         f"--publish to upload {path} (kept with --keep)")
+                publish(args.tag, path, digest, kind)
+                published = release_asset_sha(args.tag, workdir, kind)
+            if published != digest:
+                fail(f"published {vendor_release(args.tag, kind)} asset has sha256 {published}, "
+                     f"built {digest}")
+            print(f"published {vendor_url(args.tag, kind)} matches")
     finally:
         if not args.keep:
             shutil.rmtree(workdir, ignore_errors=True)
-    updated = rewrite_recipe(original, args.tag, source_sha, vendor_sha)
+    runa_sha = next((digest for kind, _, digest in assets if kind == "runa-vendor"), None)
+    updated = rewrite_recipe(original, args.tag, source_sha, vendor_sha, runa_sha)
     check_recipe(yaml.safe_load(updated))
     args.recipe.write_text(updated)
     # manifests/catalog.yaml records each recipe's version and source hash;

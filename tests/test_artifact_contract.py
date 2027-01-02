@@ -153,6 +153,15 @@ def test_formats_and_package_scope_entries(tmp_path):
     assert ac.check(ac.load_artifact(good_rpm(tmp_path)), block)
 
 
+def test_targets_scope_entries_to_the_named_cell(tmp_path):
+    block = {"files": [{"path": "/etc/only-rpm", "targets": ["rawhide"]}]}
+    rpm = ac.load_artifact(good_rpm(tmp_path))
+    assert ac.check(rpm, block, "fedora") == []
+    assert any("/etc/only-rpm" in f for f in ac.check(rpm, block, "rawhide"))
+    with pytest.raises(ac.ContractError):
+        ac.validate_contract({"files": [{"path": "/x", "targets": []}]})
+
+
 @pytest.mark.parametrize("payload", [b"", b"not an archive at all", b"\xed\xab\xee\xdb" + b"\0" * 20, b"!<arch>\n", b"!<arch>\ngarbage" * 8])
 def test_malformed_or_unknown_archives_cannot_pass(tmp_path, payload):
     path = tmp_path / "x.bin"
@@ -239,7 +248,12 @@ def test_tuna_desktop_declares_a_valid_contract():
     block = recipe["verify"]["artifact"]
     ac.validate_contract(block)
     declared = {item["path"].lstrip("/") for item in block["files"]}
-    assert declared <= set(recipe["files"]["common"])
+    shipped = set(recipe["files"]["common"]).union(*(set(p) for p in recipe["files"]["targets"].values()))
+    assert declared <= shipped
+    for item in block["files"]:
+        where = {t for t, paths in recipe["files"]["targets"].items() if item["path"].lstrip("/") in paths}
+        if where:
+            assert set(item["targets"]) <= where
 
 
 def test_tideforge_verify_schema_accepts_and_rejects_artifact_blocks():

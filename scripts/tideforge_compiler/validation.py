@@ -110,11 +110,21 @@ def validate_verify(recipe: Mapping[str, Any]) -> None:
             fail(f"verify.targets.{name} must be a mapping")
         unknown = set(override) - {
             "smoke",
+            "smoke_append",
             "install_name",
             "deferred_runtime_dependencies",
         }
         if unknown:
             fail(f"unknown verify.targets.{name} key(s): {sorted(unknown)}")
+        if "smoke_append" in override and (
+            not isinstance(override["smoke_append"], str)
+            or not override["smoke_append"].strip()
+            or "smoke" in override
+        ):
+            fail(
+                f"verify.targets.{name}.smoke_append must be a non-empty string "
+                "and cannot be combined with smoke"
+            )
         deferred = override.get("deferred_runtime_dependencies")
         if deferred is not None:
             if (
@@ -294,6 +304,14 @@ def validate_common(
             fail(str(error))
     if target and target not in requested:
         fail(f"recipe does not enable target: {target}")
+    by_target = recipe["files"].get("targets", {})
+    if not isinstance(by_target, dict) or not all(
+        isinstance(paths, list) and paths and all(isinstance(path, str) for path in paths)
+        for paths in by_target.values()
+    ):
+        fail("files.targets must map targets to non-empty lists of installed paths")
+    if set(by_target) - set(requested):
+        fail(f"files.targets names {sorted(set(by_target) - set(requested))} the recipe does not enable")
     for source in source_entries(recipe)[1:]:
         unknown_targets = sorted(set(source.get("targets", [])) - set(requested))
         if unknown_targets:
