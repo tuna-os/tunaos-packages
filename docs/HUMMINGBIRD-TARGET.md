@@ -598,7 +598,7 @@ served packages counted as had, GNOME on aarch64 needs a short list spread over
 with:
 
 ```text
-packages=openpgm,stoken,ppp,satyr,libvorbis,oo7,samba,fprintd,libsoup3,gstreamer1-plugins-bad-free,libadwaita,libreport,gnome-control-center,nautilus
+packages=openpgm,stoken,ppp,satyr,libvorbis,samba,fprintd,libsoup3,gstreamer1-plugins-bad-free,libadwaita,libreport,gnome-control-center,nautilus
 ```
 
 `openpgm` must be in the same wave. A simulation with Rawhide's aarch64 metadata

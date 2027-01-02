@@ -11662,19 +11662,6 @@ packages:
     referenced_by:
       - build-order-hummingbird-desktops.yml
       - manifests/package-builds.yaml
-  - name: oo7
-    family: hummingbird-desktops
-    packaging:
-      rpm:
-        distgit: oo7
-    upstream:
-      distgit: oo7
-    targets:
-      - hummingbird
-    membership: runtime
-    referenced_by:
-      - build-order-hummingbird-desktops.yml
-      - manifests/package-builds.yaml
   - name: open-sans-fonts
     family: hummingbird-desktops
     packaging:
