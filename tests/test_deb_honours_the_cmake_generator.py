@@ -105,4 +105,4 @@ def test_every_ninja_recipe_in_the_repo_gets_a_ninja_on_every_target_it_declares
             continue
         for target in r.get("targets") or []:
             resolved = tideforge.target_dependencies(r, target)
-            assert any(d in ("ninja", "ninja-build") for d in resolved), (path.parent.name, target, resolved)
+            assert any(d in ("ninja", "ninja-build", "dev-build/ninja") for d in resolved), (path.parent.name, target, resolved)

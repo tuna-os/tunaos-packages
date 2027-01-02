@@ -25,6 +25,10 @@ No image enables GURU, and the factory never reads the live overlay.
   DISTDIR name for a recipe's primary source.
 - `-DDISTRIBUTOR` reads `tunaOS` instead of `GURU`, since this build is not
   GURU's.
+- `dev-qt/*:6=` becomes `:6` in `RDEPEND`. The `=` slot operator made Portage
+  rebuild the installed `kde-frameworks` (for example `kwindowsystem`) that the
+  stage3 binhost carries, whose ebuilds the tree no longer has, so the
+  `--onlydeps` step failed. The build does not need the rebuild trigger.
 
 ## Dependencies in ::gentoo
 

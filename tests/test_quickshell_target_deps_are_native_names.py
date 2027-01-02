@@ -146,7 +146,8 @@ def test_deb_targets_keep_the_debian_spellings():
 
 def test_every_target_in_the_recipe_has_a_dependency_list():
     r = yaml.safe_load(RECIPE.read_text(encoding="utf-8"))
-    assert set(r["targets"]) == set(deps()), (r["targets"], sorted(deps()))
+    # gentoo's dependencies live in its vendored ebuild.
+    assert set(r["targets"]) - {"gentoo"} == set(deps()), (r["targets"], sorted(deps()))
 
 
 def test_every_target_declares_a_wayland_protocols_provider():

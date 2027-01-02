@@ -39,14 +39,14 @@ REQUIRED_USE="
 "
 
 RDEPEND="
-	dev-qt/qtbase:6=[dbus,vulkan,X?]
-	dev-qt/qtsvg:6=
-	dev-qt/qtdeclarative:6=
+	dev-qt/qtbase:6[dbus,vulkan,X?]
+	dev-qt/qtsvg:6
+	dev-qt/qtdeclarative:6
 	x11-libs/libdrm
 	jemalloc? ( dev-libs/jemalloc )
 	wayland? (
 		dev-libs/wayland
-		dev-qt/qtwayland:6=
+		dev-qt/qtwayland:6
 	)
 	screencopy? ( media-libs/mesa )
 	X? ( x11-libs/libxcb )
