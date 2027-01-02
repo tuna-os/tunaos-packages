@@ -63,7 +63,7 @@ def test_every_overlay_declares_the_categories_gentoo_does_not_have():
     Recipes render into one shared overlay (a wave, the published zip) and each
     writes this file, so its content must not depend on the recipe.
     """
-    in_gentoo = {"gui-wm"}
+    in_gentoo = {"gui-apps", "gui-wm"}
     used, contents = set(), set()
     for path in sorted((ROOT / "packages").glob("*/package.yaml")):
         recipe = yaml.safe_load(path.read_text(encoding="utf-8"))
