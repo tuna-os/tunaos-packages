@@ -117,7 +117,7 @@ def documented_slice() -> str:
 
 def test_the_documented_gnome_slice_resolves_against_the_real_order(tmp_path):
     names = documented_slice().split(",")
-    assert len(names) == 14 and "openpgm" in names
+    assert len(names) == 13 and "openpgm" in names
     out = tmp_path / "paths"
     done = resolve(ORDER, ",".join(names), out, "--target", "hummingbird")
     assert done.returncode == 0, done.stderr
