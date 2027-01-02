@@ -14382,6 +14382,8 @@ packages:
         tideforge: packages/quickshell
       pkg.tar.zst:
         tideforge: packages/quickshell
+      gpkg:
+        tideforge: packages/quickshell
     upstream:
       version: 0.3.2
       source: https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz
@@ -14393,6 +14395,7 @@ packages:
       - debian
       - el10
       - eln
+      - gentoo
       - opensuse-tumbleweed
       - trixie
       - ubuntu

@@ -48,6 +48,7 @@ GENTOO_LICENSES = {
     "GPL-3.0-only": "GPL-3",
     "GPL-3.0-or-later": "GPL-3+",
     "LGPL-2.1-or-later": "LGPL-2.1+",
+    "LGPL-3.0-or-later": "LGPL-3+",
     "MIT": "MIT",
     "Apache-2.0": "Apache-2.0",
     "MPL-2.0": "MPL-2.0",

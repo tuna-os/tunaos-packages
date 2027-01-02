@@ -213,7 +213,14 @@ files:
     - usr/share/icons/hicolor/scalable/apps/org.quickshell.svg
 verify:
   smoke: "quickshell --help"
-targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch, alma10, alma10-kitten]
+targets: [el10, eln, ubuntu, debian, trixie, opensuse-tumbleweed, arch, alma10, alma10-kitten, gentoo]
+outputs:
+  gpkg:
+    category: gui-apps
+    # The GURU ebuild (gentoo/README.md), vendored because ::gentoo lacks the
+    # package and GURU is admitted only for gui-wm/niri. Its dependencies live
+    # in the ebuild, not in this recipe.
+    ebuild: gentoo/quickshell.ebuild
 # The cell builds the siblings trixie does not serve yet.
 ci:
   peers:
