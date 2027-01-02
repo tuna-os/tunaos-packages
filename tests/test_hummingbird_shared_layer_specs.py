@@ -99,3 +99,22 @@ def test_gnome_tweaks_drops_the_empty_keyword_before_the_desktop_file_is_made():
     added = [line for line in lines if line.startswith('+"')]
     assert added and not any(";;" in line for line in added)
     assert "desktop-file-validate" in spec("gnome-tweaks")
+
+
+def test_python_pydantic_is_vendored_without_its_self_referential_core_pin():
+    """The wheel pins pydantic-core==2.50.5, which only this source package builds (#1668)."""
+    directory = ROOT / "src/hummingbird/python-pydantic"
+    order = yaml.safe_load((ROOT / "build-order-hummingbird-desktops.yml").read_text(encoding="utf-8"))
+    entries = [p for t in order["tiers"] for p in t["packages"]
+               if p["path"] == "src/hummingbird/python-pydantic"]
+    assert entries == [{"path": "src/hummingbird/python-pydantic",
+                        "build_with": ["rust-jiter0.19", "rust-speedate"]}]
+    text = spec("python-pydantic")
+    assert "%pyproject_patch_dependency pydantic-core:ignore" in text.split("%prep")[1]
+    sources = (directory / "sources").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if line.startswith("Patch:"):
+            patch = line.split("/")[-1]
+            assert (directory / patch).is_file(), f"{patch} is fetched but not committed"
+    assert "pydantic-%{pydantic_version}.tar.gz" in text
+    assert "SHA512 (pydantic-2.14.4.tar.gz)" in sources

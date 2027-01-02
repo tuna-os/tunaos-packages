@@ -120,6 +120,10 @@ tiers:
 
   - name: bootstrap-12
     packages:
+      - path: src/hummingbird/rust-jiter0.19
+        distgit: rust-jiter0.19
+      - path: src/hummingbird/rust-speedate
+        distgit: rust-speedate
       - path: src/hummingbird/spirv-headers
         distgit: spirv-headers
       - path: src/hummingbird/vulkan-headers
@@ -752,7 +756,7 @@ tiers:
       - path: src/hummingbird/python-icalendar
         distgit: python-icalendar
       - path: src/hummingbird/python-pydantic
-        distgit: python-pydantic
+        build_with: [rust-jiter0.19, rust-speedate]
       - path: src/hummingbird/python-urwid
         distgit: python-urwid
       - path: src/hummingbird/pyxdg

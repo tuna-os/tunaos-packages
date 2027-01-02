@@ -43,6 +43,37 @@ Two of the aarch64 `shared` failures in #1688. No spec is vendored or edited.
   and source staging left `changelog` out of `SOURCES`. It is now staged, for
   every package.
 
+## Hummingbird grub2 sources and python-pydantic crates (2027-01-01)
+
+No spec is vendored for `grub2` or the crates (#1668).
+
+- `grub2.spec` does `%include %{SOURCE1}` (`grub.macros`, a loose dist-git
+  file), so `spectool` could not parse it. The build chain now passes the staged
+  `SOURCES` directory as `_sourcedir` to every `spectool` call.
+- `python-pydantic` needs `crate(jiter) >= 0.19, < 0.20` and
+  `crate(speedate) >= 0.18`. Fedora 44 has neither. Rawhide's `rust-jiter` is
+  0.21.0, so the compat package `rust-jiter0.19` is imported, with
+  `rust-speedate` (0.18.0), in `bootstrap-12`. Their own crate dependencies are
+  in Fedora 44.
+
+Fan-out run 53214603881 (PR #1693) on both arches:
+
+- `rust-jiter0.19` and `rust-speedate`: no failure log; aarch64 shared has their
+  buildroots. x86_64 shared has neither buildroot, but the x86_64 `python-pydantic`
+  root log resolves `crate(jiter)` and `crate(speedate)`.
+- `grub2`: built (buildroot, no failure log) on x86_64 and aarch64.
+- `python-pydantic`: failed on both. The pydantic wheel pins
+  `pydantic-core==2.50.5`, which only this same source package builds, and Fedora
+  44 has no earlier build: `No match for argument: python3dist(pydantic-core) = 2.50.5`.
+  `src/hummingbird/python-pydantic/` is now Rawhide's spec (2.14.4) with an
+  explicit Release and `%changelog`, plus `%pyproject_patch_dependency
+  pydantic-core:ignore`. The spec's fetched flaky-test patch
+  (`4daf8820cf999b6df217f0797bdcf9bef734898b.patch`) is committed beside it so
+  the staged-sources check passes. `python3-pydantic` still `Requires` its exact core, and
+  `%check` is unchanged.
+- The other shared/overlay failures (`cockpit`, `firefox`, `mozc`, `oo7`, ...) are
+  unrelated, pre-existing packages.
+
 ## Hummingbird builds protobuf3-c for mozc (2026-12-31)
 
 No spec is vendored; this is set in `manifests/hummingbird-desktops.yaml`

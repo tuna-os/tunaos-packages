@@ -114,6 +114,7 @@ def test_ffmpeg_is_built_with_samba_from_an_earlier_tier():
     declared = yaml.safe_load(CATALOG.read_text())["build_with"]
     assert declared == {"ffmpeg": ["samba"], "gnome-initial-setup": ["malcontent"],
                         "mozc": ["protobuf3-c"], "protobuf3-c": ["protobuf3"],
+                        "python-pydantic": ["rust-jiter0.19", "rust-speedate"],
                         "spirv-tools": ["spirv-headers"],
                         "vulkan-loader": ["vulkan-headers"], "enchant2": ["nuspell"]}
     emitted = {name: entry["build_with"] for name, (_, entry) in where.items()
@@ -193,3 +194,20 @@ def test_chain_packages_file_with_only_local_packages_clones_nothing(tmp_path):
                           env=env, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert not (tmp_path / "clones").exists()
+
+
+def test_regenerating_keeps_build_with_on_a_vendored_layer_package(tmp_path):
+    (tmp_path / "src/hummingbird/vendored").mkdir(parents=True)
+    catalog = {
+        "source_paths": ["src/hummingbird"], "distgit_prefix": "src/hummingbird",
+        "desktops": {}, "build_with": {"vendored": ["early"]},
+        "bootstrap": [{"name": "bootstrap-00", "packages": [
+            {"path": "src/hummingbird/early", "distgit": "early"}]}],
+        "target": {"id": "hummingbird-20251124-x86_64", "r2_path": "hummingbird/x"},
+    }
+    report = {"measured_at": "now", "target_index": {"primary_sha256": "a"},
+              "reference_index": {"primary_sha256": "b"}}
+    out = tmp_path / "order.yml"
+    gap_engine.emit_build_order(out, catalog, [["vendored"]], [], report, tmp_path)
+    layer = [t for t in yaml.safe_load(out.read_text())["tiers"] if t["name"].startswith("layer-")]
+    assert layer[0]["packages"] == [{"path": "src/hummingbird/vendored", "build_with": ["early"]}]

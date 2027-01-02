@@ -64,9 +64,10 @@ distgit_branches: {ffmpeg: f44}
 # the -Dui=disabled bootstrap, so the full one is built with it (#1252).
 # Rawhide's mozc BuildRequires protobuf3-c, which builds against protobuf3
 # (`bootstrap-10` and `bootstrap-11`, #1668).
+# pydantic-core needs jiter 0.19 and speedate 0.18 (`bootstrap-12`, #1668).
 # spirv-tools, vulkan-loader and enchant2 need the Rawhide headers, and a
 # nuspell linked to the target's ICU (`bootstrap-12`, #1688).
-build_with: {ffmpeg: [samba], gnome-initial-setup: [malcontent], mozc: [protobuf3-c], protobuf3-c: [protobuf3], spirv-tools: [spirv-headers], vulkan-loader: [vulkan-headers], enchant2: [nuspell]}
+build_with: {ffmpeg: [samba], gnome-initial-setup: [malcontent], mozc: [protobuf3-c], protobuf3-c: [protobuf3], python-pydantic: [rust-jiter0.19, rust-speedate], spirv-tools: [spirv-headers], vulkan-loader: [vulkan-headers], enchant2: [nuspell]}
 # What the generated build order contains. `runtime` builds only what images
 # ship; BuildRequires-only tools (bison, transfig, gtk-doc, the Java stack the
 # documentation toolchains drag in) come from the Fedora 44 + Hummingbird
@@ -385,6 +386,9 @@ bootstrap:
     packages:
       - path: src/hummingbird/protobuf3-c
         distgit: protobuf3-c
+  # Crates python-pydantic (a later layer) BuildRequires that Fedora 44 does not
+  # have in the needed version (#1668).  Fedora's rust-jiter is 0.21 and
+  # pydantic-core wants 0.19, so this is the compat package.
   # What Rawhide's spirv-tools, vulkan-loader and enchant2 BuildRequire and
   # Fedora 44 cannot supply (#1688).  The measurement is runtime-only, so it
   # lists none of them.  spirv-tools uses newer `spv::Op` members than F44's
@@ -392,6 +396,10 @@ bootstrap:
   # F44's nuspell-devel pulls libicuuc.so.77 beside the target's ICU 78.
   - name: bootstrap-12
     packages:
+      - path: src/hummingbird/rust-jiter0.19
+        distgit: rust-jiter0.19
+      - path: src/hummingbird/rust-speedate
+        distgit: rust-speedate
       - path: src/hummingbird/spirv-headers
         distgit: spirv-headers
       - path: src/hummingbird/vulkan-headers

@@ -57,7 +57,8 @@ build_package_native() {
     # Time limit: see _run_spectool in sources.sh.
     _run_spectool() {
         PYTHONUNBUFFERED=1 timeout --kill-after=30s "${SPECTOOL_TIMEOUT:-10m}" \
-            spectool -g -C "$spectool_dest" "${builddir}/SPECS/${spec_basename}"
+            spectool -g -C "$spectool_dest" \
+            --define "_sourcedir ${builddir}/SOURCES" "${builddir}/SPECS/${spec_basename}"
     }
 
     local spectool_attempts="${SPECTOOL_ATTEMPTS:-4}"
