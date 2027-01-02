@@ -80,7 +80,7 @@ fi
 
 # The package must come from the binhost, never from a build: nothing here
 # carries its ebuild, so a plan that is not a binary merge cannot be honest.
-plan=$(emerge --pretend --getbinpkg --usepkg "${atoms[@]}")
+plan=$(emerge --pretend --getbinpkg --usepkg --ignore-built-slot-operator-deps=y "${atoms[@]}")
 printf '%s\n' "$plan"
 for atom in "${atoms[@]}"; do
   if ! grep -Eq "^\[binary[^]]*\] ${atom}-[0-9]" <<<"$plan"; then
@@ -88,7 +88,7 @@ for atom in "${atoms[@]}"; do
     exit 1
   fi
 done
-emerge --quiet-build --getbinpkg --usepkg --jobs="$(nproc)" "${atoms[@]}"
+emerge --quiet-build --getbinpkg --usepkg --ignore-built-slot-operator-deps=y --jobs="$(nproc)" "${atoms[@]}"
 
 source "$(dirname "${BASH_SOURCE[0]}")/gentoo-files-check.sh"
 check_installed_files "${FILES:-}"

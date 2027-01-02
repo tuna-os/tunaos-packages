@@ -88,8 +88,13 @@ targets=("${atoms[@]/%/::tunaos}")
 # one). Keep respect-use enabled, like guppy's desktop stage (its base
 # bootstrap alone disables it): otherwise this stage3 takes abi_x86_32 and
 # elogind builds that cannot resolve against the installed systemd world.
+# --ignore-built-slot-operator-deps: a USE change on an installed library
+# (dev-qt/qtbase[vulkan]) would otherwise queue a rebuild of every installed
+# binary package that links it (kde-frameworks/kwindowsystem), and the
+# resolver aborts when the tree no longer has that exact version.
 if ! emerge --quiet-build --getbinpkg --jobs="$jobs" \
-  --load-average="$jobs" --onlydeps --with-bdeps=y "${targets[@]}"; then
+  --load-average="$jobs" --ignore-built-slot-operator-deps=y \
+  --onlydeps --with-bdeps=y "${targets[@]}"; then
   fail_step onlydeps
 fi
 
