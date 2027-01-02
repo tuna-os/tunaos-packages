@@ -401,8 +401,8 @@ def test_clean_install_accepts_a_wave_of_atoms():
     # #1253: a COSMIC wave installs every member as a binary from one binhost.
     script = (ROOT / "scripts/gentoo-clean-install.sh").read_text(encoding="utf-8")
     assert 'ATOMS:-${ATOM:?' in script
-    assert 'emerge --pretend --getbinpkg --usepkg "${atoms[@]}"' in script
-    assert 'emerge --quiet-build --getbinpkg --usepkg --jobs="$(nproc)" "${atoms[@]}"' in script
+    assert 'emerge --pretend --getbinpkg --usepkg --ignore-built-slot-operator-deps=y "${atoms[@]}"' in script
+    assert 'emerge --quiet-build --getbinpkg --usepkg --ignore-built-slot-operator-deps=y --jobs="$(nproc)" "${atoms[@]}"' in script
 
 
 def test_gpkg_wave_names_sibling_recipes(tmp_path):

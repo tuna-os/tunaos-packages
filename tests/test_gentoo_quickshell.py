@@ -98,6 +98,16 @@ def test_the_onlydeps_step_ignores_built_slot_operator_deps():
     assert "--ignore-built-slot-operator-deps=y" in onlydeps
 
 
-def test_no_alma_cell_is_planned_for_a_recipe_it_cannot_resolve():
-    """Alma has no cpptrace-devel and rejects ci.peers, so its cells never built."""
-    assert not {"alma10", "alma10-kitten"} & set(RECIPE["targets"])
+def test_the_clean_install_ignores_built_slot_operator_deps_like_the_build():
+    """The gpkg carries the same qtbase[vulkan] RDEPEND, and the fresh stage3
+    holds the same kde-frameworks, so both emerge calls need the build flag."""
+    script = (ROOT / "scripts/gentoo-clean-install.sh").read_text()
+    calls = [ln for ln in script.splitlines() if "emerge " in ln and "--getbinpkg --usepkg" in ln]
+    assert len(calls) == 2, calls
+    for call in calls:
+        assert "--ignore-built-slot-operator-deps=y" in call, call
+
+
+def test_the_alma_cells_stay_mirrored_from_el10():
+    """tests/test_alma_recipes.py requires every el10 recipe to keep both."""
+    assert {"alma10", "alma10-kitten"} <= set(RECIPE["targets"])
