@@ -2,7 +2,8 @@
 
 Follows upstream's packaging/arch/PKGBUILD at that tag, for the GTK shell
 binaries and Runa (runa-tuna, tuna-settings) on the targets whose Rust meets
-Runa's 1.99 floor; the other beta.5 services are not packaged yet.
+Runa's 1.99 floor, and the other beta.5 programs and data files on those targets,
+Hummingbird and (without Runa) Wolfi.
 """
 from __future__ import annotations
 
@@ -140,3 +141,80 @@ def test_the_release_doc_records_whether_each_target_builds_runa(target):
     assert ("| built" in table[0]) == (target in RUNA_TARGETS), table[0]
     # The measured compiler is in the row, not the recipe's 1.93 floor.
     assert re.search(r"\d\.\d{2,3}\.\d", table[0]), table[0]
+
+
+# The PKGBUILD's other programs, data files and Settings' files (Runa's checkout).
+BETA5_BINARIES = ["tuna-extensions", "tuna-identityd", "tuna-assisted", "tuna-assist-app", "tuna-clouddrive",
+                  "tuna-portal-accounts", "tuna-mcp", "tuna-crash-agent", "tuna-read-aloud"]
+BETA5_DATA = [
+    "usr/libexec/tuna-dictation-engine",
+    "usr/libexec/tuna-extensions",
+    "usr/lib/systemd/user/tuna-identityd.service",
+    "usr/share/dbus-1/services/org.tunaos.Identity1.service",
+    "usr/share/applications/org.tunaos.AssistApp.desktop",
+    "usr/share/glib-2.0/schemas/org.tuna.dictation.gschema.xml",
+    "usr/share/ibus/component/tuna-dictation.xml",
+    "usr/share/tuna/extensions",
+    "usr/share/tuna-dictation",
+]
+SETTINGS_DATA = [
+    "usr/share/applications/org.tunaos.Settings.desktop",
+    "usr/share/polkit-1/actions/org.tunaos.settings.disk.policy",
+    "etc/xdg/autostart/org.tunaos.Settings.Camera.desktop",
+]
+
+
+def test_the_other_beta5_programs_and_data_ship_on_the_runa_targets_only():
+    for target in RUNA_TARGETS:
+        files = RECIPE["files"]["targets"][target]
+        for path in [f"usr/bin/{b}" for b in BETA5_BINARIES] + BETA5_DATA + SETTINGS_DATA:
+            assert path in files, (target, path)
+    assert "tuna-identityd" not in RECIPE["files"]["common"]
+
+
+def test_the_dictation_model_is_pinned_and_scoped_like_runa():
+    models = {s["filename"]: s for s in RECIPE["sources"] if s.get("filename", "").endswith(".gz")
+              and "tinyasr" in s["url"]}
+    assert set(models) == {"en-es-it-pt.tzf.gz", "silero_vad.onnx.gz"}
+    for source in models.values():
+        assert source["targets"] == RUNA_TARGETS and source["extract"] is False
+        assert "c2e03f26442ab2e4b9e14c3919a85eede2f86d84" in source["url"]
+        assert re.fullmatch(r"[0-9a-f]{64}", source["sha256"])
+        assert source["destination"] == f"dictation-models/{source['filename']}"
+    sources = (ROOT / "src/hummingbird/tuna-desktop/sources").read_text()
+    for name in models:
+        assert re.search(rf"^SHA512 \({re.escape(name)}\) = [0-9a-f]{{128}}$", sources, re.M)
+        assert name in SPEC and name in WOLFI
+
+
+@pytest.mark.parametrize("name", ["spec", "wolfi"])
+def test_hummingbird_and_wolfi_build_every_beta5_program(name):
+    text = TEXTS[name]
+    for crate in ("tuna-extension-ports", "tuna-extensions-app", "tuna-identityd", "tuna-mcp", "tuna-dictation",
+                  "tuna-crash-agent", "tuna-portal-accounts", "tuna-clouddrive", "tuna-assisted",
+                  "tuna-assist-app", "tuna-read-aloud"):
+        assert f"-p {crate}" in text, crate
+    for binary in BETA5_BINARIES:
+        assert binary in text, binary
+    assert "tuna-dictation-engine" in text
+    assert "glib-compile-schemas --strict" in text
+
+
+def test_wolfi_build_environment_has_what_the_dictation_model_script_runs_on():
+    # scripts/tuna-dictation-model is `#!/usr/bin/env bash` and calls `sha256sum --check --quiet`
+    # and `mktemp`: BusyBox has no long options for the sum tools, and nothing else in the
+    # environment is certain to bring bash.
+    assert "scripts/tuna-dictation-model" in WOLFI
+    packages = yaml.safe_load(WOLFI)["environment"]["contents"]["packages"]
+    assert {"bash", "coreutils"} <= set(packages)
+
+
+def test_wolfi_does_not_build_runa_or_settings_files():
+    assert "runa-tuna" not in WOLFI and "org.tunaos.Settings" not in WOLFI
+    assert "rust-1.96" in WOLFI
+
+
+def test_hummingbird_ships_settings_files_from_the_runa_checkout():
+    for data in SETTINGS_DATA:
+        assert data.split("/")[-1] in SPEC
+    assert "runa/.deps/rune-adwaita/apps/tuna-settings/data/" in SPEC
