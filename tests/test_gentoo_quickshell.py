@@ -87,3 +87,17 @@ def test_a_vendored_ebuild_is_rejected_when_the_file_is_missing():
 
 def test_the_recipes_license_has_a_gentoo_mapping_so_validate_accepts_it():
     assert tideforge.gentoo_license(RECIPE["license"]) == "LGPL-3+"
+
+
+def test_the_onlydeps_step_ignores_built_slot_operator_deps():
+    """qtbase[vulkan] rebuilds the stage3's installed kde-frameworks, whose
+    exact versions the tree no longer has; without this flag the resolver
+    aborts before quickshell builds."""
+    script = (ROOT / "scripts/gentoo-build-cell.sh").read_text()
+    onlydeps = script[script.index("emerge --quiet-build --getbinpkg"):script.index("fail_step onlydeps")]
+    assert "--ignore-built-slot-operator-deps=y" in onlydeps
+
+
+def test_no_alma_cell_is_planned_for_a_recipe_it_cannot_resolve():
+    """Alma has no cpptrace-devel and rejects ci.peers, so its cells never built."""
+    assert not {"alma10", "alma10-kitten"} & set(RECIPE["targets"])
